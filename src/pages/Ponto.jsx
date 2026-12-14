@@ -108,7 +108,7 @@ export default function Ponto() {
           <select value={equipe} onChange={(e) => setEquipe(e.target.value)} aria-label="Equipe"><option value="">Todas as equipes</option>{dados.equipes.map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}</select>
           <button className="sec" onClick={() => window.print()}>Imprimir folha</button>
           {aberto && lanca && <button disabled={ocupado || !doDia.length} onClick={salvarDia}>{ocupado ? 'Gravando…' : 'Gravar o dia'}</button>}</div>
-        <p className="nota">Digite o que o apontador anotou. Marque só a refeição que o colaborador recebeu (C café, A almoço, L lanche, J jantar). As horas extras, o que passa do limite e as horas noturnas (das {hm(dados.cfg.noturno_ini)} às {hm(dados.cfg.noturno_fim)}) são calculados ao gravar.</p>
+        <p className="nota">Digite o que o apontador anotou. Marque só a refeição que o colaborador recebeu (C café, A almoço, L lanche, J jantar). As horas extras, o que passa do limite e as horas noturnas (das {hm(dados.cfg.noturno_ini)} às {hm(dados.cfg.noturno_fim)}{dados.cfg.noturno_prorroga !== 'nao' ? ', mais a prorrogação depois desse horário' : ''}) são calculados ao gravar.</p>
         <div className="rolagem"><table>
           <thead><tr><th>Chapa</th><th>Colaborador</th><th>Tipo do dia</th><th>Entrada</th><th>Saída</th><th>Intervalo (min)</th><th>C</th><th>A</th><th>L</th><th>J</th><th className="dir">Trabalhadas</th><th className="dir">Noturnas</th><th className="dir">Extras</th><th className="dir">Acima do limite</th></tr></thead>
           <tbody>{doDia.map((c) => { const e = ed[c.id]; if (!e) return null; const r = reg(c, dia); const trab = ['T', 'DT'].includes(e.tipo); const tr = !(aberto && lanca)
@@ -118,7 +118,7 @@ export default function Ponto() {
               <td><input type="time" disabled={tr || !trab} value={trab ? e.saida : ''} onChange={(x) => set(c.id, 'saida', x.target.value)} aria-label={'Saída ' + c.nome} /></td>
               <td><input type="number" min="0" style={{ width: 80 }} disabled={tr || !trab} value={e.intervalo_min} onChange={(x) => set(c.id, 'intervalo_min', x.target.value)} aria-label={'Intervalo ' + c.nome} /></td>
               {['cafe', 'almoco', 'lanche', 'jantar'].map((k) => <td key={k}><input type="checkbox" disabled={tr} checked={!!e[k]} onChange={(x) => set(c.id, k, x.target.checked)} aria-label={k + ' ' + c.nome} /></td>)}
-              <td className="dir">{r ? num(r.horas_trab) + ' h' : '—'}</td><td className="dir">{r && Number(r.h_noturnas) ? num(r.h_noturnas) + ' h' : '—'}</td>
+              <td className="dir">{r ? num(r.horas_trab) + ' h' : '—'}</td><td className="dir">{r && Number(r.h_noturnas) ? <>{num(r.h_noturnas)} h{Number(r.h_not_prorr) > 0 && <><br /><small className="nota">{num(r.h_not_prorr)} h de prorrogação</small></>}</> : '—'}</td>
               <td className="dir">{r && (r.he50 || r.he100) ? `${num(r.he50 + r.he100)} h a ${r.he100 ? '100' : '50'}%` : '—'}</td>
               <td className="dir">{r && (r.he50_acima || r.he100_acima) ? <Selo tom="ruim">{num(r.he50_acima + r.he100_acima)} h</Selo> : '—'}</td></tr> })}
             {!doDia.length && <tr><td colSpan="14" className="vazio">Nenhum colaborador ativo nesta data{equipe ? ' nesta equipe' : ''}.</td></tr>}</tbody>
