@@ -15,7 +15,7 @@ function Ficha({ col, cad, onClose }) {
   const vePriv = eh('diretor', 'dp', 'adm')
   const novo = !col
   const [c, setC] = useState(col || { nome: '', funcao_id: '', equipe_id: '', servico: '', tipo: 'direto', inicio_previsto: hojeISO(), alojado: false })
-  const [pv, setPv] = useState(col?.priv || { cpf: '', salario: '', dependentes: 0, banco: '', adicional: 'nenhum', insalubridade_grau: null })
+  const [pv, setPv] = useState(col?.priv || { cpf: '', salario: '', dependentes: 0, banco: '', adicional: 'nenhum', insalubridade_grau: null, banco_codigo: '', agencia: '', conta: '', conta_dv: '' })
   const [docs, setDocs] = useState(col?.docs || [])
   const [err, setErr] = useState(null); const [ocupado, setOcupado] = useState(false)
   const editavel = vePriv && (novo || ['em_levantamento', 'devolvida'].includes(c.situacao) || eh('dp', 'diretor'))
@@ -31,7 +31,7 @@ function Ficha({ col, cad, onClose }) {
       let id = c.id
       if (id) await q(sb.from('colaboradores').update(reg).eq('id', id))
       else id = (await q(sb.from('colaboradores').insert({ ...reg, obra_id: obra.id }).select().single())).id
-      await q(sb.from('colaborador_privado').upsert({ colaborador_id: id, cpf: pv.cpf || null, salario: Number(pv.salario) || 0, dependentes: Number(pv.dependentes) || 0, banco: pv.banco || null,
+      await q(sb.from('colaborador_privado').upsert({ colaborador_id: id, cpf: pv.cpf || null, salario: Number(pv.salario) || 0, dependentes: Number(pv.dependentes) || 0, banco: pv.banco || null, banco_codigo: pv.banco_codigo || null, agencia: pv.agencia || null, conta: pv.conta || null, conta_dv: pv.conta_dv || null,
         adicional: pv.adicional || 'nenhum', insalubridade_grau: pv.adicional === 'insalubridade' ? Number(pv.insalubridade_grau) || 20 : null }))
       avisar(novo ? 'Admissão aberta. Agora anexe os documentos do checklist.' : 'Dados salvos.', 'ok'); onClose(true, id)
     } catch (x) { setErr(x.message) } finally { setOcupado(false) }
@@ -71,6 +71,9 @@ function Ficha({ col, cad, onClose }) {
           <label><span>Salário *</span><input type="number" step="any" min="0" required disabled={!editavel} value={pv.salario} onChange={(e) => setPv({ ...pv, salario: e.target.value })} /></label>
           <label><span>Dependentes (IRRF)</span><input type="number" min="0" disabled={!editavel} value={pv.dependentes} onChange={(e) => setPv({ ...pv, dependentes: e.target.value })} /></label>
           <label><span>Conta para crédito do salário</span><input disabled={!editavel} value={pv.banco || ''} onChange={(e) => setPv({ ...pv, banco: e.target.value })} /></label>
+          <label><span>Código do banco (3 dígitos)</span><input disabled={!editavel} value={pv.banco_codigo || ''} maxLength="3" pattern="[0-9]{3}" onChange={(e) => setPv({ ...pv, banco_codigo: e.target.value })} aria-label="Código do banco" /><small>Para o arquivo de pagamento. Ex.: 001, 237, 341.</small></label>
+          <label><span>Agência (sem dígito)</span><input disabled={!editavel} value={pv.agencia || ''} onChange={(e) => setPv({ ...pv, agencia: e.target.value })} aria-label="Agência" /></label>
+          <label><span>Conta e dígito</span><span style={{ display: 'flex', gap: 6 }}><input disabled={!editavel} value={pv.conta || ''} onChange={(e) => setPv({ ...pv, conta: e.target.value })} aria-label="Conta" /><input disabled={!editavel} value={pv.conta_dv || ''} maxLength="1" style={{ width: 56 }} onChange={(e) => setPv({ ...pv, conta_dv: e.target.value })} aria-label="Dígito da conta" /></span></label>
           <label><span>Adicional</span><select disabled={!editavel} value={pv.adicional || 'nenhum'} onChange={(e) => setPv({ ...pv, adicional: e.target.value, insalubridade_grau: e.target.value === 'insalubridade' ? pv.insalubridade_grau || 20 : null })} aria-label="Adicional">
             <option value="nenhum">Nenhum</option><option value="insalubridade">Insalubridade</option><option value="periculosidade">Periculosidade (30% do salário)</option></select><small>Conforme o laudo (LTCAT/PPRA). Os dois não se acumulam.</small></label>
           {pv.adicional === 'insalubridade' && <label><span>Grau de insalubridade *</span><select disabled={!editavel} value={pv.insalubridade_grau || 20} onChange={(e) => setPv({ ...pv, insalubridade_grau: Number(e.target.value) })} aria-label="Grau de insalubridade">

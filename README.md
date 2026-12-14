@@ -39,7 +39,7 @@ ST e desconto, e duplicatas como parcelas; o XML fica anexado), importação do 
 todas as telas, que baixa em `.xlsx` as tabelas que estão sendo vistas.
 
 Ainda não há: XML de NFS-e (varia por prefeitura), extrato do cartão em formato que não seja CSV, consulta da nota na
-SEFAZ, transmissão ao eSocial e remessa bancária (CNAB) – estas duas dependem de certificado digital e de convênio com o banco.
+SEFAZ e transmissão ao eSocial (depende de certificado digital).
 
 A folha calcula o adicional noturno (janela, percentual, hora reduzida e prorrogação depois do fim da janela configuráveis por obra) e, ao ser fechada, gera
 as guias de INSS, FGTS e IRRF em contas a pagar (valores para programação; a guia oficial é a da DCTFWeb e do FGTS
@@ -47,11 +47,14 @@ Digital). Paga também os adicionais de insalubridade (10, 20 ou 40% do salário
 mandar) e de periculosidade (30% do salário), definidos por colaborador, que integram horas extras, adicional noturno,
 férias, 13º e rescisão. Falta sem justificativa desconta o dia e o descanso remunerado da semana (domingo e feriado),
 com opção por obra de não descontar. A tela "Alimentação" confere as refeições marcadas no ponto com a nota de cada fornecedor.
-Na folha ainda não há: eventos do eSocial e arquivo de pagamento ao banco.
+O financeiro gera o **arquivo de pagamento ao banco** (remessa CNAB 240, padrão FEBRABAN) com os créditos em conta
+programados para uma data: fornecedores, férias, 13º, rescisão e DGP; a folha, por colaborador, só quando o diretor gera.
+Guias e boletos não entram, não há leitura do arquivo de retorno e cada banco precisa homologar o arquivo.
+Na folha ainda não há: eventos do eSocial.
 As tabelas de INSS e IRRF vêm com valores de **exemplo (referência de 2024)**: a folha calcula para conferência, mas só
 fecha depois que o DP cadastra as tabelas do ano e desmarca "exemplo".
 
-No financeiro ainda não há: arquivo de remessa e retorno bancário (CNAB), baixa parcial de um título e faturamento projetado no fluxo de caixa.
+No financeiro ainda não há: leitura do arquivo de retorno do banco, baixa parcial de um título e faturamento projetado no fluxo de caixa.
 
 No contábil: o plano de contas, o de-para e as contas dos lançamentos automáticos vêm como **exemplo** e precisam ser
 validados pelo contador; a exportação é um CSV genérico (o leiaute do software do contador não está definido); não há
@@ -67,7 +70,7 @@ Simplificações que precisam de validação do diretor:
 ## Estrutura
 
 - `supabase/migrations/` – esquema, regras, permissões e carga inicial (Postgres / Supabase).
-- `tests/aceite.sql`, `tests/aceite_pessoal.sql`, `tests/aceite_eventos.sql`, `tests/aceite_financeiro.sql`, `tests/aceite_contabil.sql`, `tests/aceite_impostos.sql`, `tests/aceite_checklist.sql`, `tests/aceite_estoque.sql`, `tests/aceite_reajuste.sql`, `tests/aceite_fichas.sql`, `tests/aceite_rd_precos.sql`, `tests/aceite_noturno_guias.sql`, `tests/aceite_cartao.sql`, `tests/aceite_adicionais.sql`, `tests/aceite_dsr.sql`, `tests/aceite_prorrogacao.sql` e `tests/aceite_guia_eventos.sql` – testes de aceite reproduzíveis sobre a obra fictícia `DEMO-001`.
+- `tests/aceite.sql`, `tests/aceite_pessoal.sql`, `tests/aceite_eventos.sql`, `tests/aceite_financeiro.sql`, `tests/aceite_contabil.sql`, `tests/aceite_impostos.sql`, `tests/aceite_checklist.sql`, `tests/aceite_estoque.sql`, `tests/aceite_reajuste.sql`, `tests/aceite_fichas.sql`, `tests/aceite_rd_precos.sql`, `tests/aceite_noturno_guias.sql`, `tests/aceite_cartao.sql`, `tests/aceite_adicionais.sql`, `tests/aceite_dsr.sql`, `tests/aceite_prorrogacao.sql`, `tests/aceite_guia_eventos.sql` e `tests/aceite_remessa.sql` – testes de aceite reproduzíveis sobre a obra fictícia `DEMO-001`.
 - `src/` – aplicação web (React + Vite).
 
 ## Rodar localmente
