@@ -5,7 +5,7 @@ import { useDados, Erro, Carregando, Selo, brl, num, dataBR, hojeISO, soma, tent
 import { useApp } from '../App'
 
 const SIT = { aberto: ['Em aberto', ''], programado: ['Programado', 'azul'], pago: ['Pago', 'ok'], pendente_aprovacao: ['Pendente de aprovação', 'alerta'], previsto: ['Previsão (prévia)', 'alerta'] }
-const ORIGEM = { compra: 'Compra', folha: 'Folha', evento: 'Férias / 13º / rescisão', dgp: 'DGP', avulso: 'Guia / avulso', medicao: 'Medição' }
+const ORIGEM = { compra: 'Compra', folha: 'Folha', evento: 'Férias / 13º / rescisão', dgp: 'DGP', guia_folha: 'Guia da folha', avulso: 'Guia / avulso', medicao: 'Medição' }
 const FORMAS = ['PIX', 'Boleto', 'TED', 'Débito em conta', 'Dinheiro'].map((v) => ({ v, l: v }))
 const dias = (a, b) => Math.round((new Date(a + 'T12:00') - new Date(b + 'T12:00')) / 864e5)
 const mais = (d, n) => { const x = new Date(d + 'T12:00'); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10) }

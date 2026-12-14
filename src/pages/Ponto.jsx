@@ -74,7 +74,7 @@ export default function Ponto() {
     tentar(() => q(sb.rpc('ponto_transicao', { p_obra: obra.id, p_comp: comp, p_acao: acao, p_motivo: motivo })), recarregar)
   }
   const resumo = dados.cols.map((c) => { const ds = dados.dias.filter((x) => x.colaborador_id === c.id); const ex = dados.extras.filter((x) => x.colaborador_id === c.id)
-    return { c, ponto: ds.filter((x) => ['T', 'DT', 'B'].includes(x.tipo)).length, faltas: ds.filter((x) => x.tipo === 'F').length, h: soma(ds, (x) => x.horas_trab),
+    return { c, ponto: ds.filter((x) => ['T', 'DT', 'B'].includes(x.tipo)).length, faltas: ds.filter((x) => x.tipo === 'F').length, h: soma(ds, (x) => x.horas_trab), not: soma(ds, (x) => x.h_noturnas),
       he50: soma(ds, (x) => x.he50), a50: soma(ds, (x) => x.he50_acima), he100: soma(ds, (x) => x.he100), a100: soma(ds, (x) => x.he100_acima), banco: soma(ds, (x) => x.banco_h),
       ad50: soma(ex.filter((x) => x.tipo === 'he50'), (x) => x.quantidade), ad100: soma(ex.filter((x) => x.tipo === 'he100'), (x) => x.quantidade), reemb: soma(ex.filter((x) => x.tipo === 'reembolso'), (x) => x.valor),
       refe: soma(ds, (x) => (x.cafe ? 1 : 0) + (x.almoco ? 1 : 0) + (x.lanche ? 1 : 0) + (x.jantar ? 1 : 0)),
@@ -108,9 +108,9 @@ export default function Ponto() {
           <select value={equipe} onChange={(e) => setEquipe(e.target.value)} aria-label="Equipe"><option value="">Todas as equipes</option>{dados.equipes.map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}</select>
           <button className="sec" onClick={() => window.print()}>Imprimir folha</button>
           {aberto && lanca && <button disabled={ocupado || !doDia.length} onClick={salvarDia}>{ocupado ? 'Gravando…' : 'Gravar o dia'}</button>}</div>
-        <p className="nota">Digite o que o apontador anotou. Marque só a refeição que o colaborador recebeu (C café, A almoço, L lanche, J jantar). As horas extras e o que passa do limite são calculados ao gravar.</p>
+        <p className="nota">Digite o que o apontador anotou. Marque só a refeição que o colaborador recebeu (C café, A almoço, L lanche, J jantar). As horas extras, o que passa do limite e as horas noturnas (das {hm(dados.cfg.noturno_ini)} às {hm(dados.cfg.noturno_fim)}) são calculados ao gravar.</p>
         <div className="rolagem"><table>
-          <thead><tr><th>Chapa</th><th>Colaborador</th><th>Tipo do dia</th><th>Entrada</th><th>Saída</th><th>Intervalo (min)</th><th>C</th><th>A</th><th>L</th><th>J</th><th className="dir">Trabalhadas</th><th className="dir">Extras</th><th className="dir">Acima do limite</th></tr></thead>
+          <thead><tr><th>Chapa</th><th>Colaborador</th><th>Tipo do dia</th><th>Entrada</th><th>Saída</th><th>Intervalo (min)</th><th>C</th><th>A</th><th>L</th><th>J</th><th className="dir">Trabalhadas</th><th className="dir">Noturnas</th><th className="dir">Extras</th><th className="dir">Acima do limite</th></tr></thead>
           <tbody>{doDia.map((c) => { const e = ed[c.id]; if (!e) return null; const r = reg(c, dia); const trab = ['T', 'DT'].includes(e.tipo); const tr = !(aberto && lanca)
             return <tr key={c.id}><td style={{ whiteSpace: 'nowrap' }}>{c.chapa}</td><td style={{ whiteSpace: 'nowrap' }}>{c.nome}{!e.salvo && <> <Selo tom="alerta">não gravado</Selo></>}</td>
               <td><select disabled={tr} value={e.tipo} onChange={(x) => set(c.id, 'tipo', x.target.value)} aria-label={'Tipo ' + c.nome}>{Object.entries(TIPOS).filter(([k]) => folga(dia) || dow(dia) === 6 || k !== 'D').map(([k, l]) => <option key={k} value={k}>{k} · {l}</option>)}</select></td>
@@ -118,10 +118,10 @@ export default function Ponto() {
               <td><input type="time" disabled={tr || !trab} value={trab ? e.saida : ''} onChange={(x) => set(c.id, 'saida', x.target.value)} aria-label={'Saída ' + c.nome} /></td>
               <td><input type="number" min="0" style={{ width: 80 }} disabled={tr || !trab} value={e.intervalo_min} onChange={(x) => set(c.id, 'intervalo_min', x.target.value)} aria-label={'Intervalo ' + c.nome} /></td>
               {['cafe', 'almoco', 'lanche', 'jantar'].map((k) => <td key={k}><input type="checkbox" disabled={tr} checked={!!e[k]} onChange={(x) => set(c.id, k, x.target.checked)} aria-label={k + ' ' + c.nome} /></td>)}
-              <td className="dir">{r ? num(r.horas_trab) + ' h' : '—'}</td>
+              <td className="dir">{r ? num(r.horas_trab) + ' h' : '—'}</td><td className="dir">{r && Number(r.h_noturnas) ? num(r.h_noturnas) + ' h' : '—'}</td>
               <td className="dir">{r && (r.he50 || r.he100) ? `${num(r.he50 + r.he100)} h a ${r.he100 ? '100' : '50'}%` : '—'}</td>
               <td className="dir">{r && (r.he50_acima || r.he100_acima) ? <Selo tom="ruim">{num(r.he50_acima + r.he100_acima)} h</Selo> : '—'}</td></tr> })}
-            {!doDia.length && <tr><td colSpan="13" className="vazio">Nenhum colaborador ativo nesta data{equipe ? ' nesta equipe' : ''}.</td></tr>}</tbody>
+            {!doDia.length && <tr><td colSpan="14" className="vazio">Nenhum colaborador ativo nesta data{equipe ? ' nesta equipe' : ''}.</td></tr>}</tbody>
         </table></div>
       </section>}
 
@@ -136,15 +136,15 @@ export default function Ponto() {
 
       {aba === 'resumo' && <section className="bloco"><div className="bloco-topo"><h3>Resumo que o engenheiro aprova</h3></div>
         <div className="rolagem"><table>
-          <thead><tr><th>Chapa</th><th>Colaborador</th><th className="dir">Dias de ponto</th><th className="dir">Faltas</th><th className="dir">Horas</th><th className="dir">Total 50%</th><th className="dir">Dentro do limite</th><th className="dir">Acima do limite 50%</th>
+          <thead><tr><th>Chapa</th><th>Colaborador</th><th className="dir">Dias de ponto</th><th className="dir">Faltas</th><th className="dir">Horas</th><th className="dir">Noturnas</th><th className="dir">Total 50%</th><th className="dir">Dentro do limite</th><th className="dir">Acima do limite 50%</th>
             <th className="dir">Total 100%</th><th className="dir">Acima do limite 100%</th><th className="dir">Adicional 50%</th><th className="dir">Adicional 100%</th><th className="dir">Reembolsos</th><th className="dir">Refeições</th><th className="dir">Banco</th></tr></thead>
-          <tbody>{resumo.map((r) => <tr key={r.c.id}><td>{r.c.chapa}</td><td>{r.c.nome}{r.semLanc > 0 && <> <Selo tom="ruim">{r.semLanc} dia(s) sem lançamento</Selo></>}</td><td className="dir">{r.ponto}</td><td className="dir">{r.faltas || ''}</td><td className="dir">{num(r.h)}</td>
+          <tbody>{resumo.map((r) => <tr key={r.c.id}><td>{r.c.chapa}</td><td>{r.c.nome}{r.semLanc > 0 && <> <Selo tom="ruim">{r.semLanc} dia(s) sem lançamento</Selo></>}</td><td className="dir">{r.ponto}</td><td className="dir">{r.faltas || ''}</td><td className="dir">{num(r.h)}</td><td className="dir">{r.not ? num(r.not) : ''}</td>
             <td className="dir">{num(r.he50)}</td><td className="dir">{num(r.he50 - r.a50)}</td><td className="dir">{r.a50 ? <Selo tom="ruim">{num(r.a50)}</Selo> : '0'}</td>
             <td className="dir">{num(r.he100)}</td><td className="dir">{r.a100 ? <Selo tom="ruim">{num(r.a100)}</Selo> : '0'}</td><td className="dir">{num(r.ad50)}</td><td className="dir">{num(r.ad100)}</td><td className="dir">{r.reemb ? brl(r.reemb) : '—'}</td><td className="dir">{r.refe}</td><td className="dir">{r.banco ? num(r.banco) + ' h' : ''}</td></tr>)}
-            <tr className="total"><td colSpan="4">Total</td><td className="dir">{num(soma(resumo, (r) => r.h))}</td><td className="dir">{num(soma(resumo, (r) => r.he50))}</td><td className="dir">{num(soma(resumo, (r) => r.he50 - r.a50))}</td><td className="dir">{num(soma(resumo, (r) => r.a50))}</td>
+            <tr className="total"><td colSpan="4">Total</td><td className="dir">{num(soma(resumo, (r) => r.h))}</td><td className="dir">{num(soma(resumo, (r) => r.not))}</td><td className="dir">{num(soma(resumo, (r) => r.he50))}</td><td className="dir">{num(soma(resumo, (r) => r.he50 - r.a50))}</td><td className="dir">{num(soma(resumo, (r) => r.a50))}</td>
               <td className="dir">{num(soma(resumo, (r) => r.he100))}</td><td className="dir">{num(soma(resumo, (r) => r.a100))}</td><td className="dir">{num(soma(resumo, (r) => r.ad50))}</td><td className="dir">{num(soma(resumo, (r) => r.ad100))}</td><td className="dir">{brl(soma(resumo, (r) => r.reemb))}</td><td className="dir">{soma(resumo, (r) => r.refe)}</td><td /></tr></tbody>
         </table></div>
-        <p className="nota">Horas acima do limite são pagas na folha como hora extra (padrão), com reflexo em DSR. Qualquer outra classificação deve ser validada com o jurídico e a contabilidade.</p></section>}
+        <p className="nota">Horas acima do limite são pagas na folha como hora extra (padrão), com reflexo em DSR. As horas noturnas recebem o adicional de {num(dados.cfg.noturno_pct)}% configurado para a obra. Qualquer outra classificação deve ser validada com o jurídico e a contabilidade.</p></section>}
 
       {aba === 'extras' && <Crud key={comp + status} table="ponto_extras" titulo="Horas adicionais, reembolsos, gratificações e descontos" filter={{ obra_id: obra.id, competencia: comp }} order="id" podeEditar={aberto && lanca} aoMudar={recarregar}
         antesSalvar={(r) => { if (['he50', 'he100'].includes(r.tipo)) r.valor = null; else r.quantidade = null; return r }} cols={[

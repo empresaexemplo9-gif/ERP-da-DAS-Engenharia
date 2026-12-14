@@ -148,6 +148,11 @@ export default function Colaboradores() {
           {cfgCampo('limite_he', 'Limite diário de hora extra (h)', 'number', 'Padrão de 2 h (CLT, art. 59).')}
           {cfgCampo('limite_he_folga', 'Limite em domingo, feriado e folga trabalhada (h)', 'number', 'Em branco = sem limite.')}
           {cfgCampo('entrada_padrao', 'Entrada padrão', 'time')}{cfgCampo('saida_padrao', 'Saída padrão', 'time')}{cfgCampo('intervalo_padrao', 'Intervalo padrão (min)')}
+          {cfgCampo('noturno_ini', 'Início do horário noturno', 'time', 'Padrão urbano: 22h (CLT, art. 73).')}{cfgCampo('noturno_fim', 'Fim do horário noturno', 'time', 'Padrão urbano: 5h.')}
+          {cfgCampo('noturno_pct', 'Adicional noturno (%)', 'number', 'Mínimo legal de 20%; confira a convenção coletiva.')}
+          <label><span>Hora noturna reduzida</span><select disabled={!eh('diretor', 'dp')} value={dados.cfg?.noturno_hora_reduzida ? 's' : 'n'} aria-label="Hora noturna reduzida"
+            onChange={(e) => tentar(() => q(sb.from('ponto_config').update({ noturno_hora_reduzida: e.target.value === 's' }).eq('obra_id', obra.id)), recarregar, 'Configuração salva.')}>
+            <option value="s">Sim · hora de 52min30s</option><option value="n">Não · hora de 60 min</option></select><small>Com a hora reduzida, cada hora de relógio no período noturno vale 1,1429 hora.</small></label>
         </div></section>}
       {ficha && <Ficha col={ficha.id ? ficha : null} cad={dados} onClose={async (mudou, id) => { setFicha(null); if (mudou) { recarregar(); if (id && !ficha.id) { const c = await q(sb.from('colaboradores').select('*').eq('id', id).single()); const p = await q(sb.from('colaborador_privado').select('*').eq('colaborador_id', id).maybeSingle()); setFicha({ ...c, priv: p, docs: [] }) } } }} />}
     </>

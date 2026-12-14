@@ -11,13 +11,14 @@ export default function Folha() {
   const comp = mes ? mes + '-01' : null
   const { dados, erro, recarregar } = useDados(async () => {
     if (!comp) return null
-    const [itens, periodo, cols, par] = await Promise.all([
+    const [itens, periodo, cols, par, guias] = await Promise.all([
       q(sb.from('folha_itens').select('*').eq('obra_id', obra.id).eq('competencia', comp)),
       q(sb.from('ponto_periodos').select('*').eq('obra_id', obra.id).eq('competencia', comp).maybeSingle()),
       q(sb.from('colaboradores').select('id, nome, chapa, tipo, servico').eq('obra_id', obra.id)),
       q(sb.from('folha_parametros').select('*').eq('ano', Number(mes.slice(0, 4))).maybeSingle()),
+      q(sb.rpc('folha_guias', { p_obra: obra.id })),
     ])
-    return { itens: itens.map((i) => ({ ...i, c: cols.find((c) => c.id === i.colaborador_id) || {} })).sort((a, b) => (a.c.nome || '').localeCompare(b.c.nome || '')), periodo, par }
+    return { itens: itens.map((i) => ({ ...i, c: cols.find((c) => c.id === i.colaborador_id) || {} })).sort((a, b) => (a.c.nome || '').localeCompare(b.c.nome || '')), periodo, par, guias: guias.filter((g) => g.competencia === comp) }
   }, [obra.id, comp])
   if (erro) return <Erro msg={erro} />
   if (!dados) return <Carregando />
@@ -49,16 +50,24 @@ export default function Folha() {
         </section>
         <section className="bloco"><div className="bloco-topo"><h3>Por colaborador</h3></div>
           <div className="rolagem"><table>
-            <thead><tr><th>Chapa</th><th>Colaborador</th><th className="dir">Dias</th><th className="dir">Salário</th><th className="dir">HE 50%</th><th className="dir">HE 100%</th><th className="dir">DSR</th><th className="dir">Gratif.</th><th className="dir">Reemb.</th>
+            <thead><tr><th>Chapa</th><th>Colaborador</th><th className="dir">Dias</th><th className="dir">Salário</th><th className="dir">HE 50%</th><th className="dir">HE 100%</th><th className="dir">Ad. noturno</th><th className="dir">DSR</th><th className="dir">Gratif.</th><th className="dir">Reemb.</th>
               <th className="dir">Bruto</th><th className="dir">INSS</th><th className="dir">IRRF</th><th className="dir">Descontos</th><th className="dir">Líquido</th><th className="dir">Encargos</th><th className="dir">Custo</th></tr></thead>
             <tbody>{dados.itens.map((i) => <tr key={i.colaborador_id} className="clicavel" onClick={() => setHol(i)}><td>{i.c.chapa}</td><td>{i.c.nome}</td><td className="dir">{num(i.dias_pagos)}</td><td className="dir">{brl(i.v_salario)}</td>
-              <td className="dir">{brl(i.v_he50)}<br /><small className="nota">{num(i.he50_h)} h</small></td><td className="dir">{brl(i.v_he100)}<br /><small className="nota">{num(i.he100_h)} h</small></td><td className="dir">{brl(i.v_dsr)}</td>
+              <td className="dir">{brl(i.v_he50)}<br /><small className="nota">{num(i.he50_h)} h</small></td><td className="dir">{brl(i.v_he100)}<br /><small className="nota">{num(i.he100_h)} h</small></td><td className="dir">{brl(i.v_noturno)}{Number(i.noturno_h) > 0 && <><br /><small className="nota">{num(i.noturno_h)} h</small></>}</td><td className="dir">{brl(i.v_dsr)}</td>
               <td className="dir">{brl(i.v_gratificacao)}</td><td className="dir">{brl(i.v_reembolso)}</td><td className="dir"><b>{brl(i.bruto)}</b></td><td className="dir">{brl(i.inss)}</td><td className="dir">{brl(i.irrf)}</td><td className="dir">{brl(i.v_desconto)}</td>
               <td className="dir"><b>{brl(i.liquido)}</b></td><td className="dir">{brl(i.encargos)}</td><td className="dir">{brl(i.custo_total)}</td></tr>)}
-              {!dados.itens.length && <tr><td colSpan="16" className="vazio">Folha ainda não calculada para este mês.</td></tr>}
-              {dados.itens.length > 0 && <tr className="total"><td colSpan="3">Total</td>{['v_salario', 'v_he50', 'v_he100', 'v_dsr', 'v_gratificacao', 'v_reembolso', 'bruto', 'inss', 'irrf', 'v_desconto', 'liquido', 'encargos', 'custo_total'].map((k) => <td key={k} className="dir">{brl(T(k))}</td>)}</tr>}</tbody>
+              {!dados.itens.length && <tr><td colSpan="17" className="vazio">Folha ainda não calculada para este mês.</td></tr>}
+              {dados.itens.length > 0 && <tr className="total"><td colSpan="3">Total</td>{['v_salario', 'v_he50', 'v_he100', 'v_noturno', 'v_dsr', 'v_gratificacao', 'v_reembolso', 'bruto', 'inss', 'irrf', 'v_desconto', 'liquido', 'encargos', 'custo_total'].map((k) => <td key={k} className="dir">{brl(T(k))}</td>)}</tr>}</tbody>
           </table></div>
-          <p className="nota">Clique num colaborador para ver o holerite. Mês comercial de 30 dias; hora = salário ÷ 220; DSR sobre horas extras = valor das extras ÷ dias úteis × domingos e feriados do período.</p></section>
+          <p className="nota">Clique num colaborador para ver o holerite. Mês comercial de 30 dias; hora = salário ÷ 220; DSR = (horas extras + adicional noturno) ÷ dias úteis × domingos e feriados do período. Adicional noturno = horas noturnas do ponto × hora normal × percentual da obra, com a hora reduzida quando configurada.</p></section>
+        <section className="bloco"><div className="bloco-topo"><h3>Guias de {mesBR(comp)}</h3></div>
+          <div className="rolagem"><table>
+            <thead><tr><th>Guia</th><th>Documento</th><th>Favorecido</th><th>Vencimento</th><th className="dir">Valor</th></tr></thead>
+            <tbody>{dados.guias.map((g) => <tr key={g.tributo}><td>{g.descricao}</td><td>{g.documento}</td><td>{g.favorecido}</td><td>{dataBR(g.vencimento)}</td><td className="dir"><b>{brl(g.valor)}</b></td></tr>)}
+              {!dados.guias.length && <tr><td colSpan="5" className="vazio">{st === 'folha_fechada' ? 'Nenhum valor a recolher neste mês.' : 'As guias aparecem quando a folha do mês é fechada.'}</td></tr>}
+              {dados.guias.length > 0 && <tr className="total"><td colSpan="4">Total a recolher</td><td className="dir">{brl(soma(dados.guias, (g) => g.valor))}</td></tr>}</tbody>
+          </table></div>
+          <p className="nota">Ao fechar a folha, as guias entram sozinhas em contas a pagar (tela “Financeiro”), com vencimento no dia 20 do mês seguinte, antecipado quando cai em fim de semana. INSS = retido dos colaboradores + parte da empresa, RAT e terceiros; os recibos aprovados de férias, 13º e rescisão do mês somam o que foi retido e o FGTS (o FGTS rescisório vai em guia própria). O valor serve para programar o pagamento: a guia oficial é a emitida pela DCTFWeb e pelo FGTS Digital, e a diferença, se houver, deve ser conferida com a contabilidade.</p></section>
       </>}
       {aba === 'tab' && <>
         <label className="linha">Ano <input type="number" value={ano} onChange={(e) => setAno(Number(e.target.value))} style={{ width: 100 }} /></label>
@@ -77,7 +86,7 @@ export default function Folha() {
         {hol.exemplo && <p className="erro">Calculado com tabelas de exemplo: não usar para pagamento.</p>}
         <table><thead><tr><th>Proventos</th><th className="dir">Valor</th></tr></thead><tbody>
           <L r="Salário" v={hol.v_salario} /><L r={`Horas extras a 50% (${num(hol.he50_h)} h)`} v={hol.v_he50} /><L r={`Horas extras a 100% (${num(hol.he100_h)} h)`} v={hol.v_he100} />
-          <L r="DSR sobre horas extras" v={hol.v_dsr} /><L r="Gratificações e prêmios" v={hol.v_gratificacao} /><L r="Reembolso de passagem e alimentação" v={hol.v_reembolso} />
+          <L r={`Adicional noturno (${num(hol.noturno_h)} h)`} v={hol.v_noturno} /><L r="DSR sobre horas extras e adicional noturno" v={hol.v_dsr} /><L r="Gratificações e prêmios" v={hol.v_gratificacao} /><L r="Reembolso de passagem e alimentação" v={hol.v_reembolso} />
           <tr className="total"><td>Total de proventos</td><td className="dir">{brl(hol.bruto)}</td></tr></tbody></table>
         <table><thead><tr><th>Descontos</th><th className="dir">Valor</th></tr></thead><tbody>
           <L r="INSS" v={hol.inss} neg /><L r="IRRF" v={hol.irrf} neg /><L r="Outros descontos" v={hol.v_desconto} neg />

@@ -15,6 +15,7 @@ import Projecao from './pages/Projecao'
 import Colaboradores from './pages/Colaboradores'
 import Ponto from './pages/Ponto'
 import Folha from './pages/Folha'
+import Alimentacao from './pages/Alimentacao'
 import Dgp from './pages/Dgp'
 import Eventos from './pages/Eventos'
 import Fichas from './pages/Fichas'
@@ -41,6 +42,7 @@ const TELAS = [
   { id: 'outros', grupo: 'Campo', nome: 'Terceiros, caixa e ajustes', C: OutrosCustos, perfis: ['diretor', 'engenheiro', 'controller'] },
   { id: 'colaboradores', grupo: 'Pessoal', nome: 'Colaboradores e admissão', C: Colaboradores, perfis: ['diretor', 'dp', 'adm', 'engenheiro'] },
   { id: 'ponto', grupo: 'Pessoal', nome: 'Ponto diário', C: Ponto, perfis: ['diretor', 'dp', 'adm', 'engenheiro'] },
+  { id: 'alimentacao', grupo: 'Pessoal', nome: 'Alimentação', C: Alimentacao, perfis: ['diretor', 'dp', 'adm', 'engenheiro', 'controller'] },
   { id: 'folha', grupo: 'Pessoal', nome: 'Folha de pagamento', C: Folha, perfis: ['diretor', 'dp'] },
   { id: 'eventos', grupo: 'Pessoal', nome: 'Férias, 13º e rescisão', C: Eventos, perfis: ['diretor', 'dp', 'financeiro'] },
   { id: 'dgp', grupo: 'Pessoal', nome: 'DGP (ajustes de folha)', C: Dgp, perfis: ['diretor', 'dp', 'adm', 'engenheiro', 'financeiro'] },
@@ -60,6 +62,7 @@ const ICONES = {
   contrato: 'M6 2h9l5 5v15H6zM14 2v6h6M9 13h8M9 17h8',
   planejamento: 'M3 5h18v16H3zM3 10h18M8 3v4M16 3v4M7 14h5M10 17h7',
   producao: 'M5 21L9 3M19 21L15 3M12 5v3M12 11v3M12 17v3',
+  alimentacao: 'M7 2v8M4 2v5a3 3 0 0 0 6 0V2M7 10v12M17 2c-2 2-3 5-3 8h3zM17 10v12',
   equipamentos: 'M2 7h11v9H2zM13 10h4l4 3v3h-8zM6 19a2 2 0 100-4 2 2 0 000 4zM17 19a2 2 0 100-4 2 2 0 000 4z',
   compras: 'M5 2h14v20l-3-2-2 2-2-2-2 2-2-2-3 2zM9 8h6M9 12h6',
   outros: 'M9 11a4 4 0 100-8 4 4 0 000 8zM2 21v-1a6 6 0 0114 0v1M17 4a4 4 0 010 7M22 21v-1a6 6 0 00-4-5.6',

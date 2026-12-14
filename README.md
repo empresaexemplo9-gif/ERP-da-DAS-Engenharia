@@ -35,13 +35,15 @@ obra + mês de competência + serviço + centro de custo.
 
  importação de XML de NF-e e exportação Excel.
 
-Na folha ainda não há: eventos do eSocial, guias de FGTS e INSS, arquivo de pagamento ao banco,
-adicional noturno, insalubridade/periculosidade, desconto de DSR por falta e conferência de alimentação por fornecedor.
+A folha calcula o adicional noturno (janela, percentual e hora reduzida configuráveis por obra) e, ao ser fechada, gera
+as guias de INSS, FGTS e IRRF em contas a pagar (valores para programação; a guia oficial é a da DCTFWeb e do FGTS
+Digital). A tela "Alimentação" confere as refeições marcadas no ponto com a nota de cada fornecedor.
+Na folha ainda não há: eventos do eSocial, arquivo de pagamento ao banco, insalubridade/periculosidade, desconto de
+DSR por falta, prorrogação do horário noturno e contribuição patronal sobre férias, 13º e rescisão na guia.
 As tabelas de INSS e IRRF vêm com valores de **exemplo (referência de 2024)**: a folha calcula para conferência, mas só
 fecha depois que o DP cadastra as tabelas do ano e desmarca "exemplo".
 
-No financeiro ainda não há: arquivo de remessa e retorno bancário (CNAB), baixa parcial de um título, guias de
-encargos geradas automaticamente pela folha (o financeiro lança a guia) e faturamento projetado no fluxo de caixa.
+No financeiro ainda não há: arquivo de remessa e retorno bancário (CNAB), baixa parcial de um título e faturamento projetado no fluxo de caixa.
 
 No contábil: o plano de contas, o de-para e as contas dos lançamentos automáticos vêm como **exemplo** e precisam ser
 validados pelo contador; a exportação é um CSV genérico (o leiaute do software do contador não está definido); não há
@@ -57,7 +59,7 @@ Simplificações que precisam de validação do diretor:
 ## Estrutura
 
 - `supabase/migrations/` – esquema, regras, permissões e carga inicial (Postgres / Supabase).
-- `tests/aceite.sql`, `tests/aceite_pessoal.sql`, `tests/aceite_eventos.sql`, `tests/aceite_financeiro.sql`, `tests/aceite_contabil.sql`, `tests/aceite_impostos.sql`, `tests/aceite_checklist.sql`, `tests/aceite_estoque.sql`, `tests/aceite_reajuste.sql`, `tests/aceite_fichas.sql` e `tests/aceite_rd_precos.sql` – testes de aceite reproduzíveis sobre a obra fictícia `DEMO-001`.
+- `tests/aceite.sql`, `tests/aceite_pessoal.sql`, `tests/aceite_eventos.sql`, `tests/aceite_financeiro.sql`, `tests/aceite_contabil.sql`, `tests/aceite_impostos.sql`, `tests/aceite_checklist.sql`, `tests/aceite_estoque.sql`, `tests/aceite_reajuste.sql`, `tests/aceite_fichas.sql`, `tests/aceite_rd_precos.sql` e `tests/aceite_noturno_guias.sql` – testes de aceite reproduzíveis sobre a obra fictícia `DEMO-001`.
 - `src/` – aplicação web (React + Vite).
 
 ## Rodar localmente

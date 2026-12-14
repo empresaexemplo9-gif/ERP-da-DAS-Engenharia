@@ -1,0 +1,108 @@
+import { useEffect, useState } from 'react'
+import { sb, q } from '../lib/sb'
+import { Crud } from '../lib/Crud'
+import { useDados, Erro, Carregando, Selo, Modal, brl, dataBR, mesBR, hojeISO, soma, tentar, perguntar, confirmar, baixarCSV } from '../lib/util'
+import { useApp } from '../App'
+
+const REF = { cafe: 'Café', almoco: 'Almoço', lanche: 'Lanche', jantar: 'Jantar' }
+const ORD = ['cafe', 'almoco', 'lanche', 'jantar']
+
+// Conferência de alimentação: o que o ponto marcou × o que o fornecedor cobrou na NF.
+export default function Alimentacao() {
+  const { obra, eh } = useApp()
+  const edita = eh('diretor', 'dp', 'adm')
+  const [aba, setAba] = useState('conf'); const [ini, setIni] = useState(''); const [fim, setFim] = useState(''); const [det, setDet] = useState(null)
+  useEffect(() => { (async () => {
+    try { const c = await q(sb.rpc('ponto_competencia', { p_obra: obra.id, p_data: hojeISO() })); const p = await q(sb.rpc('ponto_periodo', { p_obra: obra.id, p_comp: c })); const r = Array.isArray(p) ? p[0] : p; setIni(r.ini); setFim(r.fim) }
+    catch { setIni(hojeISO().slice(0, 8) + '01'); setFim(hojeISO()) } })() }, [obra.id])
+  const { dados, erro, recarregar } = useDados(async () => {
+    if (!ini || !fim || fim < ini) return null
+    const [mapa, nfs, forn, equipes] = await Promise.all([
+      q(sb.rpc('alim_mapa', { p_obra: obra.id, p_ini: ini, p_fim: fim })), q(sb.rpc('alim_nfs', { p_obra: obra.id })),
+      q(sb.from('fornecedores').select('id, razao').order('razao')), q(sb.from('equipes').select('id, nome').eq('obra_id', obra.id).order('nome'))])
+    return { mapa, nfs, forn, equipes }
+  }, [obra.id, ini, fim])
+  if (erro) return <Erro msg={erro} />
+  if (!dados) return <Carregando />
+
+  // uma linha por fornecedor (ou "sem fornecedor"), com as quantidades por refeição e as NFs que cobrem o período
+  const chaves = [...new Set([...dados.mapa.map((m) => m.fornecedor_id || ''), ...dados.nfs.filter((n) => n.ini && n.ini <= fim && n.fim >= ini).map((n) => n.fornecedor_id)])]
+  const linhas = chaves.map((id) => {
+    const ms = dados.mapa.filter((m) => (m.fornecedor_id || '') === id); const nfs = dados.nfs.filter((n) => n.fornecedor_id === id && n.ini && n.ini <= fim && n.fim >= ini)
+    const nome = id ? (ms[0]?.fornecedor || dados.forn.find((f) => f.id === id)?.razao) : null
+    const esperado = soma(ms, (m) => m.valor); const nf = soma(nfs, (n) => n.valor)
+    return { id, nome, ms, nfs, qtd: Object.fromEntries(ORD.map((r) => [r, soma(ms.filter((m) => m.refeicao === r), (m) => m.qtd)])), esperado, nf, dif: nf - esperado }
+  }).sort((a, b) => (a.id ? 0 : 1) - (b.id ? 0 : 1) || (a.nome || '').localeCompare(b.nome || ''))
+  const semForn = linhas.find((l) => !l.id)
+  const soltas = dados.nfs.filter((n) => !n.ini)
+
+  const vincular = async (n) => {
+    const r = await perguntar(`Período da ${n.documento}`, [{ k: 'ini', label: 'Refeições de', type: 'date', req: true, def: ini }, { k: 'fim', label: 'até', type: 'date', req: true, def: fim }, { k: 'obs', label: 'Observação', type: 'textarea' }],
+      { msg: `${n.fornecedor} · emitida em ${dataBR(n.data_emissao)} · ${brl(n.valor)}. Informe o período de refeições que esta nota cobra; ela passa a ser comparada com o que o ponto marcou nesse período.`, ok: 'Vincular' })
+    if (!r) return
+    tentar(() => q(sb.from('alim_nf').upsert({ compra_id: n.compra_id, obra_id: obra.id, ini: r.ini, fim: r.fim, obs: r.obs || null })), recarregar, 'Nota vinculada ao período.')
+  }
+  const desvincular = async (n) => (await confirmar(`A ${n.documento} deixa de ser comparada com as refeições de ${dataBR(n.ini)} a ${dataBR(n.fim)}.`, { titulo: 'Desfazer vínculo', ok: 'Desfazer' })) &&
+    tentar(() => q(sb.from('alim_nf').delete().eq('compra_id', n.compra_id)), recarregar, 'Vínculo desfeito.')
+  const exportar = () => baixarCSV(`alimentacao_${obra.codigo}_${ini}_a_${fim}.csv`, ['Fornecedor', 'Data', 'Equipe', 'Refeição', 'Quantidade', 'Preço', 'Valor'],
+    [...dados.mapa].sort((a, b) => (a.fornecedor || 'zz').localeCompare(b.fornecedor || 'zz') || a.data.localeCompare(b.data)).map((m) => [m.fornecedor || 'Sem fornecedor definido', dataBR(m.data), m.equipe || 'Sem equipe', REF[m.refeicao], m.qtd, m.preco == null ? '' : Number(m.preco), Number(m.valor)]))
+  const optForn = dados.forn.map((f) => ({ v: f.id, l: f.razao })); const optEq = dados.equipes.map((e) => ({ v: e.id, l: e.nome }))
+
+  return (
+    <>
+      <div className="abas">{[['conf', 'Conferência do período'], ['regras', 'Fornecedores e preços']].map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{l}</button>)}</div>
+      {aba === 'conf' && <>
+        <section className="bloco">
+          <div className="bloco-topo"><h3>Refeições marcadas no ponto × nota do fornecedor · {obra.codigo}</h3>
+            <label className="linha">De <input type="date" value={ini} onChange={(e) => e.target.value && setIni(e.target.value)} aria-label="Início do período" /></label>
+            <label className="linha">até <input type="date" value={fim} onChange={(e) => e.target.value && setFim(e.target.value)} aria-label="Fim do período" /></label>
+            <button className="sec" onClick={exportar} disabled={!dados.mapa.length}>Exportar mapa</button><button className="sec" onClick={() => window.print()}>Imprimir</button></div>
+          <div className="cartoes">
+            <div className="kpi"><span>Refeições no período</span><b>{soma(dados.mapa, (m) => m.qtd)}</b></div>
+            <div className="kpi"><span>Valor pelo ponto</span><b>{brl(soma(linhas, (l) => l.esperado))}</b></div>
+            <div className="kpi"><span>Notas vinculadas</span><b>{brl(soma(linhas, (l) => l.nf))}</b></div>
+            <div className={'kpi' + (semForn ? ' destaque' : '')}><span>Sem fornecedor definido</span><b>{semForn ? soma(semForn.ms, (m) => m.qtd) : 0}</b><small>refeições</small></div>
+          </div>
+          {semForn && <p className="aviso">Há refeições marcadas no ponto sem fornecedor e preço definidos para a data e a equipe. Cadastre a regra em “Fornecedores e preços”.</p>}
+          <div className="rolagem"><table>
+            <thead><tr><th>Fornecedor</th>{ORD.map((r) => <th key={r} className="dir">{REF[r]}</th>)}<th className="dir">Valor pelo ponto</th><th>Notas do período</th><th className="dir">Cobrado</th><th className="dir">Diferença</th><th /></tr></thead>
+            <tbody>{linhas.map((l) => <tr key={l.id || 'sem'}>
+              <td>{l.nome || <Selo tom="alerta">Sem fornecedor definido</Selo>}</td>{ORD.map((r) => <td key={r} className="dir">{l.qtd[r] || ''}</td>)}
+              <td className="dir">{l.id ? brl(l.esperado) : '—'}</td>
+              <td>{l.nfs.length ? l.nfs.map((n) => <div key={n.compra_id}>{n.documento} <small className="nota">({dataBR(n.ini).slice(0, 5)} a {dataBR(n.fim).slice(0, 5)})</small>{edita && <> <button className="link" onClick={() => desvincular(n)}>desfazer</button></>}</div>) : l.id ? <small className="nota">nenhuma nota vinculada</small> : ''}</td>
+              <td className="dir">{l.nfs.length ? brl(l.nf) : '—'}</td>
+              <td className="dir">{l.nfs.length ? (Math.abs(l.dif) < 0.005 ? <Selo tom="ok">confere</Selo> : <Selo tom={l.dif > 0 ? 'ruim' : 'alerta'}>{l.dif > 0 ? '+' : '−'}{brl(Math.abs(l.dif))}</Selo>) : '—'}</td>
+              <td className="acoes"><button className="link" onClick={() => setDet(l)}>Dia a dia</button></td></tr>)}
+              {!linhas.length && <tr><td colSpan="10" className="vazio">Nenhuma refeição marcada no ponto neste período.</td></tr>}</tbody>
+          </table></div>
+          <p className="nota">Diferença positiva = o fornecedor cobrou mais do que o ponto registra. A quantidade vem das marcações de refeição do ponto diário; o preço e o fornecedor, da regra vigente na data para a equipe do colaborador.</p>
+        </section>
+        <section className="bloco"><div className="bloco-topo"><h3>Notas de alimentação ainda sem período</h3></div>
+          <div className="rolagem"><table>
+            <thead><tr><th>Documento</th><th>Fornecedor</th><th>Emissão</th><th className="dir">Valor de alimentação</th><th /></tr></thead>
+            <tbody>{soltas.map((n) => <tr key={n.compra_id}><td>{n.documento}</td><td>{n.fornecedor}</td><td>{dataBR(n.data_emissao)}</td><td className="dir">{brl(n.valor)}</td>
+              <td className="acoes">{edita && <button className="link" onClick={() => vincular(n)}>Vincular ao período</button>}</td></tr>)}
+              {!soltas.length && <tr><td colSpan="5" className="vazio">Todas as notas de alimentação lançadas em “Compras e NF” já estão vinculadas a um período.</td></tr>}</tbody>
+          </table></div>
+          <p className="nota">Entram aqui as notas com itens nos centros de custo de alimentação. A nota continua seguindo a aprovação normal de compras; o vínculo serve só para a conferência.</p>
+        </section>
+      </>}
+      {aba === 'regras' && <>
+        <p className="aviso">Diga quem fornece cada refeição, a partir de quando e a que preço. Uma regra com equipe vale só para ela e prevalece sobre a regra geral; ao trocar de fornecedor ou de preço, encerre a regra antiga com a data final e crie outra.</p>
+        <Crud table="alim_contratos" titulo={'Fornecedores de refeição de ' + obra.codigo} filter={{ obra_id: obra.id }} order="inicio" asc={false} podeEditar={edita} podeExcluir={edita} aoMudar={recarregar} cols={[
+          { k: 'fornecedor_id', label: 'Fornecedor', type: 'select', req: true, options: optForn },
+          { k: 'refeicao', label: 'Refeição', type: 'select', req: true, def: 'almoco', options: ORD.map((v) => ({ v, l: REF[v] })) },
+          { k: 'equipe_id', label: 'Equipe', type: 'select', options: optEq, fmt: (v) => optEq.find((e) => e.v === v)?.l || 'Todas', dica: 'Em branco = todas as equipes.' },
+          { k: 'preco', label: 'Preço unitário (R$)', type: 'money', req: true },
+          { k: 'inicio', label: 'Vale a partir de', type: 'date', req: true }, { k: 'fim', label: 'Até', type: 'date', dica: 'Em branco = em vigor.', fmt: (v) => (v ? dataBR(v) : 'em vigor') }]} />
+      </>}
+      {det && <Modal titulo={`Dia a dia · ${det.nome || 'Sem fornecedor definido'}`} onClose={() => setDet(null)}>
+        <p className="nota">{obra.codigo} · {dataBR(ini)} a {dataBR(fim)}</p>
+        <table><thead><tr><th>Data</th><th>Equipe</th><th>Refeição</th><th className="dir">Qtd.</th><th className="dir">Preço</th><th className="dir">Valor</th></tr></thead>
+          <tbody>{[...det.ms].sort((a, b) => a.data.localeCompare(b.data) || ORD.indexOf(a.refeicao) - ORD.indexOf(b.refeicao)).map((m, i) => <tr key={i}><td>{dataBR(m.data)}</td><td>{m.equipe || '—'}</td><td>{REF[m.refeicao]}</td><td className="dir">{m.qtd}</td><td className="dir">{m.preco == null ? '—' : brl(m.preco)}</td><td className="dir">{m.preco == null ? '—' : brl(m.valor)}</td></tr>)}
+            <tr className="total"><td colSpan="3">Total</td><td className="dir">{soma(det.ms, (m) => m.qtd)}</td><td /><td className="dir">{brl(det.esperado)}</td></tr></tbody></table>
+        <div className="form-acoes"><button className="sec" onClick={() => window.print()}>Imprimir</button></div>
+      </Modal>}
+    </>
+  )
+}
