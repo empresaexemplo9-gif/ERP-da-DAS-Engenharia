@@ -17,6 +17,7 @@ obra + mês de competência + serviço + centro de custo.
 | M6 Medições | Medição do cliente | Prévia e medição aprovada com NF; executado × medido × aguardando medição × a executar |
 | M10 Financeiro | Financeiro | Contas a pagar e a receber geradas pelas outras telas, programação e baixa de pagamentos, estorno com motivo, retenções da NF, fluxo de caixa diário/semanal/mensal, contas bancárias, conciliação por extrato OFX e caixa da obra |
 | M11 Contábil | Contábil | Plano de contas e de-para configuráveis, lançamentos de partida dobrada gerados dos eventos (compra, pagamento, NF, recebimento, folha, caixa), balancete e razão por obra e consolidado, exportação CSV e conciliação gerencial × contábil |
+| M9 Impostos | Impostos | ISSQN por município com dedução de materiais e participação no faturamento, tributos federais por tipo de obra, retenções sugeridas por cliente, tudo com vigência; apuração do mês e geração das guias em contas a pagar; RD, projeção e contábil usam a alíquota do módulo |
 | M7 Fechamento | Fechamento mensal (RD) | Realizado × Projetado I × Projetado II por serviço → grupo → CC, lançamentos de origem, justificativas, fechamento e reabertura |
 | M8 Projeção | Projeção anual | Meses fechados vêm do realizado; versões salvas são imutáveis; diferença para a anterior |
 | Transversal | Auditoria | Quem, quando, valor anterior e novo, motivo |
@@ -31,7 +32,7 @@ obra + mês de competência + serviço + centro de custo.
 
 ## Ainda não faz (próximas fases)
 
-Checklist de equipamento com validação por e-mail, estoque físico, reajustamento por índice, impostos por município (M9), importação de XML de NF-e e exportação Excel.
+Checklist de equipamento com validação por e-mail, estoque físico, reajustamento por índice, importação de XML de NF-e e exportação Excel.
 
 Na folha ainda não há: eventos do eSocial, guias de FGTS e INSS, arquivo de pagamento ao banco,
 adicional noturno, insalubridade/periculosidade, desconto de DSR por falta e conferência de alimentação por fornecedor.
@@ -55,7 +56,7 @@ Simplificações que precisam de validação do diretor:
 ## Estrutura
 
 - `supabase/migrations/` – esquema, regras, permissões e carga inicial (Postgres / Supabase).
-- `tests/aceite.sql`, `tests/aceite_pessoal.sql`, `tests/aceite_eventos.sql`, `tests/aceite_financeiro.sql` e `tests/aceite_contabil.sql` – testes de aceite reproduzíveis sobre a obra fictícia `DEMO-001`.
+- `tests/aceite.sql`, `tests/aceite_pessoal.sql`, `tests/aceite_eventos.sql`, `tests/aceite_financeiro.sql`, `tests/aceite_contabil.sql` e `tests/aceite_impostos.sql` – testes de aceite reproduzíveis sobre a obra fictícia `DEMO-001`.
 - `src/` – aplicação web (React + Vite).
 
 ## Rodar localmente

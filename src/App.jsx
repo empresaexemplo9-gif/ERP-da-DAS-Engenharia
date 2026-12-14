@@ -19,6 +19,7 @@ import Dgp from './pages/Dgp'
 import Eventos from './pages/Eventos'
 import Financeiro from './pages/Financeiro'
 import Contabil from './pages/Contabil'
+import Impostos from './pages/Impostos'
 import Usuarios from './pages/Usuarios'
 import Auditoria from './pages/Auditoria'
 
@@ -42,6 +43,7 @@ const TELAS = [
   { id: 'fechamento', grupo: 'Gestão', nome: 'Fechamento mensal (RD)', C: Fechamento, perfis: ['diretor', 'engenheiro', 'controller'] },
   { id: 'projecao', grupo: 'Gestão', nome: 'Projeção anual', C: Projecao, perfis: ['diretor', 'engenheiro'] },
   { id: 'financeiro', grupo: 'Gestão', nome: 'Financeiro', C: Financeiro, perfis: ['diretor', 'financeiro'] },
+  { id: 'impostos', grupo: 'Gestão', nome: 'Impostos', C: Impostos, perfis: ['diretor', 'financeiro'] },
   { id: 'contabil', grupo: 'Gestão', nome: 'Contábil', C: Contabil, perfis: ['diretor', 'financeiro'] },
   { id: 'cadastros', grupo: 'Sistema', nome: 'Cadastros', C: Cadastros, perfis: null },
   { id: 'usuarios', grupo: 'Sistema', nome: 'Usuários e acessos', C: Usuarios, perfis: ['diretor'] },
@@ -66,6 +68,7 @@ const ICONES = {
   folha: 'M3 6h18v12H3zM12 15a3 3 0 100-6 3 3 0 000 6zM6 9v.01M18 15v.01',
   eventos: 'M3 6h18v15H3zM3 11h18M8 3v5M16 3v5M9 16l2 2 4-4',
   financeiro: 'M12 2v20M17 6.5c-1-1.5-2.8-2.5-5-2.5-3 0-5 1.6-5 4s2 3.4 5 4 5 1.6 5 4-2 4-5 4c-2.4 0-4.2-1-5.2-2.6',
+  impostos: 'M5 21V3h14v18l-3.5-2-3.5 2-3.5-2zM9 15l6-6M9.5 9.5v.01M14.5 14.5v.01',
   contabil: 'M4 3h13l3 3v15H4zM8 8h8M8 12h8M8 16h5M12 3v0',
   dgp: 'M4 12a8 8 0 0114-5.3L20 9M20 4v5h-5M20 12a8 8 0 01-14 5.3L4 15M4 20v-5h5',
   auditoria: 'M12 22a10 10 0 100-20 10 10 0 000 20zM12 6v6l4 2',

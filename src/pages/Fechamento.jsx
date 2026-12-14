@@ -10,7 +10,7 @@ export default function Fechamento() {
   const comp = mes + '-01'; const ano = Number(mes.slice(0, 4))
   const { dados, erro, recarregar } = useDados(async () => {
     const plano = (await q(sb.from('planejamentos').select('*').eq('obra_id', obra.id).eq('ano', ano).eq('status', 'aprovado')))[0]
-    const [servs, recs, custos, prod, fat, fech, just] = await Promise.all([
+    const [servs, recs, custos, prod, fat, fech, just, impPct] = await Promise.all([
       plano ? q(sb.from('v_plan_servicos').select('*').eq('plan_id', plano.id)) : [],
       plano ? q(sb.from('v_plan_recursos').select('*').eq('plan_id', plano.id)) : [],
       q(sb.from('v_custos').select('*').eq('obra_id', obra.id).eq('competencia', comp).order('data')),
@@ -18,8 +18,9 @@ export default function Fechamento() {
       q(sb.from('v_faturamento').select('*').eq('obra_id', obra.id).eq('competencia', comp)),
       q(sb.from('fechamentos').select('*').eq('obra_id', obra.id).eq('competencia', comp)),
       q(sb.from('justificativas').select('*').eq('obra_id', obra.id).eq('competencia', comp).order('id')),
+      q(sb.rpc('imposto_pct', { p_obra: obra.id, p_data: comp })),
     ])
-    return { plano, servs, recs, custos, prod, fat: fat[0], fech: fech[0], just }
+    return { plano, servs, recs, custos, prod, fat: fat[0], fech: fech[0], just, impPct: Number(impPct) || 0 }
   }, [obra.id, mes])
   if (erro) return <Erro msg={erro} />
   if (!dados) return <Carregando />
@@ -43,9 +44,10 @@ export default function Fechamento() {
     l.p1 += Number(r.custo_30d)
     l.p2 += Number(s.producao_dia) > 0 ? Number(r.custo_30d) * prodReal(s) / s.producao_30d : Number(r.custo_30d)
   }
-  if (plano) for (const [cc, p] of [['CC0028', plano.adm_central_pct], ['CC0030', plano.imposto_pct]]) {
-    if (!Number(p)) continue
-    const l = linha('C.INDIRETO', cc); l.real += fatReal * p / 100; l.p1 += fatP1 * p / 100; l.p2 += fatP2 * p / 100; l.auto = true
+  // taxa de adm. central vem do planejamento; impostos sobre o faturamento vêm do módulo de impostos (no realizado)
+  for (const [cc, p, pPlan] of [['CC0028', plano?.adm_central_pct, plano?.adm_central_pct], ['CC0030', dados.impPct, plano?.imposto_pct]]) {
+    if (!Number(p) && !Number(pPlan)) continue
+    const l = linha('C.INDIRETO', cc); l.real += fatReal * (Number(p) || 0) / 100; l.p1 += fatP1 * (Number(pPlan) || 0) / 100; l.p2 += fatP2 * (Number(pPlan) || 0) / 100; l.auto = true
   }
   const linhas = Object.values(L)
   const exige = (l) => { const d = l.real - l.p2; return Math.abs(d) > obra.desvio_valor && (l.p2 ? Math.abs(d) / l.p2 * 100 > obra.desvio_pct : true) }
@@ -142,7 +144,7 @@ export default function Fechamento() {
             <td>{c.descricao}</td><td className="dir">{num(c.quantidade, 4)}</td><td className="dir">{brl(c.valor_unit)}</td><td className="dir">{brl(c.valor)}</td><td>{c.lancado_por || '—'}</td>
             <td className="acoes">{c.anexo_path && <button className="link" onClick={() => abrirAnexo(c)}>NF</button>}
               {c.origem === 'compra' && eh('diretor', 'engenheiro', 'controller') && <button className="link" onClick={() => setRec({ id: c.id, servico: c.servico, cc: c.cc, motivo: '' })}>Reclassificar</button>}</td></tr>)}
-            {!lancs.length && <tr><td colSpan="9" className="vazio">{det.auto ? 'Linha calculada automaticamente: percentual do planejamento sobre o faturamento do mês.' : 'Nenhum lançamento nesta linha.'}</td></tr>}</tbody>
+            {!lancs.length && <tr><td colSpan="9" className="vazio">{det.auto ? 'Linha calculada automaticamente sobre o faturamento do mês: a taxa de administração central pelo planejamento e os impostos pelo módulo de impostos.' : 'Nenhum lançamento nesta linha.'}</td></tr>}</tbody>
         </table></div>
         {rec && <form className="form" onSubmit={reclassificar}>
           <h4 className="cheio">Reclassificar lançamento {fechado && '(mês fechado: só o diretor)'}</h4>

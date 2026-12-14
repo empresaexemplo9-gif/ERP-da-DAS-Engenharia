@@ -62,6 +62,7 @@ export default function Planejamento() {
       await q(sb.from('plan_servicos').update({ faturamento: Math.round(v * 100) / 100 }).eq('id', s.id))
     }
   }, recarregar)
+  const puxarImposto = () => tentar(async () => { const v = await q(sb.rpc('imposto_pct', { p_obra: obra.id, p_data: `${ano}-01-01` })); await q(sb.from('planejamentos').update({ imposto_pct: Number(v) }).eq('id', pl.id)) }, recarregar, 'Alíquota atualizada pelo módulo de impostos.')
   const distDe = (sid, mes) => dados.dist.find((d) => d.plan_servico_id === sid && d.mes === mes) || { pct_custo: 0, pct_fat: 0 }
   const gravarDist = (sid, mes, campo, v) => tentar(() => q(sb.from('plan_dist').upsert({ ...{ pct_custo: distDe(sid, mes).pct_custo, pct_fat: distDe(sid, mes).pct_fat }, plan_servico_id: sid, mes, [campo]: Number(v) || 0 })), recarregar)
   const mensal = MESES.map((_, i) => ({
@@ -108,7 +109,7 @@ export default function Planejamento() {
         </section>
 
         <section className="bloco">
-          <div className="bloco-topo"><h3>Plano de ataque e serviços</h3>{edita && <button className="sec" onClick={puxarFat}>Puxar faturamento do contrato</button>}</div>
+          <div className="bloco-topo"><h3>Plano de ataque e serviços</h3>{edita && <><button className="sec" onClick={puxarImposto}>Puxar alíquota de impostos</button><button className="sec" onClick={puxarFat}>Puxar faturamento do contrato</button></>}</div>
           {edita && <Crud table="plan_servicos" filter={{ plan_id: pl.id }} order="servico" podeEditar={edita} aoMudar={recarregar} key={pl.id + pl.status}
             acoes={(r) => <button className="link" onClick={() => setServSel(r.id)}>Recursos</button>} cols={[
               { k: 'servico', label: 'Serviço', type: 'select', req: true, options: servicos.map((s) => ({ v: s.codigo, l: `${s.codigo} · ${s.nome}` })), fmt: (v) => v },

@@ -63,8 +63,10 @@ export default function Financeiro() {
     r && tentar(() => q(sb.from('fin_avulsos').insert({ descricao: r.descricao, favorecido: r.favorecido || null, documento: r.documento || null, vencimento: r.vencimento, valor: Number(r.valor), obra_id: r.obra || null, categoria: 'guia' })), recarregar) }
   const cancelarAvulso = async (t) => (await confirmar('Este título avulso será cancelado.', { titulo: 'Cancelar título', ok: 'Cancelar título', cancelar: 'Voltar', perigo: true })) && tentar(() => q(sb.from('fin_avulsos').update({ cancelado: true }).eq('id', t.origem_id)), recarregar)
   const retencoes = async (t) => { const n = dados.meds.find((m) => m.id === t.origem_id)?.medicao_nf; const a = Array.isArray(n) ? n[0] : n
-    const r = await perguntar('Retenções e vencimento da NF', [['iss_ret', 'ISS retido'], ['inss_ret', 'INSS retido'], ['ir_ret', 'IR retido'], ['pcc_ret', 'PIS/COFINS/CSLL retidos'], ['glosa', 'Glosas']].map(([k, l]) => ({ k, label: l + ' (R$)', type: 'number', def: String(a?.[k] ?? 0) }))
-      .concat([{ k: 'vencimento', label: 'Vencimento (em branco = data da NF + prazo da obra)', type: 'date', def: a?.vencimento || '' }]), { msg: 'O título a receber fica pelo valor líquido das retenções e glosas.', ok: 'Salvar' })
+    const sug = a ? null : await q(sb.rpc('imp_retencoes_sugeridas', { p_medicao: t.origem_id })).catch(() => null)
+    const ini = (k) => String(a?.[k] ?? sug?.[k.replace('_ret', '')] ?? 0)
+    const r = await perguntar('Retenções e vencimento da NF', [['iss_ret', 'ISS retido'], ['inss_ret', 'INSS retido'], ['ir_ret', 'IR retido'], ['pcc_ret', 'PIS/COFINS/CSLL retidos'], ['glosa', 'Glosas']].map(([k, l]) => ({ k, label: l + ' (R$)', type: 'number', def: k === 'glosa' ? String(a?.glosa ?? 0) : ini(k) }))
+      .concat([{ k: 'vencimento', label: 'Vencimento (em branco = data da NF + prazo da obra)', type: 'date', def: a?.vencimento || '' }]), { msg: 'O título a receber fica pelo valor líquido das retenções e glosas.' + (sug && Object.values(sug).some(Number) ? ' Os valores abaixo são a sugestão pelas alíquotas cadastradas em Impostos; confira com a NF.' : ''), ok: 'Salvar' })
     r && tentar(() => q(sb.from('medicao_nf').upsert({ medicao_id: t.origem_id, iss_ret: Number(r.iss_ret) || 0, inss_ret: Number(r.inss_ret) || 0, ir_ret: Number(r.ir_ret) || 0, pcc_ret: Number(r.pcc_ret) || 0, glosa: Number(r.glosa) || 0, vencimento: r.vencimento || null })), recarregar) }
 
   // ---------- saldos por conta
