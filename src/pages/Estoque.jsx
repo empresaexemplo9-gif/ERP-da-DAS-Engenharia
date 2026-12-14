@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { sb, q } from '../lib/sb'
 import { Crud } from '../lib/Crud'
-import { useDados, Erro, Carregando, Selo, num, dataBR, hojeISO, fimDoMes, soma, tentar, perguntar, baixarCSV } from '../lib/util'
+import { useDados, Erro, Carregando, Selo, num, dataBR, hojeISO, fimDoMes, soma, tentar, perguntar } from '../lib/util'
+import { baixarExcel } from '../lib/xlsx'
 import { useApp } from '../App'
 
 const ORIG = { compra: 'Compra', producao: 'Aplicado na produção', requisicao: 'Requisição avulsa', transferencia: 'Transferência', inventario: 'Ajuste de inventário' }
@@ -46,7 +47,7 @@ export default function Estoque() {
       {(aba === 'saldo' || aba === 'mov') && pode && <div className="linha"><button onClick={() => mov('requisicao')}>Requisição avulsa</button><button className="sec" onClick={() => mov('transferencia')}>Transferência</button><button className="sec" onClick={() => mov('inventario')}>Inventário físico</button></div>}
       {!dados.deps.length && <p className="aviso">Cadastre ao menos um depósito (usina, pátio, jazida) na aba “Depósitos” e marque os insumos como “controla estoque físico” em Cadastros → Insumos.</p>}
 
-      {aba === 'saldo' && <section className="bloco"><div className="bloco-topo"><h3>Saldo físico de {obra.codigo}</h3><button className="sec" onClick={() => baixarCSV(`estoque-${obra.codigo}.csv`, ['Material', 'Depósito', 'Saldo', 'Unidade', 'Último movimento'], saldos.map((s) => [ins(s.insumo_id).descricao, dep(s.deposito_id), s.saldo, un(s.insumo_id), dataBR(s.ultimo)]))}>Exportar CSV</button></div>
+      {aba === 'saldo' && <section className="bloco"><div className="bloco-topo"><h3>Saldo físico de {obra.codigo}</h3><button className="sec" onClick={() => baixarExcel(`estoque-${obra.codigo}`, ['Material', 'Depósito', 'Saldo', 'Unidade', 'Último movimento'], saldos.map((s) => [ins(s.insumo_id).descricao, dep(s.deposito_id), s.saldo, un(s.insumo_id), dataBR(s.ultimo)]))}>Exportar Excel</button></div>
         <div className="rolagem"><table><thead><tr><th>Material</th><th>Depósito</th><th className="dir">Saldo</th><th>Un</th><th>Último movimento</th><th /></tr></thead><tbody>
           {saldos.map((s) => <tr key={s.deposito_id + s.insumo_id}><td>{ins(s.insumo_id).codigo} · {ins(s.insumo_id).descricao}</td><td>{dep(s.deposito_id)}</td><td className={'dir ' + (s.saldo < 0 ? 'neg' : '')}><b>{num(s.saldo, 4)}</b>{s.saldo < 0 && <> <Selo tom="ruim">negativo</Selo></>}</td><td>{un(s.insumo_id)}</td><td>{dataBR(s.ultimo)}</td>
             <td className="acoes">{pode && <><button className="link" onClick={() => mov('inventario', s)}>Inventário</button><button className="link" onClick={() => mov('requisicao', s)}>Requisição</button></>}</td></tr>)}

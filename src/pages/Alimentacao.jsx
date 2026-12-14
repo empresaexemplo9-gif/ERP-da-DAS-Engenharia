@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { sb, q } from '../lib/sb'
 import { Crud } from '../lib/Crud'
-import { useDados, Erro, Carregando, Selo, Modal, brl, dataBR, mesBR, hojeISO, soma, tentar, perguntar, confirmar, baixarCSV } from '../lib/util'
+import { useDados, Erro, Carregando, Selo, Modal, brl, dataBR, mesBR, hojeISO, soma, tentar, perguntar, confirmar } from '../lib/util'
+import { baixarExcel } from '../lib/xlsx'
 import { useApp } from '../App'
 
 const REF = { cafe: 'Café', almoco: 'Almoço', lanche: 'Lanche', jantar: 'Jantar' }
@@ -44,7 +45,7 @@ export default function Alimentacao() {
   }
   const desvincular = async (n) => (await confirmar(`A ${n.documento} deixa de ser comparada com as refeições de ${dataBR(n.ini)} a ${dataBR(n.fim)}.`, { titulo: 'Desfazer vínculo', ok: 'Desfazer' })) &&
     tentar(() => q(sb.from('alim_nf').delete().eq('compra_id', n.compra_id)), recarregar, 'Vínculo desfeito.')
-  const exportar = () => baixarCSV(`alimentacao_${obra.codigo}_${ini}_a_${fim}.csv`, ['Fornecedor', 'Data', 'Equipe', 'Refeição', 'Quantidade', 'Preço', 'Valor'],
+  const exportar = () => baixarExcel(`alimentacao_${obra.codigo}_${ini}_a_${fim}`, ['Fornecedor', 'Data', 'Equipe', 'Refeição', 'Quantidade', 'Preço', 'Valor'],
     [...dados.mapa].sort((a, b) => (a.fornecedor || 'zz').localeCompare(b.fornecedor || 'zz') || a.data.localeCompare(b.data)).map((m) => [m.fornecedor || 'Sem fornecedor definido', dataBR(m.data), m.equipe || 'Sem equipe', REF[m.refeicao], m.qtd, m.preco == null ? '' : Number(m.preco), Number(m.valor)]))
   const optForn = dados.forn.map((f) => ({ v: f.id, l: f.razao })); const optEq = dados.equipes.map((e) => ({ v: e.id, l: e.nome }))
 

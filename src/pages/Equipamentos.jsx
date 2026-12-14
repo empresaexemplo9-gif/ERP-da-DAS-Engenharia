@@ -4,6 +4,7 @@ import { Crud } from '../lib/Crud'
 import { useDados, Erro, num, brl, hojeISO, fimDoMes, soma, tentar, Selo, Carregando, avisar, confirmar } from '../lib/util'
 import { useApp } from '../App'
 import { Checklists, Ocorrencias, Modelos } from './Checklist'
+import Cartao from './Cartao'
 
 export default function Equipamentos() {
   const { obra, eh, servicos, ccs } = useApp()
@@ -30,11 +31,12 @@ export default function Equipamentos() {
 
   return (
     <>
-      <div className="abas">{[['chk', 'Checklists'], ['apont', 'Apontamento diário'], ['oc', 'Ocorrências'], ['med', 'Medição e consumo do mês'], ['frota', 'Cadastro de frota'], ['mod', 'Modelos de checklist']].map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{l}</button>)}</div>
-      {['apont', 'med'].includes(aba) && <label className="linha">Mês <input type="month" value={mes} onChange={(e) => e.target.value && setMes(e.target.value)} /></label>}
+      <div className="abas">{[['chk', 'Checklists'], ['apont', 'Apontamento diário'], ['oc', 'Ocorrências'], ['med', 'Medição e consumo do mês'], ['cartao', 'Cartão combustível'], ['frota', 'Cadastro de frota'], ['mod', 'Modelos de checklist']].map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{l}</button>)}</div>
+      {['apont', 'med', 'cartao'].includes(aba) && <label className="linha">Mês <input type="month" value={mes} onChange={(e) => e.target.value && setMes(e.target.value)} /></label>}
       {aba === 'chk' && <Checklists />}
       {aba === 'oc' && <Ocorrencias />}
       {aba === 'mod' && <Modelos />}
+      {aba === 'cartao' && <Cartao mes={mes} eqs={dados.eqs} edita={edita} />}
       {aba === 'apont' && <Crud key={mes} chave={mes} consulta={(c) => c.gte('data', comp).lte('data', fimDoMes(comp))} table="equip_apontamentos" titulo={'Horas e diesel de ' + mes} filter={{ obra_id: obra.id }} order="data" asc={false} podeEditar={edita} aoMudar={() => setN(n + 1)}
         antesSalvar={(r) => { if (r.medidor_ini != null && r.medidor_fim != null && !r.horas_trab) r.horas_trab = r.medidor_fim - r.medidor_ini; r.horas_trab = r.horas_trab || 0; r.horas_paradas = r.horas_paradas || 0; r.litros = r.litros || 0; return r }} cols={[
           { k: 'data', label: 'Data', type: 'date', req: true, def: () => (hojeISO().slice(0, 7) === mes ? hojeISO() : comp) }, { k: 'equipamento_id', label: 'Equipamento', type: 'select', req: true, options: optEq },

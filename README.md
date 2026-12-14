@@ -33,7 +33,13 @@ obra + mês de competência + serviço + centro de custo.
 
 ## Ainda não faz (próximas fases)
 
- importação de XML de NF-e e exportação Excel.
+Integrações que já existem: leitura do **XML da NF-e** na compra (fornecedor pelo CNPJ, número, data, itens com frete, IPI,
+ST e desconto, e duplicatas como parcelas; o XML fica anexado), importação do **extrato do cartão combustível** em CSV
+(conferência de litros por equipamento contra o diesel apontado, sem duplicar ao reimportar) e botão **Excel** no topo de
+todas as telas, que baixa em `.xlsx` as tabelas que estão sendo vistas.
+
+Ainda não há: XML de NFS-e (varia por prefeitura), extrato do cartão em formato que não seja CSV, consulta da nota na
+SEFAZ, transmissão ao eSocial e remessa bancária (CNAB) – estas duas dependem de certificado digital e de convênio com o banco.
 
 A folha calcula o adicional noturno (janela, percentual e hora reduzida configuráveis por obra) e, ao ser fechada, gera
 as guias de INSS, FGTS e IRRF em contas a pagar (valores para programação; a guia oficial é a da DCTFWeb e do FGTS
@@ -59,7 +65,7 @@ Simplificações que precisam de validação do diretor:
 ## Estrutura
 
 - `supabase/migrations/` – esquema, regras, permissões e carga inicial (Postgres / Supabase).
-- `tests/aceite.sql`, `tests/aceite_pessoal.sql`, `tests/aceite_eventos.sql`, `tests/aceite_financeiro.sql`, `tests/aceite_contabil.sql`, `tests/aceite_impostos.sql`, `tests/aceite_checklist.sql`, `tests/aceite_estoque.sql`, `tests/aceite_reajuste.sql`, `tests/aceite_fichas.sql`, `tests/aceite_rd_precos.sql` e `tests/aceite_noturno_guias.sql` – testes de aceite reproduzíveis sobre a obra fictícia `DEMO-001`.
+- `tests/aceite.sql`, `tests/aceite_pessoal.sql`, `tests/aceite_eventos.sql`, `tests/aceite_financeiro.sql`, `tests/aceite_contabil.sql`, `tests/aceite_impostos.sql`, `tests/aceite_checklist.sql`, `tests/aceite_estoque.sql`, `tests/aceite_reajuste.sql`, `tests/aceite_fichas.sql`, `tests/aceite_rd_precos.sql`, `tests/aceite_noturno_guias.sql` e `tests/aceite_cartao.sql` – testes de aceite reproduzíveis sobre a obra fictícia `DEMO-001`.
 - `src/` – aplicação web (React + Vite).
 
 ## Rodar localmente

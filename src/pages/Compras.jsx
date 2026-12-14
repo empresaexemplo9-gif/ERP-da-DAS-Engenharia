@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { sb, q } from '../lib/sb'
 import { useDados, Erro, Modal, brl, num, dataBR, dataHora, hojeISO, soma, Selo, STATUS_COMPRA, tentar, Carregando, avisar, confirmar, perguntar } from '../lib/util'
 import { useApp } from '../App'
+import { lerNFe } from '../lib/importar'
 
 const TOM = { rascunho: '', aguardando_engenheiro: 'alerta', aguardando_diretor: 'alerta', devolvida: 'ruim', aprovada: 'ok', programada: 'azul', paga: 'ok', cancelada: 'ruim' }
 const itemVazio = () => ({ descricao: '', insumo_id: '', quantidade: 1, unidade: 'un', valor_unit: 0, servico: '', cc: '', deposito_id: '' })
@@ -12,6 +13,31 @@ function Form({ compra, onClose, cad }) {
   const [itens, setItens] = useState(compra?.compra_itens?.length ? compra.compra_itens.map((i) => ({ ...i, insumo_id: i.insumo_id || '', deposito_id: i.deposito_id || '' })) : [itemVazio()])
   const [parc, setParc] = useState(compra?.compra_parcelas?.length ? compra.compra_parcelas : [{ numero: 1, vencimento: '', valor: '' }])
   const [arq, setArq] = useState(null); const [err, setErr] = useState(null); const [ocupado, setOcupado] = useState(false)
+  const [forns, setForns] = useState(cad.fornecedores); const [nfe, setNfe] = useState(null)
+  // lê o XML da NF-e e preenche fornecedor, número, data, itens e duplicatas; serviço e CC continuam sendo escolha de quem lança
+  const lerXml = async (e) => {
+    const f = e.target.files[0]; e.target.value = ''
+    if (!f) return
+    setErr(null)
+    try {
+      const x = lerNFe(await f.text())
+      const cnpj = (v) => String(v || '').replace(/\D/g, '')
+      let forn = forns.find((o) => cnpj(o.cnpj) && cnpj(o.cnpj) === x.emitente.cnpj)
+      if (!forn) {
+        if (!(await confirmar(`${x.emitente.nome} (CNPJ ${x.emitente.cnpj}) ainda não está no cadastro de fornecedores.`, { titulo: 'Cadastrar o fornecedor da nota?', ok: 'Cadastrar e continuar' }))) return
+        forn = await q(sb.from('fornecedores').insert({ razao: x.emitente.nome, cnpj: x.emitente.cnpj }).select().single())
+        setForns([...forns, forn].sort((a, b) => a.razao.localeCompare(b.razao)))
+      }
+      const norm = (s) => String(s || '').trim().toLowerCase()
+      setC({ ...c, fornecedor_id: forn.id, tipo_doc: 'NF-e', numero: x.numero, serie: x.serie, data_emissao: x.data_emissao || c.data_emissao })
+      setItens(x.itens.map((i) => { const ins = cad.insumos.find((o) => norm(o.descricao) === norm(i.descricao))
+        return { ...itemVazio(), descricao: i.descricao.slice(0, 200), quantidade: i.quantidade, unidade: i.unidade, valor_unit: i.valor_unit, insumo_id: ins?.id || '', cc: ins?.cc || '' } }))
+      setParc(x.parcelas.length ? x.parcelas.map((p, k) => ({ numero: k + 1, vencimento: p.vencimento, valor: p.valor.toFixed(2) })) : [{ numero: 1, vencimento: '', valor: x.total.toFixed(2) }])
+      setArq(f); setNfe(x)
+      avisar(`NF-e ${x.numero} lida: ${x.itens.length} item(ns), total de ${brl(x.total)}. Escolha o serviço e o centro de custo de cada item.`, 'ok')
+    } catch (z) { setErr(z.message) }
+  }
+  const paraTodos = (campo, v) => v && setItens(itens.map((i) => ({ ...i, [campo]: i[campo] || v })))
   const total = soma(itens, (i) => Math.round(i.quantidade * i.valor_unit * 100) / 100)
   const setItem = (k, campo, v) => setItens(itens.map((x, j) => {
     if (j !== k) return x
@@ -42,12 +68,14 @@ function Form({ compra, onClose, cad }) {
   return (
     <Modal titulo={c.id ? 'Editar compra' : 'Nova compra'} onClose={() => onClose(false)} largo>
       <form onSubmit={salvar} className="form">
-        <label><span>Fornecedor *</span><select required value={c.fornecedor_id} onChange={(e) => setC({ ...c, fornecedor_id: e.target.value })}><option value="">—</option>{cad.fornecedores.map((f) => <option key={f.id} value={f.id}>{f.razao}</option>)}</select></label>
+        {!c.id && <div className="cheio linha"><label className="botao sec" style={{ cursor: 'pointer' }}>Ler XML da NF-e<input type="file" accept=".xml,text/xml,application/xml" hidden onChange={lerXml} aria-label="XML da NF-e" /></label>
+          <small className="nota">{nfe ? `NF-e ${nfe.numero} de ${nfe.emitente.nome} · chave ${nfe.chave} · o XML fica anexado à compra.` : 'Opcional: o XML preenche fornecedor, número, data, itens e vencimentos, e já fica como anexo.'}</small></div>}
+        <label><span>Fornecedor *</span><select required value={c.fornecedor_id} onChange={(e) => setC({ ...c, fornecedor_id: e.target.value })}><option value="">—</option>{forns.map((f) => <option key={f.id} value={f.id}>{f.razao}</option>)}</select></label>
         <label><span>Tipo de documento *</span><select value={c.tipo_doc} onChange={(e) => setC({ ...c, tipo_doc: e.target.value })}>{['NF-e', 'NFS-e', 'Recibo', 'RPA', 'Fatura de locação', 'Guia de imposto'].map((t) => <option key={t}>{t}</option>)}</select></label>
         <label><span>Número *</span><input required value={c.numero} onChange={(e) => setC({ ...c, numero: e.target.value })} /></label>
         <label><span>Série</span><input value={c.serie || ''} onChange={(e) => setC({ ...c, serie: e.target.value })} /></label>
         <label><span>Data de emissão * (define a competência)</span><input type="date" required value={c.data_emissao} onChange={(e) => setC({ ...c, data_emissao: e.target.value })} /></label>
-        <label><span>Arquivo da NF (PDF ou XML) {c.anexo_path ? '· já anexado' : '*'}</span><input type="file" accept=".pdf,.xml,image/*" onChange={(e) => setArq(e.target.files[0] || null)} /></label>
+        <label><span>Arquivo da NF (PDF ou XML) {c.anexo_path ? '· já anexado' : arq && nfe ? '· ' + arq.name : '*'}</span><input type="file" accept=".pdf,.xml,image/*" onChange={(e) => setArq(e.target.files[0] || null)} /></label>
         <label className="cheio"><span>Justificativa da compra *</span><textarea required value={c.obs} onChange={(e) => setC({ ...c, obs: e.target.value })} /></label>
         <div className="cheio rolagem"><h4>Itens</h4><table>
           <thead><tr><th>Insumo</th><th>Descrição *</th><th>Qtd *</th><th>Un</th><th>Valor unit. *</th><th className="dir">Total</th><th>Serviço *</th><th>CC *</th><th>Depósito</th><th /></tr></thead>
@@ -63,7 +91,10 @@ function Form({ compra, onClose, cad }) {
             <td>{cad.insumos.find((x) => x.id === i.insumo_id)?.estoque ? <select value={i.deposito_id} onChange={(e) => setItem(k, 'deposito_id', e.target.value)} aria-label="Depósito de destino" style={{ maxWidth: 140 }}><option value="">(sem entrada)</option>{cad.depositos.map((d) => <option key={d.id} value={d.id}>{d.nome}</option>)}</select> : <small className="nota">—</small>}</td>
             <td>{itens.length > 1 && <button type="button" className="link perigo" onClick={() => setItens(itens.filter((_, j) => j !== k))}>✕</button>}</td>
           </tr>)}
-            <tr className="total"><td colSpan="5"><button type="button" className="sec" onClick={() => setItens([...itens, itemVazio()])}>+ Item</button></td><td className="dir">{brl(total)}</td><td colSpan="4" /></tr></tbody>
+            <tr className="total"><td colSpan="5"><button type="button" className="sec" onClick={() => setItens([...itens, itemVazio()])}>+ Item</button></td><td className="dir">{brl(total)}</td>
+              <td><select value="" onChange={(e) => paraTodos('servico', e.target.value)} aria-label="Serviço para os itens em branco" title="Preenche o serviço dos itens que ainda estão em branco"><option value="">↑ em branco</option>{servicos.map((s) => <option key={s.codigo}>{s.codigo}</option>)}</select></td>
+              <td><select value="" onChange={(e) => paraTodos('cc', e.target.value)} style={{ maxWidth: 190 }} aria-label="CC para os itens em branco" title="Preenche o centro de custo dos itens que ainda estão em branco"><option value="">↑ em branco</option>{ccs.map((x) => <option key={x.codigo} value={x.codigo}>{x.codigo} · {x.nome}</option>)}</select></td>
+              <td colSpan="2" /></tr></tbody>
         </table></div>
         <div className="cheio"><h4>Parcelas e vencimentos (só para o financeiro e o fluxo de caixa)</h4>
           {parc.map((p, k) => <div className="linha" key={k} style={{ marginTop: 6 }}>

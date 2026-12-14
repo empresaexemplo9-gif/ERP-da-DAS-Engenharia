@@ -1,6 +1,7 @@
 import { useEffect, useState, createContext, useContext } from 'react'
 import { sb, q, configurado, modoTeste } from './lib/sb'
-import { PERFIS, Erro, Avisos, Dialogos, Limite, Carregando } from './lib/util'
+import { PERFIS, Erro, Avisos, Dialogos, Limite, Carregando, avisar } from './lib/util'
+import { tabelasParaExcel } from './lib/xlsx'
 import Painel from './pages/Painel'
 import Cadastros from './pages/Cadastros'
 import Contrato from './pages/Contrato'
@@ -214,6 +215,9 @@ export default function App() {
             <button className="so-movel sec" onClick={() => setMenu(!menu)} aria-label="Menu">☰</button>
             <div className="titulo"><span className="titulo-icone"><Icone id={atual.id} /></span>
               <div><h2>{atual.nome}</h2>{obra && <small>{obra.codigo} · {obra.nome}{obra.cliente ? ' · ' + obra.cliente : ''}</small>}</div></div>
+            <button className="sec excel" title="Baixa em Excel as tabelas que estão na tela (ou na janela aberta), uma aba por tabela"
+              onClick={() => { const jan = [...document.querySelectorAll('.modal:not(.dialogo)')].pop(); const nome = `${atual.nome}${obra ? ' ' + obra.codigo : ''}`.replace(/[^\wÀ-ú]+/g, '_')
+                if (!tabelasParaExcel(jan || document.querySelector('.conteudo'), nome)) avisar('Não há tabela com dados nesta tela para exportar.', 'alerta') }}>Excel</button>
             <label className="obra-sel"><span>Obra</span>
               <select value={obra?.id || ''} onChange={(e) => escolherObra(e.target.value)}>
                 {!app.obras.length && <option value="">Nenhuma obra liberada</option>}
