@@ -16,6 +16,7 @@ import Colaboradores from './pages/Colaboradores'
 import Ponto from './pages/Ponto'
 import Folha from './pages/Folha'
 import Dgp from './pages/Dgp'
+import Eventos from './pages/Eventos'
 import Usuarios from './pages/Usuarios'
 import Auditoria from './pages/Auditoria'
 
@@ -33,6 +34,7 @@ const TELAS = [
   { id: 'colaboradores', grupo: 'Pessoal', nome: 'Colaboradores e admissão', C: Colaboradores, perfis: ['diretor', 'dp', 'adm', 'engenheiro'] },
   { id: 'ponto', grupo: 'Pessoal', nome: 'Ponto diário', C: Ponto, perfis: ['diretor', 'dp', 'adm', 'engenheiro'] },
   { id: 'folha', grupo: 'Pessoal', nome: 'Folha de pagamento', C: Folha, perfis: ['diretor', 'dp'] },
+  { id: 'eventos', grupo: 'Pessoal', nome: 'Férias, 13º e rescisão', C: Eventos, perfis: ['diretor', 'dp', 'financeiro'] },
   { id: 'dgp', grupo: 'Pessoal', nome: 'DGP (ajustes de folha)', C: Dgp, perfis: ['diretor', 'dp', 'adm', 'engenheiro', 'financeiro'] },
   { id: 'medicoes', grupo: 'Gestão', nome: 'Medição do cliente', C: Medicoes, perfis: ['diretor', 'engenheiro', 'controller', 'financeiro'] },
   { id: 'fechamento', grupo: 'Gestão', nome: 'Fechamento mensal (RD)', C: Fechamento, perfis: ['diretor', 'engenheiro', 'controller'] },
@@ -58,6 +60,7 @@ const ICONES = {
   colaboradores: 'M9 11a4 4 0 100-8 4 4 0 000 8zM2 21v-1a6 6 0 0114 0v1M19 8v6M16 11h6',
   ponto: 'M12 22a9 9 0 100-18 9 9 0 000 18zM12 8v5l3 2M9 2h6',
   folha: 'M3 6h18v12H3zM12 15a3 3 0 100-6 3 3 0 000 6zM6 9v.01M18 15v.01',
+  eventos: 'M3 6h18v15H3zM3 11h18M8 3v5M16 3v5M9 16l2 2 4-4',
   dgp: 'M4 12a8 8 0 0114-5.3L20 9M20 4v5h-5M20 12a8 8 0 01-14 5.3L4 15M4 20v-5h5',
   auditoria: 'M12 22a10 10 0 100-20 10 10 0 000 20zM12 6v6l4 2',
 }
