@@ -10,7 +10,7 @@ obra + mês de competência + serviço + centro de custo.
 | M0 Cadastros | Cadastros, Usuários e acessos | Obras, 16 serviços, 48 centros de custo (CC0001–CC0048) com grupo, insumos, fornecedores, funções, frota, perfis por obra |
 | Contrato | Contrato e RPFO | Itens com preço inicial, revisões versionadas, quantidade vigente = última revisão aprovada pelo cliente |
 | M1 Planejamento | Planejamento | Versões, plano de ataque, recursos por dia / unidade / mês com CC, distribuição mensal, resumo por CC, comparação de versões, aprovação do diretor e congelamento |
-| M2 Produção | Produção diária | Lançamento por item, frente e estaca; cálculo por dimensões; mês previsto de medição |
+| M2 Produção | Produção diária, Fichas do apontador | Lançamento por item, frente e estaca; cálculo por dimensões; mês previsto de medição; doze fichas do apontador com tela de digitação na ordem do papel, cálculo de cada uma (volume, momento de transporte, toneladas, espessura, taxa), lançamento na produção ao conferir e impressão da ficha em branco |
 | M3 Equipamentos | Equipamentos e diesel | Apontamento de horas e diesel, consumo real × padrão, medição mensal (próprio e alugado) gerando custo; checklist de entrada, saída e diário por modelo de equipamento, com fotos, ocorrência automática para item NÃO OK, bloqueio de apontamento sem entrada e validação do dono por link; ocorrências mecânicas |
 | M4 Compras | Compras e NF | NF com anexo obrigatório, itens por serviço e CC, parcelas, aprovação engenheiro → diretor, programação e pagamento |
 | M5 Pessoal | Colaboradores, Ponto diário, Folha, DGP | Admissão com checklist de 14 documentos e finalização pelo DP; ponto diário por equipe com tipos de dia, horas extras 50%/100% e separação do que passa do limite; mapa do mês; aprovação do engenheiro; folha (salário, HE, DSR, INSS, IRRF, FGTS, encargos) com holerite; custo de pessoal por serviço e CC; DGP com custo no mês do erro; férias com 1/3 e abono, 13º em duas parcelas e rescisão (aviso, proporcionais, multa do FGTS) |
@@ -57,7 +57,7 @@ Simplificações que precisam de validação do diretor:
 ## Estrutura
 
 - `supabase/migrations/` – esquema, regras, permissões e carga inicial (Postgres / Supabase).
-- `tests/aceite.sql`, `tests/aceite_pessoal.sql`, `tests/aceite_eventos.sql`, `tests/aceite_financeiro.sql`, `tests/aceite_contabil.sql`, `tests/aceite_impostos.sql`, `tests/aceite_checklist.sql`, `tests/aceite_estoque.sql` e `tests/aceite_reajuste.sql` – testes de aceite reproduzíveis sobre a obra fictícia `DEMO-001`.
+- `tests/aceite.sql`, `tests/aceite_pessoal.sql`, `tests/aceite_eventos.sql`, `tests/aceite_financeiro.sql`, `tests/aceite_contabil.sql`, `tests/aceite_impostos.sql`, `tests/aceite_checklist.sql`, `tests/aceite_estoque.sql`, `tests/aceite_reajuste.sql` e `tests/aceite_fichas.sql` – testes de aceite reproduzíveis sobre a obra fictícia `DEMO-001`.
 - `src/` – aplicação web (React + Vite).
 
 ## Rodar localmente

@@ -223,3 +223,6 @@ tr.chk-ruim > td { background: #fff5f3 !important; }
 .assinatura { display: flex; align-items: flex-end; gap: 8px; } .assinatura canvas { border: 1px solid var(--borda2); border-radius: 8px; background: #fff; touch-action: none; max-width: 100%; }
 a.botao { display: inline-block; font-weight: 600; padding: 8px 15px; border-radius: 7px; color: #fff; text-decoration: none; border: 1px solid #0f1317; background: linear-gradient(#333c46, var(--asfalto)); box-shadow: 0 -2px 0 var(--ambar) inset; white-space: nowrap; }
 .cartao table td { padding: 5px 8px; } .cartao ul { margin: 0; padding-left: 18px; }
+
+/* ---------- fichas do apontador */
+table.ficha td { padding: 3px 4px; } table.ficha td input, table.ficha td select { width: 100%; min-width: 84px; padding: 5px 6px; } table.ficha td:first-child { text-align: center; color: var(--suave); width: 34px; }
