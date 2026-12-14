@@ -15,7 +15,7 @@ obra + mês de competência + serviço + centro de custo.
 | M4 Compras | Compras e NF | NF com anexo obrigatório, itens por serviço e CC, parcelas, aprovação engenheiro → diretor, programação e pagamento |
 | M5 Pessoal | Colaboradores, Ponto diário, Folha, DGP | Admissão com checklist de 14 documentos e finalização pelo DP; ponto diário por equipe com tipos de dia, horas extras 50%/100% e separação do que passa do limite; mapa do mês; aprovação do engenheiro; folha (salário, HE, DSR, INSS, IRRF, FGTS, encargos) com holerite; custo de pessoal por serviço e CC; DGP com custo no mês do erro; férias com 1/3 e abono, 13º em duas parcelas e rescisão (aviso, proporcionais, multa do FGTS) |
 | Materiais | Materiais e estoque | Estoque físico só de quantidades: entrada pela compra com depósito de destino e conversão de unidade, saída pelo material aplicado na produção, requisição avulsa, transferência entre depósitos, inventário com justificativa e relatório comprado × aplicado |
-| M6 Medições | Medição do cliente | Prévia e medição aprovada com NF; executado × medido × aguardando medição × a executar |
+| M6 Medições | Medição do cliente | Prévia e medição aprovada com NF; executado × medido × aguardando medição × a executar; reajustamento por índice (tabela mensal por grupo, data-base por obra), com valor a preço inicial e reajuste separados |
 | M10 Financeiro | Financeiro | Contas a pagar e a receber geradas pelas outras telas, programação e baixa de pagamentos, estorno com motivo, retenções da NF, fluxo de caixa diário/semanal/mensal, contas bancárias, conciliação por extrato OFX e caixa da obra |
 | M11 Contábil | Contábil | Plano de contas e de-para configuráveis, lançamentos de partida dobrada gerados dos eventos (compra, pagamento, NF, recebimento, folha, caixa), balancete e razão por obra e consolidado, exportação CSV e conciliação gerencial × contábil |
 | M9 Impostos | Impostos | ISSQN por município com dedução de materiais e participação no faturamento, tributos federais por tipo de obra, retenções sugeridas por cliente, tudo com vigência; apuração do mês e geração das guias em contas a pagar; RD, projeção e contábil usam a alíquota do módulo |
@@ -33,7 +33,7 @@ obra + mês de competência + serviço + centro de custo.
 
 ## Ainda não faz (próximas fases)
 
-Reajustamento por índice, importação de XML de NF-e e exportação Excel.
+ importação de XML de NF-e e exportação Excel.
 
 Na folha ainda não há: eventos do eSocial, guias de FGTS e INSS, arquivo de pagamento ao banco,
 adicional noturno, insalubridade/periculosidade, desconto de DSR por falta e conferência de alimentação por fornecedor.
@@ -57,7 +57,7 @@ Simplificações que precisam de validação do diretor:
 ## Estrutura
 
 - `supabase/migrations/` – esquema, regras, permissões e carga inicial (Postgres / Supabase).
-- `tests/aceite.sql`, `tests/aceite_pessoal.sql`, `tests/aceite_eventos.sql`, `tests/aceite_financeiro.sql`, `tests/aceite_contabil.sql`, `tests/aceite_impostos.sql`, `tests/aceite_checklist.sql` e `tests/aceite_estoque.sql` – testes de aceite reproduzíveis sobre a obra fictícia `DEMO-001`.
+- `tests/aceite.sql`, `tests/aceite_pessoal.sql`, `tests/aceite_eventos.sql`, `tests/aceite_financeiro.sql`, `tests/aceite_contabil.sql`, `tests/aceite_impostos.sql`, `tests/aceite_checklist.sql`, `tests/aceite_estoque.sql` e `tests/aceite_reajuste.sql` – testes de aceite reproduzíveis sobre a obra fictícia `DEMO-001`.
 - `src/` – aplicação web (React + Vite).
 
 ## Rodar localmente

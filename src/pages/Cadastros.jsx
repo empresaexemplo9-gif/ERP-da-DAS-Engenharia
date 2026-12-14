@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Crud } from '../lib/Crud'
 import { useApp } from '../App'
+import Indices from './Indices'
 
 export default function Cadastros() {
   const { eh, servicos, ccs, obras, recarregarApp } = useApp()
@@ -9,6 +10,7 @@ export default function Cadastros() {
     eh('diretor') && ['obras', 'Obras'],
     ['servicos', 'Serviços'], ['ccs', 'Centros de custo'], ['insumos', 'Insumos'], ['fornecedores', 'Fornecedores'],
     eh('diretor', 'engenheiro', 'dp') && ['funcoes', 'Funções'],
+    eh('diretor', 'financeiro', 'engenheiro', 'controller') && ['indices', 'Índices de reajuste'],
   ].filter(Boolean)
   const [aba, setAba] = useState(abas[0][0])
   const dir = eh('diretor')
@@ -26,6 +28,8 @@ export default function Cadastros() {
         { k: 'desagio_pct', label: 'Deságio (%)', type: 'number', def: 0 },
         { k: 'desvio_pct', label: 'Desvio que exige justificativa (%)', type: 'number', def: 5, hide: true },
         { k: 'desvio_valor', label: 'Desvio que exige justificativa (R$)', type: 'money', def: 1000, hide: true },
+        { k: 'data_base', label: 'Data-base do contrato (reajuste)', type: 'date', hide: true, dica: 'Mês do índice inicial. Em branco, a obra não reajusta.' },
+        { k: 'reajuste_inicio', label: 'Reajustar medições a partir de', type: 'date', hide: true, dica: 'Em branco = desde a data-base. Use quando o reajuste só vale após o aniversário do contrato.' },
         { k: 'prazo_recebimento_dias', label: 'Prazo de recebimento do cliente (dias após a NF)', type: 'number', def: 30, hide: true },
         { k: 'caixa_fundo', label: 'Fundo fixo do caixa da obra (R$)', type: 'money', def: 0, hide: true },
         { k: 'situacao', label: 'Situação', type: 'select', def: 'ativa', req: true, options: ['ativa', 'paralisada', 'encerrada'].map((v) => ({ v, l: v })) },
@@ -51,6 +55,7 @@ export default function Cadastros() {
         { k: 'tipo', label: 'Tipo', type: 'select', options: ['Fornecedor de material', 'Locador de equipamento', 'Transportador / carreteiro', 'Subempreiteiro', 'Prestador de serviço'].map((v) => ({ v, l: v })) },
         { k: 'prazo_dias', label: 'Prazo padrão (dias)', type: 'number' },
       ]} />}
+      {aba === 'indices' && <Indices />}
       {aba === 'funcoes' && <Crud table="funcoes" titulo="Funções e salário de referência" order="nome" podeEditar={eh('diretor', 'dp')} cols={[
         { k: 'nome', label: 'Função', req: true }, { k: 'salario_ref', label: 'Salário base de referência', type: 'money' },
         { k: 'tipo', label: 'Tipo', type: 'select', def: 'direto', req: true, options: [{ v: 'direto', l: 'Direto' }, { v: 'indireto', l: 'Indireto' }] },
