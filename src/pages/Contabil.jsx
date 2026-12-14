@@ -1,0 +1,119 @@
+import { useState } from 'react'
+import { sb, q } from '../lib/sb'
+import { Crud } from '../lib/Crud'
+import { useDados, Erro, Carregando, Selo, brl, dataBR, dataHora, mesBR, fimDoMes, soma, tentar, confirmar, baixarCSV } from '../lib/util'
+import { useApp } from '../App'
+
+const TIPO = { ativo: 'Ativo', passivo: 'Passivo', receita: 'Receita', deducao: 'Dedução da receita', custo: 'Custo', despesa: 'Despesa' }
+const dc = (v) => (Math.abs(v) < 0.005 ? '—' : brl(Math.abs(v)) + (v > 0 ? ' D' : ' C'))
+
+export default function Contabil() {
+  const { obra, obras, ccs } = useApp()
+  const [aba, setAba] = useState('bal'); const [todas, setTodas] = useState(true); const [conta, setConta] = useState('')
+  const [mes, setMes] = useState(() => { const d = new Date(); d.setDate(0); return d.toISOString().slice(0, 7) })
+  const ini = mes + '-01'; const fim = fimDoMes(ini); const pObra = todas ? null : obra.id
+  const { dados, erro, recarregar } = useDados(async () => {
+    const [bal, lan, contas, cfg, conc] = await Promise.all([
+      q(sb.rpc('ctb_balancete', { p_ini: ini, p_fim: fim, p_obra: pObra })), q(sb.rpc('ctb_lancamentos', { p_ini: ini, p_fim: fim, p_obra: pObra })),
+      q(sb.from('ctb_contas').select('*').order('codigo')), q(sb.from('ctb_config').select('*').single()),
+      q(sb.rpc('ctb_conciliacao', { p_obra: obra.id, p_comp: ini })),
+    ])
+    return { bal, lan: lan.sort((a, b) => (a.data < b.data ? -1 : a.data > b.data ? 1 : 0)), contas, cfg, conc }
+  }, [obra.id, mes, todas])
+  if (erro) return <Erro msg={erro} />
+  if (!dados) return <Carregando />
+  const nome = (c) => dados.contas.find((x) => x.codigo === c)?.nome || '?'
+  const cod = (id) => obras.find((o) => o.id === id)?.codigo || ''
+  const optContas = dados.contas.filter((c) => c.ativo).map((c) => ({ v: c.codigo, l: `${c.codigo} · ${c.nome}` }))
+  const sufixo = `${mes}${todas ? '' : '-' + obra.codigo}`
+  const validar = async (v) => (await confirmar(v ? 'Confirme só depois que o contador conferir o plano de contas, o de-para dos centros de custo e as contas dos lançamentos automáticos. A validação fica registrada com o seu nome.'
+    : 'O plano volta a ser tratado como não conferido, e as telas e exportações voltam a mostrar o aviso.', { titulo: v ? 'Marcar plano como validado pelo contador' : 'Desmarcar validação', ok: v ? 'Marcar como validado' : 'Desmarcar' })) &&
+    tentar(() => q(sb.from('ctb_config').update({ validado: v }).eq('id', true)), recarregar)
+  const expBal = () => baixarCSV(`balancete-${sufixo}.csv`, ['Conta', 'Nome', 'Tipo', 'Saldo anterior', 'Débitos', 'Créditos', 'Saldo final'], dados.bal.map((b) => [b.conta, b.nome, TIPO[b.tipo], Number(b.saldo_anterior), Number(b.debitos), Number(b.creditos), Number(b.saldo_final)]))
+  const expLan = () => baixarCSV(`lancamentos-${sufixo}.csv`, ['Data', 'Conta débito', 'Conta crédito', 'Valor', 'Histórico', 'Evento', 'Obra'], dados.lan.map((l) => [dataBR(l.data), l.debito, l.credito, Number(l.valor), l.historico, l.evento, cod(l.obra_id)]))
+  const tD = soma(dados.bal, (b) => b.debitos), tC = soma(dados.bal, (b) => b.creditos)
+  const semClasse = dados.lan.filter((l) => [l.debito, l.credito].includes(dados.contas.find((c) => c.nome.startsWith('Conta transitória'))?.codigo))
+  // razão da conta escolhida
+  const contaSel = conta || dados.bal[0]?.conta || ''
+  const bSel = dados.bal.find((b) => b.conta === contaSel)
+  let corr = Number(bSel?.saldo_anterior || 0)
+  const razao = dados.lan.filter((l) => l.debito === contaSel || l.credito === contaSel).map((l) => { const d = l.debito === contaSel ? Number(l.valor) : 0, c = l.credito === contaSel ? Number(l.valor) : 0; corr += d - c; return { ...l, d, c, corr, contra: l.debito === contaSel ? l.credito : l.debito } })
+  const C = dados.conc || {}
+  const explicado = Number(C.gerencial) - Number(C.adm_central) - Number(C.aluguel_interno) - Number(C.pendentes) - (Number(C.impostos_gerencial) - Number(C.impostos_contabil))
+  const resto = explicado - Number(C.contabil)
+
+  return (
+    <>
+      <div className="linha"><div className="abas">{[['bal', 'Balancete'], ['raz', 'Razão'], ['lan', 'Lançamentos'], ['conc', 'Gerencial × contábil'], ['plano', 'Plano de contas e de-para']].map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{l}</button>)}</div>
+        {aba !== 'plano' && <label className="linha">Mês <input type="month" value={mes} onChange={(e) => e.target.value && setMes(e.target.value)} /></label>}
+        {['bal', 'raz', 'lan'].includes(aba) && <label className="linha"><input type="checkbox" checked={todas} onChange={(e) => setTodas(e.target.checked)} /> Todas as obras (consolidado)</label>}</div>
+      {!dados.cfg.validado && <p className="erro"><b>Plano de contas de exemplo.</b> As contas, o de-para dos centros de custo e as contas dos lançamentos automáticos ainda não foram conferidos pelo contador. Os relatórios servem para conferência; não envie para a contabilidade como definitivos. Ajuste e marque como validado na aba “Plano de contas e de-para”.</p>}
+
+      {aba === 'bal' && <section className="bloco">
+        <div className="bloco-topo"><h3>Balancete de {mesBR(ini)} {todas ? '· consolidado' : '· ' + obra.codigo}</h3><button className="sec" onClick={expBal}>Exportar CSV</button><button className="sec" onClick={() => window.print()}>Imprimir</button></div>
+        <div className="rolagem"><table>
+          <thead><tr><th>Conta</th><th>Nome</th><th>Tipo</th><th className="dir">Saldo anterior</th><th className="dir">Débitos</th><th className="dir">Créditos</th><th className="dir">Saldo final</th></tr></thead>
+          <tbody>{dados.bal.map((b) => <tr key={b.conta} className="clicavel" onClick={() => { setConta(b.conta); setAba('raz') }}><td>{b.conta}</td><td>{b.nome}</td><td>{TIPO[b.tipo]}</td><td className="dir">{dc(b.saldo_anterior)}</td>
+            <td className="dir">{Number(b.debitos) ? brl(b.debitos) : ''}</td><td className="dir">{Number(b.creditos) ? brl(b.creditos) : ''}</td><td className="dir"><b>{dc(b.saldo_final)}</b></td></tr>)}
+            {!dados.bal.length && <tr><td colSpan="7" className="vazio">Sem movimento até este mês.</td></tr>}
+            {dados.bal.length > 0 && <tr className="total"><td colSpan="4">Totais do mês {Math.abs(tD - tC) < 0.005 ? <Selo tom="ok">débitos = créditos</Selo> : <Selo tom="ruim">não fecha</Selo>}</td><td className="dir">{brl(tD)}</td><td className="dir">{brl(tC)}</td><td /></tr>}</tbody>
+        </table></div>
+        <p className="nota">D = saldo devedor, C = saldo credor. Clique numa conta para abrir o razão. A obra é o centro de custo contábil: desmarque “todas as obras” para o balancete de uma obra.</p>
+      </section>}
+
+      {aba === 'raz' && <section className="bloco">
+        <div className="bloco-topo"><h3>Razão de {mesBR(ini)}</h3><select value={contaSel} onChange={(e) => setConta(e.target.value)} aria-label="Conta" style={{ maxWidth: 380 }}>{dados.contas.map((c) => <option key={c.codigo} value={c.codigo}>{c.codigo} · {c.nome}</option>)}</select>
+          <button className="sec" onClick={() => baixarCSV(`razao-${contaSel}-${sufixo}.csv`, ['Data', 'Histórico', 'Contrapartida', 'Débito', 'Crédito', 'Saldo'], razao.map((r) => [dataBR(r.data), r.historico, r.contra, r.d, r.c, r.corr]))}>Exportar CSV</button></div>
+        <div className="rolagem"><table>
+          <thead><tr><th>Data</th><th>Evento</th><th>Histórico</th><th>Obra</th><th>Contrapartida</th><th className="dir">Débito</th><th className="dir">Crédito</th><th className="dir">Saldo</th></tr></thead>
+          <tbody><tr className="nivel1"><td colSpan="7">Saldo anterior</td><td className="dir">{dc(Number(bSel?.saldo_anterior || 0))}</td></tr>
+            {razao.map((r, i) => <tr key={i}><td>{dataBR(r.data)}</td><td>{r.evento}</td><td style={{ maxWidth: 360 }}>{r.historico}</td><td>{cod(r.obra_id)}</td><td>{r.contra} · {nome(r.contra)}</td>
+              <td className="dir">{r.d ? brl(r.d) : ''}</td><td className="dir">{r.c ? brl(r.c) : ''}</td><td className="dir">{dc(r.corr)}</td></tr>)}
+            {!razao.length && <tr><td colSpan="8" className="vazio">Sem movimento nesta conta no mês.</td></tr>}
+            <tr className="total"><td colSpan="5">Saldo final</td><td className="dir">{brl(soma(razao, (r) => r.d))}</td><td className="dir">{brl(soma(razao, (r) => r.c))}</td><td className="dir">{dc(corr)}</td></tr></tbody>
+        </table></div>
+      </section>}
+
+      {aba === 'lan' && <section className="bloco">
+        <div className="bloco-topo"><h3>Lançamentos de {mesBR(ini)} {todas ? '· consolidado' : '· ' + obra.codigo}</h3><button className="sec" onClick={expLan}>Exportar CSV para a contabilidade</button></div>
+        <p className="nota">Gerados automaticamente dos eventos das outras telas; nada é digitado aqui. Para corrigir um lançamento, corrija o evento de origem (ou o de-para). O arquivo exportado traz data, conta débito, conta crédito, valor e histórico; o leiaute do software do contador ainda precisa ser confirmado com ele.</p>
+        {semClasse.length > 0 && <p className="aviso">{semClasse.length} lançamento(s) passam pela conta transitória (ajustes, transferências, aportes ou centro de custo sem de-para). Classifique antes de fechar com a contabilidade.</p>}
+        <div className="rolagem"><table>
+          <thead><tr><th>Data</th><th>Evento</th><th>Histórico</th><th>Obra</th><th>Débito</th><th>Crédito</th><th className="dir">Valor</th></tr></thead>
+          <tbody>{dados.lan.map((l, i) => <tr key={i}><td>{dataBR(l.data)}</td><td>{l.evento}</td><td style={{ maxWidth: 380 }}>{l.historico}</td><td>{cod(l.obra_id)}</td><td>{l.debito}<br /><small className="nota">{nome(l.debito)}</small></td><td>{l.credito}<br /><small className="nota">{nome(l.credito)}</small></td><td className="dir">{brl(l.valor)}</td></tr>)}
+            {!dados.lan.length && <tr><td colSpan="7" className="vazio">Nenhum lançamento no mês.</td></tr>}
+            {dados.lan.length > 0 && <tr className="total"><td colSpan="6">{dados.lan.length} lançamento(s)</td><td className="dir">{brl(soma(dados.lan, (l) => l.valor))}</td></tr>}</tbody>
+        </table></div>
+      </section>}
+
+      {aba === 'conc' && <section className="bloco">
+        <div className="bloco-topo"><h3>Por que o RD e o contábil diferem · {obra.codigo} · {mesBR(ini)}</h3></div>
+        <p className="nota">O relatório de fechamento (RD) mostra o gerencial; o balancete mostra o contábil. Alguns valores existem só no gerencial e não geram lançamento.</p>
+        <table><tbody>
+          <tr className="nivel1"><td>Custo do mês no RD (gerencial)</td><td className="dir">{brl(C.gerencial)}</td></tr>
+          <tr><td>(−) Taxa de administração central: rateio gerencial da sede</td><td className="dir">{brl(-C.adm_central)}</td></tr>
+          <tr><td>(−) Aluguel interno de equipamento próprio: na contabilidade o equipamento gera depreciação</td><td className="dir">{brl(-C.aluguel_interno)}</td></tr>
+          <tr><td>(−) Compras ainda pendentes de aprovação: entram no RD como pendentes, mas só são contabilizadas quando aprovadas</td><td className="dir">{brl(-C.pendentes)}</td></tr>
+          {Math.abs(Number(C.impostos_gerencial) - Number(C.impostos_contabil)) > 0.005 && <tr><td>(−) Impostos sobre o faturamento: o RD usa a competência da medição; o contábil, a data da NF</td><td className="dir">{brl(-(Number(C.impostos_gerencial) - Number(C.impostos_contabil)))}</td></tr>}
+          <tr className="total"><td>Custo contábil do mês (contas de custo + impostos sobre o faturamento)</td><td className="dir">{brl(C.contabil)}</td></tr>
+          <tr><td>Diferença não explicada</td><td className={'dir ' + (Math.abs(resto) > 0.005 ? 'neg' : 'pos')}>{brl(resto)} {Math.abs(resto) > 0.005 ? <Selo tom="ruim">verificar</Selo> : <Selo tom="ok">conciliado</Selo>}</td></tr>
+        </tbody></table>
+        <p className="nota">Projetado I, Projetado II e a projeção anual são análises e nunca geram lançamento contábil.</p>
+      </section>}
+
+      {aba === 'plano' && <>
+        <section className="bloco"><div className="bloco-topo"><h3>Validação pelo contador {dados.cfg.validado ? <Selo tom="ok">validado por {dados.cfg.validado_por} em {dataHora(dados.cfg.validado_em)}</Selo> : <Selo tom="ruim">não validado</Selo>}</h3>
+          <button className={dados.cfg.validado ? 'sec' : ''} onClick={() => validar(!dados.cfg.validado)}>{dados.cfg.validado ? 'Desmarcar validação' : 'Marcar como validado'}</button></div>
+          <p className="nota">O plano abaixo é um ponto de partida. Substitua pelo plano fornecido pela contabilidade, aponte cada centro de custo para a conta certa e confira as contas dos lançamentos automáticos. As obrigações acessórias (SPED, ECD, ECF, EFD) continuam com a contabilidade.</p></section>
+        <Crud table="ctb_contas" pk="codigo" titulo="Plano de contas" order="codigo" podeExcluir={false} aoMudar={recarregar} cols={[{ k: 'codigo', label: 'Código', req: true }, { k: 'nome', label: 'Nome', req: true },
+          { k: 'tipo', label: 'Tipo', type: 'select', req: true, options: Object.entries(TIPO).map(([v, l]) => ({ v, l })) }, { k: 'ativo', label: 'Ativa', type: 'bool', def: true }]} />
+        <Crud table="ctb_de_para" pk="cc" titulo="De-para: centro de custo → conta de custo" order="cc" podeExcluir={false} aoMudar={recarregar} key={'dp' + dados.contas.length} cols={[
+          { k: 'cc', label: 'Centro de custo', type: 'select', req: true, options: ccs.map((c) => ({ v: c.codigo, l: `${c.codigo} · ${c.nome}` })) }, { k: 'conta', label: 'Conta contábil', type: 'select', req: true, options: optContas }]} />
+        <Crud table="ctb_param" pk="chave" titulo="Contas dos lançamentos automáticos" order="descricao" podeExcluir={false} aoMudar={recarregar} key={'pm' + dados.contas.length} cols={[
+          { k: 'descricao', label: 'Usada em', ro: true }, { k: 'conta', label: 'Conta contábil', type: 'select', req: true, options: optContas }]} />
+        <Crud table="fin_contas" titulo="Conta contábil de cada banco" order="nome" podeExcluir={false} aoMudar={recarregar} key={'bc' + dados.contas.length} cols={[
+          { k: 'nome', label: 'Conta bancária', ro: true }, { k: 'conta_contabil', label: 'Conta contábil', type: 'select', options: optContas, dica: 'Em branco usa a conta “Banco” dos lançamentos automáticos.', fmt: (v) => (v ? `${v} · ${nome(v)}` : '(padrão)') }]} />
+      </>}
+    </>
+  )
+}

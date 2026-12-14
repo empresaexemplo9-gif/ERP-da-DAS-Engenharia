@@ -136,3 +136,11 @@ export function Dialogos() {
     </div>
   )
 }
+
+// exporta linhas para CSV (separador ponto e vírgula e vírgula decimal, como o Excel em português espera)
+export function baixarCSV(nome, cabecalho, linhas) {
+  const cel = (v) => { if (v == null) return ''; const s = typeof v === 'number' ? String(v).replace('.', ',') : String(v); return /[";\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s }
+  const txt = '﻿' + [cabecalho, ...linhas].map((l) => l.map(cel).join(';')).join('\r\n')
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'text/csv;charset=utf-8' })); a.download = nome
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000)
+}
