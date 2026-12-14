@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { sb, q } from '../lib/sb'
-import { useDados, Erro, Modal, brl, num, pct, dataBR, dataHora, mesBR, fimDoMes, soma, Selo, tentar, Carregando, avisar, confirmar, perguntar } from '../lib/util'
+import { useDados, Erro, Modal, brl, num, pct, dataBR, dataHora, mesBR, fimDoMes, soma, Selo, tentar, Carregando, avisar, confirmar, perguntar, MESES } from '../lib/util'
 import { useApp } from '../App'
 
 export default function Fechamento() {
@@ -10,7 +10,7 @@ export default function Fechamento() {
   const comp = mes + '-01'; const ano = Number(mes.slice(0, 4))
   const { dados, erro, recarregar } = useDados(async () => {
     const plano = (await q(sb.from('planejamentos').select('*').eq('obra_id', obra.id).eq('ano', ano).eq('status', 'aprovado')))[0]
-    const [servs, recs, custos, prod, fat, fech, just, impPct] = await Promise.all([
+    const [servs, recs, custos, prod, fat, fech, just, impPct, precos, anoRd, insumos, equips, funcoes] = await Promise.all([
       plano ? q(sb.from('v_plan_servicos').select('*').eq('plan_id', plano.id)) : [],
       plano ? q(sb.from('v_plan_recursos').select('*').eq('plan_id', plano.id)) : [],
       q(sb.from('v_custos').select('*').eq('obra_id', obra.id).eq('competencia', comp).order('data')),
@@ -19,8 +19,11 @@ export default function Fechamento() {
       q(sb.from('fechamentos').select('*').eq('obra_id', obra.id).eq('competencia', comp)),
       q(sb.from('justificativas').select('*').eq('obra_id', obra.id).eq('competencia', comp).order('id')),
       q(sb.rpc('imposto_pct', { p_obra: obra.id, p_data: comp })),
+      q(sb.rpc('rd_precos', { p_obra: obra.id, p_comp: comp })), q(sb.rpc('rd_ano', { p_obra: obra.id, p_ano: ano })),
+      q(sb.from('insumos').select('id, codigo, descricao').order('descricao')), q(sb.from('equipamentos').select('id, codigo, descricao').or(`obra_id.eq.${obra.id},obra_id.is.null`).order('codigo')),
+      eh('diretor', 'engenheiro') ? q(sb.from('funcoes').select('id, nome').order('nome')) : [],
     ])
-    return { plano, servs, recs, custos, prod, fat: fat[0], fech: fech[0], just, impPct: Number(impPct) || 0 }
+    return { plano, servs, recs, custos, prod, fat: fat[0], fech: fech[0], just, impPct: Number(impPct) || 0, precos: precos || [], anoRd, insumos, equips, funcoes }
   }, [obra.id, mes])
   if (erro) return <Erro msg={erro} />
   if (!dados) return <Carregando />
@@ -72,6 +75,16 @@ export default function Fechamento() {
     r && tentar(() => q(sb.rpc('reabrir_mes', { p_obra: obra.id, p_comp: comp, p_motivo: r.motivo })), recarregar) }
   const justificar = () => tentar(() => q(sb.from('justificativas').insert({ obra_id: obra.id, competencia: comp, servico: det.servico, cc: det.cc, texto: txt })), () => { setTxt(''); recarregar() })
   const reclassificar = (e) => { e.preventDefault(); tentar(() => q(sb.rpc('reclassificar_item', { p_item: rec.id, p_servico: rec.servico, p_cc: rec.cc, p_motivo: rec.motivo })), () => { setRec(null); setDet(null); recarregar() }) }
+  // vínculo do recurso do plano com o cadastro que dá o preço praticado (pode ser feito com o plano já congelado)
+  const vincular = async (r) => { const campo = { material: 'insumo_id', equipamento: 'equipamento_id', mao_de_obra: 'funcao_id' }[r.tipo]
+    const ops = r.tipo === 'material' ? dados.insumos.map((i) => ({ v: i.id, l: `${i.codigo} · ${i.descricao}` })) : r.tipo === 'equipamento' ? dados.equips.map((e) => ({ v: e.id, l: `${e.codigo} · ${e.descricao}` })) : dados.funcoes.map((f) => ({ v: f.id, l: f.nome }))
+    if (!ops.length) return avisar(r.tipo === 'mao_de_obra' ? 'Só o diretor e o engenheiro vinculam funções.' : 'Não há cadastro para vincular.')
+    const x = await perguntar('Vincular recurso do planejamento', [{ k: 'id', label: { material: 'Insumo', equipamento: 'Equipamento', mao_de_obra: 'Função' }[r.tipo], req: true, options: ops }], { msg: `“${r.descricao}” (${r.servico}). O vínculo só serve para achar o preço praticado; o planejamento aprovado não é alterado.`, ok: 'Vincular' })
+    x && tentar(() => q(sb.from('plan_recurso_vinculo').upsert({ plan_recurso_id: r.plan_recurso_id, insumo_id: null, equipamento_id: null, funcao_id: null, [campo]: x.id })), recarregar) }
+  const efeitoPreco = soma(dados.precos, (r) => r.diferenca)
+  const A = dados.anoRd; const mesesAno = A?.meses || []
+  const servsAno = A ? [...new Set(A.servicos.map((x) => x.servico))].sort((a, b) => ordServ(a) - ordServ(b)) : []
+  const custoServ = (sv, m) => A.servicos.find((x) => x.servico === sv && x.mes === m)?.valor
   const lancs = det ? dados.custos.filter((c) => c.servico === det.servico && c.cc === det.cc) : []
   const abrirAnexo = (c) => tentar(async () => { const { data, error } = await sb.storage.from('anexos').createSignedUrl(c.anexo_path, 300); if (error) throw new Error(error.message); window.open(data.signedUrl, '_blank', 'noopener') })
   const custoAtual = T.real; const snap = fech?.snapshot
@@ -135,6 +148,39 @@ export default function Fechamento() {
           <table><tbody>{ranking.map((l) => <tr key={l.servico + l.cc} className="clicavel" onClick={() => setDet(l)}><td>{l.servico} · {l.cc} {ccs.find((c) => c.codigo === l.cc)?.nome}</td><td className={'dir ' + (l.d > 0 ? 'neg' : 'pos')}>{brl(l.d)}</td></tr>)}
             {!ranking.length && <tr><td className="vazio">Sem desvios.</td></tr>}</tbody></table></section>
       </div>
+
+      <section className="bloco">
+        <div className="bloco-topo"><h3>Projetado I · preço planejado × praticado por recurso</h3>{Math.abs(efeitoPreco) > 0.005 && <Selo tom={efeitoPreco > 0 ? 'ruim' : 'ok'}>efeito de preço no mês: {brl(efeitoPreco)}</Selo>}</div>
+        <p className="nota">Mostra se a obra está pagando mais ou menos do que o planejado pelo mesmo recurso. Diferença = (preço praticado − preço planejado) × quantidade praticada no mês. O preço praticado vem das compras do insumo, da medição do equipamento e da folha da função; para isso cada recurso do plano precisa estar vinculado ao cadastro.</p>
+        <div className="rolagem"><table>
+          <thead><tr><th>Serviço</th><th>Recurso do planejamento</th><th>Vinculado a</th><th className="dir">Preço planejado</th><th className="dir">Preço praticado</th><th className="dir">Quantidade praticada</th><th className="dir">Diferença por preço</th><th /></tr></thead>
+          <tbody>{dados.precos.map((r) => <tr key={r.plan_recurso_id}><td>{r.servico}</td><td>{r.descricao}<br /><small className="nota">{r.cc}</small></td>
+            <td>{r.vinculo || <Selo tom="alerta">sem vínculo</Selo>}</td><td className="dir">{brl(r.preco_plan)}{r.unidade && <small className="nota"> /{r.unidade}</small>}</td>
+            <td className="dir">{r.preco_prat != null ? brl(r.preco_prat) : r.vinculo ? <small className="nota">sem movimento no mês</small> : '—'}</td><td className="dir">{r.qtd_prat != null ? num(r.qtd_prat, 2) : '—'}</td>
+            <td className={'dir ' + (r.diferenca > 0.005 ? 'neg' : r.diferenca < -0.005 ? 'pos' : '')}>{r.diferenca != null ? <b>{brl(r.diferenca)}</b> : '—'}</td>
+            <td className="acoes">{eh('diretor', 'engenheiro', 'controller') && <button className="link" onClick={() => vincular(r)}>{r.vinculo ? 'Trocar vínculo' : 'Vincular'}</button>}</td></tr>)}
+            {!dados.precos.length && <tr><td colSpan="8" className="vazio">{plano ? 'O planejamento não tem recursos de material, equipamento ou mão de obra para comparar.' : 'Sem planejamento aprovado neste ano.'}</td></tr>}
+            {dados.precos.some((r) => r.diferenca != null) && <tr className="total"><td colSpan="6">Efeito de preço no mês (positivo = pagou mais caro que o plano)</td><td className="dir">{brl(efeitoPreco)}</td><td /></tr>}</tbody>
+        </table></div>
+        <p className="nota">A mão de obra compara o custo mensal por pessoa da função com o equivalente mensal do plano, e só aparece para o diretor e o engenheiro.</p>
+      </section>
+
+      {A && <section className="bloco">
+        <div className="bloco-topo"><h3>{ano} mês a mês</h3></div>
+        <div className="rolagem"><table>
+          <thead><tr><th />{MESES.map((m, i) => <th key={m} className="dir">{m}{mesesAno[i]?.fechado ? <> <Selo tom="ok">fechado</Selo></> : ''}</th>)}<th className="dir">Ano</th></tr></thead>
+          <tbody>
+            <tr className="nivel1"><td>Faturamento</td>{mesesAno.map((x) => <td key={x.mes} className="dir">{Number(x.faturamento) ? num(x.faturamento, 0) : ''}</td>)}<td className="dir">{num(soma(mesesAno, (x) => x.faturamento), 0)}</td></tr>
+            {servsAno.map((sv) => <tr key={sv}><td style={{ paddingLeft: 22 }}>{sv}</td>{MESES.map((_, i) => <td key={i} className="dir">{custoServ(sv, i + 1) ? num(custoServ(sv, i + 1), 0) : ''}</td>)}<td className="dir">{num(soma(A.servicos.filter((x) => x.servico === sv), (x) => x.valor), 0)}</td></tr>)}
+            <tr><td style={{ paddingLeft: 22 }}>Adm. central e impostos</td>{mesesAno.map((x) => <td key={x.mes} className="dir">{Number(x.adm_central) + Number(x.impostos) ? num(Number(x.adm_central) + Number(x.impostos), 0) : ''}</td>)}<td className="dir">{num(soma(mesesAno, (x) => Number(x.adm_central) + Number(x.impostos)), 0)}</td></tr>
+            <tr className="nivel1"><td>Custo</td>{mesesAno.map((x) => <td key={x.mes} className="dir">{Number(x.custo) ? num(x.custo, 0) : ''}</td>)}<td className="dir">{num(soma(mesesAno, (x) => x.custo), 0)}</td></tr>
+            <tr className="total"><td>Resultado</td>{mesesAno.map((x) => { const r = x.faturamento - x.custo; return <td key={x.mes} className={'dir ' + (r < -0.005 ? 'neg' : '')}>{Number(x.faturamento) || Number(x.custo) ? num(r, 0) : ''}</td> })}<td className="dir">{num(soma(mesesAno, (x) => x.faturamento - x.custo), 0)}</td></tr>
+            <tr><td>Margem</td>{mesesAno.map((x) => <td key={x.mes} className="dir">{Number(x.faturamento) ? pct((x.faturamento - x.custo) / x.faturamento * 100) : ''}</td>)}<td className="dir">{soma(mesesAno, (x) => x.faturamento) ? pct(soma(mesesAno, (x) => x.faturamento - x.custo) / soma(mesesAno, (x) => x.faturamento) * 100) : ''}</td></tr>
+            <tr><td>Resultado acumulado</td>{(() => { let a = 0; return mesesAno.map((x) => { a += x.faturamento - x.custo; return <td key={x.mes} className={'dir ' + (a < -0.005 ? 'neg' : '')}>{num(a, 0)}</td> }) })()}<td /></tr>
+          </tbody>
+        </table></div>
+        <p className="nota">Valores em reais, sem centavos. O custo de cada mês inclui a taxa de administração central e os impostos sobre o faturamento.</p>
+      </section>}
 
       {det && <Modal titulo={`${det.servico} · ${det.cc} ${ccs.find((c) => c.codigo === det.cc)?.nome || ''} · ${mesBR(comp)}`} onClose={() => { setDet(null); setRec(null) }} largo>
         <div className="linha"><span>Realizado <b>{brl(det.real)}</b></span><span>Projetado I <b>{brl(det.p1)}</b></span><span>Projetado II <b>{brl(det.p2)}</b></span><span>Diferença <b>{brl(det.real - det.p2)}</b></span></div>

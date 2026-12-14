@@ -19,7 +19,7 @@ obra + mês de competência + serviço + centro de custo.
 | M10 Financeiro | Financeiro | Contas a pagar e a receber geradas pelas outras telas, programação e baixa de pagamentos, estorno com motivo, retenções da NF, fluxo de caixa diário/semanal/mensal, contas bancárias, conciliação por extrato OFX e caixa da obra |
 | M11 Contábil | Contábil | Plano de contas e de-para configuráveis, lançamentos de partida dobrada gerados dos eventos (compra, pagamento, NF, recebimento, folha, caixa), balancete e razão por obra e consolidado, exportação CSV e conciliação gerencial × contábil |
 | M9 Impostos | Impostos | ISSQN por município com dedução de materiais e participação no faturamento, tributos federais por tipo de obra, retenções sugeridas por cliente, tudo com vigência; apuração do mês e geração das guias em contas a pagar; RD, projeção e contábil usam a alíquota do módulo |
-| M7 Fechamento | Fechamento mensal (RD) | Realizado × Projetado I × Projetado II por serviço → grupo → CC, lançamentos de origem, justificativas, fechamento e reabertura |
+| M7 Fechamento | Fechamento mensal (RD) | Realizado × Projetado I × Projetado II por serviço → grupo → CC, lançamentos de origem, justificativas, fechamento e reabertura; análise de preço planejado × praticado por recurso (Projetado I) e os 12 meses do ano lado a lado |
 | M8 Projeção | Projeção anual | Meses fechados vêm do realizado; versões salvas são imutáveis; diferença para a anterior |
 | Transversal | Auditoria | Quem, quando, valor anterior e novo, motivo |
 
@@ -49,7 +49,7 @@ depreciação, encerramento de exercício nem obrigações acessórias (SPED, EC
 
 Simplificações que precisam de validação do diretor:
 
-- **Projetado I** mostra o custo de 30 dias do planejamento; a análise de preço recurso a recurso ainda não existe.
+- **Projetado I**: a coluna mostra o custo de 30 dias do planejamento, e a análise de preço por recurso depende de vincular cada recurso do plano ao insumo, equipamento ou função.
 - **Justificativa** é exigida quando o desvio passa do limite em R$ **e** em % (padrão R$ 1.000 e 5%, editável por obra).
 - **Grupo (GCC) de cada CC** é uma sugestão inicial.
 - **Projeção**: os meses futuros são digitados pelo engenheiro (pré-preenchidos pelo planejamento ou pela projeção anterior).
@@ -57,7 +57,7 @@ Simplificações que precisam de validação do diretor:
 ## Estrutura
 
 - `supabase/migrations/` – esquema, regras, permissões e carga inicial (Postgres / Supabase).
-- `tests/aceite.sql`, `tests/aceite_pessoal.sql`, `tests/aceite_eventos.sql`, `tests/aceite_financeiro.sql`, `tests/aceite_contabil.sql`, `tests/aceite_impostos.sql`, `tests/aceite_checklist.sql`, `tests/aceite_estoque.sql`, `tests/aceite_reajuste.sql` e `tests/aceite_fichas.sql` – testes de aceite reproduzíveis sobre a obra fictícia `DEMO-001`.
+- `tests/aceite.sql`, `tests/aceite_pessoal.sql`, `tests/aceite_eventos.sql`, `tests/aceite_financeiro.sql`, `tests/aceite_contabil.sql`, `tests/aceite_impostos.sql`, `tests/aceite_checklist.sql`, `tests/aceite_estoque.sql`, `tests/aceite_reajuste.sql`, `tests/aceite_fichas.sql` e `tests/aceite_rd_precos.sql` – testes de aceite reproduzíveis sobre a obra fictícia `DEMO-001`.
 - `src/` – aplicação web (React + Vite).
 
 ## Rodar localmente
