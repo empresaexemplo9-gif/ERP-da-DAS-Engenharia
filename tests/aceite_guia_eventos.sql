@@ -35,6 +35,17 @@ select evento_transicao(id, 'aprovar') from folha_eventos where tipo = 'rescisao
 create temp table r as select sum(inss) seg, sum(encargos - fgts) pat, sum(fgts) fgts from folha_eventos where tipo = 'rescisao'; grant select on r to authenticated;
 select pg_temp.confere((select valor - (select inss from antes) = (select seg + pat from r) from folha_guias() where tributo = 'INSS' and competencia = '2026-12-01'), 'rescisão: INSS do 13º proporcional (retido + empresa) soma na guia do mês');
 select pg_temp.confere((select fgts > 0 from r) and (select coalesce(sum(valor), 0) = (select fgts from antes) from folha_guias() where tributo = 'FGTS' and competencia = '2026-12-01'), 'FGTS da rescisão continua fora da guia mensal (guia rescisória)');
+-- guia rescisória: uma por rescisão, FGTS das verbas + multa de 40% sobre o saldo de R$ 1.000, vence 10 dias depois do desligamento
+select pg_temp.confere((select valor = (select fgts from folha_eventos where tipo = 'rescisao' and colaborador_id = (select id from ids where chapa = 'EX-02')) + 400
+  and vencimento = '2026-12-20' and descricao like 'FGTS rescisório · Colaborador B (verbas rescisórias + multa)%' and favorecido = 'Caixa Econômica Federal'
+  from folha_guias() where tributo like 'GRRF EX-02%'), 'sem justa causa: FGTS do aviso e do 13º + multa de 40% (R$ 400,00), vencimento em 20/12/2026');
+select pg_temp.confere((select count(*) = 0 from folha_guias() where tributo like 'GRRF EX-03%'), 'justa causa sem verbas com FGTS: não gera guia rescisória');
+select pg_temp.confere((select count(*) = 1 from folha_guias() where tributo like 'GRRF%'), 'uma guia por rescisão');
 select pg_temp.como('d');
+insert into fin_contas (id, nome, saldo_inicial, data_saldo) values ('44444444-4444-4444-4444-444444444444', 'Conta movimento', 100000, '2026-12-01');
+create temp table gr as select origem_id, valor from fin_titulos() where origem = 'guia_folha' and origem_id like '%:GRRF EX-02%';
+select fin_baixar('guia_folha', (select origem_id from gr), current_date, '44444444-4444-4444-4444-444444444444', (select valor from gr), 0, 0, 0, 'PIX');
+select pg_temp.confere((select situacao = 'pago' from fin_titulos() where origem_id = (select origem_id from gr)) and (select historico like 'Guia de GRRF EX-02%' from ctb_lancamentos(current_date, current_date) where origem_id = 'guia_folha:' || (select origem_id from gr)),
+  'guia rescisória é paga pelo financeiro e contabilizada');
 select pg_temp.confere((select count(*) from fin_titulos() where origem = 'guia_folha') = (select count(*) from folha_guias()) and (select count(*) = 1 from fin_titulos() where origem = 'guia_folha' and origem_id like '%:INSS13'), 'guia do 13º aparece em contas a pagar');
 \echo ACEITE GUIA PATRONAL DE FÉRIAS, 13º E RESCISÃO: TODOS OS TESTES PASSARAM

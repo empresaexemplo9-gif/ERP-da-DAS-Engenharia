@@ -47,7 +47,7 @@ Digital). Paga também os adicionais de insalubridade (10, 20 ou 40% do salário
 mandar) e de periculosidade (30% do salário), definidos por colaborador, que integram horas extras, adicional noturno,
 férias, 13º e rescisão. Falta sem justificativa desconta o dia e o descanso remunerado da semana (domingo e feriado),
 com opção por obra de não descontar. A tela "Alimentação" confere as refeições marcadas no ponto com a nota de cada fornecedor.
-Na folha ainda não há: eventos do eSocial, arquivo de pagamento ao banco e guia rescisória do FGTS.
+Na folha ainda não há: eventos do eSocial e arquivo de pagamento ao banco.
 As tabelas de INSS e IRRF vêm com valores de **exemplo (referência de 2024)**: a folha calcula para conferência, mas só
 fecha depois que o DP cadastra as tabelas do ano e desmarca "exemplo".
 
