@@ -4,12 +4,12 @@ import { useDados, Erro, Modal, brl, num, dataBR, dataHora, hojeISO, soma, Selo,
 import { useApp } from '../App'
 
 const TOM = { rascunho: '', aguardando_engenheiro: 'alerta', aguardando_diretor: 'alerta', devolvida: 'ruim', aprovada: 'ok', programada: 'azul', paga: 'ok', cancelada: 'ruim' }
-const itemVazio = () => ({ descricao: '', insumo_id: '', quantidade: 1, unidade: 'un', valor_unit: 0, servico: '', cc: '' })
+const itemVazio = () => ({ descricao: '', insumo_id: '', quantidade: 1, unidade: 'un', valor_unit: 0, servico: '', cc: '', deposito_id: '' })
 
 function Form({ compra, onClose, cad }) {
   const { obra, servicos, ccs } = useApp()
   const [c, setC] = useState(compra || { fornecedor_id: '', tipo_doc: 'NF-e', numero: '', serie: '', data_emissao: hojeISO(), obs: '', anexo_path: null })
-  const [itens, setItens] = useState(compra?.compra_itens?.length ? compra.compra_itens.map((i) => ({ ...i, insumo_id: i.insumo_id || '' })) : [itemVazio()])
+  const [itens, setItens] = useState(compra?.compra_itens?.length ? compra.compra_itens.map((i) => ({ ...i, insumo_id: i.insumo_id || '', deposito_id: i.deposito_id || '' })) : [itemVazio()])
   const [parc, setParc] = useState(compra?.compra_parcelas?.length ? compra.compra_parcelas : [{ numero: 1, vencimento: '', valor: '' }])
   const [arq, setArq] = useState(null); const [err, setErr] = useState(null); const [ocupado, setOcupado] = useState(false)
   const total = soma(itens, (i) => Math.round(i.quantidade * i.valor_unit * 100) / 100)
@@ -26,7 +26,7 @@ function Form({ compra, onClose, cad }) {
       if (!c.id && !c.anexo_path && !arq && !(await confirmar('Sem o arquivo da NF anexado, a compra não poderá ser enviada para aprovação. Você pode anexar depois, editando o rascunho.', { titulo: 'Salvar sem anexo?', ok: 'Salvar mesmo assim' }))) return
       // cabeçalho, itens e parcelas são gravados numa única transação no banco
       const id = await q(sb.rpc('compra_gravar', { p_id: c.id || null, p_obra: obra.id, p_cab: cab,
-        p_itens: itens.map((i) => ({ insumo_id: i.insumo_id || '', descricao: i.descricao, quantidade: Number(i.quantidade), unidade: i.unidade, valor_unit: Number(i.valor_unit), servico: i.servico, cc: i.cc })),
+        p_itens: itens.map((i) => ({ insumo_id: i.insumo_id || '', descricao: i.descricao, quantidade: Number(i.quantidade), unidade: i.unidade, valor_unit: Number(i.valor_unit), servico: i.servico, cc: i.cc, deposito_id: i.deposito_id || '' })),
         p_parcelas: parc.map((p) => ({ vencimento: p.vencimento, valor: Number(p.valor) })) }))
       if (arq) {
         if (arq.size > 15 * 1024 * 1024) throw new Error('Compra salva, mas o anexo passa de 15 MB e não foi enviado. Edite a compra e anexe um arquivo menor.')
@@ -50,7 +50,7 @@ function Form({ compra, onClose, cad }) {
         <label><span>Arquivo da NF (PDF ou XML) {c.anexo_path ? '· já anexado' : '*'}</span><input type="file" accept=".pdf,.xml,image/*" onChange={(e) => setArq(e.target.files[0] || null)} /></label>
         <label className="cheio"><span>Justificativa da compra *</span><textarea required value={c.obs} onChange={(e) => setC({ ...c, obs: e.target.value })} /></label>
         <div className="cheio rolagem"><h4>Itens</h4><table>
-          <thead><tr><th>Insumo</th><th>Descrição *</th><th>Qtd *</th><th>Un</th><th>Valor unit. *</th><th className="dir">Total</th><th>Serviço *</th><th>CC *</th><th /></tr></thead>
+          <thead><tr><th>Insumo</th><th>Descrição *</th><th>Qtd *</th><th>Un</th><th>Valor unit. *</th><th className="dir">Total</th><th>Serviço *</th><th>CC *</th><th>Depósito</th><th /></tr></thead>
           <tbody>{itens.map((i, k) => <tr key={k}>
             <td><select value={i.insumo_id} onChange={(e) => setItem(k, 'insumo_id', e.target.value)} aria-label="Insumo"><option value="">(livre)</option>{cad.insumos.map((x) => <option key={x.id} value={x.id}>{x.codigo}</option>)}</select></td>
             <td><input type="text" style={{ textAlign: 'left', minWidth: 160 }} required value={i.descricao} onChange={(e) => setItem(k, 'descricao', e.target.value)} aria-label="Descrição" /></td>
@@ -60,9 +60,10 @@ function Form({ compra, onClose, cad }) {
             <td className="dir">{brl(i.quantidade * i.valor_unit)}</td>
             <td><select required value={i.servico} onChange={(e) => setItem(k, 'servico', e.target.value)} aria-label="Serviço"><option value="">—</option>{servicos.map((s) => <option key={s.codigo}>{s.codigo}</option>)}</select></td>
             <td><select required value={i.cc} onChange={(e) => setItem(k, 'cc', e.target.value)} style={{ maxWidth: 190 }} aria-label="CC"><option value="">—</option>{ccs.map((x) => <option key={x.codigo} value={x.codigo}>{x.codigo} · {x.nome}</option>)}</select></td>
+            <td>{cad.insumos.find((x) => x.id === i.insumo_id)?.estoque ? <select value={i.deposito_id} onChange={(e) => setItem(k, 'deposito_id', e.target.value)} aria-label="Depósito de destino" style={{ maxWidth: 140 }}><option value="">(sem entrada)</option>{cad.depositos.map((d) => <option key={d.id} value={d.id}>{d.nome}</option>)}</select> : <small className="nota">—</small>}</td>
             <td>{itens.length > 1 && <button type="button" className="link perigo" onClick={() => setItens(itens.filter((_, j) => j !== k))}>✕</button>}</td>
           </tr>)}
-            <tr className="total"><td colSpan="5"><button type="button" className="sec" onClick={() => setItens([...itens, itemVazio()])}>+ Item</button></td><td className="dir">{brl(total)}</td><td colSpan="3" /></tr></tbody>
+            <tr className="total"><td colSpan="5"><button type="button" className="sec" onClick={() => setItens([...itens, itemVazio()])}>+ Item</button></td><td className="dir">{brl(total)}</td><td colSpan="4" /></tr></tbody>
         </table></div>
         <div className="cheio"><h4>Parcelas e vencimentos (só para o financeiro e o fluxo de caixa)</h4>
           {parc.map((p, k) => <div className="linha" key={k} style={{ marginTop: 6 }}>
@@ -89,8 +90,8 @@ export default function Compras() {
     let c = sb.from('compras').select('*, fornecedores(razao), compra_itens(*), compra_parcelas(*), compra_eventos(*)').order('data_emissao', { ascending: false }).limit(500)
     if (!todas) c = c.eq('obra_id', obra.id)
     if (filtro) c = c.eq('status', filtro)
-    const [compras, fornecedores, insumos] = await Promise.all([q(c), q(sb.from('fornecedores').select('*').order('razao')), q(sb.from('insumos').select('*').order('codigo'))])
-    return { compras, fornecedores, insumos }
+    const [compras, fornecedores, insumos, depositos] = await Promise.all([q(c), q(sb.from('fornecedores').select('*').order('razao')), q(sb.from('insumos').select('*').order('codigo')), q(sb.from('depositos').select('*').eq('obra_id', obra.id).eq('ativo', true).order('nome'))])
+    return { compras, fornecedores, insumos, depositos }
   }, [obra.id, filtro, todas])
   if (erro) return <Erro msg={erro} />
   if (!dados) return <Carregando />

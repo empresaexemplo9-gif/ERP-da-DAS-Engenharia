@@ -17,6 +17,7 @@ import Ponto from './pages/Ponto'
 import Folha from './pages/Folha'
 import Dgp from './pages/Dgp'
 import Eventos from './pages/Eventos'
+import Estoque from './pages/Estoque'
 import Financeiro from './pages/Financeiro'
 import Contabil from './pages/Contabil'
 import Impostos from './pages/Impostos'
@@ -34,6 +35,7 @@ const TELAS = [
   { id: 'producao', grupo: 'Campo', nome: 'Produção diária', C: Producao, perfis: ['diretor', 'engenheiro', 'controller'] },
   { id: 'equipamentos', grupo: 'Campo', nome: 'Equipamentos e diesel', C: Equipamentos, perfis: ['diretor', 'engenheiro', 'controller', 'adm_equip'] },
   { id: 'compras', grupo: 'Campo', nome: 'Compras e NF', C: Compras, perfis: ['diretor', 'engenheiro', 'controller', 'adm', 'financeiro'] },
+  { id: 'estoque', grupo: 'Campo', nome: 'Materiais e estoque', C: Estoque, perfis: ['diretor', 'engenheiro', 'controller', 'adm', 'adm_equip'] },
   { id: 'outros', grupo: 'Campo', nome: 'Terceiros, caixa e ajustes', C: OutrosCustos, perfis: ['diretor', 'engenheiro', 'controller'] },
   { id: 'colaboradores', grupo: 'Pessoal', nome: 'Colaboradores e admissão', C: Colaboradores, perfis: ['diretor', 'dp', 'adm', 'engenheiro'] },
   { id: 'ponto', grupo: 'Pessoal', nome: 'Ponto diário', C: Ponto, perfis: ['diretor', 'dp', 'adm', 'engenheiro'] },
@@ -68,6 +70,7 @@ const ICONES = {
   ponto: 'M12 22a9 9 0 100-18 9 9 0 000 18zM12 8v5l3 2M9 2h6',
   folha: 'M3 6h18v12H3zM12 15a3 3 0 100-6 3 3 0 000 6zM6 9v.01M18 15v.01',
   eventos: 'M3 6h18v15H3zM3 11h18M8 3v5M16 3v5M9 16l2 2 4-4',
+  estoque: 'M3 8l9-5 9 5v8l-9 5-9-5zM3 8l9 5 9-5M12 13v8',
   financeiro: 'M12 2v20M17 6.5c-1-1.5-2.8-2.5-5-2.5-3 0-5 1.6-5 4s2 3.4 5 4 5 1.6 5 4-2 4-5 4c-2.4 0-4.2-1-5.2-2.6',
   impostos: 'M5 21V3h14v18l-3.5-2-3.5 2-3.5-2zM9 15l6-6M9.5 9.5v.01M14.5 14.5v.01',
   contabil: 'M4 3h13l3 3v15H4zM8 8h8M8 12h8M8 16h5M12 3v0',

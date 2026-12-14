@@ -44,6 +44,7 @@ export default function Cadastros() {
       {aba === 'insumos' && <Crud table="insumos" titulo="Insumos" order="codigo" podeEditar={eh('diretor', 'engenheiro', 'controller', 'adm', 'adm_equip')} cols={[
         { k: 'codigo', label: 'Código', req: true }, { k: 'descricao', label: 'Descrição', req: true }, { k: 'unidade', label: 'Unidade', req: true },
         { k: 'cc', label: 'CC padrão', type: 'select', options: optCC }, { k: 'estoque', label: 'Controla estoque físico', type: 'bool' },
+        { k: 'unidade_consumo', label: 'Unidade de consumo', hide: true, dica: 'Se diferente da unidade de compra (ex.: compra em m³, consome em t).' }, { k: 'fator_conversao', label: 'Fator de conversão (compra → consumo)', type: 'number', def: 1, hide: true, dica: 'Ex.: densidade para converter m³ em tonelada.' },
       ]} />}
       {aba === 'fornecedores' && <Crud table="fornecedores" titulo="Fornecedores e terceiros" order="razao" podeEditar={!eh('dp')} cols={[
         { k: 'razao', label: 'Razão social', req: true }, { k: 'cnpj', label: 'CNPJ / CPF' },

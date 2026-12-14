@@ -1,0 +1,73 @@
+import { useState } from 'react'
+import { sb, q } from '../lib/sb'
+import { Crud } from '../lib/Crud'
+import { useDados, Erro, Carregando, Selo, num, dataBR, hojeISO, fimDoMes, soma, tentar, perguntar, baixarCSV } from '../lib/util'
+import { useApp } from '../App'
+
+const ORIG = { compra: 'Compra', producao: 'Aplicado na produção', requisicao: 'Requisição avulsa', transferencia: 'Transferência', inventario: 'Ajuste de inventário' }
+
+export default function Estoque() {
+  const { obra, eh } = useApp()
+  const pode = eh('diretor', 'engenheiro', 'controller', 'adm', 'adm_equip')
+  const [aba, setAba] = useState('saldo'); const [mes, setMes] = useState(hojeISO().slice(0, 7)); const [n, setN] = useState(0)
+  const { dados, erro, recarregar } = useDados(async () => {
+    const [movs, deps, ins] = await Promise.all([
+      q(sb.from('v_estoque_mov').select('*').eq('obra_id', obra.id).order('data', { ascending: false }).limit(5000)), q(sb.from('depositos').select('*').eq('obra_id', obra.id).order('nome')),
+      q(sb.from('insumos').select('*').eq('estoque', true).order('descricao'))])
+    return { movs, deps, ins }
+  }, [obra.id, n])
+  if (erro) return <Erro msg={erro} />
+  if (!dados) return <Carregando />
+  const dep = (id) => dados.deps.find((d) => d.id === id)?.nome || '—'
+  const ins = (id) => dados.ins.find((i) => i.id === id) || {}
+  const un = (i) => ins(i).unidade_consumo || ins(i).unidade || ''
+  const saldos = Object.values(dados.movs.reduce((a, m) => { const k = m.deposito_id + '|' + m.insumo_id; (a[k] ||= { deposito_id: m.deposito_id, insumo_id: m.insumo_id, saldo: 0, ultimo: m.data }).saldo += Number(m.quantidade); if (m.data > a[k].ultimo) a[k].ultimo = m.data; return a }, {}))
+    .sort((a, b) => (ins(a.insumo_id).descricao || '').localeCompare(ins(b.insumo_id).descricao || '') || dep(a.deposito_id).localeCompare(dep(b.deposito_id)))
+  const optDep = dados.deps.filter((d) => d.ativo).map((d) => ({ v: d.id, l: d.nome })); const optIns = dados.ins.map((i) => ({ v: i.id, l: `${i.codigo} · ${i.descricao} (${i.unidade_consumo || i.unidade})` }))
+  const mov = async (tipo, s) => {
+    const campos = [{ k: 'dep', label: tipo === 'transferencia' ? 'Depósito de origem' : 'Depósito', req: true, options: optDep, def: s?.deposito_id || '' }, { k: 'ins', label: 'Material', req: true, options: optIns, def: s?.insumo_id || '' },
+      ...(tipo === 'transferencia' ? [{ k: 'destino', label: 'Depósito de destino', req: true, options: optDep }] : []),
+      { k: 'qtd', label: tipo === 'inventario' ? 'Quantidade contada' : 'Quantidade', type: 'number', req: true }, { k: 'data', label: 'Data', type: 'date', req: true, def: hojeISO() },
+      { k: 'obs', label: tipo === 'inventario' ? 'Justificativa da diferença' : tipo === 'requisicao' ? 'Para que é' : 'Observação', type: 'textarea', req: tipo !== 'transferencia' }]
+    const r = await perguntar({ requisicao: 'Requisição avulsa (saída)', transferencia: 'Transferência entre depósitos', inventario: 'Inventário físico' }[tipo], campos,
+      { msg: tipo === 'inventario' ? `O sistema grava a diferença entre a contagem e o saldo${s ? ' atual de ' + num(s.saldo, 4) : ''}. O custo não muda: o material já virou custo na compra.` : 'Movimento só de quantidade; não altera o custo da obra.', ok: 'Gravar' })
+    r && tentar(async () => { const d = await q(sb.rpc('est_movimentar', { p_tipo: tipo, p_dep: r.dep, p_ins: r.ins, p_qtd: Number(r.qtd), p_obs: r.obs || null, p_dep_destino: r.destino || null, p_data: r.data }))
+      if (tipo === 'inventario' && Number(d) === 0) throw new Error('A contagem é igual ao saldo do sistema: nada a ajustar.') }, recarregar, 'Movimento gravado.') }
+  // comprado × aplicado no mês (base da justificativa do fechamento)
+  const ini = mes + '-01', fim = fimDoMes(ini)
+  const doMes = dados.movs.filter((m) => m.data >= ini && m.data <= fim)
+  const cxa = dados.ins.map((i) => { const ms = doMes.filter((m) => m.insumo_id === i.id); const comp = soma(ms.filter((m) => m.origem === 'compra'), (m) => m.quantidade), apl = -soma(ms.filter((m) => m.origem === 'producao'), (m) => m.quantidade), out = soma(ms.filter((m) => !['compra', 'producao', 'transferencia'].includes(m.origem)), (m) => m.quantidade)
+    return { i, comp, apl, out, saldo: soma(dados.movs.filter((m) => m.insumo_id === i.id && m.data <= fim), (m) => m.quantidade) } }).filter((x) => x.comp || x.apl || x.out || x.saldo)
+
+  return (
+    <>
+      <div className="abas">{[['saldo', 'Saldo por depósito'], ['mov', 'Movimentos'], ['cxa', 'Comprado × aplicado'], ['dep', 'Depósitos']].map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{l}</button>)}</div>
+      <p className="nota">O material vira custo na compra; este controle é só de quantidades. A entrada vem da compra (item com depósito de destino) e a saída do material aplicado na produção. Aqui se lançam requisições avulsas, transferências e inventário.</p>
+      {(aba === 'saldo' || aba === 'mov') && pode && <div className="linha"><button onClick={() => mov('requisicao')}>Requisição avulsa</button><button className="sec" onClick={() => mov('transferencia')}>Transferência</button><button className="sec" onClick={() => mov('inventario')}>Inventário físico</button></div>}
+      {!dados.deps.length && <p className="aviso">Cadastre ao menos um depósito (usina, pátio, jazida) na aba “Depósitos” e marque os insumos como “controla estoque físico” em Cadastros → Insumos.</p>}
+
+      {aba === 'saldo' && <section className="bloco"><div className="bloco-topo"><h3>Saldo físico de {obra.codigo}</h3><button className="sec" onClick={() => baixarCSV(`estoque-${obra.codigo}.csv`, ['Material', 'Depósito', 'Saldo', 'Unidade', 'Último movimento'], saldos.map((s) => [ins(s.insumo_id).descricao, dep(s.deposito_id), s.saldo, un(s.insumo_id), dataBR(s.ultimo)]))}>Exportar CSV</button></div>
+        <div className="rolagem"><table><thead><tr><th>Material</th><th>Depósito</th><th className="dir">Saldo</th><th>Un</th><th>Último movimento</th><th /></tr></thead><tbody>
+          {saldos.map((s) => <tr key={s.deposito_id + s.insumo_id}><td>{ins(s.insumo_id).codigo} · {ins(s.insumo_id).descricao}</td><td>{dep(s.deposito_id)}</td><td className={'dir ' + (s.saldo < 0 ? 'neg' : '')}><b>{num(s.saldo, 4)}</b>{s.saldo < 0 && <> <Selo tom="ruim">negativo</Selo></>}</td><td>{un(s.insumo_id)}</td><td>{dataBR(s.ultimo)}</td>
+            <td className="acoes">{pode && <><button className="link" onClick={() => mov('inventario', s)}>Inventário</button><button className="link" onClick={() => mov('requisicao', s)}>Requisição</button></>}</td></tr>)}
+          {!saldos.length && <tr><td colSpan="6" className="vazio">Nenhum material em estoque.</td></tr>}</tbody></table></div>
+        <p className="nota">Saldo negativo indica material aplicado sem a entrada correspondente (compra sem depósito de destino) ou contagem pendente.</p></section>}
+
+      {aba === 'mov' && <section className="bloco"><div className="bloco-topo"><h3>Movimentos</h3></div>
+        <div className="rolagem"><table><thead><tr><th>Data</th><th>Material</th><th>Depósito</th><th>Origem</th><th className="dir">Quantidade</th><th>Documento / observação</th><th>Por</th></tr></thead><tbody>
+          {dados.movs.slice(0, 600).map((m, i) => <tr key={i}><td>{dataBR(m.data)}</td><td>{ins(m.insumo_id).descricao || '—'}</td><td>{dep(m.deposito_id)}</td><td>{ORIG[m.origem]}</td>
+            <td className={'dir ' + (m.quantidade < 0 ? 'neg' : 'pos')}>{m.quantidade > 0 ? '+' : ''}{num(m.quantidade, 4)} {un(m.insumo_id)}</td><td style={{ maxWidth: 360 }}>{m.documento || '—'}</td><td>{m.por || '—'}</td></tr>)}
+          {!dados.movs.length && <tr><td colSpan="7" className="vazio">Nenhum movimento.</td></tr>}</tbody></table></div></section>}
+
+      {aba === 'cxa' && <section className="bloco"><div className="bloco-topo"><h3>Comprado × aplicado</h3><input type="month" value={mes} onChange={(e) => e.target.value && setMes(e.target.value)} aria-label="Mês" /></div>
+        <p className="nota">Base para o engenheiro justificar no fechamento a diferença entre o que comprou e o que aplicou no mês (por exemplo, estoque de segurança de brita).</p>
+        <table><thead><tr><th>Material</th><th>Un</th><th className="dir">Comprado no mês</th><th className="dir">Aplicado no mês</th><th className="dir">Diferença</th><th className="dir">Requisições e ajustes</th><th className="dir">Saldo no fim do mês</th></tr></thead><tbody>
+          {cxa.map((x) => <tr key={x.i.id}><td>{x.i.descricao}</td><td>{x.i.unidade_consumo || x.i.unidade}</td><td className="dir">{num(x.comp, 4)}</td><td className="dir">{num(x.apl, 4)}</td><td className={'dir ' + (x.comp - x.apl < 0 ? 'neg' : '')}><b>{num(x.comp - x.apl, 4)}</b></td><td className="dir">{num(x.out, 4)}</td><td className="dir">{num(x.saldo, 4)}</td></tr>)}
+          {!cxa.length && <tr><td colSpan="7" className="vazio">Sem movimento de material até este mês.</td></tr>}</tbody></table></section>}
+
+      {aba === 'dep' && <Crud table="depositos" titulo={'Depósitos de ' + obra.codigo} filter={{ obra_id: obra.id }} order="nome" podeEditar={pode} podeExcluir={false} aoMudar={() => setN(n + 1)} cols={[
+        { k: 'nome', label: 'Depósito', req: true }, { k: 'tipo', label: 'Tipo', type: 'select', options: ['Usina', 'Pátio', 'Jazida', 'Almoxarifado', 'Tanque'].map((v) => ({ v, l: v })) },
+        { k: 'km', label: 'Km de localização', type: 'number' }, { k: 'responsavel', label: 'Responsável' }, { k: 'ativo', label: 'Ativo', type: 'bool', def: true }]} />}
+    </>
+  )
+}
