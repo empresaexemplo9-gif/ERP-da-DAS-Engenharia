@@ -23,7 +23,7 @@ export default function Folha() {
   if (erro) return <Erro msg={erro} />
   if (!dados) return <Carregando />
   const st = dados.periodo?.status || 'aberto'
-  const T = (k) => soma(dados.itens, (i) => i[k])
+  const T = (k) => soma(dados.itens, (i) => (k === 'adic' ? Number(i.v_insalubridade) + Number(i.v_periculosidade) : i[k]))
   const calcular = () => tentar(async () => { await q(sb.rpc('folha_calcular', { p_obra: obra.id, p_comp: comp })) }, recarregar, 'Folha calculada.')
   const fechar = async () => (await confirmar(`A folha de ${mesBR(comp)} será fechada: o ponto do período fica bloqueado e o custo de pessoal (${brl(T('custo_total'))}) é lançado na obra por serviço e centro de custo.`, { titulo: 'Fechar a folha', ok: 'Fechar folha' })) &&
     tentar(() => q(sb.rpc('folha_fechar', { p_obra: obra.id, p_comp: comp })), recarregar, 'Folha fechada e custo de pessoal gerado.')
@@ -50,16 +50,16 @@ export default function Folha() {
         </section>
         <section className="bloco"><div className="bloco-topo"><h3>Por colaborador</h3></div>
           <div className="rolagem"><table>
-            <thead><tr><th>Chapa</th><th>Colaborador</th><th className="dir">Dias</th><th className="dir">Salário</th><th className="dir">HE 50%</th><th className="dir">HE 100%</th><th className="dir">Ad. noturno</th><th className="dir">DSR</th><th className="dir">Gratif.</th><th className="dir">Reemb.</th>
+            <thead><tr><th>Chapa</th><th>Colaborador</th><th className="dir">Dias</th><th className="dir">Salário</th><th className="dir">Insal. / peric.</th><th className="dir">HE 50%</th><th className="dir">HE 100%</th><th className="dir">Ad. noturno</th><th className="dir">DSR</th><th className="dir">Gratif.</th><th className="dir">Reemb.</th>
               <th className="dir">Bruto</th><th className="dir">INSS</th><th className="dir">IRRF</th><th className="dir">Descontos</th><th className="dir">Líquido</th><th className="dir">Encargos</th><th className="dir">Custo</th></tr></thead>
-            <tbody>{dados.itens.map((i) => <tr key={i.colaborador_id} className="clicavel" onClick={() => setHol(i)}><td>{i.c.chapa}</td><td>{i.c.nome}</td><td className="dir">{num(i.dias_pagos)}</td><td className="dir">{brl(i.v_salario)}</td>
+            <tbody>{dados.itens.map((i) => <tr key={i.colaborador_id} className="clicavel" onClick={() => setHol(i)}><td>{i.c.chapa}</td><td>{i.c.nome}</td><td className="dir">{num(i.dias_pagos)}</td><td className="dir">{brl(i.v_salario)}</td><td className="dir">{brl(Number(i.v_insalubridade) + Number(i.v_periculosidade))}{Number(i.v_insalubridade) > 0 && <><br /><small className="nota">insalubridade</small></>}{Number(i.v_periculosidade) > 0 && <><br /><small className="nota">periculosidade</small></>}</td>
               <td className="dir">{brl(i.v_he50)}<br /><small className="nota">{num(i.he50_h)} h</small></td><td className="dir">{brl(i.v_he100)}<br /><small className="nota">{num(i.he100_h)} h</small></td><td className="dir">{brl(i.v_noturno)}{Number(i.noturno_h) > 0 && <><br /><small className="nota">{num(i.noturno_h)} h</small></>}</td><td className="dir">{brl(i.v_dsr)}</td>
               <td className="dir">{brl(i.v_gratificacao)}</td><td className="dir">{brl(i.v_reembolso)}</td><td className="dir"><b>{brl(i.bruto)}</b></td><td className="dir">{brl(i.inss)}</td><td className="dir">{brl(i.irrf)}</td><td className="dir">{brl(i.v_desconto)}</td>
               <td className="dir"><b>{brl(i.liquido)}</b></td><td className="dir">{brl(i.encargos)}</td><td className="dir">{brl(i.custo_total)}</td></tr>)}
-              {!dados.itens.length && <tr><td colSpan="17" className="vazio">Folha ainda não calculada para este mês.</td></tr>}
-              {dados.itens.length > 0 && <tr className="total"><td colSpan="3">Total</td>{['v_salario', 'v_he50', 'v_he100', 'v_noturno', 'v_dsr', 'v_gratificacao', 'v_reembolso', 'bruto', 'inss', 'irrf', 'v_desconto', 'liquido', 'encargos', 'custo_total'].map((k) => <td key={k} className="dir">{brl(T(k))}</td>)}</tr>}</tbody>
+              {!dados.itens.length && <tr><td colSpan="18" className="vazio">Folha ainda não calculada para este mês.</td></tr>}
+              {dados.itens.length > 0 && <tr className="total"><td colSpan="3">Total</td>{['v_salario', 'adic', 'v_he50', 'v_he100', 'v_noturno', 'v_dsr', 'v_gratificacao', 'v_reembolso', 'bruto', 'inss', 'irrf', 'v_desconto', 'liquido', 'encargos', 'custo_total'].map((k) => <td key={k} className="dir">{brl(T(k))}</td>)}</tr>}</tbody>
           </table></div>
-          <p className="nota">Clique num colaborador para ver o holerite. Mês comercial de 30 dias; hora = salário ÷ 220; DSR = (horas extras + adicional noturno) ÷ dias úteis × domingos e feriados do período. Adicional noturno = horas noturnas do ponto × hora normal × percentual da obra, com a hora reduzida quando configurada.</p></section>
+          <p className="nota">Clique num colaborador para ver o holerite. Mês comercial de 30 dias; hora = (salário + adicional de insalubridade ou periculosidade) ÷ 220; DSR = (horas extras + adicional noturno) ÷ dias úteis × domingos e feriados do período. Adicional noturno = horas noturnas do ponto × hora normal × percentual da obra, com a hora reduzida quando configurada.</p></section>
         <section className="bloco"><div className="bloco-topo"><h3>Guias de {mesBR(comp)}</h3></div>
           <div className="rolagem"><table>
             <thead><tr><th>Guia</th><th>Documento</th><th>Favorecido</th><th>Vencimento</th><th className="dir">Valor</th></tr></thead>
@@ -76,6 +76,9 @@ export default function Folha() {
           { k: 'ano', label: 'Ano', type: 'number', req: true, fmt: (v) => v }, { k: 'inss_patronal_pct', label: 'INSS patronal (%)', type: 'number', def: 20 }, { k: 'rat_pct', label: 'RAT × FAP (%)', type: 'number', def: 3 },
           { k: 'terceiros_pct', label: 'Terceiros (%)', type: 'number', def: 5.8 }, { k: 'fgts_pct', label: 'FGTS (%)', type: 'number', def: 8 }, { k: 'prov_ferias_pct', label: 'Provisão de férias (%)', type: 'number', def: 11.11 },
           { k: 'prov_13_pct', label: 'Provisão de 13º (%)', type: 'number', def: 8.33 }, { k: 'deducao_dependente', label: 'Dedução por dependente no IRRF (R$)', type: 'money', def: 0 },
+          { k: 'salario_minimo', label: 'Salário mínimo (R$)', type: 'money', def: 0, dica: 'Base do adicional de insalubridade.' },
+          { k: 'insalubridade_base', label: 'Base da insalubridade', type: 'select', def: 'minimo', options: [{ v: 'minimo', l: 'Salário mínimo' }, { v: 'salario', l: 'Salário do colaborador' }], dica: 'Use o salário do colaborador só se a convenção coletiva determinar.' },
+          { k: 'periculosidade_pct', label: 'Periculosidade (%)', type: 'number', def: 30 },
           { k: 'exemplo', label: 'Valores de exemplo (não conferidos)', type: 'bool', def: true }]} />
         {['inss', 'irrf'].map((t) => <Crud key={t + ano} table="folha_faixas" titulo={(t === 'inss' ? 'Tabela do INSS (progressiva por faixa) de ' : 'Tabela do IRRF de ') + ano} filter={{ ano, tipo: t }} order="ate" cols={[
           { k: 'ate', label: 'Até (R$)', type: 'money', dica: t === 'inss' ? 'A última faixa é o teto.' : 'Em branco = acima da última faixa.', fmt: (v) => (v == null ? 'Acima' : brl(v)) },
@@ -85,7 +88,7 @@ export default function Folha() {
         <p className="nota">{obra.codigo} · folha de {mesBR(comp)} · salário-base {brl(hol.salario_base)} · {num(hol.dias_pagos)} dias pagos{hol.faltas ? ` · ${hol.faltas} falta(s)` : ''}</p>
         {hol.exemplo && <p className="erro">Calculado com tabelas de exemplo: não usar para pagamento.</p>}
         <table><thead><tr><th>Proventos</th><th className="dir">Valor</th></tr></thead><tbody>
-          <L r="Salário" v={hol.v_salario} /><L r={`Horas extras a 50% (${num(hol.he50_h)} h)`} v={hol.v_he50} /><L r={`Horas extras a 100% (${num(hol.he100_h)} h)`} v={hol.v_he100} />
+          <L r="Salário" v={hol.v_salario} /><L r="Adicional de insalubridade" v={hol.v_insalubridade} /><L r="Adicional de periculosidade" v={hol.v_periculosidade} /><L r={`Horas extras a 50% (${num(hol.he50_h)} h)`} v={hol.v_he50} /><L r={`Horas extras a 100% (${num(hol.he100_h)} h)`} v={hol.v_he100} />
           <L r={`Adicional noturno (${num(hol.noturno_h)} h)`} v={hol.v_noturno} /><L r="DSR sobre horas extras e adicional noturno" v={hol.v_dsr} /><L r="Gratificações e prêmios" v={hol.v_gratificacao} /><L r="Reembolso de passagem e alimentação" v={hol.v_reembolso} />
           <tr className="total"><td>Total de proventos</td><td className="dir">{brl(hol.bruto)}</td></tr></tbody></table>
         <table><thead><tr><th>Descontos</th><th className="dir">Valor</th></tr></thead><tbody>

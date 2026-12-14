@@ -15,7 +15,7 @@ function Ficha({ col, cad, onClose }) {
   const vePriv = eh('diretor', 'dp', 'adm')
   const novo = !col
   const [c, setC] = useState(col || { nome: '', funcao_id: '', equipe_id: '', servico: '', tipo: 'direto', inicio_previsto: hojeISO(), alojado: false })
-  const [pv, setPv] = useState(col?.priv || { cpf: '', salario: '', dependentes: 0, banco: '' })
+  const [pv, setPv] = useState(col?.priv || { cpf: '', salario: '', dependentes: 0, banco: '', adicional: 'nenhum', insalubridade_grau: null })
   const [docs, setDocs] = useState(col?.docs || [])
   const [err, setErr] = useState(null); const [ocupado, setOcupado] = useState(false)
   const editavel = vePriv && (novo || ['em_levantamento', 'devolvida'].includes(c.situacao) || eh('dp', 'diretor'))
@@ -31,7 +31,8 @@ function Ficha({ col, cad, onClose }) {
       let id = c.id
       if (id) await q(sb.from('colaboradores').update(reg).eq('id', id))
       else id = (await q(sb.from('colaboradores').insert({ ...reg, obra_id: obra.id }).select().single())).id
-      await q(sb.from('colaborador_privado').upsert({ colaborador_id: id, cpf: pv.cpf || null, salario: Number(pv.salario) || 0, dependentes: Number(pv.dependentes) || 0, banco: pv.banco || null }))
+      await q(sb.from('colaborador_privado').upsert({ colaborador_id: id, cpf: pv.cpf || null, salario: Number(pv.salario) || 0, dependentes: Number(pv.dependentes) || 0, banco: pv.banco || null,
+        adicional: pv.adicional || 'nenhum', insalubridade_grau: pv.adicional === 'insalubridade' ? Number(pv.insalubridade_grau) || 20 : null }))
       avisar(novo ? 'Admissão aberta. Agora anexe os documentos do checklist.' : 'Dados salvos.', 'ok'); onClose(true, id)
     } catch (x) { setErr(x.message) } finally { setOcupado(false) }
   }
@@ -70,6 +71,10 @@ function Ficha({ col, cad, onClose }) {
           <label><span>Salário *</span><input type="number" step="any" min="0" required disabled={!editavel} value={pv.salario} onChange={(e) => setPv({ ...pv, salario: e.target.value })} /></label>
           <label><span>Dependentes (IRRF)</span><input type="number" min="0" disabled={!editavel} value={pv.dependentes} onChange={(e) => setPv({ ...pv, dependentes: e.target.value })} /></label>
           <label><span>Conta para crédito do salário</span><input disabled={!editavel} value={pv.banco || ''} onChange={(e) => setPv({ ...pv, banco: e.target.value })} /></label>
+          <label><span>Adicional</span><select disabled={!editavel} value={pv.adicional || 'nenhum'} onChange={(e) => setPv({ ...pv, adicional: e.target.value, insalubridade_grau: e.target.value === 'insalubridade' ? pv.insalubridade_grau || 20 : null })} aria-label="Adicional">
+            <option value="nenhum">Nenhum</option><option value="insalubridade">Insalubridade</option><option value="periculosidade">Periculosidade (30% do salário)</option></select><small>Conforme o laudo (LTCAT/PPRA). Os dois não se acumulam.</small></label>
+          {pv.adicional === 'insalubridade' && <label><span>Grau de insalubridade *</span><select disabled={!editavel} value={pv.insalubridade_grau || 20} onChange={(e) => setPv({ ...pv, insalubridade_grau: Number(e.target.value) })} aria-label="Grau de insalubridade">
+            <option value="10">Mínimo · 10%</option><option value="20">Médio · 20%</option><option value="40">Máximo · 40%</option></select></label>}
         </>}
         <Erro msg={err} />
         {vePriv && <div className="form-acoes"><button disabled={ocupado}>{novo ? 'Abrir admissão' : 'Salvar dados'}</button></div>}
