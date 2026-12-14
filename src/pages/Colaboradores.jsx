@@ -15,7 +15,7 @@ function Ficha({ col, cad, onClose }) {
   const vePriv = eh('diretor', 'dp', 'adm')
   const novo = !col
   const [c, setC] = useState(col || { nome: '', funcao_id: '', equipe_id: '', servico: '', tipo: 'direto', inicio_previsto: hojeISO(), alojado: false })
-  const [pv, setPv] = useState(col?.priv || { cpf: '', salario: '', dependentes: 0, banco: '', adicional: 'nenhum', insalubridade_grau: null, banco_codigo: '', agencia: '', conta: '', conta_dv: '' })
+  const [pv, setPv] = useState(col?.priv || { cpf: '', salario: '', dependentes: 0, banco: '', adicional: 'nenhum', insalubridade_grau: null, banco_codigo: '', agencia: '', conta: '', conta_dv: '', pix_tipo: '', pix_chave: '' })
   const [docs, setDocs] = useState(col?.docs || [])
   const [err, setErr] = useState(null); const [ocupado, setOcupado] = useState(false)
   const editavel = vePriv && (novo || ['em_levantamento', 'devolvida'].includes(c.situacao) || eh('dp', 'diretor'))
@@ -31,7 +31,7 @@ function Ficha({ col, cad, onClose }) {
       let id = c.id
       if (id) await q(sb.from('colaboradores').update(reg).eq('id', id))
       else id = (await q(sb.from('colaboradores').insert({ ...reg, obra_id: obra.id }).select().single())).id
-      await q(sb.from('colaborador_privado').upsert({ colaborador_id: id, cpf: pv.cpf || null, salario: Number(pv.salario) || 0, dependentes: Number(pv.dependentes) || 0, banco: pv.banco || null, banco_codigo: pv.banco_codigo || null, agencia: pv.agencia || null, conta: pv.conta || null, conta_dv: pv.conta_dv || null,
+      await q(sb.from('colaborador_privado').upsert({ colaborador_id: id, cpf: pv.cpf || null, salario: Number(pv.salario) || 0, dependentes: Number(pv.dependentes) || 0, banco: pv.banco || null, banco_codigo: pv.banco_codigo || null, agencia: pv.agencia || null, conta: pv.conta || null, conta_dv: pv.conta_dv || null, pix_tipo: pv.pix_tipo || null, pix_chave: pv.pix_tipo && pv.pix_tipo !== 'cpf_cnpj' ? pv.pix_chave || null : null,
         adicional: pv.adicional || 'nenhum', insalubridade_grau: pv.adicional === 'insalubridade' ? Number(pv.insalubridade_grau) || 20 : null }))
       avisar(novo ? 'Admissão aberta. Agora anexe os documentos do checklist.' : 'Dados salvos.', 'ok'); onClose(true, id)
     } catch (x) { setErr(x.message) } finally { setOcupado(false) }
@@ -74,6 +74,9 @@ function Ficha({ col, cad, onClose }) {
           <label><span>Código do banco (3 dígitos)</span><input disabled={!editavel} value={pv.banco_codigo || ''} maxLength="3" pattern="[0-9]{3}" onChange={(e) => setPv({ ...pv, banco_codigo: e.target.value })} aria-label="Código do banco" /><small>Para o arquivo de pagamento. Ex.: 001, 237, 341.</small></label>
           <label><span>Agência (sem dígito)</span><input disabled={!editavel} value={pv.agencia || ''} onChange={(e) => setPv({ ...pv, agencia: e.target.value })} aria-label="Agência" /></label>
           <label><span>Conta e dígito</span><span style={{ display: 'flex', gap: 6 }}><input disabled={!editavel} value={pv.conta || ''} onChange={(e) => setPv({ ...pv, conta: e.target.value })} aria-label="Conta" /><input disabled={!editavel} value={pv.conta_dv || ''} maxLength="1" style={{ width: 56 }} onChange={(e) => setPv({ ...pv, conta_dv: e.target.value })} aria-label="Dígito da conta" /></span></label>
+          <label><span>Chave PIX</span><span style={{ display: 'flex', gap: 6 }}><select disabled={!editavel} value={pv.pix_tipo || ''} onChange={(e) => setPv({ ...pv, pix_tipo: e.target.value })} aria-label="Tipo de chave PIX" style={{ maxWidth: 150 }}>
+            <option value="">Sem PIX</option><option value="cpf_cnpj">CPF</option><option value="telefone">Telefone</option><option value="email">E-mail</option><option value="aleatoria">Aleatória</option></select>
+            {pv.pix_tipo && pv.pix_tipo !== 'cpf_cnpj' && <input required disabled={!editavel} value={pv.pix_chave || ''} onChange={(e) => setPv({ ...pv, pix_chave: e.target.value })} aria-label="Chave PIX" />}</span><small>Com chave PIX, o arquivo de pagamento usa PIX em vez de crédito em conta ou TED.</small></label>
           <label><span>Adicional</span><select disabled={!editavel} value={pv.adicional || 'nenhum'} onChange={(e) => setPv({ ...pv, adicional: e.target.value, insalubridade_grau: e.target.value === 'insalubridade' ? pv.insalubridade_grau || 20 : null })} aria-label="Adicional">
             <option value="nenhum">Nenhum</option><option value="insalubridade">Insalubridade</option><option value="periculosidade">Periculosidade (30% do salário)</option></select><small>Conforme o laudo (LTCAT/PPRA). Os dois não se acumulam.</small></label>
           {pv.adicional === 'insalubridade' && <label><span>Grau de insalubridade *</span><select disabled={!editavel} value={pv.insalubridade_grau || 20} onChange={(e) => setPv({ ...pv, insalubridade_grau: Number(e.target.value) })} aria-label="Grau de insalubridade">

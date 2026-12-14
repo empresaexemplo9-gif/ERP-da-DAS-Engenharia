@@ -55,6 +55,8 @@ export default function Cadastros() {
         { k: 'tipo', label: 'Tipo', type: 'select', options: ['Fornecedor de material', 'Locador de equipamento', 'Transportador / carreteiro', 'Subempreiteiro', 'Prestador de serviço'].map((v) => ({ v, l: v })) },
         { k: 'prazo_dias', label: 'Prazo padrão (dias)', type: 'number' },
         { k: 'banco_codigo', label: 'Código do banco (3 dígitos)', hide: true, dica: 'Para o arquivo de pagamento ao banco. Ex.: 001, 237, 341.' }, { k: 'agencia', label: 'Agência (sem dígito)', hide: true }, { k: 'conta', label: 'Conta (sem dígito)', hide: true }, { k: 'conta_dv', label: 'Dígito da conta', hide: true },
+        { k: 'pix_tipo', label: 'Tipo de chave PIX', type: 'select', hide: true, options: [{ v: 'cpf_cnpj', l: 'CPF / CNPJ (o do cadastro)' }, { v: 'telefone', l: 'Telefone' }, { v: 'email', l: 'E-mail' }, { v: 'aleatoria', l: 'Chave aleatória' }], dica: 'Com chave PIX, o arquivo de pagamento usa PIX em vez de TED.' },
+        { k: 'pix_chave', label: 'Chave PIX', hide: true, dica: 'Deixe em branco quando a chave é o próprio CPF/CNPJ.' },
       ]} />}
       {aba === 'indices' && <Indices />}
       {aba === 'funcoes' && <Crud table="funcoes" titulo="Funções e salário de referência" order="nome" podeEditar={eh('diretor', 'dp')} cols={[

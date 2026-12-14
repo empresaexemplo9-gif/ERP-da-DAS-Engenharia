@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { sb, q } from '../lib/sb'
 import { Crud } from '../lib/Crud'
-import { montarCnab240, lerRetorno240 } from '../lib/cnab'
+import { montarCnab240, lerRetorno240, formaDe } from '../lib/cnab'
 import { useDados, Erro, Carregando, Selo, Modal, brl, num, dataBR, hojeISO, soma, tentar, avisar, confirmar, perguntar } from '../lib/util'
 import { useApp } from '../App'
 
@@ -62,7 +62,7 @@ export default function Financeiro() {
   const remessa = async () => { if (semConta()) return
     const prox = pagar.filter((t) => t.situacao === 'programado').map((t) => t.programado_para).sort()[0]
     const r = await perguntar('Arquivo de pagamento ao banco', [{ k: 'data', label: 'Pagamentos programados para', type: 'date', req: true, def: prox || hoje }, { k: 'conta', label: 'Conta que paga', req: true, options: optContas, def: optContas.length === 1 ? optContas[0].v : '' }],
-      { msg: 'Gera a remessa CNAB 240 (padrão FEBRABAN) com os créditos em conta programados para a data: fornecedores, férias, 13º, rescisão e DGP. Guias e boletos não entram. Os títulos continuam programados: dê a baixa depois que o banco confirmar.', ok: 'Gerar arquivo' })
+      { msg: 'Gera a remessa CNAB 240 (padrão FEBRABAN) com os pagamentos programados para a data, por PIX (favorecido com chave cadastrada), crédito em conta ou TED: fornecedores, férias, 13º, rescisão e DGP. Guias e boletos não entram. Os títulos continuam programados: dê a baixa depois que o banco confirmar.', ok: 'Gerar arquivo' })
     if (!r) return
     tentar(async () => {
       const d = await q(sb.rpc('fin_remessa_gerar', { p_conta: r.conta, p_data: r.data }))
@@ -245,7 +245,7 @@ export default function Financeiro() {
         {rem.arq ? <p><b>{rem.arq.nome}</b> baixado · arquivo nº {rem.sequencial} da conta {rem.conta.nome} · {rem.arq.pagamentos} pagamento(s) em {rem.arq.lotes} lote(s) · <b>{brl(rem.arq.total)}</b> · pagamento em {dataBR(rem.data)}</p>
           : <p className="erro">Nenhum pagamento pôde entrar no arquivo para {dataBR(rem.data)} nesta conta. Nada foi gerado.</p>}
         {rem.arq && <><table><thead><tr><th>Favorecido</th><th>Referência</th><th>Banco</th><th>Tipo</th><th className="dir">Valor</th></tr></thead>
-          <tbody>{rem.linhas.map((l, i) => <tr key={i}><td>{l.nome}</td><td>{l.ref}</td><td>{l.banco}{l.banco === rem.conta.banco ? ' · crédito em conta' : ' · TED'}</td><td>{l.servico === '30' ? 'Salários' : 'Fornecedores'}</td><td className="dir">{brl(l.valor)}</td></tr>)}</tbody></table>
+          <tbody>{rem.linhas.map((l, i) => <tr key={i}><td>{l.nome}</td><td>{l.ref}</td><td>{{ 45: 'PIX · ' + ({ cpf_cnpj: 'CPF/CNPJ', telefone: 'telefone', email: 'e-mail', aleatoria: 'chave aleatória' }[l.pix_tipo] || ''), '01': l.banco + ' · crédito em conta', 41: l.banco + ' · TED' }[formaDe(l, rem.conta.banco)]}</td><td>{l.servico === '30' ? 'Salários' : 'Fornecedores'}</td><td className="dir">{brl(l.valor)}</td></tr>)}</tbody></table>
           <p className="aviso">Envie o arquivo pelo internet banking da empresa. O layout é o padrão FEBRABAN (CNAB 240); cada banco homologa o arquivo antes do primeiro uso e pode pedir ajustes. Depois que o banco confirmar os pagamentos, dê a baixa dos títulos aqui.</p></>}
         {rem.fora.length > 0 && <><h4>Ficaram fora do arquivo</h4>
           <table><thead><tr><th>Título</th><th className="dir">Valor</th><th>Motivo</th></tr></thead>

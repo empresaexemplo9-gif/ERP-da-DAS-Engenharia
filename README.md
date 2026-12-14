@@ -47,8 +47,8 @@ Digital). Paga também os adicionais de insalubridade (10, 20 ou 40% do salário
 mandar) e de periculosidade (30% do salário), definidos por colaborador, que integram horas extras, adicional noturno,
 férias, 13º e rescisão. Falta sem justificativa desconta o dia e o descanso remunerado da semana (domingo e feriado),
 com opção por obra de não descontar. A tela "Alimentação" confere as refeições marcadas no ponto com a nota de cada fornecedor.
-O financeiro gera o **arquivo de pagamento ao banco** (remessa CNAB 240, padrão FEBRABAN) com os créditos em conta
-programados para uma data: fornecedores, férias, 13º, rescisão e DGP; a folha, por colaborador, só quando o diretor gera.
+O financeiro gera o **arquivo de pagamento ao banco** (remessa CNAB 240, padrão FEBRABAN) com os pagamentos programados para uma data,
+por PIX (favorecido com chave cadastrada), crédito em conta ou TED: fornecedores, férias, 13º, rescisão e DGP; a folha, por colaborador, só quando o diretor gera.
 Guias e boletos não entram e cada banco precisa homologar o arquivo. O **retorno do banco** é lido na mesma tela: o que o
 banco confirmou como pago é baixado; rejeitados (com o motivo) e agendados continuam programados.
 Na folha ainda não há: eventos do eSocial.

@@ -48,7 +48,7 @@ create temp table r1 as select fin_remessa_gerar('44444444-4444-4444-4444-444444
 select pg_temp.confere((select (j->>'sequencial')::int = 1 and jsonb_array_length(j->'linhas') = 2 and j#>>'{conta,cnpj}' = '00000000000191' from r1), 'financeiro: 1º arquivo da conta, com 2 pagamentos (fornecedor e 13º do colaborador)');
 select pg_temp.confere((select x->>'doc' = '00000000000272' and x->>'banco' = '001' and (x->>'valor')::numeric = 1500.50 and x->>'servico' = '20' from r1, jsonb_array_elements(j->'linhas') x where x->>'origem' = 'compra'), 'linha do fornecedor: CNPJ só com dígitos, banco, valor da parcela, serviço 20');
 select pg_temp.confere((select x->>'servico' = '30' and x->>'banco' = '237' and length(x->>'doc') = 11 from r1, jsonb_array_elements(j->'linhas') x where x->>'origem' = 'evento'), 'linha do 13º: serviço 30 (salários), banco e CPF do colaborador');
-select pg_temp.confere((select count(*) = 4 and count(*) filter (where x->>'motivo' like 'Favorecido sem banco%') = 2 and count(*) filter (where x->>'motivo' like 'Guia ou boleto%') = 1 and count(*) filter (where x->>'motivo' like 'Folha:%') = 1
+select pg_temp.confere((select count(*) = 4 and count(*) filter (where x->>'motivo' like 'Favorecido sem conta%') = 2 and count(*) filter (where x->>'motivo' like 'Guia ou boleto%') = 1 and count(*) filter (where x->>'motivo' like 'Folha:%') = 1
   from r1, jsonb_array_elements(j->'fora') x), 'ficam fora, com o motivo: os 2 fornecedores sem dados bancários, guia e a folha (salário individual não vai para o financeiro)');
 select pg_temp.confere((select sequencial = 1 and qtd = 2 and total = (select sum((x->>'valor')::numeric) from r1, jsonb_array_elements(j->'linhas') x) from fin_remessas), 'geração registrada com quantidade e total');
 select pg_temp.confere((select (fin_remessa_gerar('44444444-4444-4444-4444-444444444444', '2026-12-21')->>'sequencial')::int = 2), 'gerar de novo avança o número sequencial do arquivo');
@@ -60,6 +60,23 @@ select pg_temp.confere((select count(*) = 2 and sum((x->>'valor')::numeric) = (s
   from r2, jsonb_array_elements(j->'linhas') x where x->>'origem' = 'folha'), 'diretor: a folha entra com uma linha por colaborador, pelo líquido');
 select pg_temp.confere((select count(*) = 1 from r2, jsonb_array_elements(j->'fora') x where x->>'descricao' like 'Colaborador C%'), 'colaborador sem conta cadastrada fica fora, identificado');
 select pg_temp.confere((select bool_and(situacao = 'programado') from fin_titulos() where programado_para = '2026-12-21'), 'gerar o arquivo não dá baixa: os títulos continuam programados');
+
+-- ------------------------------------------------------------ PIX
+reset role; select set_config('request.jwt.claim.sub','',false);
+select pg_temp.deve_falhar('update fornecedores set pix_tipo = ''email'' where id = ''66666666-6666-6666-6666-666666666666''', 'chave PIX de e-mail sem a chave');
+update fornecedores set pix_tipo = 'email', pix_chave = ' pagamentos@exemplo.com.br ' where id = '66666666-6666-6666-6666-666666666666';
+update colaborador_privado set pix_tipo = 'cpf_cnpj' where colaborador_id = (select id from ids where chapa = 'EX-01');
+select pg_temp.como('3');
+create temp table rp as select fin_remessa_gerar('44444444-4444-4444-4444-444444444444', '2026-12-21') j; grant select on rp to authenticated;
+select pg_temp.confere((select x->>'pix_tipo' = 'email' and x->>'pix_chave' = 'pagamentos@exemplo.com.br' and x->>'banco' is null from rp, jsonb_array_elements(j->'linhas') x where x->>'nome' = 'Fornecedor sem banco'),
+  'fornecedor só com chave PIX (sem agência e conta) passa a entrar no arquivo');
+select pg_temp.confere((select x->>'pix_tipo' = 'cpf_cnpj' and x->>'banco' = '237' from rp, jsonb_array_elements(j->'linhas') x where x->>'origem' = 'evento'), 'colaborador com chave CPF vai por PIX, mantendo os dados da conta');
+select pg_temp.confere((select x->>'pix_tipo' is null from rp, jsonb_array_elements(j->'linhas') x where x->>'nome' = 'Fornecedor com banco')
+  and (select count(*) = 1 from rp, jsonb_array_elements(j->'fora') x where x->>'motivo' like 'Favorecido sem conta bancária nem chave PIX%'), 'quem não tem PIX continua por conta; quem não tem nenhum dos dois fica fora');
+reset role; select set_config('request.jwt.claim.sub','',false);
+update fornecedores set pix_tipo = null, pix_chave = null; update colaborador_privado set pix_tipo = null, pix_chave = null;
+delete from fin_remessas where sequencial = (select max(sequencial) from fin_remessas);
+select pg_temp.como('d');
 
 -- ------------------------------------------------------------ retorno do banco
 -- linhas do último arquivo do diretor (r2): fornecedor, 13º do EX-01 e os salários de EX-01 e EX-02
