@@ -1,0 +1,157 @@
+import { useEffect, useState } from 'react'
+import { sb, q } from '../lib/sb'
+import { Crud } from '../lib/Crud'
+import { useDados, Erro, Carregando, Selo, brl, num, dataBR, mesBR, hojeISO, soma, tentar, avisar, confirmar, perguntar } from '../lib/util'
+import { useApp } from '../App'
+
+export const TIPOS = { T: 'Trabalhado', DT: 'Folga trabalhada', F: 'Falta', A: 'Atestado médico', AB: 'Abonado', B: 'Banco de folga', D: 'Descanso', FE: 'Férias', P: 'Previdência (INSS)', VF: 'Visita familiar', C: 'Transferido para outra obra' }
+const ST = { aberto: ['Aberto para lançamento', ''], enviado: ['Aguardando aprovação do engenheiro', 'alerta'], aprovado: ['Aprovado · aguardando a folha', 'azul'], folha_fechada: ['Folha fechada', 'ok'] }
+const DIAS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb']
+const dts = (ini, fim) => { const r = []; for (let d = new Date(ini + 'T12:00'); d <= new Date(fim + 'T12:00'); d.setDate(d.getDate() + 1)) r.push(d.toISOString().slice(0, 10)); return r }
+const dow = (d) => new Date(d + 'T12:00').getDay()
+const hm = (t) => (t ? String(t).slice(0, 5) : '')
+
+export default function Ponto() {
+  const { obra, eh } = useApp()
+  const lanca = eh('adm', 'dp', 'diretor')
+  const [mes, setMes] = useState(null); const [aba, setAba] = useState('dia'); const [dia, setDia] = useState(hojeISO()); const [equipe, setEquipe] = useState('')
+  const [ed, setEd] = useState({}); const [ocupado, setOcupado] = useState(false)
+  useEffect(() => { q(sb.rpc('ponto_competencia', { p_obra: obra.id, p_data: hojeISO() })).then((c) => setMes(String(c).slice(0, 7))).catch(() => setMes(hojeISO().slice(0, 7))) }, [obra.id])
+  const comp = mes ? mes + '-01' : null
+  const { dados, erro, recarregar } = useDados(async () => {
+    if (!comp) return null
+    const per = await q(sb.rpc('ponto_periodo', { p_obra: obra.id, p_comp: comp }))
+    const p = Array.isArray(per) ? per[0] : per
+    const [cols, dias, periodo, feriados, equipes, cfg, extras] = await Promise.all([
+      q(sb.from('colaboradores').select('*').eq('obra_id', obra.id).in('situacao', ['ativo', 'desligado']).order('nome')),
+      q(sb.from('ponto_dias').select('*').eq('obra_id', obra.id).gte('data', p.ini).lte('data', p.fim).limit(5000)),
+      q(sb.from('ponto_periodos').select('*').eq('obra_id', obra.id).eq('competencia', comp).maybeSingle()),
+      q(sb.from('feriados').select('*').gte('data', p.ini).lte('data', p.fim)),
+      q(sb.from('equipes').select('*').eq('obra_id', obra.id).order('nome')),
+      q(sb.from('ponto_config').select('*').eq('obra_id', obra.id).single()),
+      q(sb.from('ponto_extras').select('*').eq('obra_id', obra.id).eq('competencia', comp)),
+    ])
+    return { ini: p.ini, fim: p.fim, cols: cols.filter((c) => c.admissao <= p.fim && (!c.demissao || c.demissao >= p.ini)), dias, periodo, feriados, equipes, cfg, extras }
+  }, [obra.id, comp])
+
+  const status = dados?.periodo?.status || 'aberto'
+  const aberto = status === 'aberto'
+  const folga = (d) => dow(d) === 0 || dados.feriados.some((f) => f.data === d)
+  const ativoEm = (c, d) => c.admissao <= d && (!c.demissao || c.demissao >= d)
+  const reg = (c, d) => dados.dias.find((x) => x.colaborador_id === c.id && x.data === d)
+  const padrao = (d) => folga(d) ? { tipo: 'D', entrada: '', saida: '', intervalo_min: 0 }
+    : dow(d) === 6 ? { tipo: 'T', entrada: hm(dados.cfg.entrada_padrao), saida: (() => { const [h, m] = hm(dados.cfg.entrada_padrao).split(':').map(Number); const t = h * 60 + m + dados.cfg.carga_sabado * 60; return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0') })(), intervalo_min: 0 }
+    : { tipo: 'T', entrada: hm(dados.cfg.entrada_padrao), saida: hm(dados.cfg.saida_padrao), intervalo_min: dados.cfg.intervalo_padrao }
+  const doDia = dados ? dados.cols.filter((c) => ativoEm(c, dia) && (!equipe || c.equipe_id === equipe)) : []
+  // monta a grade do dia: o que já foi lançado, ou o padrão da obra para quem ainda não tem
+  useEffect(() => {
+    if (!dados) return
+    const e = {}
+    for (const c of doDia) { const r = reg(c, dia)
+      e[c.id] = r ? { tipo: r.tipo, entrada: hm(r.entrada), saida: hm(r.saida), intervalo_min: r.intervalo_min, cafe: r.cafe, almoco: r.almoco, lanche: r.lanche, jantar: r.jantar, salvo: true }
+        : { ...padrao(dia), cafe: false, almoco: false, lanche: false, jantar: false, salvo: false } }
+    setEd(e)
+    // eslint-disable-next-line
+  }, [dados, dia, equipe])
+
+  if (erro) return <Erro msg={erro} />
+  if (!dados) return <Carregando />
+  const dias = dts(dados.ini, dados.fim)
+  const set = (id, k, v) => setEd({ ...ed, [id]: { ...ed[id], [k]: v } })
+  const salvarDia = async () => {
+    if (ocupado) return
+    setOcupado(true)
+    await tentar(() => q(sb.from('ponto_dias').upsert(doDia.map((c) => { const e = ed[c.id]; const trab = ['T', 'DT'].includes(e.tipo)
+      return { obra_id: obra.id, colaborador_id: c.id, data: dia, tipo: e.tipo, entrada: trab ? e.entrada || null : null, saida: trab ? e.saida || null : null, intervalo_min: Number(e.intervalo_min) || 0, cafe: !!e.cafe, almoco: !!e.almoco, lanche: !!e.lanche, jantar: !!e.jantar } }), { onConflict: 'colaborador_id,data' })),
+      recarregar, `Ponto de ${dataBR(dia)} gravado para ${doDia.length} colaborador(es).`)
+    setOcupado(false)
+  }
+  const fluxo = async (acao) => {
+    let motivo = null
+    if (acao === 'devolver') { const r = await perguntar('Devolver o ponto para correção', [{ k: 'motivo', label: 'Motivo', type: 'textarea', req: true }], { msg: 'O período volta a ficar aberto para o ADM corrigir. Se a folha já foi calculada, o cálculo é descartado.', ok: 'Devolver' }); if (!r) return; motivo = r.motivo }
+    else if (!(await confirmar(acao === 'enviar' ? 'Depois de enviado, o ponto do período fica travado até o engenheiro aprovar ou devolver.' : 'O ponto aprovado segue para o DP calcular a folha.',
+      { titulo: (acao === 'enviar' ? 'Enviar ponto de ' : 'Aprovar ponto de ') + mesBR(comp), ok: acao === 'enviar' ? 'Enviar para aprovação' : 'Aprovar ponto' }))) return
+    tentar(() => q(sb.rpc('ponto_transicao', { p_obra: obra.id, p_comp: comp, p_acao: acao, p_motivo: motivo })), recarregar)
+  }
+  const resumo = dados.cols.map((c) => { const ds = dados.dias.filter((x) => x.colaborador_id === c.id); const ex = dados.extras.filter((x) => x.colaborador_id === c.id)
+    return { c, ponto: ds.filter((x) => ['T', 'DT', 'B'].includes(x.tipo)).length, faltas: ds.filter((x) => x.tipo === 'F').length, h: soma(ds, (x) => x.horas_trab),
+      he50: soma(ds, (x) => x.he50), a50: soma(ds, (x) => x.he50_acima), he100: soma(ds, (x) => x.he100), a100: soma(ds, (x) => x.he100_acima), banco: soma(ds, (x) => x.banco_h),
+      ad50: soma(ex.filter((x) => x.tipo === 'he50'), (x) => x.quantidade), ad100: soma(ex.filter((x) => x.tipo === 'he100'), (x) => x.quantidade), reemb: soma(ex.filter((x) => x.tipo === 'reembolso'), (x) => x.valor),
+      refe: soma(ds, (x) => (x.cafe ? 1 : 0) + (x.almoco ? 1 : 0) + (x.lanche ? 1 : 0) + (x.jantar ? 1 : 0)),
+      semLanc: dias.filter((d) => d <= hojeISO() && ativoEm(c, d) && !reg(c, d)).length } })
+  const pend = soma(resumo, (r) => r.semLanc)
+  const optCol = dados.cols.map((c) => ({ v: c.id, l: `${c.chapa} · ${c.nome}` }))
+
+  return (
+    <>
+      <section className="bloco">
+        <div className="bloco-topo"><h3>Ponto de {mesBR(comp)} <Selo tom={ST[status][1]}>{ST[status][0]}</Selo></h3>
+          <label className="linha">Folha de <input type="month" value={mes} onChange={(e) => e.target.value && setMes(e.target.value)} /></label>
+          {aberto && lanca && <button onClick={() => fluxo('enviar')}>Enviar para aprovação</button>}
+          {status === 'enviado' && eh('engenheiro', 'diretor') && <><button onClick={() => fluxo('aprovar')}>Aprovar ponto</button><button className="sec" onClick={() => fluxo('devolver')}>Devolver</button></>}
+          {status === 'aprovado' && eh('dp', 'diretor') && <button className="sec" onClick={() => fluxo('devolver')}>Devolver à obra</button>}
+        </div>
+        <div className="cartoes">
+          <div className="kpi"><span>Período de apuração</span><b>{dataBR(dados.ini).slice(0, 5)} a {dataBR(dados.fim).slice(0, 5)}</b></div>
+          <div className="kpi"><span>Colaboradores</span><b>{dados.cols.length}</b></div>
+          <div className={'kpi' + (pend ? ' destaque' : '')}><span>Dias sem lançamento</span><b>{pend}</b><small>até hoje</small></div>
+          <div className={'kpi' + (soma(resumo, (r) => r.a50 + r.a100) ? ' destaque' : '')}><span>Horas acima do limite</span><b>{num(soma(resumo, (r) => r.a50 + r.a100))} h</b><small>limite de {num(dados.cfg.limite_he)} h por dia</small></div>
+        </div>
+        {dados.periodo?.motivo && aberto && <p className="aviso">Devolvido para correção: {dados.periodo.motivo}</p>}
+      </section>
+
+      <div className="abas">{[['dia', 'Lançar o dia'], ['mapa', 'Mapa do mês'], ['resumo', 'Resumo por colaborador'], ['extras', 'Lançamentos complementares']].map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{l}</button>)}</div>
+
+      {aba === 'dia' && <section className="bloco">
+        <div className="bloco-topo"><h3>Folha de ponto de {dataBR(dia)} ({DIAS[dow(dia)]}{folga(dia) && dow(dia) !== 0 ? ', feriado' : ''})</h3>
+          <input type="date" value={dia} min={dados.ini} max={dados.fim} onChange={(e) => e.target.value && setDia(e.target.value)} aria-label="Dia" />
+          <select value={equipe} onChange={(e) => setEquipe(e.target.value)} aria-label="Equipe"><option value="">Todas as equipes</option>{dados.equipes.map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}</select>
+          <button className="sec" onClick={() => window.print()}>Imprimir folha</button>
+          {aberto && lanca && <button disabled={ocupado || !doDia.length} onClick={salvarDia}>{ocupado ? 'Gravando…' : 'Gravar o dia'}</button>}</div>
+        <p className="nota">Digite o que o apontador anotou. Marque só a refeição que o colaborador recebeu (C café, A almoço, L lanche, J jantar). As horas extras e o que passa do limite são calculados ao gravar.</p>
+        <div className="rolagem"><table>
+          <thead><tr><th>Chapa</th><th>Colaborador</th><th>Tipo do dia</th><th>Entrada</th><th>Saída</th><th>Intervalo (min)</th><th>C</th><th>A</th><th>L</th><th>J</th><th className="dir">Trabalhadas</th><th className="dir">Extras</th><th className="dir">Acima do limite</th></tr></thead>
+          <tbody>{doDia.map((c) => { const e = ed[c.id]; if (!e) return null; const r = reg(c, dia); const trab = ['T', 'DT'].includes(e.tipo); const tr = !(aberto && lanca)
+            return <tr key={c.id}><td style={{ whiteSpace: 'nowrap' }}>{c.chapa}</td><td style={{ whiteSpace: 'nowrap' }}>{c.nome}{!e.salvo && <> <Selo tom="alerta">não gravado</Selo></>}</td>
+              <td><select disabled={tr} value={e.tipo} onChange={(x) => set(c.id, 'tipo', x.target.value)} aria-label={'Tipo ' + c.nome}>{Object.entries(TIPOS).filter(([k]) => folga(dia) || dow(dia) === 6 || k !== 'D').map(([k, l]) => <option key={k} value={k}>{k} · {l}</option>)}</select></td>
+              <td><input type="time" disabled={tr || !trab} value={trab ? e.entrada : ''} onChange={(x) => set(c.id, 'entrada', x.target.value)} aria-label={'Entrada ' + c.nome} /></td>
+              <td><input type="time" disabled={tr || !trab} value={trab ? e.saida : ''} onChange={(x) => set(c.id, 'saida', x.target.value)} aria-label={'Saída ' + c.nome} /></td>
+              <td><input type="number" min="0" style={{ width: 80 }} disabled={tr || !trab} value={e.intervalo_min} onChange={(x) => set(c.id, 'intervalo_min', x.target.value)} aria-label={'Intervalo ' + c.nome} /></td>
+              {['cafe', 'almoco', 'lanche', 'jantar'].map((k) => <td key={k}><input type="checkbox" disabled={tr} checked={!!e[k]} onChange={(x) => set(c.id, k, x.target.checked)} aria-label={k + ' ' + c.nome} /></td>)}
+              <td className="dir">{r ? num(r.horas_trab) + ' h' : '—'}</td>
+              <td className="dir">{r && (r.he50 || r.he100) ? `${num(r.he50 + r.he100)} h a ${r.he100 ? '100' : '50'}%` : '—'}</td>
+              <td className="dir">{r && (r.he50_acima || r.he100_acima) ? <Selo tom="ruim">{num(r.he50_acima + r.he100_acima)} h</Selo> : '—'}</td></tr> })}
+            {!doDia.length && <tr><td colSpan="13" className="vazio">Nenhum colaborador ativo nesta data{equipe ? ' nesta equipe' : ''}.</td></tr>}</tbody>
+        </table></div>
+      </section>}
+
+      {aba === 'mapa' && <section className="bloco"><div className="bloco-topo"><h3>Mapa de apontamentos</h3></div>
+        <p className="nota">Uma coluna por dia do período, com o tipo de dia. Em vermelho, dia já passado sem lançamento. Clique numa célula para abrir o dia.</p>
+        <div className="rolagem"><table className="mapa">
+          <thead><tr><th>Colaborador</th>{dias.map((d) => <th key={d} className={folga(d) ? 'folga' : ''} title={dataBR(d)}>{d.slice(8)}<br /><small>{DIAS[dow(d)][0].toUpperCase()}</small></th>)}</tr></thead>
+          <tbody>{dados.cols.map((c) => <tr key={c.id}><td>{c.chapa} · {c.nome}</td>{dias.map((d) => { const r = reg(c, d); const fora = !ativoEm(c, d)
+            return <td key={d} className={'cel ' + (fora ? 'fora' : r ? (r.he50_acima || r.he100_acima ? 'acima' : r.tipo === 'F' ? 'falta' : folga(d) ? 'folga' : '') : d <= hojeISO() ? 'vazio-dia' : 'futuro')}
+              onClick={() => { if (!fora) { setDia(d); setAba('dia') } }} title={r ? TIPOS[r.tipo] + (r.horas_trab ? ` · ${num(r.horas_trab)} h` : '') : fora ? 'Fora do contrato' : 'Sem lançamento'}>{fora ? '' : r ? r.tipo : d <= hojeISO() ? '!' : ''}</td> })}</tr>)}</tbody>
+        </table></div></section>}
+
+      {aba === 'resumo' && <section className="bloco"><div className="bloco-topo"><h3>Resumo que o engenheiro aprova</h3></div>
+        <div className="rolagem"><table>
+          <thead><tr><th>Chapa</th><th>Colaborador</th><th className="dir">Dias de ponto</th><th className="dir">Faltas</th><th className="dir">Horas</th><th className="dir">Total 50%</th><th className="dir">Dentro do limite</th><th className="dir">Acima do limite 50%</th>
+            <th className="dir">Total 100%</th><th className="dir">Acima do limite 100%</th><th className="dir">Adicional 50%</th><th className="dir">Adicional 100%</th><th className="dir">Reembolsos</th><th className="dir">Refeições</th><th className="dir">Banco</th></tr></thead>
+          <tbody>{resumo.map((r) => <tr key={r.c.id}><td>{r.c.chapa}</td><td>{r.c.nome}{r.semLanc > 0 && <> <Selo tom="ruim">{r.semLanc} dia(s) sem lançamento</Selo></>}</td><td className="dir">{r.ponto}</td><td className="dir">{r.faltas || ''}</td><td className="dir">{num(r.h)}</td>
+            <td className="dir">{num(r.he50)}</td><td className="dir">{num(r.he50 - r.a50)}</td><td className="dir">{r.a50 ? <Selo tom="ruim">{num(r.a50)}</Selo> : '0'}</td>
+            <td className="dir">{num(r.he100)}</td><td className="dir">{r.a100 ? <Selo tom="ruim">{num(r.a100)}</Selo> : '0'}</td><td className="dir">{num(r.ad50)}</td><td className="dir">{num(r.ad100)}</td><td className="dir">{r.reemb ? brl(r.reemb) : '—'}</td><td className="dir">{r.refe}</td><td className="dir">{r.banco ? num(r.banco) + ' h' : ''}</td></tr>)}
+            <tr className="total"><td colSpan="4">Total</td><td className="dir">{num(soma(resumo, (r) => r.h))}</td><td className="dir">{num(soma(resumo, (r) => r.he50))}</td><td className="dir">{num(soma(resumo, (r) => r.he50 - r.a50))}</td><td className="dir">{num(soma(resumo, (r) => r.a50))}</td>
+              <td className="dir">{num(soma(resumo, (r) => r.he100))}</td><td className="dir">{num(soma(resumo, (r) => r.a100))}</td><td className="dir">{num(soma(resumo, (r) => r.ad50))}</td><td className="dir">{num(soma(resumo, (r) => r.ad100))}</td><td className="dir">{brl(soma(resumo, (r) => r.reemb))}</td><td className="dir">{soma(resumo, (r) => r.refe)}</td><td /></tr></tbody>
+        </table></div>
+        <p className="nota">Horas acima do limite são pagas na folha como hora extra (padrão), com reflexo em DSR. Qualquer outra classificação deve ser validada com o jurídico e a contabilidade.</p></section>}
+
+      {aba === 'extras' && <Crud key={comp + status} table="ponto_extras" titulo="Horas adicionais, reembolsos, gratificações e descontos" filter={{ obra_id: obra.id, competencia: comp }} order="id" podeEditar={aberto && lanca} aoMudar={recarregar}
+        antesSalvar={(r) => { if (['he50', 'he100'].includes(r.tipo)) r.valor = null; else r.quantidade = null; return r }} cols={[
+          { k: 'colaborador_id', label: 'Colaborador', type: 'select', req: true, options: optCol },
+          { k: 'tipo', label: 'Tipo', type: 'select', req: true, def: 'he50', options: [['he50', 'Horas adicionais a 50%'], ['he100', 'Horas adicionais a 100%'], ['reembolso', 'Reembolso de passagem / alimentação'], ['gratificacao', 'Gratificação ou prêmio'], ['desconto', 'Desconto']].map(([v, l]) => ({ v, l })) },
+          { k: 'quantidade', label: 'Horas', type: 'number', dica: 'Só para horas adicionais.' }, { k: 'valor', label: 'Valor (R$)', type: 'money', dica: 'Para reembolso, gratificação ou desconto.' },
+          { k: 'memoria', label: 'Memória de cálculo', type: 'textarea', req: true }, { k: 'lancado_por', label: 'Lançado por', ro: true }]} />}
+    </>
+  )
+}

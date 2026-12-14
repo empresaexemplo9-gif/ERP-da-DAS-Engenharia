@@ -1,0 +1,155 @@
+import { useState } from 'react'
+import { sb, q } from '../lib/sb'
+import { Crud } from '../lib/Crud'
+import { useDados, Erro, Modal, Carregando, Selo, brl, dataBR, hojeISO, tentar, avisar, confirmar, perguntar } from '../lib/util'
+import { useApp } from '../App'
+
+export const DOCS = ['CPF', 'Título de eleitor', 'Certidão de alistamento militar ou reservista', 'Cartão cidadão, PIS/PASEP ou inscrição no INSS', 'RG',
+  'Certidão de nascimento ou de casamento', 'Comprovante de residência', 'Comprovante de escolaridade', 'Dependentes: RG ou certidão e CPF de cada um',
+  'Cartão da conta bancária para crédito do salário', 'Carteira de trabalho', 'CNH', 'Cartão de vacina atualizado (tétano e febre amarela)', '2 fotos 3×4']
+const CONDICIONAIS = [3, 9, 12]
+const SIT = { em_levantamento: ['Em levantamento', 'alerta'], enviada_dp: ['Enviada ao DP', 'azul'], devolvida: ['Devolvida', 'ruim'], ativo: ['Ativo', 'ok'], desligado: ['Desligado', ''] }
+
+function Ficha({ col, cad, onClose }) {
+  const { obra, eh, servicos } = useApp()
+  const vePriv = eh('diretor', 'dp', 'adm')
+  const novo = !col
+  const [c, setC] = useState(col || { nome: '', funcao_id: '', equipe_id: '', servico: '', tipo: 'direto', inicio_previsto: hojeISO(), alojado: false })
+  const [pv, setPv] = useState(col?.priv || { cpf: '', salario: '', dependentes: 0, banco: '' })
+  const [docs, setDocs] = useState(col?.docs || [])
+  const [err, setErr] = useState(null); const [ocupado, setOcupado] = useState(false)
+  const editavel = vePriv && (novo || ['em_levantamento', 'devolvida'].includes(c.situacao) || eh('dp', 'diretor'))
+  const doc = (n) => docs.find((d) => d.doc === n)
+  const faltam = DOCS.filter((_, i) => !(doc(i + 1)?.path || doc(i + 1)?.nao_aplica)).length
+
+  const salvar = async (e) => {
+    e.preventDefault(); if (ocupado) return
+    setErr(null); setOcupado(true)
+    try {
+      const f = cad.funcoes.find((x) => x.id === c.funcao_id)
+      const reg = { nome: c.nome.trim(), funcao_id: c.funcao_id || null, equipe_id: c.equipe_id || null, servico: c.servico, tipo: f?.tipo || c.tipo, inicio_previsto: c.inicio_previsto || null, alojado: !!c.alojado }
+      let id = c.id
+      if (id) await q(sb.from('colaboradores').update(reg).eq('id', id))
+      else id = (await q(sb.from('colaboradores').insert({ ...reg, obra_id: obra.id }).select().single())).id
+      await q(sb.from('colaborador_privado').upsert({ colaborador_id: id, cpf: pv.cpf || null, salario: Number(pv.salario) || 0, dependentes: Number(pv.dependentes) || 0, banco: pv.banco || null }))
+      avisar(novo ? 'Admissão aberta. Agora anexe os documentos do checklist.' : 'Dados salvos.', 'ok'); onClose(true, id)
+    } catch (x) { setErr(x.message) } finally { setOcupado(false) }
+  }
+  const recarregarDocs = async () => setDocs(await q(sb.from('admissao_docs').select('*').eq('colaborador_id', c.id)))
+  const anexar = (n, arq) => arq && tentar(async () => {
+    if (arq.size > 10 * 1024 * 1024) throw new Error('Arquivo acima de 10 MB.')
+    const caminho = `${c.obra_id}/${c.id}/doc${n}-${Date.now()}-${arq.name.replace(/[^\w.\-]/g, '_')}`
+    const { error } = await sb.storage.from('pessoal').upload(caminho, arq); if (error) throw new Error(error.message)
+    await q(sb.from('admissao_docs').upsert({ colaborador_id: c.id, doc: n, path: caminho, nao_aplica: false }))
+  }, recarregarDocs)
+  const naoAplica = (n, v) => tentar(() => q(sb.from('admissao_docs').upsert({ colaborador_id: c.id, doc: n, path: doc(n)?.path || null, nao_aplica: v })), recarregarDocs)
+  const abrir = (d) => tentar(async () => { const { data, error } = await sb.storage.from('pessoal').createSignedUrl(d.path, 300); if (error) throw new Error(error.message); window.open(data.signedUrl, '_blank', 'noopener') })
+  const fluxo = (acao, dados, ok) => tentar(() => q(sb.rpc('colaborador_transicao', { p_id: c.id, p_acao: acao, p_dados: dados || {} })), () => onClose(true), ok)
+  const finalizar = async () => { const r = await perguntar('Finalizar admissão', [{ k: 'chapa', label: 'Matrícula (chapa)', req: true }, { k: 'admissao', label: 'Data de admissão', type: 'date', req: true, def: c.inicio_previsto || hojeISO() }, { k: 'recibo', label: 'Recibo do eSocial' }],
+    { msg: 'Registre a admissão no eSocial e informe os dados abaixo. O colaborador fica ativo na obra, pronto para o ponto.', ok: 'Finalizar admissão' }); r && fluxo('finalizar', r, 'Admissão finalizada: colaborador ativo.') }
+  const devolver = async () => { const r = await perguntar('Devolver admissão à obra', [{ k: 'motivo', label: 'O que falta ou está errado', type: 'textarea', req: true }], { ok: 'Devolver' }); r && fluxo('devolver', r) }
+  const desligar = async () => { const r = await perguntar('Desligar colaborador', [{ k: 'demissao', label: 'Data de demissão', type: 'date', req: true, def: hojeISO() }, { k: 'motivo', label: 'Observação', type: 'textarea' }],
+    { msg: 'Depois da data de demissão o colaborador não recebe mais ponto. O registro no eSocial é feito fora do sistema.', ok: 'Desligar', perigo: true }); r && fluxo('desligar', r) }
+  const excluir = async () => (await confirmar('Esta admissão em levantamento será excluída.', { titulo: 'Excluir admissão', ok: 'Excluir', perigo: true })) && tentar(() => q(sb.from('colaboradores').delete().eq('id', c.id)), () => onClose(true))
+
+  return (
+    <Modal titulo={novo ? 'Nova admissão' : `${c.chapa ? c.chapa + ' · ' : ''}${c.nome}`} onClose={() => onClose(false)} largo>
+      {!novo && <div className="linha"><Selo tom={SIT[c.situacao][1]}>{SIT[c.situacao][0]}</Selo>
+        {c.admissao && <span>Admissão {dataBR(c.admissao)}</span>}{c.demissao && <span>Demissão {dataBR(c.demissao)}</span>}{c.esocial_recibo && <span>eSocial {c.esocial_recibo}</span>}</div>}
+      {c.motivo && <p className="aviso">{c.situacao === 'devolvida' ? 'Devolvida pelo DP: ' : ''}{c.motivo}</p>}
+      <form className="form" onSubmit={salvar}>
+        <label><span>Nome completo *</span><input required disabled={!editavel} value={c.nome} onChange={(e) => setC({ ...c, nome: e.target.value })} /></label>
+        <label><span>Função *</span><select required disabled={!editavel} value={c.funcao_id || ''} onChange={(e) => { const f = cad.funcoes.find((x) => x.id === e.target.value); setC({ ...c, funcao_id: e.target.value }); if (f && !pv.salario) setPv({ ...pv, salario: f.salario_ref || '' }) }}>
+          <option value="">—</option>{cad.funcoes.map((f) => <option key={f.id} value={f.id}>{f.nome}</option>)}</select></label>
+        <label><span>Equipe</span><select disabled={!vePriv} value={c.equipe_id || ''} onChange={(e) => setC({ ...c, equipe_id: e.target.value })}><option value="">—</option>{cad.equipes.map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}</select></label>
+        <label><span>Serviço de custo *</span><select required disabled={!vePriv} value={c.servico} onChange={(e) => setC({ ...c, servico: e.target.value })}><option value="">—</option>{servicos.map((s) => <option key={s.codigo} value={s.codigo}>{s.codigo} · {s.nome}</option>)}</select></label>
+        <label><span>Data prevista de início</span><input type="date" disabled={!editavel} value={c.inicio_previsto || ''} onChange={(e) => setC({ ...c, inicio_previsto: e.target.value })} /></label>
+        <label style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><input type="checkbox" disabled={!vePriv} checked={!!c.alojado} onChange={(e) => setC({ ...c, alojado: e.target.checked })} /> Alojado</label>
+        {vePriv && <>
+          <label><span>CPF</span><input disabled={!editavel} value={pv.cpf || ''} onChange={(e) => setPv({ ...pv, cpf: e.target.value })} /></label>
+          <label><span>Salário *</span><input type="number" step="any" min="0" required disabled={!editavel} value={pv.salario} onChange={(e) => setPv({ ...pv, salario: e.target.value })} /></label>
+          <label><span>Dependentes (IRRF)</span><input type="number" min="0" disabled={!editavel} value={pv.dependentes} onChange={(e) => setPv({ ...pv, dependentes: e.target.value })} /></label>
+          <label><span>Conta para crédito do salário</span><input disabled={!editavel} value={pv.banco || ''} onChange={(e) => setPv({ ...pv, banco: e.target.value })} /></label>
+        </>}
+        <Erro msg={err} />
+        {vePriv && <div className="form-acoes"><button disabled={ocupado}>{novo ? 'Abrir admissão' : 'Salvar dados'}</button></div>}
+      </form>
+      {!novo && vePriv && <>
+        <h4>Checklist de documentos admissionais {faltam ? <Selo tom="alerta">faltam {faltam}</Selo> : <Selo tom="ok">completo</Selo>}</h4>
+        <div className="rolagem"><table><tbody>
+          {DOCS.map((nome, i) => { const n = i + 1, d = doc(n); const podeNA = CONDICIONAIS.includes(n) || eh('dp', 'diretor')
+            return <tr key={n}><td>{n}. {nome}</td>
+              <td>{d?.path ? <button className="link" onClick={() => abrir(d)}>Abrir anexo</button> : d?.nao_aplica ? <Selo>não se aplica</Selo> : <Selo tom="ruim">falta</Selo>}</td>
+              <td className="acoes">{c.situacao !== 'desligado' && <>
+                <input type="file" accept=".pdf,image/*" aria-label={'Anexar ' + nome} style={{ maxWidth: 210 }} onChange={(e) => anexar(n, e.target.files[0])} />
+                {podeNA && <label className="linha" style={{ display: 'inline-flex', marginLeft: 8 }}><input type="checkbox" checked={!!d?.nao_aplica} onChange={(e) => naoAplica(n, e.target.checked)} /> não se aplica</label>}</>}</td></tr> })}
+        </tbody></table></div>
+      </>}
+      {!novo && <div className="form-acoes">
+        {['em_levantamento', 'devolvida'].includes(c.situacao) && vePriv && <><button className="link perigo" onClick={excluir}>Excluir admissão</button>
+          <button onClick={() => fluxo('enviar', {}, 'Admissão enviada ao DP.')}>Enviar ao DP</button></>}
+        {c.situacao === 'enviada_dp' && eh('dp', 'diretor') && <><button className="sec" onClick={devolver}>Devolver à obra</button><button onClick={finalizar}>Finalizar admissão</button></>}
+        {c.situacao === 'ativo' && eh('dp', 'diretor') && <button className="perigo" onClick={desligar}>Desligar</button>}
+      </div>}
+    </Modal>
+  )
+}
+
+export default function Colaboradores() {
+  const { obra, eh } = useApp()
+  const vePriv = eh('diretor', 'dp', 'adm')
+  const [aba, setAba] = useState('col'); const [ficha, setFicha] = useState(null); const [filtro, setFiltro] = useState('')
+  const { dados, erro, recarregar } = useDados(async () => {
+    const [cols, equipes, funcoes, cfg] = await Promise.all([
+      q(sb.from('colaboradores').select('*').eq('obra_id', obra.id).order('nome')), q(sb.from('equipes').select('*').eq('obra_id', obra.id).order('nome')),
+      q(sb.from('funcoes').select('*').order('nome')), q(sb.from('ponto_config').select('*').eq('obra_id', obra.id).maybeSingle()),
+    ])
+    const ids = cols.map((c) => c.id)
+    const [priv, docs] = vePriv && ids.length ? await Promise.all([q(sb.from('colaborador_privado').select('*').in('colaborador_id', ids)), q(sb.from('admissao_docs').select('*').in('colaborador_id', ids))]) : [[], []]
+    return { cols: cols.map((c) => ({ ...c, priv: priv.find((p) => p.colaborador_id === c.id), docs: docs.filter((d) => d.colaborador_id === c.id) })), equipes, funcoes, cfg }
+  }, [obra.id])
+  if (erro) return <Erro msg={erro} />
+  if (!dados) return <Carregando />
+  const lista = dados.cols.filter((c) => !filtro || c.situacao === filtro)
+  const cfgCampo = (k, l, t = 'number', dica) => <label key={k}><span>{l}</span><input type={t} step="any" disabled={!eh('diretor', 'dp')} defaultValue={dados.cfg?.[k] ?? ''} key={k + dados.cfg?.[k]}
+    onBlur={(e) => String(e.target.value) !== String(dados.cfg?.[k] ?? '') && tentar(() => q(sb.from('ponto_config').update({ [k]: e.target.value === '' ? null : t === 'number' ? Number(e.target.value) : e.target.value }).eq('obra_id', obra.id)), recarregar, 'Configuração salva.')} />{dica && <small>{dica}</small>}</label>
+
+  return (
+    <>
+      <div className="abas">{[['col', 'Colaboradores e admissão'], ['eq', 'Equipes'], ['fer', 'Feriados'], ['cfg', 'Configuração do ponto']].map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{l}</button>)}</div>
+      {aba === 'col' && <section className="bloco">
+        <div className="bloco-topo"><h3>Colaboradores de {obra.codigo}</h3>
+          <select value={filtro} onChange={(e) => setFiltro(e.target.value)} aria-label="Situação"><option value="">Todas as situações</option>{Object.entries(SIT).map(([v, [l]]) => <option key={v} value={v}>{l}</option>)}</select>
+          {vePriv && <button onClick={() => setFicha({})}>+ Nova admissão</button>}</div>
+        <p className="nota">A obra levanta os documentos e envia ao DP; o DP registra no eSocial, informa a matrícula e devolve o colaborador ativo. Só colaborador ativo recebe ponto.</p>
+        <div className="rolagem"><table>
+          <thead><tr><th>Chapa</th><th>Nome</th><th>Função</th><th>Equipe</th><th>Serviço</th><th>Admissão</th>{vePriv && <th className="dir">Salário</th>}<th>Documentos</th><th>Situação</th><th /></tr></thead>
+          <tbody>{lista.map((c) => { const falt = 14 - c.docs.filter((d) => d.path || d.nao_aplica).length
+            return <tr key={c.id} className="clicavel" onClick={() => setFicha(c)}><td>{c.chapa || '—'}</td><td>{c.nome}</td><td>{dados.funcoes.find((f) => f.id === c.funcao_id)?.nome || '—'}</td>
+              <td>{dados.equipes.find((e) => e.id === c.equipe_id)?.nome || '—'}</td><td>{c.servico}</td><td>{dataBR(c.admissao)}</td>{vePriv && <td className="dir">{brl(c.priv?.salario)}</td>}
+              <td>{!vePriv ? '—' : c.situacao === 'ativo' || c.situacao === 'desligado' ? <Selo tom="ok">ok</Selo> : falt ? <Selo tom="alerta">faltam {falt}</Selo> : <Selo tom="ok">completo</Selo>}</td>
+              <td><Selo tom={SIT[c.situacao][1]}>{SIT[c.situacao][0]}</Selo></td><td className="acoes">Abrir</td></tr> })}
+            {!lista.length && <tr><td colSpan="10" className="vazio">Nenhum colaborador.</td></tr>}</tbody>
+        </table></div>
+      </section>}
+      {aba === 'eq' && <Crud table="equipes" titulo="Equipes da obra" filter={{ obra_id: obra.id }} order="nome" podeEditar={vePriv} aoMudar={recarregar} cols={[
+        { k: 'nome', label: 'Equipe', req: true },
+        { k: 'tipo', label: 'Tipo', type: 'select', options: ['Administração', 'Apoio obra', 'Central de equipamentos', 'Laboratório', 'Manutenção', 'Produção', 'Topografia', 'Vigilância', 'Zeladoria'].map((v) => ({ v, l: v })) },
+        { k: 'encarregado', label: 'Encarregado' }, { k: 'tem_he', label: 'Equipe tem hora extra', type: 'bool', def: true }, { k: 'ativo', label: 'Ativa', type: 'bool', def: true }]} />}
+      {aba === 'fer' && <><p className="nota">Em feriado a carga é zero e toda hora trabalhada é extra a 100%. Feriados nacionais (sem obra) são cadastrados pelo DP ou pelo diretor.</p>
+        <Crud table="feriados" titulo="Feriados" order="data" podeEditar={vePriv} consulta={(c) => c.or(`obra_id.is.null,obra_id.eq.${obra.id}`)} defaults={eh('adm') ? { obra_id: obra.id } : {}} cols={[
+          { k: 'data', label: 'Data', type: 'date', req: true }, { k: 'nome', label: 'Feriado', req: true },
+          ...(eh('adm') ? [] : [{ k: 'obra_id', label: 'Abrangência', type: 'select', options: [{ v: obra.id, l: 'Só ' + obra.codigo }], fmt: (v) => (v ? 'Só ' + obra.codigo : 'Nacional'), dica: 'Em branco = nacional.' }])]} /></>}
+      {aba === 'cfg' && <section className="bloco"><div className="bloco-topo"><h3>Regras do ponto de {obra.codigo}</h3></div>
+        <p className="nota">O ponto registra sempre as horas reais. As extras do dia são separadas em “dentro do limite” e “acima do limite”; nada é cortado. Alterações valem para os lançamentos feitos a partir de agora.</p>
+        <div className="form">
+          {cfgCampo('dia_inicio', 'Dia de início do período', 'number', '26 = período de 26 a 25. Use 1 para mês civil.')}
+          {cfgCampo('carga_util', 'Carga em dia útil (h)')}{cfgCampo('carga_sabado', 'Carga no sábado (h)')}
+          {cfgCampo('limite_he', 'Limite diário de hora extra (h)', 'number', 'Padrão de 2 h (CLT, art. 59).')}
+          {cfgCampo('limite_he_folga', 'Limite em domingo, feriado e folga trabalhada (h)', 'number', 'Em branco = sem limite.')}
+          {cfgCampo('entrada_padrao', 'Entrada padrão', 'time')}{cfgCampo('saida_padrao', 'Saída padrão', 'time')}{cfgCampo('intervalo_padrao', 'Intervalo padrão (min)')}
+        </div></section>}
+      {ficha && <Ficha col={ficha.id ? ficha : null} cad={dados} onClose={async (mudou, id) => { setFicha(null); if (mudou) { recarregar(); if (id && !ficha.id) { const c = await q(sb.from('colaboradores').select('*').eq('id', id).single()); const p = await q(sb.from('colaborador_privado').select('*').eq('colaborador_id', id).maybeSingle()); setFicha({ ...c, priv: p, docs: [] }) } } }} />}
+    </>
+  )
+}

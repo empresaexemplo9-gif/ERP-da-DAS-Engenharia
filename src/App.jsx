@@ -12,6 +12,10 @@ import Medicoes from './pages/Medicoes'
 import OutrosCustos from './pages/OutrosCustos'
 import Fechamento from './pages/Fechamento'
 import Projecao from './pages/Projecao'
+import Colaboradores from './pages/Colaboradores'
+import Ponto from './pages/Ponto'
+import Folha from './pages/Folha'
+import Dgp from './pages/Dgp'
 import Usuarios from './pages/Usuarios'
 import Auditoria from './pages/Auditoria'
 
@@ -25,7 +29,11 @@ const TELAS = [
   { id: 'producao', grupo: 'Campo', nome: 'Produção diária', C: Producao, perfis: ['diretor', 'engenheiro', 'controller'] },
   { id: 'equipamentos', grupo: 'Campo', nome: 'Equipamentos e diesel', C: Equipamentos, perfis: ['diretor', 'engenheiro', 'controller', 'adm_equip'] },
   { id: 'compras', grupo: 'Campo', nome: 'Compras e NF', C: Compras, perfis: ['diretor', 'engenheiro', 'controller', 'adm', 'financeiro'] },
-  { id: 'outros', grupo: 'Campo', nome: 'Folha, terceiros e caixa', C: OutrosCustos, perfis: ['diretor', 'engenheiro', 'controller'] },
+  { id: 'outros', grupo: 'Campo', nome: 'Terceiros, caixa e ajustes', C: OutrosCustos, perfis: ['diretor', 'engenheiro', 'controller'] },
+  { id: 'colaboradores', grupo: 'Pessoal', nome: 'Colaboradores e admissão', C: Colaboradores, perfis: ['diretor', 'dp', 'adm', 'engenheiro'] },
+  { id: 'ponto', grupo: 'Pessoal', nome: 'Ponto diário', C: Ponto, perfis: ['diretor', 'dp', 'adm', 'engenheiro'] },
+  { id: 'folha', grupo: 'Pessoal', nome: 'Folha de pagamento', C: Folha, perfis: ['diretor', 'dp'] },
+  { id: 'dgp', grupo: 'Pessoal', nome: 'DGP (ajustes de folha)', C: Dgp, perfis: ['diretor', 'dp', 'adm', 'engenheiro', 'financeiro'] },
   { id: 'medicoes', grupo: 'Gestão', nome: 'Medição do cliente', C: Medicoes, perfis: ['diretor', 'engenheiro', 'controller', 'financeiro'] },
   { id: 'fechamento', grupo: 'Gestão', nome: 'Fechamento mensal (RD)', C: Fechamento, perfis: ['diretor', 'engenheiro', 'controller'] },
   { id: 'projecao', grupo: 'Gestão', nome: 'Projeção anual', C: Projecao, perfis: ['diretor', 'engenheiro'] },
@@ -47,6 +55,10 @@ const ICONES = {
   projecao: 'M3 17l6-6 4 4 8-8M15 7h6v6',
   cadastros: 'M12 2l9 5-9 5-9-5zM3 12l9 5 9-5M3 17l9 5 9-5',
   usuarios: 'M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5zM9 12l2 2 4-4',
+  colaboradores: 'M9 11a4 4 0 100-8 4 4 0 000 8zM2 21v-1a6 6 0 0114 0v1M19 8v6M16 11h6',
+  ponto: 'M12 22a9 9 0 100-18 9 9 0 000 18zM12 8v5l3 2M9 2h6',
+  folha: 'M3 6h18v12H3zM12 15a3 3 0 100-6 3 3 0 000 6zM6 9v.01M18 15v.01',
+  dgp: 'M4 12a8 8 0 0114-5.3L20 9M20 4v5h-5M20 12a8 8 0 01-14 5.3L4 15M4 20v-5h5',
   auditoria: 'M12 22a10 10 0 100-20 10 10 0 000 20zM12 6v6l4 2',
 }
 const Icone = ({ id }) => <svg className="icone" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONES[id]} /></svg>

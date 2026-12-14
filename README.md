@@ -13,6 +13,7 @@ obra + mês de competência + serviço + centro de custo.
 | M2 Produção | Produção diária | Lançamento por item, frente e estaca; cálculo por dimensões; mês previsto de medição |
 | M3 Equipamentos | Equipamentos e diesel | Apontamento de horas e diesel, consumo real × padrão, medição mensal (próprio e alugado) gerando custo |
 | M4 Compras | Compras e NF | NF com anexo obrigatório, itens por serviço e CC, parcelas, aprovação engenheiro → diretor, programação e pagamento |
+| M5 Pessoal | Colaboradores, Ponto diário, Folha, DGP | Admissão com checklist de 14 documentos e finalização pelo DP; ponto diário por equipe com tipos de dia, horas extras 50%/100% e separação do que passa do limite; mapa do mês; aprovação do engenheiro; folha (salário, HE, DSR, INSS, IRRF, FGTS, encargos) com holerite; custo de pessoal por serviço e CC; DGP com custo no mês do erro |
 | M6 Medições | Medição do cliente | Prévia e medição aprovada com NF; executado × medido × aguardando medição × a executar |
 | M7 Fechamento | Fechamento mensal (RD) | Realizado × Projetado I × Projetado II por serviço → grupo → CC, lançamentos de origem, justificativas, fechamento e reabertura |
 | M8 Projeção | Projeção anual | Meses fechados vêm do realizado; versões salvas são imutáveis; diferença para a anterior |
@@ -28,9 +29,13 @@ obra + mês de competência + serviço + centro de custo.
 
 ## Ainda não faz (próximas fases)
 
-Folha oficial e ponto (M5), checklist de equipamento com validação por e-mail, estoque físico, reajustamento por
-índice, impostos por município (M9), financeiro completo (M10), contábil (M11), importação de XML de NF-e e exportação Excel.
-A folha entra hoje como lançamento resumido em “Folha, terceiros e caixa”.
+Checklist de equipamento com validação por e-mail, estoque físico, reajustamento por índice, impostos por município (M9),
+financeiro completo (M10), contábil (M11), importação de XML de NF-e e exportação Excel.
+
+Na folha ainda não há: eventos do eSocial, guias de FGTS e INSS, arquivo de pagamento ao banco, férias, 13º, rescisão,
+adicional noturno, insalubridade/periculosidade, desconto de DSR por falta e conferência de alimentação por fornecedor.
+As tabelas de INSS e IRRF vêm com valores de **exemplo (referência de 2024)**: a folha calcula para conferência, mas só
+fecha depois que o DP cadastra as tabelas do ano e desmarca "exemplo".
 
 Simplificações que precisam de validação do diretor:
 
@@ -42,7 +47,7 @@ Simplificações que precisam de validação do diretor:
 ## Estrutura
 
 - `supabase/migrations/` – esquema, regras, permissões e carga inicial (Postgres / Supabase).
-- `tests/aceite.sql` – teste de aceite reproduzível sobre a obra fictícia `DEMO-001`.
+- `tests/aceite.sql` e `tests/aceite_pessoal.sql` – testes de aceite reproduzíveis sobre a obra fictícia `DEMO-001`.
 - `src/` – aplicação web (React + Vite).
 
 ## Rodar localmente

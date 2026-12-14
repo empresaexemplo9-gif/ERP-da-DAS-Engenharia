@@ -201,3 +201,13 @@ fieldset { border: 1px solid var(--borda); border-radius: 8px; padding: 10px 12p
 .dialogo.perigo .modal-topo { border-bottom-color: var(--ruim); }
 .dialogo-msg { color: #3a444e; line-height: 1.55; }
 .dialogo .form-acoes button { min-width: 110px; }
+
+/* ---------- mapa de apontamentos do ponto */
+table.mapa th, table.mapa td { padding: 5px 4px; text-align: center; font-size: 12.5px; }
+table.mapa th:first-child, table.mapa td:first-child { text-align: left; white-space: nowrap; padding: 5px 10px; position: sticky; left: 0; background: #fff; z-index: 1; }
+table.mapa th.folha, table.mapa th.folga { color: var(--ambar2); }
+table.mapa td.cel { cursor: pointer; font-weight: 600; min-width: 26px; border-left: 1px solid #f0eadf; }
+table.mapa td.folga { background: #f3eee3 !important; color: var(--suave); } table.mapa td.falta { background: var(--ruim-suave) !important; color: #8f1b12; }
+table.mapa td.acima { background: var(--ambar-suave) !important; color: #7a5200; } table.mapa td.vazio-dia { background: #fbd5d0 !important; color: var(--ruim); }
+table.mapa td.fora { background: repeating-linear-gradient(-45deg, #f3eee3 0 4px, #fff 4px 8px) !important; cursor: default; }
+input[type=time] { min-width: 104px; }
