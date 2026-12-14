@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { sb, q } from '../lib/sb'
-import { useDados, Erro, Modal, brl, num, pct, dataBR, dataHora, mesBR, fimDoMes, soma, Selo, tentar } from '../lib/util'
+import { useDados, Erro, Modal, brl, num, pct, dataBR, dataHora, mesBR, fimDoMes, soma, Selo, tentar, Carregando, avisar } from '../lib/util'
 import { useApp } from '../App'
 
 export default function Fechamento() {
@@ -22,7 +22,7 @@ export default function Fechamento() {
     return { plano, servs, recs, custos, prod, fat: fat[0], fech: fech[0], just }
   }, [obra.id, mes])
   if (erro) return <Erro msg={erro} />
-  if (!dados) return <p>Carregando…</p>
+  if (!dados) return <Carregando />
   const { plano, servs, fech } = dados
   const fechado = fech?.status === 'fechado'
 
@@ -62,7 +62,7 @@ export default function Fechamento() {
     <td className={'dir ' + (d > 0.005 ? 'neg' : d < -0.005 ? 'pos' : '')}>{brl(d)}</td><td className="dir">{l.p2 ? pct(d / l.p2 * 100) : '—'}</td></> }
 
   const fechar = () => {
-    if (faltam.length) return alert('Faltam justificativas para: ' + faltam.map((l) => `${l.servico} / ${l.cc}`).join('; '))
+    if (faltam.length) return avisar('Faltam justificativas para: ' + faltam.map((l) => `${l.servico} / ${l.cc}`).join('; '))
     confirm(`Fechar ${mesBR(comp)}? Depois disso, nenhum lançamento com data neste mês é aceito, exceto pelo diretor com justificativa.`) &&
       tentar(() => q(sb.rpc('fechar_mes', { p_obra: obra.id, p_comp: comp })), recarregar)
   }

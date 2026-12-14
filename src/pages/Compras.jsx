@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { sb, q } from '../lib/sb'
-import { useDados, Erro, Modal, brl, num, dataBR, dataHora, hojeISO, soma, Selo, STATUS_COMPRA, tentar } from '../lib/util'
+import { useDados, Erro, Modal, brl, num, dataBR, dataHora, hojeISO, soma, Selo, STATUS_COMPRA, tentar, Carregando, avisar } from '../lib/util'
 import { useApp } from '../App'
 
 const TOM = { rascunho: '', aguardando_engenheiro: 'alerta', aguardando_diretor: 'alerta', devolvida: 'ruim', aprovada: 'ok', programada: 'azul', paga: 'ok', cancelada: 'ruim' }
@@ -22,20 +22,20 @@ function Form({ compra, onClose, cad }) {
   const salvar = async (e) => {
     e.preventDefault(); setErr(null); setOcupado(true)
     try {
-      const cab = { fornecedor_id: c.fornecedor_id, tipo_doc: c.tipo_doc, numero: c.numero, serie: c.serie || null, data_emissao: c.data_emissao, obs: c.obs }
-      let id = c.id
-      if (id) await q(sb.from('compras').update(cab).eq('id', id))
-      else id = (await q(sb.from('compras').insert({ ...cab, obra_id: obra.id }).select().single())).id
+      const cab = { fornecedor_id: c.fornecedor_id, tipo_doc: c.tipo_doc, numero: c.numero.trim(), serie: (c.serie || '').trim(), data_emissao: c.data_emissao, obs: c.obs }
+      if (!c.id && !c.anexo_path && !arq && !confirm('Salvar sem o arquivo da NF? Sem anexo a compra não poderá ser enviada para aprovação.')) return
+      // cabeçalho, itens e parcelas são gravados numa única transação no banco
+      const id = await q(sb.rpc('compra_gravar', { p_id: c.id || null, p_obra: obra.id, p_cab: cab,
+        p_itens: itens.map((i) => ({ insumo_id: i.insumo_id || '', descricao: i.descricao, quantidade: Number(i.quantidade), unidade: i.unidade, valor_unit: Number(i.valor_unit), servico: i.servico, cc: i.cc })),
+        p_parcelas: parc.map((p) => ({ vencimento: p.vencimento, valor: Number(p.valor) })) }))
       if (arq) {
+        if (arq.size > 15 * 1024 * 1024) throw new Error('Compra salva, mas o anexo passa de 15 MB e não foi enviado. Edite a compra e anexe um arquivo menor.')
         const caminho = `${obra.id}/${id}/${Date.now()}-${arq.name.replace(/[^\w.\-]/g, '_')}`
         const { error } = await sb.storage.from('anexos').upload(caminho, arq)
-        if (error) throw new Error('Anexo: ' + error.message)
+        if (error) throw new Error('Compra salva, mas o anexo não foi enviado (' + error.message + '). Edite a compra e anexe de novo.')
         await q(sb.from('compras').update({ anexo_path: caminho }).eq('id', id))
       }
-      await q(sb.from('compra_itens').delete().eq('compra_id', id))
-      await q(sb.from('compra_itens').insert(itens.map((i) => ({ compra_id: id, insumo_id: i.insumo_id || null, descricao: i.descricao, quantidade: Number(i.quantidade), unidade: i.unidade, valor_unit: Number(i.valor_unit), servico: i.servico, cc: i.cc }))))
-      await q(sb.from('compra_parcelas').delete().eq('compra_id', id))
-      await q(sb.from('compra_parcelas').insert(parc.map((p, k) => ({ compra_id: id, numero: k + 1, vencimento: p.vencimento, valor: Number(p.valor) }))))
+      avisar('Compra salva como rascunho.', 'ok')
       onClose(true)
     } catch (x) { setErr(x.message) } finally { setOcupado(false) }
   }
@@ -93,7 +93,7 @@ export default function Compras() {
     return { compras, fornecedores, insumos }
   }, [obra.id, filtro, todas])
   if (erro) return <Erro msg={erro} />
-  if (!dados) return <p>Carregando…</p>
+  if (!dados) return <Carregando />
   const total = (c) => soma(c.compra_itens, (i) => i.valor_total)
   const acao = (c, a, pedeMotivo) => {
     const motivo = pedeMotivo ? prompt('Motivo:') : null

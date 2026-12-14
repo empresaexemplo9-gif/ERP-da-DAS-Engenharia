@@ -1,15 +1,17 @@
 import { useState } from 'react'
 import { sb, q } from './sb'
-import { useDados, Erro, Modal, brl, num, dataBR } from './util'
+import { useDados, Erro, Modal, Carregando, avisar, brl, num, dataBR } from './util'
 
 // Tabela + formulário genéricos. cols: {k, label, type, options, req, hide, fmt, ro, def}
 export function Crud({ table, cols, filter = {}, defaults = {}, order = 'id', asc = true, podeEditar = true, podeExcluir = true,
-  titulo, pk = 'id', aoMudar, acoes, vazio = 'Nenhum registro.', antesSalvar, limite = 500 }) {
+  titulo, pk = 'id', aoMudar, acoes, vazio = 'Nenhum registro.', antesSalvar, limite = 500, consulta, chave = '' }) {
   const { dados, erro, recarregar } = useDados(
-    () => q(sb.from(table).select('*').match(filter).order(order, { ascending: asc }).limit(limite)),
-    [table, JSON.stringify(filter)])
+    () => { let c = sb.from(table).select('*').match(filter); if (consulta) c = consulta(c); return q(c.order(order, { ascending: asc }).limit(limite)) },
+    [table, JSON.stringify(filter), chave])
   const [edit, setEdit] = useState(null)
   const [err, setErr] = useState(null)
+  const [busca, setBusca] = useState('')
+  const [ocupado, setOcupado] = useState(false)
   const visiveis = cols.filter((c) => !c.hide)
 
   const mostrar = (c, r) => {
@@ -24,7 +26,8 @@ export function Crud({ table, cols, filter = {}, defaults = {}, order = 'id', as
   }
 
   const salvar = async (e) => {
-    e.preventDefault(); setErr(null)
+    e.preventDefault(); if (ocupado) return
+    setErr(null); setOcupado(true)
     try {
       let reg = {}
       for (const c of cols) {
@@ -38,11 +41,12 @@ export function Crud({ table, cols, filter = {}, defaults = {}, order = 'id', as
       if (edit.__novo) await q(sb.from(table).insert({ ...defaults, ...filter, ...reg }))
       else await q(sb.from(table).update(reg).eq(pk, edit[pk]))
       setEdit(null); recarregar(); aoMudar && aoMudar()
-    } catch (x) { setErr(x.message) }
+    } catch (x) { setErr(/Failed to fetch|NetworkError|Load failed/i.test(x.message) ? 'Sem conexão com o servidor. Nada foi gravado; tente de novo.' : x.message) }
+    finally { setOcupado(false) }
   }
   const excluir = async (r) => {
     if (!confirm('Excluir este registro?')) return
-    try { await q(sb.from(table).delete().eq(pk, r[pk])); recarregar(); aoMudar && aoMudar() } catch (x) { alert(x.message) }
+    try { await q(sb.from(table).delete().eq(pk, r[pk])); recarregar(); aoMudar && aoMudar() } catch (x) { avisar(x.message) }
   }
   const novo = () => {
     const base = { __novo: true }
@@ -50,10 +54,14 @@ export function Crud({ table, cols, filter = {}, defaults = {}, order = 'id', as
     setEdit(base); setErr(null)
   }
 
+  const termo = busca.trim().toLowerCase()
+  const linhas = dados && termo ? dados.filter((r) => visiveis.some((c) => String(mostrar(c, r) ?? '').toLowerCase().includes(termo))) : dados
+
   return (
     <section className="bloco">
       <div className="bloco-topo">
-        {titulo && <h3>{titulo}</h3>}
+        {titulo ? <h3>{titulo}</h3> : <span style={{ flex: 1 }} />}
+        {dados && dados.length > 8 && <input type="search" className="busca" placeholder="Buscar…" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label={'Buscar em ' + (titulo || table)} />}
         {podeEditar && <button onClick={novo}>+ Novo</button>}
       </div>
       <Erro msg={erro} />
@@ -61,7 +69,7 @@ export function Crud({ table, cols, filter = {}, defaults = {}, order = 'id', as
         <table>
           <thead><tr>{visiveis.map((c) => <th key={c.k} className={c.type === 'number' || c.type === 'money' ? 'dir' : ''}>{c.label}</th>)}<th /></tr></thead>
           <tbody>
-            {dados?.map((r) => (
+            {linhas?.map((r) => (
               <tr key={r[pk]}>
                 {visiveis.map((c) => <td key={c.k} className={c.type === 'number' || c.type === 'money' ? 'dir' : ''}>{mostrar(c, r)}</td>)}
                 <td className="acoes">
@@ -71,11 +79,12 @@ export function Crud({ table, cols, filter = {}, defaults = {}, order = 'id', as
                 </td>
               </tr>
             ))}
-            {dados && !dados.length && <tr><td colSpan={visiveis.length + 1} className="vazio">{vazio}</td></tr>}
-            {!dados && !erro && <tr><td colSpan={visiveis.length + 1} className="vazio">Carregando…</td></tr>}
+            {linhas && !linhas.length && <tr><td colSpan={visiveis.length + 1} className="vazio">{termo ? 'Nada encontrado para a busca.' : vazio}</td></tr>}
+            {!dados && !erro && <tr><td colSpan={visiveis.length + 1} className="vazio"><Carregando /></td></tr>}
           </tbody>
         </table>
       </div>
+      {dados && dados.length > 8 && <p className="rodape-tabela">{termo ? `${linhas.length} de ${dados.length}` : dados.length} registro(s){dados.length >= limite ? ` · mostrando os ${limite} mais recentes` : ''}</p>}
       {edit && (
         <Modal titulo={(edit.__novo ? 'Novo · ' : 'Editar · ') + (titulo || table)} onClose={() => setEdit(null)}>
           <form onSubmit={salvar} className="form">
@@ -99,7 +108,7 @@ export function Crud({ table, cols, filter = {}, defaults = {}, order = 'id', as
               </label>
             ))}
             <Erro msg={err} />
-            <div className="form-acoes"><button type="button" className="sec" onClick={() => setEdit(null)}>Cancelar</button><button type="submit">Salvar</button></div>
+            <div className="form-acoes"><button type="button" className="sec" onClick={() => setEdit(null)}>Cancelar</button><button type="submit" disabled={ocupado}>{ocupado ? 'Salvando…' : 'Salvar'}</button></div>
           </form>
         </Modal>
       )}

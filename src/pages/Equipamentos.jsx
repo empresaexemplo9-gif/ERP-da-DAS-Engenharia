@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { sb, q } from '../lib/sb'
 import { Crud } from '../lib/Crud'
-import { useDados, Erro, num, brl, hojeISO, fimDoMes, soma, tentar, Selo } from '../lib/util'
+import { useDados, Erro, num, brl, hojeISO, fimDoMes, soma, tentar, Selo, Carregando, avisar } from '../lib/util'
 import { useApp } from '../App'
 
 export default function Equipamentos() {
@@ -17,22 +17,22 @@ export default function Equipamentos() {
     return { eqs, ap }
   }, [obra.id, mes, n])
   if (erro) return <Erro msg={erro} />
-  if (!dados) return <p>Carregando…</p>
+  if (!dados) return <Carregando />
   const optEq = dados.eqs.filter((e) => e.ativo).map((e) => ({ v: e.id, l: `${e.codigo} · ${e.descricao}` }))
   const optServ = servicos.map((s) => ({ v: s.codigo, l: s.codigo }))
   const resumo = dados.eqs.map((e) => { const a = dados.ap.filter((x) => x.equipamento_id === e.id); const h = soma(a, (x) => x.horas_trab), l = soma(a, (x) => x.litros), par = soma(a, (x) => x.horas_paradas)
     const fat = e.valor_unidade === 'hora' ? Math.max(h, e.garantia_horas) : e.valor_unidade === 'dia' ? new Set(a.map((x) => x.data)).size : (h > 0 ? 1 : 0)
     return { e, h, l, par, cons: h ? l / h : null, valor: a.length ? fat * e.valor : 0 } }).filter((r) => r.h || r.l || r.par)
   const fechar = () => confirm(`Gerar o custo de equipamentos de ${mes} a partir dos apontamentos? Uma medição anterior do mesmo mês é substituída.`) &&
-    tentar(async () => { const k = await q(sb.rpc('equip_fechar_medicao', { p_obra: obra.id, p_comp: comp })); alert(`${k} lançamento(s) de custo gerado(s) por equipamento e serviço.`) }, recarregar)
+    tentar(async () => { const k = await q(sb.rpc('equip_fechar_medicao', { p_obra: obra.id, p_comp: comp })); avisar(`${k} lançamento(s) de custo gerado(s) por equipamento e serviço.`, 'ok') }, recarregar)
 
   return (
     <>
       <div className="abas">{[['apont', 'Apontamento diário'], ['med', 'Medição e consumo do mês'], ['frota', 'Cadastro de frota']].map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{l}</button>)}</div>
       {aba !== 'frota' && <label className="linha">Mês <input type="month" value={mes} onChange={(e) => e.target.value && setMes(e.target.value)} /></label>}
-      {aba === 'apont' && <Crud key={mes} table="equip_apontamentos" titulo={'Horas e diesel de ' + mes} filter={{ obra_id: obra.id }} order="data" asc={false} podeEditar={edita} aoMudar={() => setN(n + 1)}
+      {aba === 'apont' && <Crud key={mes} chave={mes} consulta={(c) => c.gte('data', comp).lte('data', fimDoMes(comp))} table="equip_apontamentos" titulo={'Horas e diesel de ' + mes} filter={{ obra_id: obra.id }} order="data" asc={false} podeEditar={edita} aoMudar={() => setN(n + 1)}
         antesSalvar={(r) => { if (r.medidor_ini != null && r.medidor_fim != null && !r.horas_trab) r.horas_trab = r.medidor_fim - r.medidor_ini; r.horas_trab = r.horas_trab || 0; r.horas_paradas = r.horas_paradas || 0; r.litros = r.litros || 0; return r }} cols={[
-          { k: 'data', label: 'Data', type: 'date', req: true, def: hojeISO }, { k: 'equipamento_id', label: 'Equipamento', type: 'select', req: true, options: optEq },
+          { k: 'data', label: 'Data', type: 'date', req: true, def: () => (hojeISO().slice(0, 7) === mes ? hojeISO() : comp) }, { k: 'equipamento_id', label: 'Equipamento', type: 'select', req: true, options: optEq },
           { k: 'servico', label: 'Serviço', type: 'select', req: true, options: optServ },
           { k: 'medidor_ini', label: 'Horímetro/odômetro inicial', type: 'number', hide: true }, { k: 'medidor_fim', label: 'Horímetro/odômetro final', type: 'number', hide: true },
           { k: 'horas_trab', label: 'Horas trabalhadas', type: 'number', dica: 'Em branco: final − inicial.' }, { k: 'horas_paradas', label: 'Horas paradas', type: 'number' },

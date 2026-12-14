@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { sb, q } from '../lib/sb'
-import { useDados, Erro, brl, num, mesBR, dataBR, hojeISO, soma, Selo, tentar } from '../lib/util'
+import { useDados, Erro, brl, num, mesBR, dataBR, hojeISO, soma, Selo, tentar, Carregando } from '../lib/util'
 import { useApp } from '../App'
 
 export default function Medicoes() {
@@ -16,7 +16,7 @@ export default function Medicoes() {
     return { meds, saldos, fat }
   }, [obra.id])
   if (erro) return <Erro msg={erro} />
-  if (!dados) return <p>Carregando…</p>
+  if (!dados) return <Carregando />
   const m = dados.meds.find((x) => x.id === sel) || dados.meds[0]
   const valor = (id) => dados.fat.find((f) => f.medicao_id === id)?.valor
   const qtd = (item) => m.medicao_itens.find((x) => x.item_id === item)?.quantidade ?? ''

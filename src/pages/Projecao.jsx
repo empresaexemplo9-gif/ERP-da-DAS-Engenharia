@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { sb, q } from '../lib/sb'
-import { useDados, Erro, brl, pct, soma, Selo, MESES, dataHora, tentar } from '../lib/util'
+import { useDados, Erro, brl, pct, soma, Selo, MESES, dataHora, tentar, Carregando } from '../lib/util'
 import { useApp } from '../App'
 
 export default function Projecao() {
@@ -23,7 +23,7 @@ export default function Projecao() {
     return { projs, planMes }
   }, [obra.id, ano])
   if (erro) return <Erro msg={erro} />
-  if (!dados) return <p>Carregando…</p>
+  if (!dados) return <Carregando />
   const totais = (ms) => { const c = soma(ms, (m) => m.custo), f = soma(ms, (m) => m.faturamento); return { c, f, l: f - c, p: f ? (f - c) / f * 100 : null } }
   const pj = dados.projs.find((p) => p.id === sel) || dados.projs[dados.projs.length - 1]
   const meses = pj ? [...pj.projecao_meses].sort((a, b) => a.mes - b.mes) : []
@@ -68,7 +68,7 @@ export default function Projecao() {
             <tr className="total"><td>Lucratividade</td>{meses.map((m) => <td key={m.mes} className={'dir ' + (m.faturamento - m.custo < 0 ? 'neg' : '')}>{brl(m.faturamento - m.custo)}</td>)}<td className="dir">{brl(totais(meses).l)}</td></tr>
             <tr><td>Lucratividade acumulada</td>{linhaAcum(meses, (m) => m.faturamento - m.custo).map((v, i) => <td key={i} className="dir">{brl(v)}</td>)}<td className="dir">{pct(totais(meses).p)}</td></tr>
             {dados.planMes && <tr><td>Planejado: lucratividade</td>{dados.planMes.map((m, i) => <td key={i} className="dir nota">{brl(m.faturamento - m.custo)}</td>)}<td className="dir nota">{brl(tp.l)}</td></tr>}
-            {anterior && <tr><td>Mudou em relação à projeção {anterior.numero}</td>{meses.map((m) => { const a = anterior.projecao_meses.find((x) => x.mes === m.mes); const d = (m.faturamento - m.custo) - (a.faturamento - a.custo)
+            {anterior && <tr><td>Mudou em relação à projeção {anterior.numero}</td>{meses.map((m) => { const a = anterior.projecao_meses.find((x) => x.mes === m.mes); const d = a ? (m.faturamento - m.custo) - (a.faturamento - a.custo) : 0
               return <td key={m.mes} className={'dir ' + (d < -0.005 ? 'neg' : d > 0.005 ? 'pos' : 'nota')}>{Math.abs(d) > 0.005 ? brl(d) : '='}</td> })}<td /></tr>}
           </tbody>
         </table></div>

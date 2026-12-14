@@ -1,6 +1,6 @@
 import { useEffect, useState, createContext, useContext } from 'react'
 import { sb, q, configurado, modoTeste } from './lib/sb'
-import { PERFIS, Erro } from './lib/util'
+import { PERFIS, Erro, Avisos, Limite, Carregando } from './lib/util'
 import Painel from './pages/Painel'
 import Cadastros from './pages/Cadastros'
 import Contrato from './pages/Contrato'
@@ -19,20 +19,45 @@ export const Ctx = createContext(null)
 export const useApp = () => useContext(Ctx)
 
 const TELAS = [
-  { id: 'painel', nome: 'Painel da obra', C: Painel, perfis: null },
-  { id: 'contrato', nome: 'Contrato e RPFO', C: Contrato, perfis: ['diretor', 'engenheiro', 'controller', 'financeiro'] },
-  { id: 'planejamento', nome: 'Planejamento', C: Planejamento, perfis: ['diretor', 'engenheiro', 'controller'] },
-  { id: 'producao', nome: 'Produção diária', C: Producao, perfis: ['diretor', 'engenheiro', 'controller'] },
-  { id: 'equipamentos', nome: 'Equipamentos e diesel', C: Equipamentos, perfis: ['diretor', 'engenheiro', 'controller', 'adm_equip'] },
-  { id: 'compras', nome: 'Compras e NF', C: Compras, perfis: ['diretor', 'engenheiro', 'controller', 'adm', 'financeiro'] },
-  { id: 'outros', nome: 'Folha, terceiros e caixa', C: OutrosCustos, perfis: ['diretor', 'engenheiro', 'controller'] },
-  { id: 'medicoes', nome: 'Medição do cliente', C: Medicoes, perfis: ['diretor', 'engenheiro', 'controller', 'financeiro'] },
-  { id: 'fechamento', nome: 'Fechamento mensal (RD)', C: Fechamento, perfis: ['diretor', 'engenheiro', 'controller'] },
-  { id: 'projecao', nome: 'Projeção anual', C: Projecao, perfis: ['diretor', 'engenheiro'] },
-  { id: 'cadastros', nome: 'Cadastros', C: Cadastros, perfis: null },
-  { id: 'usuarios', nome: 'Usuários e acessos', C: Usuarios, perfis: ['diretor'] },
-  { id: 'auditoria', nome: 'Auditoria', C: Auditoria, perfis: ['diretor', 'engenheiro'] },
+  { id: 'painel', grupo: 'Obra', nome: 'Painel da obra', C: Painel, perfis: null },
+  { id: 'contrato', grupo: 'Obra', nome: 'Contrato e RPFO', C: Contrato, perfis: ['diretor', 'engenheiro', 'controller', 'financeiro'] },
+  { id: 'planejamento', grupo: 'Obra', nome: 'Planejamento', C: Planejamento, perfis: ['diretor', 'engenheiro', 'controller'] },
+  { id: 'producao', grupo: 'Campo', nome: 'Produção diária', C: Producao, perfis: ['diretor', 'engenheiro', 'controller'] },
+  { id: 'equipamentos', grupo: 'Campo', nome: 'Equipamentos e diesel', C: Equipamentos, perfis: ['diretor', 'engenheiro', 'controller', 'adm_equip'] },
+  { id: 'compras', grupo: 'Campo', nome: 'Compras e NF', C: Compras, perfis: ['diretor', 'engenheiro', 'controller', 'adm', 'financeiro'] },
+  { id: 'outros', grupo: 'Campo', nome: 'Folha, terceiros e caixa', C: OutrosCustos, perfis: ['diretor', 'engenheiro', 'controller'] },
+  { id: 'medicoes', grupo: 'Gestão', nome: 'Medição do cliente', C: Medicoes, perfis: ['diretor', 'engenheiro', 'controller', 'financeiro'] },
+  { id: 'fechamento', grupo: 'Gestão', nome: 'Fechamento mensal (RD)', C: Fechamento, perfis: ['diretor', 'engenheiro', 'controller'] },
+  { id: 'projecao', grupo: 'Gestão', nome: 'Projeção anual', C: Projecao, perfis: ['diretor', 'engenheiro'] },
+  { id: 'cadastros', grupo: 'Sistema', nome: 'Cadastros', C: Cadastros, perfis: null },
+  { id: 'usuarios', grupo: 'Sistema', nome: 'Usuários e acessos', C: Usuarios, perfis: ['diretor'] },
+  { id: 'auditoria', grupo: 'Sistema', nome: 'Auditoria', C: Auditoria, perfis: ['diretor', 'engenheiro'] },
 ]
+
+const ICONES = {
+  painel: 'M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z',
+  contrato: 'M6 2h9l5 5v15H6zM14 2v6h6M9 13h8M9 17h8',
+  planejamento: 'M3 5h18v16H3zM3 10h18M8 3v4M16 3v4M7 14h5M10 17h7',
+  producao: 'M5 21L9 3M19 21L15 3M12 5v3M12 11v3M12 17v3',
+  equipamentos: 'M2 7h11v9H2zM13 10h4l4 3v3h-8zM6 19a2 2 0 100-4 2 2 0 000 4zM17 19a2 2 0 100-4 2 2 0 000 4z',
+  compras: 'M5 2h14v20l-3-2-2 2-2-2-2 2-2-2-3 2zM9 8h6M9 12h6',
+  outros: 'M9 11a4 4 0 100-8 4 4 0 000 8zM2 21v-1a6 6 0 0114 0v1M17 4a4 4 0 010 7M22 21v-1a6 6 0 00-4-5.6',
+  medicoes: 'M3 17L17 3l4 4L7 21zM7 13l2 2M10 10l2 2M13 7l2 2',
+  fechamento: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
+  projecao: 'M3 17l6-6 4 4 8-8M15 7h6v6',
+  cadastros: 'M12 2l9 5-9 5-9-5zM3 12l9 5 9-5M3 17l9 5 9-5',
+  usuarios: 'M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5zM9 12l2 2 4-4',
+  auditoria: 'M12 22a10 10 0 100-20 10 10 0 000 20zM12 6v6l4 2',
+}
+const Icone = ({ id }) => <svg className="icone" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONES[id]} /></svg>
+const Marca = () => <div className="marca"><span className="marca-selo">DAS</span><div><b>ERP DAS</b><small>Engenharia</small></div></div>
+
+function useOnline() {
+  const [on, setOn] = useState(navigator.onLine)
+  useEffect(() => { const a = () => setOn(true), b = () => setOn(false); window.addEventListener('online', a); window.addEventListener('offline', b)
+    return () => { window.removeEventListener('online', a); window.removeEventListener('offline', b) } }, [])
+  return on
+}
 
 function Login() {
   const [modo, setModo] = useState('entrar')
@@ -55,14 +80,16 @@ function Login() {
   return (
     <div className="login">
       <form onSubmit={enviar} className="cartao">
-        <h1>ERP DAS Engenharia</h1>
-        <p className="sub">Gestão de obras rodoviárias</p>
+        <Marca />
+        <div className="faixa" />
+        <h1>{modo === 'entrar' ? 'Entrar' : 'Criar conta'}</h1>
+        <p className="sub">Planejamento, campo, medição e fechamento num sistema só.</p>
         {modo === 'criar' && <label><span>Nome</span><input value={nome} onChange={(e) => setNome(e.target.value)} required /></label>}
         <label><span>E-mail</span><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="username" /></label>
         <label><span>Senha</span><input type="password" value={senha} onChange={(e) => setSenha(e.target.value)} required minLength={8}
           autoComplete={modo === 'entrar' ? 'current-password' : 'new-password'} /></label>
         <Erro msg={erro} />{aviso && <div className="aviso">{aviso}</div>}
-        <button disabled={ocupado}>{modo === 'entrar' ? 'Entrar' : 'Criar conta'}</button>
+        <button disabled={ocupado}>{ocupado ? 'Aguarde…' : modo === 'entrar' ? 'Entrar' : 'Criar conta'}</button>
         <button type="button" className="link" onClick={() => { setModo(modo === 'entrar' ? 'criar' : 'entrar'); setErro(null) }}>
           {modo === 'entrar' ? 'Primeiro acesso? Criar conta' : 'Já tenho conta'}
         </button>
@@ -79,6 +106,7 @@ export default function App() {
   const [tela, setTela] = useState(() => location.hash.slice(1) || 'painel')
   const [obraId, setObraId] = useState(() => localStorage.getItem('obra') || '')
   const [menu, setMenu] = useState(false)
+  const online = useOnline()
 
   useEffect(() => {
     if (!configurado) return
@@ -103,15 +131,17 @@ export default function App() {
   }
   useEffect(() => { if (sessao) carregar(); else setApp(null) /* eslint-disable-next-line */ }, [sessao?.user?.id, sessao?.teste])
 
-  if (!configurado) return <div className="login"><div className="cartao"><h1>ERP DAS Engenharia</h1><Erro msg="Aplicação sem conexão configurada com o banco de dados (variáveis VITE_SUPABASE_URL e VITE_SUPABASE_KEY)." /></div></div>
-  if (sessao === undefined) return <div className="login"><p>Carregando…</p></div>
+  if (!configurado) return <div className="login"><div className="cartao"><Marca /><Erro msg="Aplicação sem conexão configurada com o banco de dados (variáveis VITE_SUPABASE_URL e VITE_SUPABASE_KEY)." /></div></div>
+  if (sessao === undefined) return <div className="login"><Carregando /></div>
   if (!sessao) return <Login />
-  if (erro) return <div className="login"><div className="cartao"><Erro msg={erro} /><button onClick={() => sb.auth.signOut()}>Sair</button></div></div>
-  if (!app) return <div className="login"><p>Carregando…</p></div>
+  if (erro) return <div className="login"><div className="cartao"><Marca /><Erro msg={/Failed to fetch|NetworkError|Load failed/i.test(erro) ? 'Sem conexão com o servidor. Verifique a internet.' : erro} />
+    <button onClick={() => { setErro(null); carregar() }}>Tentar de novo</button><button className="link" onClick={() => sb.auth.signOut()}>Sair</button></div></div>
+  if (!app) return <div className="login"><Carregando /></div>
 
   const sair = () => sb.auth.signOut()
   if (app.eu.perfil === 'pendente') return (
     <div className="login"><div className="cartao">
+      <Marca /><div className="faixa" />
       <h1>Acesso pendente</h1>
       <p>A sua conta foi criada, mas ainda não tem perfil liberado. Peça ao diretor para definir o seu perfil e as obras em “Usuários e acessos”.</p>
       <button onClick={carregar}>Verificar de novo</button><button className="link" onClick={sair}>Sair</button>
@@ -126,18 +156,28 @@ export default function App() {
   const ctx = { ...app, perfil: p, obra, eh: (...ps) => ps.includes(p), recarregarApp: carregar }
   const C = atual.C
 
+  const gruposNav = [...new Set(telas.map((t) => t.grupo))]
+
   return (
     <Ctx.Provider value={ctx}>
       <div className="app">
+        {menu && <div className="veu so-movel" onClick={() => setMenu(false)} />}
         <aside className={menu ? 'aberto' : ''}>
-          <div className="marca">ERP DAS<small>Engenharia</small></div>
-          <nav>{telas.map((t) => <a key={t.id} href={'#' + t.id} className={t.id === atual.id ? 'ativo' : ''} onClick={() => setMenu(false)}>{t.nome}</a>)}</nav>
-          <div className="quem"><b>{app.eu.nome || app.eu.email}</b><span>{PERFIS[p]}</span>{!modoTeste && <button className="link" onClick={sair}>Sair</button>}</div>
+          <Marca />
+          <div className="faixa" />
+          <nav aria-label="Módulos">
+            {gruposNav.map((g) => <div key={g} className="nav-grupo"><h4>{g}</h4>
+              {telas.filter((t) => t.grupo === g).map((t) => <a key={t.id} href={'#' + t.id} className={t.id === atual.id ? 'ativo' : ''} aria-current={t.id === atual.id ? 'page' : undefined} onClick={() => setMenu(false)}><Icone id={t.id} />{t.nome}</a>)}</div>)}
+          </nav>
+          <div className="quem"><span className="avatar">{(app.eu.nome || app.eu.email || '?').slice(0, 1).toUpperCase()}</span>
+            <div><b>{app.eu.nome || app.eu.email}</b><span>{PERFIS[p]}</span></div>
+            {!modoTeste && <button className="link" onClick={sair}>Sair</button>}</div>
         </aside>
         <main>
           <header>
             <button className="so-movel sec" onClick={() => setMenu(!menu)} aria-label="Menu">☰</button>
-            <h2>{atual.nome}</h2>
+            <div className="titulo"><span className="titulo-icone"><Icone id={atual.id} /></span>
+              <div><h2>{atual.nome}</h2>{obra && <small>{obra.codigo} · {obra.nome}{obra.cliente ? ' · ' + obra.cliente : ''}</small>}</div></div>
             <label className="obra-sel"><span>Obra</span>
               <select value={obra?.id || ''} onChange={(e) => escolherObra(e.target.value)}>
                 {!app.obras.length && <option value="">Nenhuma obra liberada</option>}
@@ -145,12 +185,14 @@ export default function App() {
               </select>
             </label>
           </header>
+          {!online && <div className="offline" role="status">Sem internet. O que você digitar agora só será gravado quando a conexão voltar e você salvar de novo.</div>}
           <div className="conteudo">
             {!obra && !['cadastros', 'usuarios', 'auditoria'].includes(atual.id)
               ? <div className="aviso">Nenhuma obra disponível. {p === 'diretor' ? 'Cadastre a primeira obra em Cadastros → Obras.' : 'Peça ao diretor para liberar o seu acesso a uma obra.'}</div>
-              : <C key={(obra?.id || '') + atual.id} />}
+              : <Limite chave={(obra?.id || '') + atual.id}><C key={(obra?.id || '') + atual.id} /></Limite>}
           </div>
         </main>
+        <Avisos />
       </div>
     </Ctx.Provider>
   )

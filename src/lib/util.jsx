@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useCallback, Component } from 'react'
 
 export const brl = (v) => (v == null || v === '' ? '—' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }))
 export const num = (v, d = 2) => (v == null || v === '' ? '—' : Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 0, maximumFractionDigits: d }))
@@ -55,7 +55,40 @@ export function Modal({ titulo, onClose, children, largo }) {
 
 export function Selo({ children, tom = '' }) { return <span className={'selo ' + tom}>{children}</span> }
 
-// executa uma ação mostrando o erro em alert (ações pontuais de botão)
-export async function tentar(fn, depois) {
-  try { await fn(); depois && depois() } catch (e) { alert(e.message) }
+// avisos flutuantes (substituem alert): avisar('texto', 'erro' | 'ok' | 'info')
+const ouvintes = new Set()
+export const avisar = (msg, tom = 'erro') => ouvintes.forEach((f) => f({ msg: String(msg), tom, id: Date.now() + Math.random() }))
+export function Avisos() {
+  const [lista, setLista] = useState([])
+  useEffect(() => {
+    const f = (a) => { setLista((l) => [...l.slice(-3), a]); setTimeout(() => setLista((l) => l.filter((x) => x.id !== a.id)), a.tom === 'erro' ? 9000 : 4500) }
+    ouvintes.add(f); return () => ouvintes.delete(f)
+  }, [])
+  return (
+    <div className="avisos" aria-live="polite">
+      {lista.map((a) => <div key={a.id} className={'aviso-flutuante ' + a.tom} role={a.tom === 'erro' ? 'alert' : 'status'}>
+        <span>{a.msg}</span><button className="link" aria-label="Fechar aviso" onClick={() => setLista((l) => l.filter((x) => x.id !== a.id))}>✕</button></div>)}
+    </div>
+  )
+}
+
+export function Carregando({ texto = 'Carregando…' }) { return <div className="carregando" role="status"><i />{texto}</div> }
+
+// executa uma ação de botão; erro vira aviso na tela, sucesso chama "depois"
+export async function tentar(fn, depois, okMsg) {
+  try { await fn(); okMsg && avisar(okMsg, 'ok'); depois && depois() }
+  catch (e) { avisar(/Failed to fetch|NetworkError|Load failed/i.test(e.message) ? 'Sem conexão com o servidor. Verifique a internet e tente de novo; nada foi gravado.' : e.message) }
+}
+
+// impede que um erro inesperado numa tela derrube o sistema inteiro
+export class Limite extends Component {
+  state = { erro: null }
+  static getDerivedStateFromError(erro) { return { erro } }
+  componentDidUpdate(ant) { if (ant.chave !== this.props.chave && this.state.erro) this.setState({ erro: null }) }
+  render() {
+    if (!this.state.erro) return this.props.children
+    return <div className="bloco"><h3>Esta tela encontrou um erro</h3><p className="erro">{String(this.state.erro.message || this.state.erro)}</p>
+      <p className="nota">Os dados já gravados não foram afetados. Tente recarregar; se o erro continuar, informe a mensagem acima ao suporte.</p>
+      <div className="linha"><button onClick={() => this.setState({ erro: null })}>Tentar de novo</button><button className="sec" onClick={() => location.reload()}>Recarregar a página</button></div></div>
+  }
 }

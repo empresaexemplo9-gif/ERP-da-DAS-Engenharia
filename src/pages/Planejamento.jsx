@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { sb, q } from '../lib/sb'
 import { Crud } from '../lib/Crud'
-import { useDados, Erro, brl, num, pct, soma, Selo, MESES, tentar, dataHora } from '../lib/util'
+import { useDados, Erro, brl, num, pct, soma, Selo, MESES, tentar, dataHora, Carregando } from '../lib/util'
 import { useApp } from '../App'
 
 const TOM = { rascunho: 'alerta', enviado: 'azul', aprovado: 'ok' }
@@ -34,7 +34,7 @@ export default function Planejamento() {
     return { planos, servs, recs, dist }
   }, [obra.id, ano])
   if (erro) return <Erro msg={erro} />
-  if (!dados) return <p>Carregando…</p>
+  if (!dados) return <Carregando />
 
   const pl = dados.planos.find((p) => p.id === sel) || dados.planos.find((p) => p.status === 'aprovado') || dados.planos[dados.planos.length - 1]
   const edita = eh('diretor', 'engenheiro') && pl?.status === 'rascunho'

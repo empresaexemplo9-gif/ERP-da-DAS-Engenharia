@@ -1,5 +1,5 @@
 import { sb, q } from '../lib/sb'
-import { useDados, Erro, brl, num, mesBR, Selo, STATUS_COMPRA } from '../lib/util'
+import { useDados, Erro, brl, num, mesBR, Selo, STATUS_COMPRA, Carregando } from '../lib/util'
 import { useApp } from '../App'
 
 export default function Painel() {
@@ -15,7 +15,7 @@ export default function Painel() {
     return { saldos, fech, compras }
   }, [obra.id])
   if (erro) return <Erro msg={erro} />
-  if (!dados) return <p>Carregando…</p>
+  if (!dados) return <Carregando />
   const cont = (s) => dados.compras.filter((c) => c.status === s).length
 
   return (

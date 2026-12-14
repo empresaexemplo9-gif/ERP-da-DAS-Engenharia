@@ -1,12 +1,12 @@
 import { sb, q } from '../lib/sb'
 import { Crud } from '../lib/Crud'
-import { useDados, hojeISO, mesBR } from '../lib/util'
+import { useDados, hojeISO, mesBR, Carregando } from '../lib/util'
 import { useApp } from '../App'
 
 export default function Producao() {
   const { obra, servicos } = useApp()
   const { dados: itens } = useDados(() => q(sb.from('contrato_itens').select('*').eq('obra_id', obra.id).order('codigo')), [obra.id])
-  if (!itens) return <p>Carregando…</p>
+  if (!itens) return <Carregando />
   const item = (id) => itens.find((i) => i.id === id)
   // 1 estaca = 20 m; a quantidade é calculada pelas dimensões quando não é digitada
   const calcular = (r) => {
