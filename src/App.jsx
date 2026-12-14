@@ -1,6 +1,6 @@
 import { useEffect, useState, createContext, useContext } from 'react'
 import { sb, q, configurado, modoTeste } from './lib/sb'
-import { PERFIS, Erro, Avisos, Limite, Carregando } from './lib/util'
+import { PERFIS, Erro, Avisos, Dialogos, Limite, Carregando } from './lib/util'
 import Painel from './pages/Painel'
 import Cadastros from './pages/Cadastros'
 import Contrato from './pages/Contrato'
@@ -192,6 +192,7 @@ export default function App() {
               : <Limite chave={(obra?.id || '') + atual.id}><C key={(obra?.id || '') + atual.id} /></Limite>}
           </div>
         </main>
+        <Dialogos />
         <Avisos />
       </div>
     </Ctx.Provider>

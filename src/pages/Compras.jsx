@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { sb, q } from '../lib/sb'
-import { useDados, Erro, Modal, brl, num, dataBR, dataHora, hojeISO, soma, Selo, STATUS_COMPRA, tentar, Carregando, avisar } from '../lib/util'
+import { useDados, Erro, Modal, brl, num, dataBR, dataHora, hojeISO, soma, Selo, STATUS_COMPRA, tentar, Carregando, avisar, confirmar, perguntar } from '../lib/util'
 import { useApp } from '../App'
 
 const TOM = { rascunho: '', aguardando_engenheiro: 'alerta', aguardando_diretor: 'alerta', devolvida: 'ruim', aprovada: 'ok', programada: 'azul', paga: 'ok', cancelada: 'ruim' }
@@ -23,7 +23,7 @@ function Form({ compra, onClose, cad }) {
     e.preventDefault(); setErr(null); setOcupado(true)
     try {
       const cab = { fornecedor_id: c.fornecedor_id, tipo_doc: c.tipo_doc, numero: c.numero.trim(), serie: (c.serie || '').trim(), data_emissao: c.data_emissao, obs: c.obs }
-      if (!c.id && !c.anexo_path && !arq && !confirm('Salvar sem o arquivo da NF? Sem anexo a compra não poderá ser enviada para aprovação.')) return
+      if (!c.id && !c.anexo_path && !arq && !(await confirmar('Sem o arquivo da NF anexado, a compra não poderá ser enviada para aprovação. Você pode anexar depois, editando o rascunho.', { titulo: 'Salvar sem anexo?', ok: 'Salvar mesmo assim' }))) return
       // cabeçalho, itens e parcelas são gravados numa única transação no banco
       const id = await q(sb.rpc('compra_gravar', { p_id: c.id || null, p_obra: obra.id, p_cab: cab,
         p_itens: itens.map((i) => ({ insumo_id: i.insumo_id || '', descricao: i.descricao, quantidade: Number(i.quantidade), unidade: i.unidade, valor_unit: Number(i.valor_unit), servico: i.servico, cc: i.cc })),
@@ -95,9 +95,15 @@ export default function Compras() {
   if (erro) return <Erro msg={erro} />
   if (!dados) return <Carregando />
   const total = (c) => soma(c.compra_itens, (i) => i.valor_total)
-  const acao = (c, a, pedeMotivo) => {
-    const motivo = pedeMotivo ? prompt('Motivo:') : null
-    if (pedeMotivo && !motivo) return
+  const acao = async (c, a, pedeMotivo) => {
+    let motivo = null
+    if (pedeMotivo) {
+      const dev = a === 'devolver'
+      const r = await perguntar(dev ? 'Devolver compra' : 'Cancelar compra', [{ k: 'motivo', label: 'Motivo', type: 'textarea', req: true }],
+        { msg: `${c.tipo_doc} ${c.numero} · ${c.fornecedores?.razao || ''}. O motivo fica registrado no histórico.`, ok: dev ? 'Devolver' : 'Cancelar compra', cancelar: 'Voltar', perigo: !dev })
+      if (!r) return
+      motivo = r.motivo
+    }
     tentar(() => q(sb.rpc('compra_transicao', { p_id: c.id, p_acao: a, p_motivo: motivo })), () => { setVer(null); recarregar() })
   }
   const abrirAnexo = (c) => tentar(async () => { const { data, error } = await sb.storage.from('anexos').createSignedUrl(c.anexo_path, 300); if (error) throw new Error(error.message); window.open(data.signedUrl, '_blank', 'noopener') })

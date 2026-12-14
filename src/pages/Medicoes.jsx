@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { sb, q } from '../lib/sb'
-import { useDados, Erro, brl, num, mesBR, dataBR, hojeISO, soma, Selo, tentar, Carregando } from '../lib/util'
+import { useDados, Erro, brl, num, mesBR, dataBR, hojeISO, soma, Selo, tentar, Carregando, confirmar, perguntar } from '../lib/util'
 import { useApp } from '../App'
 
 export default function Medicoes() {
@@ -26,9 +26,10 @@ export default function Medicoes() {
     for (const s of dados.saldos) { const jaNesta = Number(qtd(s.item_id)) || 0; const v = Math.max(0, Number(s.aguardando_medicao) - Number(s.em_previa) + jaNesta)
       await q(sb.from('medicao_itens').upsert({ medicao_id: m.id, item_id: s.item_id, quantidade: v })) }
   }, recarregar)
-  const aprovar = () => { const nf = prompt('Número da NF de serviço emitida:'); if (!nf) return; const dt = prompt('Data da NF (AAAA-MM-DD):', hojeISO()); if (!dt) return
-    tentar(() => q(sb.rpc('medicao_aprovar', { p_id: m.id, p_nf: nf, p_nf_data: dt })), recarregar) }
-  const excluir = () => confirm('Excluir esta prévia?') && tentar(() => q(sb.from('medicoes').delete().eq('id', m.id)), () => { setSel(null); recarregar() })
+  const aprovar = async () => { const r = await perguntar('Aprovar medição de ' + mesBR(m.competencia), [{ k: 'nf', label: 'Número da NF de serviço emitida', req: true }, { k: 'data', label: 'Data da NF', type: 'date', req: true, def: hojeISO() }],
+      { msg: 'A medição aprovada substitui a prévia, passa a contar como “medido” e não pode mais ser alterada.', ok: 'Aprovar medição' })
+    r && tentar(() => q(sb.rpc('medicao_aprovar', { p_id: m.id, p_nf: r.nf, p_nf_data: r.data })), recarregar) }
+  const excluir = async () => (await confirmar('Esta prévia de medição será excluída.', { titulo: 'Excluir prévia', ok: 'Excluir', perigo: true })) && tentar(() => q(sb.from('medicoes').delete().eq('id', m.id)), () => { setSel(null); recarregar() })
 
   return (
     <>

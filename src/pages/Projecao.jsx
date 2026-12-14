@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { sb, q } from '../lib/sb'
-import { useDados, Erro, brl, pct, soma, Selo, MESES, dataHora, tentar, Carregando } from '../lib/util'
+import { useDados, Erro, brl, pct, soma, Selo, MESES, dataHora, tentar, Carregando, confirmar } from '../lib/util'
 import { useApp } from '../App'
 
 export default function Projecao() {
@@ -32,8 +32,8 @@ export default function Projecao() {
   const nova = () => tentar(async () => setSel(await q(sb.rpc('projecao_nova', { p_obra: obra.id, p_ano: ano }))), recarregar)
   const gravarMes = (mes, campo, v) => tentar(() => q(sb.from('projecao_meses').update({ [campo]: Number(v) || 0 }).eq('projecao_id', pj.id).eq('mes', mes)), recarregar)
   const gravarTxt = (campo, v) => tentar(() => q(sb.from('projecoes').update({ [campo]: v }).eq('id', pj.id)), recarregar)
-  const salvar = () => confirm('Salvar esta projeção? Depois de salva ela fica registrada e não pode mais ser alterada.') && tentar(() => q(sb.rpc('projecao_salvar', { p_id: pj.id })), recarregar)
-  const excluir = () => confirm('Descartar este rascunho?') && tentar(() => q(sb.from('projecoes').delete().eq('id', pj.id)), () => { setSel(null); recarregar() })
+  const salvar = async () => (await confirmar('Depois de salva, a projeção fica registrada no histórico e não pode mais ser alterada.', { titulo: 'Salvar projeção ' + pj.numero, ok: 'Salvar e congelar' })) && tentar(() => q(sb.rpc('projecao_salvar', { p_id: pj.id })), recarregar)
+  const excluir = async () => (await confirmar('Este rascunho de projeção será descartado.', { titulo: 'Descartar rascunho', ok: 'Descartar', perigo: true })) && tentar(() => q(sb.from('projecoes').delete().eq('id', pj.id)), () => { setSel(null); recarregar() })
   const linhaAcum = (ms, f) => { let a = 0; return ms.map((m) => (a += Number(f(m)))) }
   const tp = dados.planMes ? totais(dados.planMes) : null
 

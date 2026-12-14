@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { sb, q } from '../lib/sb'
 import { Crud } from '../lib/Crud'
-import { useDados, Erro, num, brl, hojeISO, fimDoMes, soma, tentar, Selo, Carregando, avisar } from '../lib/util'
+import { useDados, Erro, num, brl, hojeISO, fimDoMes, soma, tentar, Selo, Carregando, avisar, confirmar } from '../lib/util'
 import { useApp } from '../App'
 
 export default function Equipamentos() {
@@ -23,7 +23,7 @@ export default function Equipamentos() {
   const resumo = dados.eqs.map((e) => { const a = dados.ap.filter((x) => x.equipamento_id === e.id); const h = soma(a, (x) => x.horas_trab), l = soma(a, (x) => x.litros), par = soma(a, (x) => x.horas_paradas)
     const fat = e.valor_unidade === 'hora' ? Math.max(h, e.garantia_horas) : e.valor_unidade === 'dia' ? new Set(a.map((x) => x.data)).size : (h > 0 ? 1 : 0)
     return { e, h, l, par, cons: h ? l / h : null, valor: a.length ? fat * e.valor : 0 } }).filter((r) => r.h || r.l || r.par)
-  const fechar = () => confirm(`Gerar o custo de equipamentos de ${mes} a partir dos apontamentos? Uma medição anterior do mesmo mês é substituída.`) &&
+  const fechar = async () => (await confirmar(`O custo de equipamentos de ${mes} será gerado a partir dos apontamentos. Uma medição anterior do mesmo mês é substituída.`, { titulo: 'Fechar medição de equipamentos', ok: 'Gerar custo' })) &&
     tentar(async () => { const k = await q(sb.rpc('equip_fechar_medicao', { p_obra: obra.id, p_comp: comp })); avisar(`${k} lançamento(s) de custo gerado(s) por equipamento e serviço.`, 'ok') }, recarregar)
 
   return (

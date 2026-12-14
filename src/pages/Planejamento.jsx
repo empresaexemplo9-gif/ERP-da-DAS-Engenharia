@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { sb, q } from '../lib/sb'
 import { Crud } from '../lib/Crud'
-import { useDados, Erro, brl, num, pct, soma, Selo, MESES, tentar, dataHora, Carregando } from '../lib/util'
+import { useDados, Erro, brl, num, pct, soma, Selo, MESES, tentar, dataHora, Carregando, confirmar, perguntar } from '../lib/util'
 import { useApp } from '../App'
 
 const TOM = { rascunho: 'alerta', enviado: 'azul', aprovado: 'ok' }
@@ -50,9 +50,10 @@ export default function Planejamento() {
     const r = await q(sb.from('planejamentos').insert({ obra_id: obra.id, ano, versao, nome: versao === 1 ? 'Proposta inicial' : 'Versão ' + versao }).select().single())
     setSel(r.id)
   }, recarregar)
-  const acao = (a, msg) => { if (!msg || confirm(msg)) tentar(() => q(sb.rpc('plan_transicao', { p_id: pl.id, p_acao: a })), recarregar) }
-  const duplicar = () => tentar(async () => { const id = await q(sb.rpc('plan_duplicar', { p_id: pl.id, p_nome: prompt('Nome da nova versão:', pl.nome + ' (cópia)') })); setSel(id) }, recarregar)
-  const excluir = () => confirm('Excluir este rascunho?') && tentar(() => q(sb.from('planejamentos').delete().eq('id', pl.id)), () => { setSel(null); recarregar() })
+  const acao = async (a, msg) => { if (!msg || await confirmar(msg, { titulo: 'Aprovar planejamento', ok: 'Aprovar e congelar' })) tentar(() => q(sb.rpc('plan_transicao', { p_id: pl.id, p_acao: a })), recarregar) }
+  const duplicar = async () => { const r = await perguntar('Duplicar versão', [{ k: 'nome', label: 'Nome da nova versão', req: true, def: pl.nome + ' (cópia)' }], { msg: 'A cópia nasce como rascunho editável; a versão original não é alterada.', ok: 'Duplicar' })
+    if (r) tentar(async () => { const id = await q(sb.rpc('plan_duplicar', { p_id: pl.id, p_nome: r.nome })); setSel(id) }, recarregar) }
+  const excluir = async () => (await confirmar('Este rascunho de planejamento será excluído com todos os serviços e recursos.', { titulo: 'Excluir rascunho', ok: 'Excluir', perigo: true })) && tentar(() => q(sb.from('planejamentos').delete().eq('id', pl.id)), () => { setSel(null); recarregar() })
   const param = (k, v) => tentar(() => q(sb.from('planejamentos').update({ [k]: k === 'nome' ? v : Number(v) }).eq('id', pl.id)), recarregar)
   const puxarFat = () => tentar(async () => {
     const saldos = await q(sb.from('v_saldo_itens').select('*').eq('obra_id', obra.id))

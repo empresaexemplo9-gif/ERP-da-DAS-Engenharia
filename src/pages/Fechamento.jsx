@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { sb, q } from '../lib/sb'
-import { useDados, Erro, Modal, brl, num, pct, dataBR, dataHora, mesBR, fimDoMes, soma, Selo, tentar, Carregando, avisar } from '../lib/util'
+import { useDados, Erro, Modal, brl, num, pct, dataBR, dataHora, mesBR, fimDoMes, soma, Selo, tentar, Carregando, avisar, confirmar, perguntar } from '../lib/util'
 import { useApp } from '../App'
 
 export default function Fechamento() {
@@ -61,12 +61,13 @@ export default function Fechamento() {
     <td className="dir">{brl(l.p1)}</td><td className="dir">{brl(l.p2)}</td>
     <td className={'dir ' + (d > 0.005 ? 'neg' : d < -0.005 ? 'pos' : '')}>{brl(d)}</td><td className="dir">{l.p2 ? pct(d / l.p2 * 100) : '—'}</td></> }
 
-  const fechar = () => {
+  const fechar = async () => {
     if (faltam.length) return avisar('Faltam justificativas para: ' + faltam.map((l) => `${l.servico} / ${l.cc}`).join('; '))
-    confirm(`Fechar ${mesBR(comp)}? Depois disso, nenhum lançamento com data neste mês é aceito, exceto pelo diretor com justificativa.`) &&
+    ;(await confirmar(`Depois de fechado, nenhum lançamento com data em ${mesBR(comp)} é aceito, exceto pelo diretor com justificativa.`, { titulo: 'Fechar ' + mesBR(comp), ok: 'Fechar o mês' })) &&
       tentar(() => q(sb.rpc('fechar_mes', { p_obra: obra.id, p_comp: comp })), recarregar)
   }
-  const reabrir = () => { const m = prompt('Justificativa da reabertura (fica registrada):'); m && tentar(() => q(sb.rpc('reabrir_mes', { p_obra: obra.id, p_comp: comp, p_motivo: m })), recarregar) }
+  const reabrir = async () => { const r = await perguntar('Reabrir ' + mesBR(comp), [{ k: 'motivo', label: 'Justificativa da reabertura', type: 'textarea', req: true }], { msg: 'A reabertura fica registrada com o seu nome, a data e esta justificativa.', ok: 'Reabrir o mês' })
+    r && tentar(() => q(sb.rpc('reabrir_mes', { p_obra: obra.id, p_comp: comp, p_motivo: r.motivo })), recarregar) }
   const justificar = () => tentar(() => q(sb.from('justificativas').insert({ obra_id: obra.id, competencia: comp, servico: det.servico, cc: det.cc, texto: txt })), () => { setTxt(''); recarregar() })
   const reclassificar = (e) => { e.preventDefault(); tentar(() => q(sb.rpc('reclassificar_item', { p_item: rec.id, p_servico: rec.servico, p_cc: rec.cc, p_motivo: rec.motivo })), () => { setRec(null); setDet(null); recarregar() }) }
   const lancs = det ? dados.custos.filter((c) => c.servico === det.servico && c.cc === det.cc) : []

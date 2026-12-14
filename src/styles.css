@@ -194,3 +194,10 @@ fieldset { border: 1px solid var(--borda); border-radius: 8px; padding: 10px 12p
   body { background: #fff; } aside, header, button, .avisos, .abas, input.busca { display: none !important; } .app { display: block; }
   .bloco, .kpi { box-shadow: none; break-inside: avoid; } .conteudo { padding: 0; max-width: none; } tr.nivel0 > td { background: #ddd !important; color: #000; }
 }
+
+/* ---------- janelas de confirmação */
+.dialogo-fundo { z-index: 80; align-items: center; }
+.dialogo { width: min(460px, 100%); animation: sobe .14s ease-out; }
+.dialogo.perigo .modal-topo { border-bottom-color: var(--ruim); }
+.dialogo-msg { color: #3a444e; line-height: 1.55; }
+.dialogo .form-acoes button { min-width: 110px; }

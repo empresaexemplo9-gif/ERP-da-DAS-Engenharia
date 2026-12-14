@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { sb, q } from './sb'
-import { useDados, Erro, Modal, Carregando, avisar, brl, num, dataBR } from './util'
+import { useDados, Erro, Modal, Carregando, avisar, brl, num, dataBR, confirmar } from './util'
 
 // Tabela + formulário genéricos. cols: {k, label, type, options, req, hide, fmt, ro, def}
 export function Crud({ table, cols, filter = {}, defaults = {}, order = 'id', asc = true, podeEditar = true, podeExcluir = true,
@@ -45,7 +45,7 @@ export function Crud({ table, cols, filter = {}, defaults = {}, order = 'id', as
     finally { setOcupado(false) }
   }
   const excluir = async (r) => {
-    if (!confirm('Excluir este registro?')) return
+    if (!(await confirmar('Este registro será excluído. Deseja continuar?', { titulo: 'Excluir registro', ok: 'Excluir', perigo: true }))) return
     try { await q(sb.from(table).delete().eq(pk, r[pk])); recarregar(); aoMudar && aoMudar() } catch (x) { avisar(x.message) }
   }
   const novo = () => {

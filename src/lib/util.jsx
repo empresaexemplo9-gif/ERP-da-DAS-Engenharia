@@ -92,3 +92,45 @@ export class Limite extends Component {
       <div className="linha"><button onClick={() => this.setState({ erro: null })}>Tentar de novo</button><button className="sec" onClick={() => location.reload()}>Recarregar a página</button></div></div>
   }
 }
+
+// ---------- janelas próprias de confirmação e de pergunta (no lugar de confirm/prompt do navegador)
+let abrirDialogo = null
+// confirmar('texto', { titulo, ok: 'Excluir', perigo: true }) → Promise<boolean>
+export const confirmar = (msg, o = {}) => new Promise((res) => (abrirDialogo ? abrirDialogo({ msg, campos: [], ...o, res }) : res(window.confirm(msg))))
+// perguntar('Título', [{ k, label, type: 'text' | 'textarea' | 'date', req, def }], { msg, ok }) → Promise<objeto | null>
+export const perguntar = (titulo, campos, o = {}) => new Promise((res) => (abrirDialogo ? abrirDialogo({ titulo, campos, ...o, res }) : res(null)))
+
+export function Dialogos() {
+  const [d, setD] = useState(null)
+  const [v, setV] = useState({})
+  useEffect(() => {
+    abrirDialogo = (x) => { setV(Object.fromEntries(x.campos.map((c) => [c.k, c.def ?? '']))); setD(x) }
+    return () => { abrirDialogo = null }
+  }, [])
+  const fechar = useCallback((r) => { setD((x) => { x && x.res(r); return null }) }, [])
+  useEffect(() => {
+    if (!d) return
+    const f = (e) => { if (e.key === 'Escape') { e.stopImmediatePropagation(); fechar(d.campos.length ? null : false) } }
+    window.addEventListener('keydown', f, true); return () => window.removeEventListener('keydown', f, true)
+  }, [d, fechar])
+  if (!d) return null
+  const cancelar = () => fechar(d.campos.length ? null : false)
+  const enviar = (e) => { e.preventDefault(); fechar(d.campos.length ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, typeof x === 'string' ? x.trim() : x])) : true) }
+  return (
+    <div className="modal-fundo dialogo-fundo" onMouseDown={(e) => e.target === e.currentTarget && cancelar()}>
+      <form className={'modal dialogo' + (d.perigo ? ' perigo' : '')} role="alertdialog" aria-modal="true" aria-label={d.titulo || 'Confirmação'} onSubmit={enviar}>
+        <div className="modal-topo"><h3>{d.titulo || 'Confirmar'}</h3><button type="button" className="link" onClick={cancelar} aria-label="Fechar">✕</button></div>
+        {d.msg && <p className="dialogo-msg">{d.msg}</p>}
+        {d.campos.length > 0 && <div className="form" style={{ gridTemplateColumns: '1fr' }}>
+          {d.campos.map((c, i) => <label key={c.k}><span>{c.label}{c.req && ' *'}</span>
+            {c.type === 'textarea'
+              ? <textarea autoFocus={i === 0} required={c.req} value={v[c.k]} onChange={(e) => setV({ ...v, [c.k]: e.target.value })} />
+              : <input autoFocus={i === 0} type={c.type || 'text'} required={c.req} value={v[c.k]} onChange={(e) => setV({ ...v, [c.k]: e.target.value })} />}
+            {c.dica && <small>{c.dica}</small>}</label>)}
+        </div>}
+        <div className="form-acoes"><button type="button" className="sec" onClick={cancelar}>{d.cancelar || 'Cancelar'}</button>
+          <button type="submit" className={'confirma' + (d.perigo ? ' perigo' : '')} autoFocus={!d.campos.length}>{d.ok || 'Confirmar'}</button></div>
+      </form>
+    </div>
+  )
+}
