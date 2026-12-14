@@ -47,7 +47,7 @@ Digital). Paga também os adicionais de insalubridade (10, 20 ou 40% do salário
 mandar) e de periculosidade (30% do salário), definidos por colaborador, que integram horas extras, adicional noturno,
 férias, 13º e rescisão. Falta sem justificativa desconta o dia e o descanso remunerado da semana (domingo e feriado),
 com opção por obra de não descontar. A tela "Alimentação" confere as refeições marcadas no ponto com a nota de cada fornecedor.
-Na folha ainda não há: eventos do eSocial, arquivo de pagamento ao banco e contribuição patronal sobre férias, 13º e rescisão na guia.
+Na folha ainda não há: eventos do eSocial, arquivo de pagamento ao banco e guia rescisória do FGTS.
 As tabelas de INSS e IRRF vêm com valores de **exemplo (referência de 2024)**: a folha calcula para conferência, mas só
 fecha depois que o DP cadastra as tabelas do ano e desmarca "exemplo".
 
@@ -67,7 +67,7 @@ Simplificações que precisam de validação do diretor:
 ## Estrutura
 
 - `supabase/migrations/` – esquema, regras, permissões e carga inicial (Postgres / Supabase).
-- `tests/aceite.sql`, `tests/aceite_pessoal.sql`, `tests/aceite_eventos.sql`, `tests/aceite_financeiro.sql`, `tests/aceite_contabil.sql`, `tests/aceite_impostos.sql`, `tests/aceite_checklist.sql`, `tests/aceite_estoque.sql`, `tests/aceite_reajuste.sql`, `tests/aceite_fichas.sql`, `tests/aceite_rd_precos.sql`, `tests/aceite_noturno_guias.sql`, `tests/aceite_cartao.sql`, `tests/aceite_adicionais.sql`, `tests/aceite_dsr.sql` e `tests/aceite_prorrogacao.sql` – testes de aceite reproduzíveis sobre a obra fictícia `DEMO-001`.
+- `tests/aceite.sql`, `tests/aceite_pessoal.sql`, `tests/aceite_eventos.sql`, `tests/aceite_financeiro.sql`, `tests/aceite_contabil.sql`, `tests/aceite_impostos.sql`, `tests/aceite_checklist.sql`, `tests/aceite_estoque.sql`, `tests/aceite_reajuste.sql`, `tests/aceite_fichas.sql`, `tests/aceite_rd_precos.sql`, `tests/aceite_noturno_guias.sql`, `tests/aceite_cartao.sql`, `tests/aceite_adicionais.sql`, `tests/aceite_dsr.sql`, `tests/aceite_prorrogacao.sql` e `tests/aceite_guia_eventos.sql` – testes de aceite reproduzíveis sobre a obra fictícia `DEMO-001`.
 - `src/` – aplicação web (React + Vite).
 
 ## Rodar localmente
