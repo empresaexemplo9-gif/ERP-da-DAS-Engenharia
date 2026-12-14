@@ -123,9 +123,11 @@ export function Dialogos() {
         {d.msg && <p className="dialogo-msg">{d.msg}</p>}
         {d.campos.length > 0 && <div className="form" style={{ gridTemplateColumns: '1fr' }}>
           {d.campos.map((c, i) => <label key={c.k}><span>{c.label}{c.req && ' *'}</span>
-            {c.type === 'textarea'
+            {c.options
+              ? <select autoFocus={i === 0} required={c.req} value={v[c.k]} onChange={(e) => setV({ ...v, [c.k]: e.target.value })}><option value="">—</option>{c.options.map((o) => <option key={o.v} value={o.v}>{o.l}</option>)}</select>
+              : c.type === 'textarea'
               ? <textarea autoFocus={i === 0} required={c.req} value={v[c.k]} onChange={(e) => setV({ ...v, [c.k]: e.target.value })} />
-              : <input autoFocus={i === 0} type={c.type || 'text'} required={c.req} value={v[c.k]} onChange={(e) => setV({ ...v, [c.k]: e.target.value })} />}
+              : <input autoFocus={i === 0} type={c.type || 'text'} step="any" required={c.req} value={v[c.k]} onChange={(e) => setV({ ...v, [c.k]: e.target.value })} />}
             {c.dica && <small>{c.dica}</small>}</label>)}
         </div>}
         <div className="form-acoes"><button type="button" className="sec" onClick={cancelar}>{d.cancelar || 'Cancelar'}</button>

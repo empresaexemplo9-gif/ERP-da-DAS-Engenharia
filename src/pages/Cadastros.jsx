@@ -26,6 +26,8 @@ export default function Cadastros() {
         { k: 'desagio_pct', label: 'Deságio (%)', type: 'number', def: 0 },
         { k: 'desvio_pct', label: 'Desvio que exige justificativa (%)', type: 'number', def: 5, hide: true },
         { k: 'desvio_valor', label: 'Desvio que exige justificativa (R$)', type: 'money', def: 1000, hide: true },
+        { k: 'prazo_recebimento_dias', label: 'Prazo de recebimento do cliente (dias após a NF)', type: 'number', def: 30, hide: true },
+        { k: 'caixa_fundo', label: 'Fundo fixo do caixa da obra (R$)', type: 'money', def: 0, hide: true },
         { k: 'situacao', label: 'Situação', type: 'select', def: 'ativa', req: true, options: ['ativa', 'paralisada', 'encerrada'].map((v) => ({ v, l: v })) },
       ]} />}
       {aba === 'servicos' && <Crud table="servicos" pk="codigo" titulo="Serviços (composições de custo)" order="ordem" podeEditar={dir} podeExcluir={false} aoMudar={recarregarApp} cols={[

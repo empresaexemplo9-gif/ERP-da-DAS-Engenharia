@@ -34,7 +34,6 @@ export default function Dgp() {
     const b = []
     if (d.status === 'aguardando_engenheiro' && eh('engenheiro', 'diretor')) b.push(['Aprovar', () => acao(d, 'aprovar')], ['Devolver', () => acao(d, 'devolver', true)])
     if (d.status === 'aguardando_dp' && eh('dp', 'diretor')) b.push(['Calcular e programar', () => acao(d, 'programar')], ['Devolver', () => acao(d, 'devolver', true)])
-    if (d.status === 'programado' && eh('financeiro', 'dp', 'diretor')) b.push(['Registrar pagamento', () => acao(d, 'pagar')])
     if (d.status === 'devolvido' && eh('adm', 'diretor')) b.push(['Reenviar', () => acao(d, 'reenviar')])
     return b
   }

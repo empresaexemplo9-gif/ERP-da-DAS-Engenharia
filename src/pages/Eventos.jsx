@@ -127,7 +127,8 @@ export default function Eventos() {
         {ver.tipo === 'rescisao' && <p className="aviso">Confira com a contabilidade antes de pagar: o sistema trata aviso prévio indenizado e férias indenizadas como não tributáveis e não calcula média de variáveis sozinho. Saldo de salário e horas do período saem pela folha mensal.</p>}
         <div className="form-acoes"><button className="sec" onClick={() => window.print()}>Imprimir recibo</button>
           {ver.status === 'calculado' && dp && <><button className="link perigo" onClick={() => acao(ver, 'cancelar')}>Cancelar cálculo</button><button className="sec" onClick={() => ajustar(ver)}>Ajuste manual</button><button onClick={() => acao(ver, 'aprovar')}>Aprovar</button></>}
-          {ver.status === 'aprovado' && eh('financeiro', 'dp', 'diretor') && <button onClick={() => acao(ver, 'pagar')}>Registrar pagamento</button>}</div>
+</div>
+        {ver.status === 'aprovado' && <p className="nota">O pagamento é registrado pelo financeiro, na tela “Financeiro”.</p>}
       </Modal>}
     </>
   )

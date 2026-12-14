@@ -1,0 +1,217 @@
+import { useState } from 'react'
+import { sb, q } from '../lib/sb'
+import { Crud } from '../lib/Crud'
+import { useDados, Erro, Carregando, Selo, brl, num, dataBR, hojeISO, soma, tentar, avisar, confirmar, perguntar } from '../lib/util'
+import { useApp } from '../App'
+
+const SIT = { aberto: ['Em aberto', ''], programado: ['Programado', 'azul'], pago: ['Pago', 'ok'], pendente_aprovacao: ['Pendente de aprovação', 'alerta'], previsto: ['Previsão (prévia)', 'alerta'] }
+const ORIGEM = { compra: 'Compra', folha: 'Folha', evento: 'Férias / 13º / rescisão', dgp: 'DGP', avulso: 'Guia / avulso', medicao: 'Medição' }
+const FORMAS = ['PIX', 'Boleto', 'TED', 'Débito em conta', 'Dinheiro'].map((v) => ({ v, l: v }))
+const dias = (a, b) => Math.round((new Date(a + 'T12:00') - new Date(b + 'T12:00')) / 864e5)
+const mais = (d, n) => { const x = new Date(d + 'T12:00'); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10) }
+const chave = (t) => t.origem + ':' + t.origem_id
+
+// leitura simples de extrato OFX: data, valor, identificador e histórico de cada lançamento
+export const lerOFX = (txt) => [...txt.matchAll(/<STMTTRN>([\s\S]*?)(?=<STMTTRN>|<\/BANKTRANLIST>|$)/gi)].map((m) => {
+  const g = (k) => (m[1].match(new RegExp('<' + k + '>([^<\\r\\n]*)', 'i')) || [])[1]?.trim()
+  const d = g('DTPOSTED') || ''
+  return { data: `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`, valor: Number((g('TRNAMT') || '').replace(',', '.')), fitid: g('FITID'), memo: g('MEMO') || g('NAME') || '' }
+}).filter((x) => /^\d{4}-\d\d-\d\d$/.test(x.data) && x.fitid && Number.isFinite(x.valor) && x.valor !== 0)
+
+export default function Financeiro() {
+  const { obra, obras } = useApp()
+  const [aba, setAba] = useState('pagar'); const [todas, setTodas] = useState(true); const [filtro, setFiltro] = useState('abertos'); const [sel, setSel] = useState({})
+  const [gran, setGran] = useState('semana'); const [contaExt, setContaExt] = useState('')
+  const { dados, erro, recarregar } = useDados(async () => {
+    const [tit, contas, movs, meds, extrato, caixa, repor] = await Promise.all([
+      q(sb.rpc('fin_titulos', { p_obra: todas ? null : obra.id })), q(sb.from('fin_contas').select('*').order('nome')), q(sb.from('fin_movimentos').select('*').order('data', { ascending: false }).limit(2000)),
+      q(sb.from('medicoes').select('id, nf_data, medicao_nf(*)')), q(sb.from('fin_extrato').select('*').order('data', { ascending: false }).limit(2000)),
+      q(sb.from('lancamentos_custo').select('*').eq('obra_id', obra.id).eq('origem', 'caixa').eq('cancelado', false).order('data', { ascending: false })),
+      q(sb.rpc('caixa_a_repor', { p_obra: obra.id })),
+    ])
+    return { tit, contas, movs, meds, extrato, caixa, repor: Number(repor) || 0 }
+  }, [obra.id, todas])
+  if (erro) return <Erro msg={erro} />
+  if (!dados) return <Carregando />
+  const hoje = hojeISO()
+  const cod = (id) => obras.find((o) => o.id === id)?.codigo || '—'
+  const optContas = dados.contas.filter((c) => c.ativo).map((c) => ({ v: c.id, l: c.nome }))
+  const nomeConta = (id) => dados.contas.find((c) => c.id === id)?.nome || '—'
+  const semConta = () => { if (!optContas.length) { avisar('Cadastre ao menos uma conta bancária na aba “Bancos e conciliação”.'); return true } return false }
+  const pagar = dados.tit.filter((t) => t.tipo === 'pagar'); const receber = dados.tit.filter((t) => t.tipo === 'receber')
+  const emAberto = (t) => ['aberto', 'programado'].includes(t.situacao)
+  const ord = (a, b) => (a.vencimento < b.vencimento ? -1 : 1)
+
+  const baixar = async (t) => { if (semConta()) return
+    const rec = t.tipo === 'receber'
+    const r = await perguntar(rec ? 'Registrar recebimento' : 'Registrar pagamento', [
+      { k: 'data', label: rec ? 'Data do crédito' : 'Data do pagamento', type: 'date', req: true, def: hoje }, { k: 'conta', label: 'Conta bancária', req: true, options: optContas, def: t.conta_id || (optContas.length === 1 ? optContas[0].v : '') },
+      { k: 'valor', label: rec ? 'Valor recebido (R$)' : 'Valor pago (R$)', type: 'number', req: true, def: String(t.valor) },
+      ...(rec ? [{ k: 'desconto', label: 'Diferença / glosa no recebimento (R$)', type: 'number', def: '' }] : [{ k: 'juros', label: 'Juros (R$)', type: 'number', def: '' }, { k: 'multa', label: 'Multa (R$)', type: 'number', def: '' }, { k: 'desconto', label: 'Desconto (R$)', type: 'number', def: '' }]),
+      { k: 'forma', label: 'Forma', options: FORMAS, def: t.forma || '' }], { msg: `${t.favorecido || ''} · ${t.documento || t.descricao} · ${brl(t.valor)} · vencimento ${dataBR(t.vencimento)}`, ok: rec ? 'Registrar recebimento' : 'Registrar pagamento' })
+    r && tentar(() => q(sb.rpc('fin_baixar', { p_origem: t.origem, p_id: t.origem_id, p_data: r.data, p_conta: r.conta, p_valor: Number(r.valor), p_juros: Number(r.juros) || 0, p_multa: Number(r.multa) || 0, p_desconto: Number(r.desconto) || 0, p_forma: r.forma || null })), recarregar, rec ? 'Recebimento registrado.' : 'Pagamento registrado.') }
+  const estornar = async (t) => { const r = await perguntar('Estornar baixa', [{ k: 'motivo', label: 'Motivo', type: 'textarea', req: true }], { msg: `${t.documento || t.descricao} · ${brl(t.valor_pago)} em ${dataBR(t.pago_em)}. O título volta a ficar em aberto e o estorno fica na auditoria.`, ok: 'Estornar', perigo: true })
+    r && tentar(() => q(sb.rpc('fin_estornar', { p_origem: t.origem, p_id: t.origem_id, p_motivo: r.motivo })), recarregar) }
+  const programar = async () => { if (semConta()) return
+    const itens = pagar.filter((t) => sel[chave(t)] && emAberto(t))
+    const r = await perguntar(`Programar ${itens.length} pagamento(s)`, [{ k: 'data', label: 'Data do pagamento', type: 'date', req: true, def: hoje }, { k: 'conta', label: 'Conta bancária', req: true, options: optContas, def: optContas.length === 1 ? optContas[0].v : '' }, { k: 'forma', label: 'Forma', options: FORMAS, def: 'PIX' }],
+      { msg: `Total de ${brl(soma(itens, (t) => t.valor))}.`, ok: 'Programar' })
+    r && tentar(() => q(sb.rpc('fin_programar', { p_itens: itens.map((t) => ({ origem: t.origem, origem_id: t.origem_id })), p_data: r.data, p_conta: r.conta, p_forma: r.forma || null })), () => { setSel({}); recarregar() }, 'Pagamentos programados.') }
+  const novoAvulso = async () => { const r = await perguntar('Guia de imposto ou título avulso', [{ k: 'descricao', label: 'Descrição', req: true }, { k: 'favorecido', label: 'Favorecido' }, { k: 'documento', label: 'Documento' },
+      { k: 'vencimento', label: 'Vencimento', type: 'date', req: true }, { k: 'valor', label: 'Valor (R$)', type: 'number', req: true }, { k: 'obra', label: 'Obra', options: obras.map((o) => ({ v: o.id, l: o.codigo })), def: todas ? '' : obra.id }],
+      { msg: 'Use para guias (DARF, GPS, FGTS, ISS) e outros pagamentos que não nascem de compra, folha ou recibo. Não gera custo de obra: o custo de impostos e encargos já vem das outras telas.', ok: 'Lançar' })
+    r && tentar(() => q(sb.from('fin_avulsos').insert({ descricao: r.descricao, favorecido: r.favorecido || null, documento: r.documento || null, vencimento: r.vencimento, valor: Number(r.valor), obra_id: r.obra || null, categoria: 'guia' })), recarregar) }
+  const cancelarAvulso = async (t) => (await confirmar('Este título avulso será cancelado.', { titulo: 'Cancelar título', ok: 'Cancelar título', cancelar: 'Voltar', perigo: true })) && tentar(() => q(sb.from('fin_avulsos').update({ cancelado: true }).eq('id', t.origem_id)), recarregar)
+  const retencoes = async (t) => { const n = dados.meds.find((m) => m.id === t.origem_id)?.medicao_nf; const a = Array.isArray(n) ? n[0] : n
+    const r = await perguntar('Retenções e vencimento da NF', [['iss_ret', 'ISS retido'], ['inss_ret', 'INSS retido'], ['ir_ret', 'IR retido'], ['pcc_ret', 'PIS/COFINS/CSLL retidos'], ['glosa', 'Glosas']].map(([k, l]) => ({ k, label: l + ' (R$)', type: 'number', def: String(a?.[k] ?? 0) }))
+      .concat([{ k: 'vencimento', label: 'Vencimento (em branco = data da NF + prazo da obra)', type: 'date', def: a?.vencimento || '' }]), { msg: 'O título a receber fica pelo valor líquido das retenções e glosas.', ok: 'Salvar' })
+    r && tentar(() => q(sb.from('medicao_nf').upsert({ medicao_id: t.origem_id, iss_ret: Number(r.iss_ret) || 0, inss_ret: Number(r.inss_ret) || 0, ir_ret: Number(r.ir_ret) || 0, pcc_ret: Number(r.pcc_ret) || 0, glosa: Number(r.glosa) || 0, vencimento: r.vencimento || null })), recarregar) }
+
+  // ---------- saldos por conta
+  const saldo = (c) => Number(c.saldo_inicial) + soma(dados.tit.filter((t) => t.situacao === 'pago' && t.conta_id === c.id && t.pago_em >= c.data_saldo), (t) => (t.tipo === 'receber' ? 1 : -1) * t.valor_pago)
+    + soma(dados.movs.filter((m) => m.conta_id === c.id && m.data >= c.data_saldo), (m) => m.valor)
+  const saldoTotal = soma(dados.contas.filter((c) => c.ativo), saldo)
+
+  const Linhas = ({ lista, rec }) => (<div className="rolagem"><table>
+    <thead><tr>{!rec && <th />}<th>Vencimento</th><th>Obra</th><th>{rec ? 'Cliente' : 'Favorecido'}</th><th>Descrição</th><th>Origem</th><th className="dir">Valor</th><th>Situação</th><th /></tr></thead>
+    <tbody>{lista.map((t) => { const atraso = emAberto(t) && t.vencimento < hoje
+      return <tr key={chave(t)}>{!rec && <td>{emAberto(t) && <input type="checkbox" checked={!!sel[chave(t)]} onChange={(e) => setSel({ ...sel, [chave(t)]: e.target.checked })} aria-label={'Selecionar ' + (t.documento || t.descricao)} />}</td>}
+        <td style={{ whiteSpace: 'nowrap' }}>{dataBR(t.vencimento)}{atraso && <><br /><Selo tom="ruim">{dias(hoje, t.vencimento)} dia(s) de atraso</Selo></>}</td><td>{cod(t.obra_id)}</td><td>{t.favorecido || '—'}</td>
+        <td style={{ maxWidth: 320 }}>{t.descricao}<br /><small className="nota">{t.documento}</small></td><td>{ORIGEM[t.origem]}</td>
+        <td className="dir">{brl(t.valor)}{t.situacao === 'pago' && Number(t.valor_pago) !== Number(t.valor) && <><br /><small className="nota">{rec ? 'recebido' : 'pago'} {brl(t.valor_pago)}</small></>}</td>
+        <td><Selo tom={SIT[t.situacao][1]}>{rec && t.situacao === 'pago' ? 'Recebido' : SIT[t.situacao][0]}</Selo>
+          {t.situacao === 'programado' && <><br /><small className="nota">{dataBR(t.programado_para)} · {nomeConta(t.conta_id)}{t.forma ? ' · ' + t.forma : ''}</small></>}
+          {t.situacao === 'pago' && <><br /><small className="nota">{dataBR(t.pago_em)}{t.conta_id ? ' · ' + nomeConta(t.conta_id) : ''}</small></>}</td>
+        <td className="acoes">{emAberto(t) && <button className="link" onClick={() => baixar(t)}>{rec ? 'Receber' : 'Pagar'}</button>}
+          {rec && t.origem === 'medicao' && t.situacao === 'aberto' && <button className="link" onClick={() => retencoes(t)}>Retenções</button>}
+          {t.situacao === 'pago' && <button className="link perigo" onClick={() => estornar(t)}>Estornar</button>}
+          {t.origem === 'avulso' && emAberto(t) && <button className="link perigo" onClick={() => cancelarAvulso(t)}>Cancelar</button>}</td></tr> })}
+      {!lista.length && <tr><td colSpan="9" className="vazio">Nenhum título.</td></tr>}</tbody></table></div>)
+  const filtrar = (l) => l.filter((t) => (filtro === 'abertos' ? emAberto(t) : filtro === 'todos' ? true : t.situacao === filtro)).sort(ord)
+
+  // ---------- fluxo de caixa
+  const passo = { dia: 1, semana: 7, mes: 30 }[gran]; const nFut = { dia: 21, semana: 12, mes: 6 }[gran]
+  const ini0 = gran === 'mes' ? hoje.slice(0, 8) + '01' : gran === 'semana' ? mais(hoje, -((new Date(hoje + 'T12:00').getDay() + 6) % 7)) : hoje
+  const proximo = (d) => { if (gran !== 'mes') return mais(d, passo); const x = new Date(d + 'T12:00'); x.setMonth(x.getMonth() + 1); return x.toISOString().slice(0, 10) }
+  const baldes = []; { let d = ini0; for (let i = 0; i < nFut; i++) { const f = proximo(d); baldes.push({ ini: d, fim: mais(f, -1) }); d = f } }
+  const dataPrev = (t) => { const d = t.programado_para || t.vencimento; return d < hoje ? hoje : d }   // vencidos em aberto caem no período atual
+  const noBalde = (b, d) => d >= b.ini && d <= b.fim
+  let acum = saldoTotal, acumPend = saldoTotal
+  const fluxo = baldes.map((b) => { const ent = soma(receber.filter((t) => t.situacao === 'aberto' && noBalde(b, dataPrev(t))), (t) => t.valor), prev = soma(receber.filter((t) => t.situacao === 'previsto' && noBalde(b, dataPrev(t))), (t) => t.valor)
+    const sai = soma(pagar.filter((t) => emAberto(t) && noBalde(b, dataPrev(t))), (t) => t.valor), pend = soma(pagar.filter((t) => t.situacao === 'pendente_aprovacao' && noBalde(b, dataPrev(t))), (t) => t.valor)
+    acum += ent + prev - sai; acumPend += ent + prev - sai - pend
+    return { ...b, ent, prev, sai, pend, acum, acumPend } })
+  const rot = (b) => (gran === 'dia' ? dataBR(b.ini).slice(0, 5) : gran === 'semana' ? dataBR(b.ini).slice(0, 5) + ' a ' + dataBR(b.fim).slice(0, 5) : b.ini.slice(5, 7) + '/' + b.ini.slice(0, 4))
+  const mesAtual = hoje.slice(0, 7); const pagosMes = soma(pagar.filter((t) => t.situacao === 'pago' && t.pago_em?.startsWith(mesAtual)), (t) => t.valor_pago); const recMes = soma(receber.filter((t) => t.situacao === 'pago' && t.pago_em?.startsWith(mesAtual)), (t) => t.valor_pago)
+
+  // ---------- conciliação
+  const linhasExt = dados.extrato.filter((e) => e.conta_id === contaExt)
+  const usados = new Set(dados.extrato.filter((e) => e.conciliado).map((e) => e.ref_tipo + '|' + e.ref_id))
+  const sugestao = (e) => { const t = dados.tit.find((t) => t.situacao === 'pago' && t.conta_id === e.conta_id && Math.abs((t.tipo === 'receber' ? 1 : -1) * t.valor_pago - e.valor) < 0.005 && Math.abs(dias(t.pago_em, e.data)) <= 3 && !usados.has('titulo|' + chave(t)))
+    if (t) return { tipo: 'titulo', id: chave(t), txt: `${t.tipo === 'receber' ? 'Recebimento' : 'Pagamento'}: ${t.favorecido || ''} · ${t.documento || t.descricao} (${dataBR(t.pago_em)})` }
+    const m = dados.movs.find((m) => m.conta_id === e.conta_id && Math.abs(m.valor - e.valor) < 0.005 && Math.abs(dias(m.data, e.data)) <= 3 && !usados.has('movimento|' + m.id))
+    return m ? { tipo: 'movimento', id: m.id, txt: `Movimento: ${m.descricao} (${dataBR(m.data)})` } : null }
+  const importar = (arq) => arq && tentar(async () => { const linhas = lerOFX(await arq.text()); if (!linhas.length) throw new Error('Não encontrei lançamentos neste arquivo. Confira se é um extrato OFX.')
+    await q(sb.from('fin_extrato').upsert(linhas.map((l) => ({ ...l, conta_id: contaExt })), { onConflict: 'conta_id,fitid', ignoreDuplicates: true })); avisar(`${linhas.length} lançamento(s) lidos; os já importados foram ignorados.`, 'ok') }, recarregar)
+  const conciliar = (e, s) => tentar(() => q(sb.from('fin_extrato').update({ conciliado: true, ref_tipo: s.tipo, ref_id: s.id }).eq('id', e.id)), recarregar)
+  const desfazer = (e) => tentar(() => q(sb.from('fin_extrato').update({ conciliado: false, ref_tipo: null, ref_id: null }).eq('id', e.id)), recarregar)
+  const virarMovimento = async (e) => { const r = await perguntar('Lançar como movimento da conta', [{ k: 'tipo', label: 'Tipo', req: true, def: 'tarifa', options: [['tarifa', 'Tarifa bancária'], ['transferencia', 'Transferência entre contas'], ['aporte', 'Aporte / retirada'], ['rendimento', 'Rendimento'], ['outro', 'Outro']].map(([v, l]) => ({ v, l })) }, { k: 'descricao', label: 'Descrição', req: true, def: e.memo }],
+      { msg: `${dataBR(e.data)} · ${brl(e.valor)}. Use para o que não é pagamento nem recebimento de obra.`, ok: 'Lançar e conciliar' })
+    r && tentar(async () => { const m = await q(sb.from('fin_movimentos').insert({ conta_id: e.conta_id, data: e.data, valor: e.valor, tipo: r.tipo, descricao: r.descricao }).select().single()); await q(sb.from('fin_extrato').update({ conciliado: true, ref_tipo: 'movimento', ref_id: m.id }).eq('id', e.id)) }, recarregar) }
+  const gerarReposicao = async () => (await confirmar(`Será criado um título a pagar de ${brl(dados.repor)} para repor o caixa de ${obra.codigo}.`, { titulo: 'Gerar reposição do caixa', ok: 'Gerar reposição' })) &&
+    tentar(() => q(sb.from('fin_avulsos').insert({ obra_id: obra.id, categoria: 'reposicao_caixa', descricao: 'Reposição do caixa da obra ' + obra.codigo, favorecido: 'Caixa da obra', vencimento: hoje, valor: dados.repor })), recarregar, 'Reposição lançada em contas a pagar.')
+  const recebidos = receber.filter((t) => t.situacao === 'pago' && t.origem === 'medicao').map((t) => ({ t, nf: dados.meds.find((m) => m.id === t.origem_id)?.nf_data })).filter((x) => x.nf)
+  const prazoMedio = recebidos.length ? soma(recebidos, (x) => dias(x.t.pago_em, x.nf)) / recebidos.length : null
+  const selecionados = pagar.filter((t) => sel[chave(t)] && emAberto(t))
+  const SelFiltro = ({ opcoes }) => <select value={filtro} onChange={(e) => setFiltro(e.target.value)} aria-label="Situação">{opcoes.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+
+  return (
+    <>
+      <div className="linha"><div className="abas">{[['pagar', 'Contas a pagar'], ['receber', 'Contas a receber'], ['fluxo', 'Fluxo de caixa'], ['bancos', 'Bancos e conciliação'], ['caixa', 'Caixa da obra']].map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => { setAba(id); setFiltro('abertos') }}>{l}</button>)}</div>
+        {aba !== 'caixa' && aba !== 'bancos' && <label className="linha"><input type="checkbox" checked={todas} onChange={(e) => setTodas(e.target.checked)} /> Todas as obras</label>}</div>
+
+      {aba === 'pagar' && <section className="bloco">
+        <div className="bloco-topo"><h3>Contas a pagar {todas ? '· todas as obras' : '· ' + obra.codigo}</h3>
+          <SelFiltro opcoes={[['abertos', 'Em aberto e programados'], ['programado', 'Só programados'], ['pendente_aprovacao', 'Pendentes de aprovação'], ['pago', 'Pagos'], ['todos', 'Todos']]} />
+          <button className="sec" onClick={novoAvulso}>+ Guia / título avulso</button><button disabled={!selecionados.length} onClick={programar}>Programar {selecionados.length || ''} selecionado(s)</button></div>
+        <div className="cartoes">
+          <div className={'kpi' + (pagar.some((t) => emAberto(t) && t.vencimento < hoje) ? ' destaque' : '')}><span>Vencidos</span><b>{brl(soma(pagar.filter((t) => emAberto(t) && t.vencimento < hoje), (t) => t.valor))}</b></div>
+          <div className="kpi"><span>Vencem em 7 dias</span><b>{brl(soma(pagar.filter((t) => emAberto(t) && t.vencimento >= hoje && t.vencimento <= mais(hoje, 7)), (t) => t.valor))}</b></div>
+          <div className="kpi"><span>Agenda de hoje</span><b>{brl(soma(pagar.filter((t) => t.situacao === 'programado' && t.programado_para === hoje), (t) => t.valor))}</b><small>programado para {dataBR(hoje)}</small></div>
+          <div className="kpi"><span>Pendente de aprovação</span><b>{brl(soma(pagar.filter((t) => t.situacao === 'pendente_aprovacao'), (t) => t.valor))}</b><small>ainda não pode ser pago</small></div>
+        </div>
+        <p className="nota">Tudo o que aparece aqui nasceu de uma compra, folha, recibo ou DGP já lançado nas outras telas. Só pode ser programado ou pago o que já foi aprovado.</p>
+        <Linhas lista={filtrar(pagar)} />
+      </section>}
+
+      {aba === 'receber' && <section className="bloco">
+        <div className="bloco-topo"><h3>Contas a receber {todas ? '· todas as obras' : '· ' + obra.codigo}</h3><SelFiltro opcoes={[['abertos', 'Em aberto'], ['previsto', 'Previsões (prévias)'], ['pago', 'Recebidos'], ['todos', 'Todos']]} /></div>
+        <div className="cartoes">
+          <div className="kpi"><span>NF emitidas a receber</span><b>{brl(soma(receber.filter((t) => t.situacao === 'aberto'), (t) => t.valor))}</b></div>
+          <div className={'kpi' + (receber.some((t) => t.situacao === 'aberto' && t.vencimento < hoje) ? ' destaque' : '')}><span>Em atraso</span><b>{brl(soma(receber.filter((t) => t.situacao === 'aberto' && t.vencimento < hoje), (t) => t.valor))}</b></div>
+          <div className="kpi"><span>Previsto (prévias de medição)</span><b>{brl(soma(receber.filter((t) => t.situacao === 'previsto'), (t) => t.valor))}</b></div>
+          <div className="kpi"><span>Prazo médio de recebimento</span><b>{prazoMedio == null ? '—' : num(prazoMedio, 0) + ' dias'}</b><small>da NF ao crédito</small></div>
+        </div>
+        <p className="nota">A prévia do dia 1º entra como previsão. Com a NF emitida, vira título pelo valor líquido das retenções; informe-as em “Retenções”.</p>
+        <Linhas lista={filtrar(receber)} rec />
+      </section>}
+
+      {aba === 'fluxo' && <section className="bloco">
+        <div className="bloco-topo"><h3>Fluxo de caixa previsto {todas ? '· consolidado' : '· ' + obra.codigo}</h3>
+          <select value={gran} onChange={(e) => setGran(e.target.value)} aria-label="Visão">{[['dia', 'Diário'], ['semana', 'Semanal'], ['mes', 'Mensal']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+          <button className="sec" onClick={() => window.print()}>Imprimir</button></div>
+        <div className="cartoes">
+          <div className="kpi destaque"><span>Saldo atual em bancos</span><b>{brl(saldoTotal)}</b><small>{dados.contas.filter((c) => c.ativo).length} conta(s)</small></div>
+          <div className="kpi"><span>Recebido no mês</span><b>{brl(recMes)}</b></div><div className="kpi"><span>Pago no mês</span><b>{brl(pagosMes)}</b></div>
+          <div className="kpi"><span>Menor saldo projetado</span><b className={Math.min(...fluxo.map((f) => f.acumPend)) < 0 ? 'neg' : ''}>{brl(Math.min(...fluxo.map((f) => f.acumPend)))}</b><small>contando as compras pendentes</small></div>
+        </div>
+        <div className="rolagem"><table>
+          <thead><tr><th>Período</th><th className="dir">A receber (NF emitidas)</th><th className="dir">Previsto (prévias)</th><th className="dir">A pagar (aprovado)</th><th className="dir">Saldo projetado</th><th className="dir">Compras pendentes de aprovação</th><th className="dir">Saldo se forem aprovadas</th></tr></thead>
+          <tbody>{fluxo.map((f) => <tr key={f.ini}><td>{rot(f)}</td><td className="dir pos">{f.ent ? brl(f.ent) : ''}</td><td className="dir">{f.prev ? brl(f.prev) : ''}</td><td className="dir neg">{f.sai ? brl(f.sai) : ''}</td>
+            <td className={'dir ' + (f.acum < 0 ? 'neg' : '')}><b>{brl(f.acum)}</b></td><td className="dir">{f.pend ? brl(f.pend) : ''}</td><td className={'dir ' + (f.acumPend < 0 ? 'neg' : '')}>{brl(f.acumPend)}</td></tr>)}</tbody>
+        </table></div>
+        <p className="nota">Parte do saldo atual das contas. Títulos vencidos e ainda em aberto entram no período atual. O saldo do banco é sempre o consolidado, mesmo filtrando uma obra.</p>
+      </section>}
+
+      {aba === 'bancos' && <>
+        <section className="bloco"><div className="bloco-topo"><h3>Saldos</h3></div>
+          <table><thead><tr><th>Conta</th><th>Banco</th><th className="dir">Saldo inicial</th><th>Desde</th><th className="dir">Saldo atual</th></tr></thead><tbody>
+            {dados.contas.map((c) => <tr key={c.id}><td>{c.nome}{!c.ativo && <> <Selo>inativa</Selo></>}</td><td>{[c.banco, c.agencia, c.conta].filter(Boolean).join(' · ') || '—'}</td><td className="dir">{brl(c.saldo_inicial)}</td><td>{dataBR(c.data_saldo)}</td><td className={'dir ' + (saldo(c) < 0 ? 'neg' : '')}><b>{brl(saldo(c))}</b></td></tr>)}
+            {!dados.contas.length && <tr><td colSpan="5" className="vazio">Nenhuma conta cadastrada.</td></tr>}
+            {dados.contas.length > 1 && <tr className="total"><td colSpan="4">Total das contas ativas</td><td className="dir">{brl(saldoTotal)}</td></tr>}</tbody></table></section>
+        <Crud table="fin_contas" titulo="Contas bancárias" order="nome" podeExcluir={false} aoMudar={recarregar} cols={[{ k: 'nome', label: 'Nome da conta', req: true }, { k: 'banco', label: 'Banco' }, { k: 'agencia', label: 'Agência', hide: true }, { k: 'conta', label: 'Conta', hide: true },
+          { k: 'saldo_inicial', label: 'Saldo inicial', type: 'money', req: true, def: 0 }, { k: 'data_saldo', label: 'Data do saldo inicial', type: 'date', req: true, def: hojeISO, dica: 'O sistema soma pagamentos e recebimentos a partir desta data.' }, { k: 'ativo', label: 'Ativa', type: 'bool', def: true }]} />
+        <section className="bloco">
+          <div className="bloco-topo"><h3>Conciliação com o extrato</h3>
+            <select value={contaExt} onChange={(e) => setContaExt(e.target.value)} aria-label="Conta do extrato"><option value="">Escolha a conta…</option>{optContas.map((c) => <option key={c.v} value={c.v}>{c.l}</option>)}</select>
+            {contaExt && <label className="linha">Importar extrato OFX <input type="file" accept=".ofx,.qfx,.txt" onChange={(e) => { importar(e.target.files[0]); e.target.value = '' }} aria-label="Arquivo OFX" /></label>}</div>
+          <p className="nota">O sistema sugere o pagamento ou recebimento de mesmo valor, na mesma conta, com até 3 dias de diferença. O que não é de obra (tarifa, transferência) pode virar movimento da conta.</p>
+          {contaExt && <div className="rolagem"><table>
+            <thead><tr><th>Data</th><th>Histórico do banco</th><th className="dir">Valor</th><th>Correspondência no sistema</th><th /></tr></thead>
+            <tbody>{linhasExt.map((e) => { const s = !e.conciliado && sugestao(e)
+              return <tr key={e.id}><td>{dataBR(e.data)}</td><td>{e.memo}</td><td className={'dir ' + (e.valor < 0 ? 'neg' : 'pos')}>{brl(e.valor)}</td>
+                <td>{e.conciliado ? <Selo tom="ok">conciliado</Selo> : s ? s.txt : <Selo tom="alerta">sem correspondência</Selo>}</td>
+                <td className="acoes">{e.conciliado ? <button className="link" onClick={() => desfazer(e)}>Desfazer</button> : <>{s && <button className="link" onClick={() => conciliar(e, s)}>Conciliar</button>}<button className="link" onClick={() => virarMovimento(e)}>Lançar como movimento</button></>}</td></tr> })}
+              {!linhasExt.length && <tr><td colSpan="5" className="vazio">Nenhum lançamento importado para esta conta.</td></tr>}</tbody></table></div>}
+        </section>
+        <Crud table="fin_movimentos" titulo="Movimentos que não são de obra (tarifas, transferências, aportes)" order="data" asc={false} podeEditar podeExcluir aoMudar={recarregar} cols={[
+          { k: 'conta_id', label: 'Conta', type: 'select', req: true, options: optContas }, { k: 'data', label: 'Data', type: 'date', req: true, def: hojeISO },
+          { k: 'tipo', label: 'Tipo', type: 'select', req: true, def: 'tarifa', options: [['tarifa', 'Tarifa bancária'], ['transferencia', 'Transferência'], ['aporte', 'Aporte / retirada'], ['rendimento', 'Rendimento'], ['outro', 'Outro']].map(([v, l]) => ({ v, l })) },
+          { k: 'valor', label: 'Valor (negativo = saída)', type: 'money', req: true }, { k: 'descricao', label: 'Descrição', req: true }, { k: 'criado_por', label: 'Lançado por', ro: true }]} />
+      </>}
+
+      {aba === 'caixa' && <section className="bloco">
+        <div className="bloco-topo"><h3>Caixa da obra {obra.codigo}</h3>{dados.repor > 0.005 && <button onClick={gerarReposicao}>Gerar reposição de {brl(dados.repor)}</button>}</div>
+        <div className="cartoes">
+          <div className="kpi"><span>Fundo fixo</span><b>{brl(obra.caixa_fundo)}</b><small>definido em Cadastros → Obras</small></div>
+          <div className={'kpi' + (dados.repor > 0.005 ? ' destaque' : '')}><span>Despesas a repor</span><b>{brl(dados.repor)}</b></div>
+          <div className="kpi"><span>Disponível no caixa</span><b className={obra.caixa_fundo - dados.repor < 0 ? 'neg' : ''}>{brl(obra.caixa_fundo - dados.repor)}</b></div>
+        </div>
+        <p className="nota">As pequenas despesas são lançadas pela obra em “Terceiros, caixa e ajustes”, com origem “Caixa da obra”, e já entram no custo. A reposição cria um título em contas a pagar e não gera custo de novo.</p>
+        <div className="rolagem"><table><thead><tr><th>Data</th><th>Descrição</th><th>Serviço</th><th>CC</th><th>Documento</th><th className="dir">Valor</th><th>Lançado por</th></tr></thead><tbody>
+          {dados.caixa.map((l) => <tr key={l.id}><td>{dataBR(l.data)}</td><td>{l.descricao}</td><td>{l.servico}</td><td>{l.cc}</td><td>{l.ref || '—'}</td><td className="dir">{brl(l.valor)}</td><td>{l.criado_por_nome || '—'}</td></tr>)}
+          {!dados.caixa.length && <tr><td colSpan="7" className="vazio">Nenhuma despesa de caixa lançada nesta obra.</td></tr>}</tbody></table></div>
+      </section>}
+    </>
+  )
+}

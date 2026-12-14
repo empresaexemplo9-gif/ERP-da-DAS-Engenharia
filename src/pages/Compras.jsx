@@ -112,8 +112,6 @@ export default function Compras() {
     if (['rascunho', 'devolvida'].includes(c.status) && lanca) b.push(['Editar', () => setForm(c)], ['Enviar para aprovação', () => acao(c, 'enviar')], ['Cancelar compra', () => acao(c, 'cancelar', true)])
     if (c.status === 'aguardando_engenheiro' && eh('engenheiro', 'diretor')) b.push(['Aprovar (1º nível)', () => acao(c, 'aprovar')], ['Devolver', () => acao(c, 'devolver', true)])
     if (c.status === 'aguardando_diretor' && eh('diretor')) b.push(['Aprovar (2º nível)', () => acao(c, 'aprovar')], ['Devolver', () => acao(c, 'devolver', true)])
-    if (c.status === 'aprovada' && eh('financeiro', 'diretor')) b.push(['Programar pagamento', () => acao(c, 'programar')])
-    if (c.status === 'programada' && eh('financeiro', 'diretor')) b.push(['Registrar pagamento', () => acao(c, 'pagar')])
     return b
   }
   const porObra = todas ? Object.entries(dados.compras.reduce((a, c) => ({ ...a, [c.obra_id]: (a[c.obra_id] || 0) + total(c) }), {})) : []
@@ -149,6 +147,7 @@ export default function Compras() {
         <h4>Histórico</h4>
         <table><tbody>{ver.compra_eventos.sort((a, b) => a.id - b.id).map((e) => <tr key={e.id}><td>{dataHora(e.em)}</td><td>{e.usuario_nome}</td><td>{STATUS_COMPRA[e.de]} → {STATUS_COMPRA[e.para]}</td><td>{e.motivo || ''}</td></tr>)}
           {!ver.compra_eventos.length && <tr><td className="vazio">Sem movimentações.</td></tr>}</tbody></table>
+        {['aprovada', 'programada'].includes(ver.status) && <p className="nota">Programação e pagamento das parcelas são feitos pelo financeiro, na tela “Financeiro”.</p>}
         <div className="form-acoes">{botoes(ver).map(([l, f]) => <button key={l} className={/Devolver|Cancelar|Editar/.test(l) ? 'sec' : ''} onClick={f}>{l}</button>)}</div>
       </Modal>}
     </section>
