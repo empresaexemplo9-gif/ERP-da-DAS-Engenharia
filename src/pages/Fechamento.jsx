@@ -1,0 +1,161 @@
+import { useState } from 'react'
+import { sb, q } from '../lib/sb'
+import { useDados, Erro, Modal, brl, num, pct, dataBR, dataHora, mesBR, fimDoMes, soma, Selo, tentar } from '../lib/util'
+import { useApp } from '../App'
+
+export default function Fechamento() {
+  const { obra, eh, servicos, ccs } = useApp()
+  const [mes, setMes] = useState(() => { const d = new Date(); d.setDate(0); return d.toISOString().slice(0, 7) }) // mês anterior
+  const [det, setDet] = useState(null); const [txt, setTxt] = useState(''); const [rec, setRec] = useState(null)
+  const comp = mes + '-01'; const ano = Number(mes.slice(0, 4))
+  const { dados, erro, recarregar } = useDados(async () => {
+    const plano = (await q(sb.from('planejamentos').select('*').eq('obra_id', obra.id).eq('ano', ano).eq('status', 'aprovado')))[0]
+    const [servs, recs, custos, prod, fat, fech, just] = await Promise.all([
+      plano ? q(sb.from('v_plan_servicos').select('*').eq('plan_id', plano.id)) : [],
+      plano ? q(sb.from('v_plan_recursos').select('*').eq('plan_id', plano.id)) : [],
+      q(sb.from('v_custos').select('*').eq('obra_id', obra.id).eq('competencia', comp).order('data')),
+      q(sb.from('producao').select('servico, unidade, quantidade, data').eq('obra_id', obra.id).gte('data', comp).lte('data', fimDoMes(comp))),
+      q(sb.from('v_faturamento').select('*').eq('obra_id', obra.id).eq('competencia', comp)),
+      q(sb.from('fechamentos').select('*').eq('obra_id', obra.id).eq('competencia', comp)),
+      q(sb.from('justificativas').select('*').eq('obra_id', obra.id).eq('competencia', comp).order('id')),
+    ])
+    return { plano, servs, recs, custos, prod, fat: fat[0], fech: fech[0], just }
+  }, [obra.id, mes])
+  if (erro) return <Erro msg={erro} />
+  if (!dados) return <p>Carregando…</p>
+  const { plano, servs, fech } = dados
+  const fechado = fech?.status === 'fechado'
+
+  // ---- produção real × planejada (base do Projetado II)
+  const prodReal = (s) => soma(dados.prod.filter((p) => p.servico === s.servico && (p.unidade || '').toLowerCase() === (s.unidade || '').toLowerCase()), (p) => p.quantidade)
+  const produtivos = servs.filter((s) => Number(s.producao_dia) > 0)
+  const fatUn = (s) => (Number(s.quantidade) ? s.faturamento / s.quantidade : 0)
+  const fatReal = Number(dados.fat?.valor || 0)
+  const fatP1 = soma(produtivos, (s) => fatUn(s) * s.producao_30d)
+  const fatP2 = soma(produtivos, (s) => fatUn(s) * prodReal(s))
+
+  // ---- linhas serviço × CC
+  const L = {}
+  const linha = (servico, cc) => (L[servico + '|' + cc] ||= { servico, cc, real: 0, pend: 0, p1: 0, p2: 0 })
+  for (const c of dados.custos) { const l = linha(c.servico, c.cc); l.real += Number(c.valor); if (c.pendente) l.pend += Number(c.valor) }
+  for (const r of dados.recs) {
+    const s = servs.find((x) => x.id === r.plan_servico_id); const l = linha(r.servico, r.cc)
+    l.p1 += Number(r.custo_30d)
+    l.p2 += Number(s.producao_dia) > 0 ? Number(r.custo_30d) * prodReal(s) / s.producao_30d : Number(r.custo_30d)
+  }
+  if (plano) for (const [cc, p] of [['CC0028', plano.adm_central_pct], ['CC0030', plano.imposto_pct]]) {
+    if (!Number(p)) continue
+    const l = linha('C.INDIRETO', cc); l.real += fatReal * p / 100; l.p1 += fatP1 * p / 100; l.p2 += fatP2 * p / 100; l.auto = true
+  }
+  const linhas = Object.values(L)
+  const exige = (l) => { const d = l.real - l.p2; return Math.abs(d) > obra.desvio_valor && (l.p2 ? Math.abs(d) / l.p2 * 100 > obra.desvio_pct : true) }
+  const justDe = (l) => dados.just.filter((j) => j.servico === l.servico && j.cc === l.cc)
+  const faltam = linhas.filter((l) => exige(l) && !justDe(l).length)
+  const tot = (arr) => ({ real: soma(arr, (l) => l.real), pend: soma(arr, (l) => l.pend), p1: soma(arr, (l) => l.p1), p2: soma(arr, (l) => l.p2) })
+  const T = tot(linhas)
+  const gccDe = (cc) => ccs.find((c) => c.codigo === cc)?.gcc || 'Sem grupo'
+  const ordServ = (s) => servicos.find((x) => x.codigo === s)?.ordem ?? 99
+
+  const Cel = ({ l }) => { const d = l.real - l.p2; return <>
+    <td className="dir">{brl(l.real)}{l.pend > 0 && <><br /><Selo tom="alerta">{brl(l.pend)} pendente</Selo></>}</td>
+    <td className="dir">{brl(l.p1)}</td><td className="dir">{brl(l.p2)}</td>
+    <td className={'dir ' + (d > 0.005 ? 'neg' : d < -0.005 ? 'pos' : '')}>{brl(d)}</td><td className="dir">{l.p2 ? pct(d / l.p2 * 100) : '—'}</td></> }
+
+  const fechar = () => {
+    if (faltam.length) return alert('Faltam justificativas para: ' + faltam.map((l) => `${l.servico} / ${l.cc}`).join('; '))
+    confirm(`Fechar ${mesBR(comp)}? Depois disso, nenhum lançamento com data neste mês é aceito, exceto pelo diretor com justificativa.`) &&
+      tentar(() => q(sb.rpc('fechar_mes', { p_obra: obra.id, p_comp: comp })), recarregar)
+  }
+  const reabrir = () => { const m = prompt('Justificativa da reabertura (fica registrada):'); m && tentar(() => q(sb.rpc('reabrir_mes', { p_obra: obra.id, p_comp: comp, p_motivo: m })), recarregar) }
+  const justificar = () => tentar(() => q(sb.from('justificativas').insert({ obra_id: obra.id, competencia: comp, servico: det.servico, cc: det.cc, texto: txt })), () => { setTxt(''); recarregar() })
+  const reclassificar = (e) => { e.preventDefault(); tentar(() => q(sb.rpc('reclassificar_item', { p_item: rec.id, p_servico: rec.servico, p_cc: rec.cc, p_motivo: rec.motivo })), () => { setRec(null); setDet(null); recarregar() }) }
+  const lancs = det ? dados.custos.filter((c) => c.servico === det.servico && c.cc === det.cc) : []
+  const abrirAnexo = (c) => tentar(async () => { const { data, error } = await sb.storage.from('anexos').createSignedUrl(c.anexo_path, 300); if (error) throw new Error(error.message); window.open(data.signedUrl, '_blank', 'noopener') })
+  const custoAtual = T.real; const snap = fech?.snapshot
+  const ranking = [...linhas].map((l) => ({ ...l, d: l.real - l.p2 })).filter((l) => Math.abs(l.d) > 0.005).sort((a, b) => Math.abs(b.d) - Math.abs(a.d)).slice(0, 5)
+
+  return (
+    <>
+      <section className="bloco">
+        <div className="bloco-topo">
+          <h3>RD de {mesBR(comp)} {fechado ? <Selo tom="ok">Fechado por {fech.fechado_por}</Selo> : fech ? <Selo tom="alerta">Reaberto por {fech.reaberto_por}</Selo> : <Selo>Aberto</Selo>}</h3>
+          <input type="month" value={mes} onChange={(e) => e.target.value && setMes(e.target.value)} aria-label="Mês" />
+          {!fechado && eh('diretor', 'engenheiro') && <button onClick={fechar}>Fechar o mês</button>}
+          {fechado && eh('diretor') && <button className="sec" onClick={reabrir}>Reabrir (diretor)</button>}
+          <button className="sec" onClick={() => window.print()}>Imprimir / PDF</button>
+        </div>
+        {!plano && <p className="aviso">Não há planejamento aprovado para {ano}: o relatório mostra só o realizado.</p>}
+        {fech?.motivo_reabertura && <p className="aviso">Reabertura em {dataHora(fech.reaberto_em)}: {fech.motivo_reabertura}</p>}
+        {snap && Math.abs(Number(snap.custo) - custoAtual) > 0.005 && <p className="aviso">Versão fechada original: custo de {brl(snap.custo)}. Versão atual: {brl(custoAtual)} (ajuste pós-fechamento de {brl(custoAtual - snap.custo)}). O detalhe está na auditoria.</p>}
+        <div className="cartoes">
+          <div className="kpi"><span>Faturamento ({dados.fat ? (dados.fat.status === 'aprovada' ? 'NF ' + dados.fat.nf_numero : 'prévia') : 'sem medição'})</span><b>{brl(fatReal)}</b></div>
+          <div className="kpi"><span>Custo realizado</span><b>{brl(T.real)}</b>{T.pend > 0 && <small> {brl(T.pend)} pendente de aprovação</small>}</div>
+          <div className="kpi"><span>Resultado</span><b className={fatReal - T.real >= 0 ? 'pos' : 'neg'}>{brl(fatReal - T.real)}</b><small> {fatReal ? pct((fatReal - T.real) / fatReal * 100) : ''}</small></div>
+          <div className={'kpi' + (faltam.length ? ' destaque' : '')}><span>Justificativas pendentes</span><b>{faltam.length}</b><small> desvio &gt; {brl(obra.desvio_valor)} e {num(obra.desvio_pct)}%</small></div>
+        </div>
+      </section>
+
+      <section className="bloco">
+        <div className="bloco-topo"><h3>Realizado × Projetado I × Projetado II</h3></div>
+        <p className="nota"><b>Projetado I</b>: custo de 30 dias do planejamento (referência de preço). <b>Projetado II</b>: custo que o planejamento teria para produzir o que a obra produziu no mês (eficiência).
+          Diferença = Realizado − Projetado II. Clique numa linha para ver os lançamentos e justificar.</p>
+        <div className="rolagem"><table>
+          <thead><tr><th>Serviço → Grupo → Centro de custo</th><th className="dir">Realizado</th><th className="dir">Projetado I</th><th className="dir">Projetado II</th><th className="dir">Diferença R$</th><th className="dir">%</th><th>Justificativa</th></tr></thead>
+          <tbody>
+            {[...new Set(linhas.map((l) => l.servico))].sort((a, b) => ordServ(a) - ordServ(b)).flatMap((sv) => {
+              const ls = linhas.filter((l) => l.servico === sv)
+              return [<tr key={sv} className="nivel0"><td>{sv} · {servicos.find((x) => x.codigo === sv)?.nome}</td><Cel l={tot(ls)} /><td /></tr>,
+                ...[...new Set(ls.map((l) => gccDe(l.cc)))].sort().flatMap((g) => {
+                  const lg = ls.filter((l) => gccDe(l.cc) === g)
+                  return [<tr key={sv + g} className="nivel1"><td>{g}</td><Cel l={tot(lg)} /><td /></tr>,
+                    ...lg.sort((a, b) => a.cc.localeCompare(b.cc)).map((l) => <tr key={sv + l.cc} className="nivel2 clicavel" onClick={() => { setDet(l); setTxt('') }}>
+                      <td>{l.cc} · {ccs.find((c) => c.codigo === l.cc)?.nome}{l.auto && <small className="nota"> (automático sobre o faturamento)</small>}</td><Cel l={l} />
+                      <td>{justDe(l).length ? <Selo tom="ok">justificado</Selo> : exige(l) ? <Selo tom="ruim">exige justificativa</Selo> : ''}</td></tr>)]
+                })]
+            })}
+            <tr className="total"><td>Custo total</td><Cel l={T} /><td /></tr>
+            <tr className="total"><td>Faturamento</td><td className="dir">{brl(fatReal)}</td><td className="dir">{brl(fatP1)}</td><td className="dir">{brl(fatP2)}</td><td className="dir">{brl(fatReal - fatP2)}</td><td /><td /></tr>
+            <tr className="total"><td>Resultado</td><td className="dir">{brl(fatReal - T.real)}</td><td className="dir">{brl(fatP1 - T.p1)}</td><td className="dir">{brl(fatP2 - T.p2)}</td><td /><td /><td /></tr>
+            <tr><td>Margem</td><td className="dir">{fatReal ? pct((fatReal - T.real) / fatReal * 100) : '—'}</td><td className="dir">{fatP1 ? pct((fatP1 - T.p1) / fatP1 * 100) : '—'}</td><td className="dir">{fatP2 ? pct((fatP2 - T.p2) / fatP2 * 100) : '—'}</td><td /><td /><td /></tr>
+          </tbody>
+        </table></div>
+      </section>
+
+      <div className="cartoes" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))' }}>
+        <section className="bloco"><div className="bloco-topo"><h3>Produção do mês e dias equivalentes</h3></div>
+          <table><thead><tr><th>Serviço</th><th className="dir">Plano/dia</th><th className="dir">Plano em 30 dias</th><th className="dir">Produzido</th><th className="dir">Dias equivalentes</th><th className="dir">Dias com produção</th></tr></thead><tbody>
+            {produtivos.map((s) => <tr key={s.id}><td>{s.servico}</td><td className="dir">{num(s.producao_dia)} {s.unidade}</td><td className="dir">{num(s.producao_30d)}</td><td className="dir">{num(prodReal(s))}</td>
+              <td className="dir">{num(prodReal(s) / s.producao_30d * 30, 2)}</td><td className="dir">{new Set(dados.prod.filter((p) => p.servico === s.servico).map((p) => p.data)).size}</td></tr>)}
+            {!produtivos.length && <tr><td colSpan="6" className="vazio">Sem serviços produtivos no planejamento.</td></tr>}
+          </tbody></table></section>
+        <section className="bloco"><div className="bloco-topo"><h3>Maiores desvios do mês</h3></div>
+          <table><tbody>{ranking.map((l) => <tr key={l.servico + l.cc} className="clicavel" onClick={() => setDet(l)}><td>{l.servico} · {l.cc} {ccs.find((c) => c.codigo === l.cc)?.nome}</td><td className={'dir ' + (l.d > 0 ? 'neg' : 'pos')}>{brl(l.d)}</td></tr>)}
+            {!ranking.length && <tr><td className="vazio">Sem desvios.</td></tr>}</tbody></table></section>
+      </div>
+
+      {det && <Modal titulo={`${det.servico} · ${det.cc} ${ccs.find((c) => c.codigo === det.cc)?.nome || ''} · ${mesBR(comp)}`} onClose={() => { setDet(null); setRec(null) }} largo>
+        <div className="linha"><span>Realizado <b>{brl(det.real)}</b></span><span>Projetado I <b>{brl(det.p1)}</b></span><span>Projetado II <b>{brl(det.p2)}</b></span><span>Diferença <b>{brl(det.real - det.p2)}</b></span></div>
+        <div className="rolagem"><table>
+          <thead><tr><th>Data</th><th>Origem</th><th>Fornecedor / documento</th><th>Descrição</th><th className="dir">Qtd</th><th className="dir">Preço</th><th className="dir">Valor</th><th>Lançado por</th><th /></tr></thead>
+          <tbody>{lancs.map((c) => <tr key={c.id}><td>{dataBR(c.data)}</td><td>{c.origem}{c.pendente && <> <Selo tom="alerta">pendente</Selo></>}</td><td>{[c.fornecedor, c.documento].filter(Boolean).join(' · ') || '—'}</td>
+            <td>{c.descricao}</td><td className="dir">{num(c.quantidade, 4)}</td><td className="dir">{brl(c.valor_unit)}</td><td className="dir">{brl(c.valor)}</td><td>{c.lancado_por || '—'}</td>
+            <td className="acoes">{c.anexo_path && <button className="link" onClick={() => abrirAnexo(c)}>NF</button>}
+              {c.origem === 'compra' && eh('diretor', 'engenheiro', 'controller') && <button className="link" onClick={() => setRec({ id: c.id, servico: c.servico, cc: c.cc, motivo: '' })}>Reclassificar</button>}</td></tr>)}
+            {!lancs.length && <tr><td colSpan="9" className="vazio">{det.auto ? 'Linha calculada automaticamente: percentual do planejamento sobre o faturamento do mês.' : 'Nenhum lançamento nesta linha.'}</td></tr>}</tbody>
+        </table></div>
+        {rec && <form className="form" onSubmit={reclassificar}>
+          <h4 className="cheio">Reclassificar lançamento {fechado && '(mês fechado: só o diretor)'}</h4>
+          <label><span>Serviço</span><select value={rec.servico} onChange={(e) => setRec({ ...rec, servico: e.target.value })}>{servicos.map((s) => <option key={s.codigo}>{s.codigo}</option>)}</select></label>
+          <label><span>CC</span><select value={rec.cc} onChange={(e) => setRec({ ...rec, cc: e.target.value })}>{ccs.map((c) => <option key={c.codigo} value={c.codigo}>{c.codigo} · {c.nome}</option>)}</select></label>
+          <label className="cheio"><span>Justificativa *</span><input required value={rec.motivo} onChange={(e) => setRec({ ...rec, motivo: e.target.value })} /></label>
+          <div className="form-acoes"><button type="button" className="sec" onClick={() => setRec(null)}>Cancelar</button><button>Reclassificar</button></div>
+        </form>}
+        <h4>Justificativas do mês</h4>
+        {justDe(det).map((j) => <p key={j.id}><b>{j.usuario_nome}</b> em {dataHora(j.em)}: {j.texto}</p>)}
+        {!justDe(det).length && <p className="nota">Nenhuma justificativa registrada.{exige(det) ? ' Esta linha exige justificativa para fechar o mês.' : ''}</p>}
+        {eh('diretor', 'engenheiro') && <div className="linha"><input style={{ flex: 1 }} placeholder="Ex.: compra acima do consumo para estoque de segurança" value={txt} onChange={(e) => setTxt(e.target.value)} aria-label="Nova justificativa" />
+          <button disabled={!txt.trim()} onClick={justificar}>Registrar justificativa</button></div>}
+      </Modal>}
+    </>
+  )
+}

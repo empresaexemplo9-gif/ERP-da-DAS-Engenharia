@@ -1,0 +1,173 @@
+import { useState } from 'react'
+import { sb, q } from '../lib/sb'
+import { Crud } from '../lib/Crud'
+import { useDados, Erro, brl, num, pct, soma, Selo, MESES, tentar, dataHora } from '../lib/util'
+import { useApp } from '../App'
+
+const TOM = { rascunho: 'alerta', enviado: 'azul', aprovado: 'ok' }
+const ROT = { rascunho: 'Rascunho', enviado: 'Aguardando diretor', aprovado: 'Aprovado e congelado' }
+
+// resumo de um planejamento: custo por serviço e CC, com adm. central e impostos sobre o faturamento
+export function resumir(pl, servs, recs) {
+  const fat = soma(servs, (s) => s.faturamento)
+  const linhas = {}
+  for (const r of recs) { const k = r.servico + '|' + r.cc; linhas[k] = (linhas[k] || 0) + Number(r.custo_total) }
+  if (fat) {
+    if (pl.adm_central_pct) linhas['C.INDIRETO|CC0028'] = (linhas['C.INDIRETO|CC0028'] || 0) + fat * pl.adm_central_pct / 100
+    if (pl.imposto_pct) linhas['C.INDIRETO|CC0030'] = (linhas['C.INDIRETO|CC0030'] || 0) + fat * pl.imposto_pct / 100
+  }
+  const custo = soma(Object.values(linhas), (v) => v)
+  return { fat, custo, linhas, resultado: fat - custo, margem: fat ? (fat - custo) / fat * 100 : null }
+}
+
+export default function Planejamento() {
+  const { obra, eh, servicos, ccs } = useApp()
+  const [ano, setAno] = useState(new Date().getFullYear())
+  const [sel, setSel] = useState(null); const [comp, setComp] = useState(''); const [servSel, setServSel] = useState(null)
+  const { dados, erro, recarregar } = useDados(async () => {
+    const planos = await q(sb.from('planejamentos').select('*').eq('obra_id', obra.id).eq('ano', ano).order('versao'))
+    const ids = planos.map((p) => p.id)
+    const [servs, recs, dist] = ids.length ? await Promise.all([
+      q(sb.from('v_plan_servicos').select('*').in('plan_id', ids)), q(sb.from('v_plan_recursos').select('*').in('plan_id', ids)),
+      q(sb.from('plan_dist').select('*, plan_servicos!inner(plan_id)').in('plan_servicos.plan_id', ids)),
+    ]) : [[], [], []]
+    return { planos, servs, recs, dist }
+  }, [obra.id, ano])
+  if (erro) return <Erro msg={erro} />
+  if (!dados) return <p>Carregando…</p>
+
+  const pl = dados.planos.find((p) => p.id === sel) || dados.planos.find((p) => p.status === 'aprovado') || dados.planos[dados.planos.length - 1]
+  const edita = eh('diretor', 'engenheiro') && pl?.status === 'rascunho'
+  const servs = pl ? dados.servs.filter((s) => s.plan_id === pl.id).sort((a, b) => a.servico.localeCompare(b.servico)) : []
+  const recs = pl ? dados.recs.filter((r) => r.plan_id === pl.id) : []
+  const res = pl ? resumir(pl, servs, recs) : null
+  const outro = dados.planos.find((p) => p.id === comp)
+  const resOutro = outro ? resumir(outro, dados.servs.filter((s) => s.plan_id === outro.id), dados.recs.filter((r) => r.plan_id === outro.id)) : null
+  const serv = servs.find((s) => s.id === servSel)
+
+  const novo = () => tentar(async () => {
+    const versao = Math.max(0, ...dados.planos.map((p) => p.versao)) + 1
+    const r = await q(sb.from('planejamentos').insert({ obra_id: obra.id, ano, versao, nome: versao === 1 ? 'Proposta inicial' : 'Versão ' + versao }).select().single())
+    setSel(r.id)
+  }, recarregar)
+  const acao = (a, msg) => { if (!msg || confirm(msg)) tentar(() => q(sb.rpc('plan_transicao', { p_id: pl.id, p_acao: a })), recarregar) }
+  const duplicar = () => tentar(async () => { const id = await q(sb.rpc('plan_duplicar', { p_id: pl.id, p_nome: prompt('Nome da nova versão:', pl.nome + ' (cópia)') })); setSel(id) }, recarregar)
+  const excluir = () => confirm('Excluir este rascunho?') && tentar(() => q(sb.from('planejamentos').delete().eq('id', pl.id)), () => { setSel(null); recarregar() })
+  const param = (k, v) => tentar(() => q(sb.from('planejamentos').update({ [k]: k === 'nome' ? v : Number(v) }).eq('id', pl.id)), recarregar)
+  const puxarFat = () => tentar(async () => {
+    const saldos = await q(sb.from('v_saldo_itens').select('*').eq('obra_id', obra.id))
+    for (const s of servs) {
+      const v = soma(saldos.filter((x) => x.servico === s.servico), (x) => x.qtd_contrato * x.preco_unit) * (1 - obra.desagio_pct / 100)
+      await q(sb.from('plan_servicos').update({ faturamento: Math.round(v * 100) / 100 }).eq('id', s.id))
+    }
+  }, recarregar)
+  const distDe = (sid, mes) => dados.dist.find((d) => d.plan_servico_id === sid && d.mes === mes) || { pct_custo: 0, pct_fat: 0 }
+  const gravarDist = (sid, mes, campo, v) => tentar(() => q(sb.from('plan_dist').upsert({ ...{ pct_custo: distDe(sid, mes).pct_custo, pct_fat: distDe(sid, mes).pct_fat }, plan_servico_id: sid, mes, [campo]: Number(v) || 0 })), recarregar)
+  const mensal = MESES.map((_, i) => ({
+    custo: soma(servs, (s) => s.custo_total * distDe(s.id, i + 1).pct_custo / 100) + soma(servs, (s) => s.faturamento * distDe(s.id, i + 1).pct_fat / 100) * ((pl?.adm_central_pct || 0) + (pl?.imposto_pct || 0)) / 100,
+    fat: soma(servs, (s) => s.faturamento * distDe(s.id, i + 1).pct_fat / 100),
+  }))
+
+  return (
+    <>
+      <section className="bloco">
+        <div className="bloco-topo">
+          <h3>Planejamentos de {obra.codigo}</h3>
+          <label className="linha">Ano <input type="number" value={ano} onChange={(e) => { setAno(Number(e.target.value)); setSel(null) }} style={{ width: 90 }} /></label>
+          {eh('diretor', 'engenheiro') && <button onClick={novo}>+ Nova versão em branco</button>}
+        </div>
+        <table><thead><tr><th>Versão</th><th>Nome</th><th>Situação</th><th>Aprovação</th><th /></tr></thead><tbody>
+          {dados.planos.map((p) => <tr key={p.id} className="clicavel" onClick={() => { setSel(p.id); setServSel(null) }}>
+            <td>{p.id === pl?.id ? '▸ ' : ''}v{p.versao}</td><td>{p.nome}</td><td><Selo tom={TOM[p.status]}>{ROT[p.status]}</Selo></td>
+            <td>{p.aprovado_em ? `${p.aprovado_por} em ${dataHora(p.aprovado_em)}` : '—'}</td><td className="acoes">Abrir</td></tr>)}
+          {!dados.planos.length && <tr><td colSpan="5" className="vazio">Nenhum planejamento para {ano}.</td></tr>}
+        </tbody></table>
+      </section>
+
+      {pl && <>
+        <section className="bloco">
+          <div className="bloco-topo">
+            <h3>v{pl.versao} · {pl.nome} <Selo tom={TOM[pl.status]}>{ROT[pl.status]}</Selo></h3>
+            {eh('diretor', 'engenheiro') && pl.status === 'rascunho' && <button onClick={() => acao('enviar')}>Enviar para aprovação</button>}
+            {eh('diretor') && pl.status === 'enviado' && <>
+              <button onClick={() => acao('aprovar', 'Aprovar este planejamento? Depois de aprovado ele fica congelado e nunca mais pode ser alterado.')}>Aprovar e congelar</button>
+              <button className="sec" onClick={() => acao('devolver')}>Devolver</button></>}
+            {eh('diretor', 'engenheiro') && <button className="sec" onClick={duplicar}>Duplicar versão</button>}
+            {edita && <button className="link perigo" onClick={excluir}>Excluir rascunho</button>}
+          </div>
+          {pl.status === 'aprovado' && <p className="aviso">Este é o “Planejado” de {pl.ano}: o mínimo esperado pela empresa. Está congelado; as análises mensais comparam contra ele.</p>}
+          <div className="form">
+            {[['nome', 'Nome da versão', 'text'], ['fator_dias', 'Fator de dias corridos (chuva e folgas)', 'number'], ['adm_central_pct', 'Taxa de adm. central (% do faturamento)', 'number'], ['imposto_pct', 'Impostos sobre o faturamento (%)', 'number']].map(([k, l, t]) => (
+              <label key={k}><span>{l}</span><input type={t} step="any" disabled={!edita} defaultValue={pl[k]} key={pl.id + k + pl[k]} onBlur={(e) => String(e.target.value) !== String(pl[k]) && param(k, e.target.value)} /></label>))}
+          </div>
+          <div className="cartoes" style={{ marginTop: 12 }}>
+            <div className="kpi"><span>Faturamento</span><b>{brl(res.fat)}</b></div><div className="kpi"><span>Custo</span><b>{brl(res.custo)}</b></div>
+            <div className="kpi"><span>Rentabilidade</span><b className={res.resultado >= 0 ? 'pos' : 'neg'}>{brl(res.resultado)}</b><small> {pct(res.margem)}</small></div>
+          </div>
+        </section>
+
+        <section className="bloco">
+          <div className="bloco-topo"><h3>Plano de ataque e serviços</h3>{edita && <button className="sec" onClick={puxarFat}>Puxar faturamento do contrato</button>}</div>
+          {edita && <Crud table="plan_servicos" filter={{ plan_id: pl.id }} order="servico" podeEditar={edita} aoMudar={recarregar} key={pl.id + pl.status}
+            acoes={(r) => <button className="link" onClick={() => setServSel(r.id)}>Recursos</button>} cols={[
+              { k: 'servico', label: 'Serviço', type: 'select', req: true, options: servicos.map((s) => ({ v: s.codigo, l: `${s.codigo} · ${s.nome}` })), fmt: (v) => v },
+              { k: 'unidade', label: 'Un', def: 'un', req: true }, { k: 'quantidade', label: 'Quantidade', type: 'number', def: 0 },
+              { k: 'producao_dia', label: 'Produção por dia', type: 'number', def: 0 }, { k: 'faturamento', label: 'Faturamento', type: 'money', def: 0 },
+            ]} />}
+          <table><thead><tr><th>Serviço</th><th className="dir">Dias trabalhados</th><th className="dir">Dias corridos</th><th className="dir">Produção em 30 dias</th><th className="dir">Custo direto</th><th className="dir">Faturamento</th></tr></thead><tbody>
+            {servs.map((s) => <tr key={s.id} className="clicavel" onClick={() => setServSel(s.id)}><td>{s.id === servSel ? '▸ ' : ''}{s.servico}</td><td className="dir">{num(s.dias_trab, 1)}</td><td className="dir">{num(s.dias_corridos, 0)}</td>
+              <td className="dir">{num(s.producao_30d)} {s.unidade}</td><td className="dir">{brl(s.custo_total)}</td><td className="dir">{brl(s.faturamento)}</td></tr>)}
+          </tbody></table>
+        </section>
+
+        {serv && <section className="bloco">
+          <p className="nota">Cada recurso guarda o custo de <b>um dia</b> de serviço, de <b>uma unidade</b> produzida ou de <b>um mês</b> (indiretos). Custo-base = quantidade × coeficiente × preço.
+            É esse detalhe que permite calcular o Projetado I e II no fechamento.</p>
+          <Crud table="plan_recursos" titulo={'Recursos de ' + serv.servico} filter={{ plan_servico_id: serv.id }} order="cc" podeEditar={edita} aoMudar={recarregar} key={serv.id + pl.status} cols={[
+            { k: 'tipo', label: 'Tipo', type: 'select', req: true, def: 'equipamento', options: [['equipamento', 'Equipamento'], ['mao_de_obra', 'Mão de obra'], ['material', 'Material'], ['terceiro', 'Terceiro / frete'], ['indireto', 'Indireto'], ['outro', 'Outro']].map(([v, l]) => ({ v, l })) },
+            { k: 'descricao', label: 'Recurso', req: true },
+            { k: 'cc', label: 'CC', type: 'select', req: true, options: ccs.map((c) => ({ v: c.codigo, l: `${c.codigo} · ${c.nome}` })), fmt: (v) => v },
+            { k: 'base', label: 'Base', type: 'select', req: true, def: 'dia', options: [['dia', 'Por dia trabalhado'], ['unidade', 'Por unidade de serviço'], ['mes', 'Por mês']].map(([v, l]) => ({ v, l })) },
+            { k: 'quantidade', label: 'Quantidade', type: 'number', def: 1, dica: 'Nº de equipamentos / pessoas' },
+            { k: 'coef', label: 'Coeficiente', type: 'number', def: 1, dica: 'h/dia, L/dia ou taxa de consumo por unidade' },
+            { k: 'preco', label: 'Preço unitário', type: 'money', def: 0 }, { k: 'meses', label: 'Meses (base mês)', type: 'number', def: 1, hide: true },
+            { k: 'custo', label: 'Custo total', ro: true, type: 'money', fmt: (_v, r) => brl(recs.find((x) => x.id === r.id)?.custo_total) },
+          ]} />
+        </section>}
+
+        <section className="bloco">
+          <div className="bloco-topo"><h3>Distribuição mensal (% do custo e % do faturamento)</h3></div>
+          <div className="rolagem"><table>
+            <thead><tr><th>Serviço</th><th />{MESES.map((m) => <th key={m} className="dir">{m}</th>)}<th className="dir">Soma</th></tr></thead>
+            <tbody>
+              {servs.flatMap((s) => ['pct_custo', 'pct_fat'].map((campo) => {
+                const tot = MESES.reduce((a, _m, i) => a + Number(distDe(s.id, i + 1)[campo]), 0)
+                return <tr key={s.id + campo}><td>{campo === 'pct_custo' ? s.servico : ''}</td><td>{campo === 'pct_custo' ? 'custo' : 'fat.'}</td>
+                  {MESES.map((m, i) => <td key={m} className="dir">{edita
+                    ? <input type="number" step="any" style={{ minWidth: 52 }} defaultValue={distDe(s.id, i + 1)[campo] || ''} key={s.id + campo + i + distDe(s.id, i + 1)[campo]} aria-label={`${s.servico} ${campo} ${m}`}
+                      onBlur={(e) => Number(e.target.value || 0) !== Number(distDe(s.id, i + 1)[campo]) && gravarDist(s.id, i + 1, campo, e.target.value)} />
+                    : (distDe(s.id, i + 1)[campo] ? num(distDe(s.id, i + 1)[campo]) : '')}</td>)}
+                  <td className={'dir ' + (tot > 100.001 ? 'neg' : '')}>{num(tot)}%</td></tr>
+              }))}
+              <tr className="total"><td>Custo no mês</td><td />{mensal.map((m, i) => <td key={i} className="dir">{m.custo ? num(m.custo, 0) : ''}</td>)}<td className="dir">{num(soma(mensal, (m) => m.custo), 0)}</td></tr>
+              <tr className="total"><td>Faturamento no mês</td><td />{mensal.map((m, i) => <td key={i} className="dir">{m.fat ? num(m.fat, 0) : ''}</td>)}<td className="dir">{num(soma(mensal, (m) => m.fat), 0)}</td></tr>
+            </tbody>
+          </table></div>
+        </section>
+
+        <section className="bloco">
+          <div className="bloco-topo"><h3>Resumo de custos por serviço e CC</h3>
+            <label className="linha">Comparar com <select value={comp} onChange={(e) => setComp(e.target.value)}><option value="">—</option>
+              {dados.planos.filter((p) => p.id !== pl.id).map((p) => <option key={p.id} value={p.id}>v{p.versao} · {p.nome}</option>)}</select></label></div>
+          <table><thead><tr><th>Serviço</th><th>Centro de custo</th><th className="dir">v{pl.versao}</th>{outro && <><th className="dir">v{outro.versao}</th><th className="dir">Diferença</th></>}</tr></thead><tbody>
+            {[...new Set([...Object.keys(res.linhas), ...Object.keys(resOutro?.linhas || {})])].sort().map((k) => { const [s, c] = k.split('|'); const a = res.linhas[k] || 0, b = resOutro?.linhas[k] || 0
+              return <tr key={k}><td>{s}</td><td>{c} · {ccs.find((x) => x.codigo === c)?.nome}</td><td className="dir">{brl(a)}</td>{outro && <><td className="dir">{brl(b)}</td><td className="dir">{brl(a - b)}</td></>}</tr> })}
+            {[['Custo total', 'custo'], ['Faturamento', 'fat'], ['Rentabilidade', 'resultado']].map(([l, k]) => <tr key={k} className="total"><td colSpan="2">{l}</td><td className="dir">{brl(res[k])}</td>
+              {outro && <><td className="dir">{brl(resOutro[k])}</td><td className="dir">{brl(res[k] - resOutro[k])}</td></>}</tr>)}
+            <tr><td colSpan="2">Rentabilidade %</td><td className="dir">{pct(res.margem)}</td>{outro && <><td className="dir">{pct(resOutro.margem)}</td><td /></>}</tr>
+          </tbody></table>
+        </section>
+      </>}
+    </>
+  )
+}

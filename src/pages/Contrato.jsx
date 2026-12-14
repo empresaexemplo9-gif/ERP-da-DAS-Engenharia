@@ -1,0 +1,58 @@
+import { useState } from 'react'
+import { sb, q } from '../lib/sb'
+import { Crud } from '../lib/Crud'
+import { useDados, Erro, num, brl, dataBR, Selo, tentar } from '../lib/util'
+import { useApp } from '../App'
+
+export default function Contrato() {
+  const { obra, eh, servicos } = useApp()
+  const edita = eh('diretor', 'engenheiro')
+  const [n, setN] = useState(0)
+  const { dados, erro, recarregar } = useDados(async () => {
+    const [itens, revs] = await Promise.all([
+      q(sb.from('contrato_itens').select('*').eq('obra_id', obra.id).order('codigo')),
+      q(sb.from('contrato_revisoes').select('*, contrato_qtd(*)').eq('obra_id', obra.id).order('numero')),
+    ])
+    return { itens, revs }
+  }, [obra.id, n])
+  const vigente = dados?.revs.filter((r) => r.data_aprovacao).slice(-1)[0]
+  const qtd = (rev, item) => rev.contrato_qtd.find((x) => x.item_id === item.id)?.quantidade ?? ''
+  const gravar = (rev, item, v) => tentar(
+    () => q(sb.from('contrato_qtd').upsert({ revisao_id: rev.id, item_id: item.id, quantidade: Number(v) || 0 })), recarregar)
+
+  return (
+    <>
+      <Crud table="contrato_itens" titulo="Itens do contrato (planilha de preços)" filter={{ obra_id: obra.id }} order="codigo" podeEditar={edita} aoMudar={() => setN(n + 1)} cols={[
+        { k: 'codigo', label: 'Item', req: true }, { k: 'descricao', label: 'Descrição', req: true }, { k: 'unidade', label: 'Un', req: true },
+        { k: 'preco_unit', label: 'Preço unitário inicial (PI)', type: 'money', req: true },
+        { k: 'grupo_reajuste', label: 'Grupo de reajuste', type: 'select', options: ['pav', 'cap', 'emul', 'dren', 'sinh', 'sinv', 'incc', 'mob', 'adm'].map((v) => ({ v, l: v })) },
+        { k: 'servico', label: 'Serviço', type: 'select', req: true, options: servicos.map((s) => ({ v: s.codigo, l: `${s.codigo} · ${s.nome}` })) },
+      ]} />
+      <Crud table="contrato_revisoes" titulo="Revisões de projeto (RPFO)" filter={{ obra_id: obra.id }} order="numero" podeEditar={edita} aoMudar={() => setN(n + 1)} cols={[
+        { k: 'numero', label: 'Nº', type: 'number', req: true, dica: '0 = projeto original' }, { k: 'nome', label: 'Nome', req: true },
+        { k: 'data_aprovacao', label: 'Aprovada pelo cliente em', type: 'date', dica: 'Sem data, a revisão ainda não vale para saldo.' },
+      ]} />
+      <section className="bloco">
+        <div className="bloco-topo"><h3>Quantidades por revisão</h3></div>
+        <p className="nota">Vale para saldo e medição a última revisão com data de aprovação do cliente. As anteriores ficam preservadas.</p>
+        <Erro msg={erro} />
+        <div className="rolagem"><table>
+          <thead><tr><th>Item</th><th>Un</th><th className="dir">PI</th>
+            {dados?.revs.map((r) => <th key={r.id} className="dir">{r.nome} {r.id === vigente?.id ? <Selo tom="ok">vigente</Selo> : r.data_aprovacao ? <Selo>{dataBR(r.data_aprovacao)}</Selo> : <Selo tom="alerta">em análise</Selo>}</th>)}
+            <th className="dir">Valor vigente</th></tr></thead>
+          <tbody>
+            {dados?.itens.map((i) => (
+              <tr key={i.id}><td>{i.codigo} · {i.descricao}</td><td>{i.unidade}</td><td className="dir">{brl(i.preco_unit)}</td>
+                {dados.revs.map((r) => <td key={r.id} className="dir">
+                  {edita ? <input type="number" step="any" defaultValue={qtd(r, i)} key={r.id + i.id + qtd(r, i)} aria-label={`Quantidade ${i.codigo} ${r.nome}`}
+                    onBlur={(e) => String(e.target.value) !== String(qtd(r, i)) && gravar(r, i, e.target.value)} /> : num(qtd(r, i), 4)}
+                </td>)}
+                <td className="dir">{vigente ? brl((Number(qtd(vigente, i)) || 0) * i.preco_unit) : '—'}</td></tr>
+            ))}
+            {dados && (!dados.itens.length || !dados.revs.length) && <tr><td colSpan="9" className="vazio">Cadastre itens e ao menos a revisão 0 (projeto original).</td></tr>}
+          </tbody>
+        </table></div>
+      </section>
+    </>
+  )
+}

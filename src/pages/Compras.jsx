@@ -1,0 +1,150 @@
+import { useState } from 'react'
+import { sb, q } from '../lib/sb'
+import { useDados, Erro, Modal, brl, num, dataBR, dataHora, hojeISO, soma, Selo, STATUS_COMPRA, tentar } from '../lib/util'
+import { useApp } from '../App'
+
+const TOM = { rascunho: '', aguardando_engenheiro: 'alerta', aguardando_diretor: 'alerta', devolvida: 'ruim', aprovada: 'ok', programada: 'azul', paga: 'ok', cancelada: 'ruim' }
+const itemVazio = () => ({ descricao: '', insumo_id: '', quantidade: 1, unidade: 'un', valor_unit: 0, servico: '', cc: '' })
+
+function Form({ compra, onClose, cad }) {
+  const { obra, servicos, ccs } = useApp()
+  const [c, setC] = useState(compra || { fornecedor_id: '', tipo_doc: 'NF-e', numero: '', serie: '', data_emissao: hojeISO(), obs: '', anexo_path: null })
+  const [itens, setItens] = useState(compra?.compra_itens?.length ? compra.compra_itens.map((i) => ({ ...i, insumo_id: i.insumo_id || '' })) : [itemVazio()])
+  const [parc, setParc] = useState(compra?.compra_parcelas?.length ? compra.compra_parcelas : [{ numero: 1, vencimento: '', valor: '' }])
+  const [arq, setArq] = useState(null); const [err, setErr] = useState(null); const [ocupado, setOcupado] = useState(false)
+  const total = soma(itens, (i) => Math.round(i.quantidade * i.valor_unit * 100) / 100)
+  const setItem = (k, campo, v) => setItens(itens.map((x, j) => {
+    if (j !== k) return x
+    const n = { ...x, [campo]: v }
+    if (campo === 'insumo_id') { const ins = cad.insumos.find((i) => i.id === v); if (ins) Object.assign(n, { descricao: ins.descricao, unidade: ins.unidade, cc: ins.cc || n.cc }) }
+    return n
+  }))
+  const salvar = async (e) => {
+    e.preventDefault(); setErr(null); setOcupado(true)
+    try {
+      const cab = { fornecedor_id: c.fornecedor_id, tipo_doc: c.tipo_doc, numero: c.numero, serie: c.serie || null, data_emissao: c.data_emissao, obs: c.obs }
+      let id = c.id
+      if (id) await q(sb.from('compras').update(cab).eq('id', id))
+      else id = (await q(sb.from('compras').insert({ ...cab, obra_id: obra.id }).select().single())).id
+      if (arq) {
+        const caminho = `${obra.id}/${id}/${Date.now()}-${arq.name.replace(/[^\w.\-]/g, '_')}`
+        const { error } = await sb.storage.from('anexos').upload(caminho, arq)
+        if (error) throw new Error('Anexo: ' + error.message)
+        await q(sb.from('compras').update({ anexo_path: caminho }).eq('id', id))
+      }
+      await q(sb.from('compra_itens').delete().eq('compra_id', id))
+      await q(sb.from('compra_itens').insert(itens.map((i) => ({ compra_id: id, insumo_id: i.insumo_id || null, descricao: i.descricao, quantidade: Number(i.quantidade), unidade: i.unidade, valor_unit: Number(i.valor_unit), servico: i.servico, cc: i.cc }))))
+      await q(sb.from('compra_parcelas').delete().eq('compra_id', id))
+      await q(sb.from('compra_parcelas').insert(parc.map((p, k) => ({ compra_id: id, numero: k + 1, vencimento: p.vencimento, valor: Number(p.valor) }))))
+      onClose(true)
+    } catch (x) { setErr(x.message) } finally { setOcupado(false) }
+  }
+  return (
+    <Modal titulo={c.id ? 'Editar compra' : 'Nova compra'} onClose={() => onClose(false)} largo>
+      <form onSubmit={salvar} className="form">
+        <label><span>Fornecedor *</span><select required value={c.fornecedor_id} onChange={(e) => setC({ ...c, fornecedor_id: e.target.value })}><option value="">—</option>{cad.fornecedores.map((f) => <option key={f.id} value={f.id}>{f.razao}</option>)}</select></label>
+        <label><span>Tipo de documento *</span><select value={c.tipo_doc} onChange={(e) => setC({ ...c, tipo_doc: e.target.value })}>{['NF-e', 'NFS-e', 'Recibo', 'RPA', 'Fatura de locação', 'Guia de imposto'].map((t) => <option key={t}>{t}</option>)}</select></label>
+        <label><span>Número *</span><input required value={c.numero} onChange={(e) => setC({ ...c, numero: e.target.value })} /></label>
+        <label><span>Série</span><input value={c.serie || ''} onChange={(e) => setC({ ...c, serie: e.target.value })} /></label>
+        <label><span>Data de emissão * (define a competência)</span><input type="date" required value={c.data_emissao} onChange={(e) => setC({ ...c, data_emissao: e.target.value })} /></label>
+        <label><span>Arquivo da NF (PDF ou XML) {c.anexo_path ? '· já anexado' : '*'}</span><input type="file" accept=".pdf,.xml,image/*" onChange={(e) => setArq(e.target.files[0] || null)} /></label>
+        <label className="cheio"><span>Justificativa da compra *</span><textarea required value={c.obs} onChange={(e) => setC({ ...c, obs: e.target.value })} /></label>
+        <div className="cheio rolagem"><h4>Itens</h4><table>
+          <thead><tr><th>Insumo</th><th>Descrição *</th><th>Qtd *</th><th>Un</th><th>Valor unit. *</th><th className="dir">Total</th><th>Serviço *</th><th>CC *</th><th /></tr></thead>
+          <tbody>{itens.map((i, k) => <tr key={k}>
+            <td><select value={i.insumo_id} onChange={(e) => setItem(k, 'insumo_id', e.target.value)} aria-label="Insumo"><option value="">(livre)</option>{cad.insumos.map((x) => <option key={x.id} value={x.id}>{x.codigo}</option>)}</select></td>
+            <td><input type="text" style={{ textAlign: 'left', minWidth: 160 }} required value={i.descricao} onChange={(e) => setItem(k, 'descricao', e.target.value)} aria-label="Descrição" /></td>
+            <td><input type="number" step="any" required value={i.quantidade} onChange={(e) => setItem(k, 'quantidade', e.target.value)} aria-label="Quantidade" /></td>
+            <td><input type="text" style={{ minWidth: 50 }} value={i.unidade} onChange={(e) => setItem(k, 'unidade', e.target.value)} aria-label="Unidade" /></td>
+            <td><input type="number" step="any" required value={i.valor_unit} onChange={(e) => setItem(k, 'valor_unit', e.target.value)} aria-label="Valor unitário" /></td>
+            <td className="dir">{brl(i.quantidade * i.valor_unit)}</td>
+            <td><select required value={i.servico} onChange={(e) => setItem(k, 'servico', e.target.value)} aria-label="Serviço"><option value="">—</option>{servicos.map((s) => <option key={s.codigo}>{s.codigo}</option>)}</select></td>
+            <td><select required value={i.cc} onChange={(e) => setItem(k, 'cc', e.target.value)} style={{ maxWidth: 190 }} aria-label="CC"><option value="">—</option>{ccs.map((x) => <option key={x.codigo} value={x.codigo}>{x.codigo} · {x.nome}</option>)}</select></td>
+            <td>{itens.length > 1 && <button type="button" className="link perigo" onClick={() => setItens(itens.filter((_, j) => j !== k))}>✕</button>}</td>
+          </tr>)}
+            <tr className="total"><td colSpan="5"><button type="button" className="sec" onClick={() => setItens([...itens, itemVazio()])}>+ Item</button></td><td className="dir">{brl(total)}</td><td colSpan="3" /></tr></tbody>
+        </table></div>
+        <div className="cheio"><h4>Parcelas e vencimentos (só para o financeiro e o fluxo de caixa)</h4>
+          {parc.map((p, k) => <div className="linha" key={k} style={{ marginTop: 6 }}>
+            <span>{k + 1}ª</span><input type="date" required value={p.vencimento} onChange={(e) => setParc(parc.map((x, j) => (j === k ? { ...x, vencimento: e.target.value } : x)))} aria-label="Vencimento" />
+            <input type="number" step="any" required placeholder="Valor" value={p.valor} onChange={(e) => setParc(parc.map((x, j) => (j === k ? { ...x, valor: e.target.value } : x)))} aria-label="Valor da parcela" />
+            {parc.length > 1 && <button type="button" className="link perigo" onClick={() => setParc(parc.filter((_, j) => j !== k))}>✕</button>}
+          </div>)}
+          <div className="linha" style={{ marginTop: 6 }}><button type="button" className="sec" onClick={() => setParc([...parc, { vencimento: '', valor: '' }])}>+ Parcela</button>
+            <button type="button" className="link" onClick={() => setParc(parc.map((p) => ({ ...p, valor: (total / parc.length).toFixed(2) })))}>Dividir {brl(total)} igualmente</button>
+            <span className={Math.abs(soma(parc, (p) => p.valor) - total) > 0.005 ? 'neg' : 'pos'}>Soma das parcelas: {brl(soma(parc, (p) => p.valor))}</span></div>
+        </div>
+        <Erro msg={err} />
+        <div className="form-acoes"><button type="button" className="sec" onClick={() => onClose(false)}>Cancelar</button><button disabled={ocupado}>Salvar rascunho</button></div>
+      </form>
+    </Modal>
+  )
+}
+
+export default function Compras() {
+  const { obra, eh, obras } = useApp()
+  const [filtro, setFiltro] = useState(''); const [todas, setTodas] = useState(false); const [form, setForm] = useState(null); const [ver, setVer] = useState(null)
+  const lanca = eh('diretor', 'engenheiro', 'controller', 'adm')
+  const { dados, erro, recarregar } = useDados(async () => {
+    let c = sb.from('compras').select('*, fornecedores(razao), compra_itens(*), compra_parcelas(*), compra_eventos(*)').order('data_emissao', { ascending: false }).limit(500)
+    if (!todas) c = c.eq('obra_id', obra.id)
+    if (filtro) c = c.eq('status', filtro)
+    const [compras, fornecedores, insumos] = await Promise.all([q(c), q(sb.from('fornecedores').select('*').order('razao')), q(sb.from('insumos').select('*').order('codigo'))])
+    return { compras, fornecedores, insumos }
+  }, [obra.id, filtro, todas])
+  if (erro) return <Erro msg={erro} />
+  if (!dados) return <p>Carregando…</p>
+  const total = (c) => soma(c.compra_itens, (i) => i.valor_total)
+  const acao = (c, a, pedeMotivo) => {
+    const motivo = pedeMotivo ? prompt('Motivo:') : null
+    if (pedeMotivo && !motivo) return
+    tentar(() => q(sb.rpc('compra_transicao', { p_id: c.id, p_acao: a, p_motivo: motivo })), () => { setVer(null); recarregar() })
+  }
+  const abrirAnexo = (c) => tentar(async () => { const { data, error } = await sb.storage.from('anexos').createSignedUrl(c.anexo_path, 300); if (error) throw new Error(error.message); window.open(data.signedUrl, '_blank', 'noopener') })
+  const botoes = (c) => {
+    const b = []
+    if (['rascunho', 'devolvida'].includes(c.status) && lanca) b.push(['Editar', () => setForm(c)], ['Enviar para aprovação', () => acao(c, 'enviar')], ['Cancelar compra', () => acao(c, 'cancelar', true)])
+    if (c.status === 'aguardando_engenheiro' && eh('engenheiro', 'diretor')) b.push(['Aprovar (1º nível)', () => acao(c, 'aprovar')], ['Devolver', () => acao(c, 'devolver', true)])
+    if (c.status === 'aguardando_diretor' && eh('diretor')) b.push(['Aprovar (2º nível)', () => acao(c, 'aprovar')], ['Devolver', () => acao(c, 'devolver', true)])
+    if (c.status === 'aprovada' && eh('financeiro', 'diretor')) b.push(['Programar pagamento', () => acao(c, 'programar')])
+    if (c.status === 'programada' && eh('financeiro', 'diretor')) b.push(['Registrar pagamento', () => acao(c, 'pagar')])
+    return b
+  }
+  const porObra = todas ? Object.entries(dados.compras.reduce((a, c) => ({ ...a, [c.obra_id]: (a[c.obra_id] || 0) + total(c) }), {})) : []
+
+  return (
+    <section className="bloco">
+      <div className="bloco-topo"><h3>Compras</h3>
+        <select value={filtro} onChange={(e) => setFiltro(e.target.value)} aria-label="Situação"><option value="">Todas as situações</option>{Object.entries(STATUS_COMPRA).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+        {eh('diretor', 'financeiro') && <label className="linha"><input type="checkbox" checked={todas} onChange={(e) => setTodas(e.target.checked)} /> Todas as obras</label>}
+        {lanca && <button onClick={() => setForm({})}>+ Nova compra</button>}
+      </div>
+      <p className="nota">O custo entra no mês da data de emissão assim que a compra é enviada, marcado como pendente até a aprovação do engenheiro e do diretor. O vencimento serve só ao financeiro.</p>
+      {todas && <div className="linha">{porObra.map(([id, v]) => <Selo key={id} tom="azul">{obras.find((o) => o.id === id)?.codigo}: {brl(v)}</Selo>)}</div>}
+      <div className="rolagem"><table>
+        <thead><tr>{todas && <th>Obra</th>}<th>Emissão</th><th>Fornecedor</th><th>Documento</th><th className="dir">Valor</th><th>Situação</th><th>Lançado por</th><th /></tr></thead>
+        <tbody>
+          {dados.compras.map((c) => <tr key={c.id} className="clicavel" onClick={() => setVer(c)}>
+            {todas && <td>{obras.find((o) => o.id === c.obra_id)?.codigo}</td>}
+            <td>{dataBR(c.data_emissao)}</td><td>{c.fornecedores?.razao}</td><td>{c.tipo_doc} {c.numero}</td><td className="dir">{brl(total(c))}</td>
+            <td><Selo tom={TOM[c.status]}>{STATUS_COMPRA[c.status]}</Selo></td><td>{c.criado_por_nome}</td><td className="acoes">Abrir</td></tr>)}
+          {!dados.compras.length && <tr><td colSpan="8" className="vazio">Nenhuma compra.</td></tr>}
+        </tbody>
+      </table></div>
+      {form && <Form compra={form.id ? form : null} cad={dados} onClose={(ok) => { setForm(null); setVer(null); ok && recarregar() }} />}
+      {ver && !form && <Modal titulo={`${ver.tipo_doc} ${ver.numero} · ${ver.fornecedores?.razao}`} onClose={() => setVer(null)} largo>
+        <div className="linha"><Selo tom={TOM[ver.status]}>{STATUS_COMPRA[ver.status]}</Selo><span>Emissão {dataBR(ver.data_emissao)}</span><b>{brl(total(ver))}</b>
+          {ver.anexo_path ? <button className="link" onClick={() => abrirAnexo(ver)}>Abrir anexo da NF</button> : <Selo tom="ruim">sem anexo</Selo>}</div>
+        <p>{ver.obs}</p>{ver.motivo && <p className="aviso">Motivo registrado: {ver.motivo}</p>}
+        <table><thead><tr><th>Item</th><th className="dir">Qtd</th><th className="dir">Valor unit.</th><th className="dir">Total</th><th>Serviço</th><th>CC</th></tr></thead><tbody>
+          {ver.compra_itens.map((i) => <tr key={i.id}><td>{i.descricao}</td><td className="dir">{num(i.quantidade, 4)} {i.unidade}</td><td className="dir">{brl(i.valor_unit)}</td><td className="dir">{brl(i.valor_total)}</td><td>{i.servico}</td><td>{i.cc}</td></tr>)}</tbody></table>
+        <table><thead><tr><th>Parcela</th><th>Vencimento</th><th className="dir">Valor</th><th>Pago em</th></tr></thead><tbody>
+          {ver.compra_parcelas.sort((a, b) => a.numero - b.numero).map((p) => <tr key={p.id}><td>{p.numero}ª</td><td>{dataBR(p.vencimento)}</td><td className="dir">{brl(p.valor)}</td><td>{dataBR(p.pago_em)}</td></tr>)}</tbody></table>
+        <h4>Histórico</h4>
+        <table><tbody>{ver.compra_eventos.sort((a, b) => a.id - b.id).map((e) => <tr key={e.id}><td>{dataHora(e.em)}</td><td>{e.usuario_nome}</td><td>{STATUS_COMPRA[e.de]} → {STATUS_COMPRA[e.para]}</td><td>{e.motivo || ''}</td></tr>)}
+          {!ver.compra_eventos.length && <tr><td className="vazio">Sem movimentações.</td></tr>}</tbody></table>
+        <div className="form-acoes">{botoes(ver).map(([l, f]) => <button key={l} className={/Devolver|Cancelar|Editar/.test(l) ? 'sec' : ''} onClick={f}>{l}</button>)}</div>
+      </Modal>}
+    </section>
+  )
+}
