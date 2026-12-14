@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { sb, q } from '../lib/sb'
 import { Crud } from '../lib/Crud'
-import { montarCnab240 } from '../lib/cnab'
+import { montarCnab240, lerRetorno240 } from '../lib/cnab'
 import { useDados, Erro, Carregando, Selo, Modal, brl, num, dataBR, hojeISO, soma, tentar, avisar, confirmar, perguntar } from '../lib/util'
 import { useApp } from '../App'
 
@@ -22,7 +22,7 @@ export const lerOFX = (txt) => [...txt.matchAll(/<STMTTRN>([\s\S]*?)(?=<STMTTRN>
 export default function Financeiro() {
   const { obra, obras } = useApp()
   const [aba, setAba] = useState('pagar'); const [todas, setTodas] = useState(true); const [filtro, setFiltro] = useState('abertos'); const [sel, setSel] = useState({})
-  const [gran, setGran] = useState('semana'); const [contaExt, setContaExt] = useState(''); const [rem, setRem] = useState(null)
+  const [gran, setGran] = useState('semana'); const [contaExt, setContaExt] = useState(''); const [rem, setRem] = useState(null); const [ret, setRet] = useState(null)
   const { dados, erro, recarregar } = useDados(async () => {
     const [tit, contas, movs, meds, extrato, caixa, repor] = await Promise.all([
       q(sb.rpc('fin_titulos', { p_obra: todas ? null : obra.id })), q(sb.from('fin_contas').select('*').order('nome')), q(sb.from('fin_movimentos').select('*').order('data', { ascending: false }).limit(2000)),
@@ -71,6 +71,18 @@ export default function Financeiro() {
         document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000) }
       setRem({ ...d, arq })
     }) }
+  // retorno do banco: lê o arquivo, mostra o que o banco informou e só então aplica as baixas
+  const abrirRetorno = async (e) => { const f = e.target.files[0]; e.target.value = ''
+    if (!f || semConta()) return
+    try { const r = lerRetorno240(new TextDecoder('windows-1252').decode(await f.arrayBuffer()))
+      const cand = dados.contas.filter((c) => c.ativo && c.banco_codigo === r.banco)
+      setRet({ ...r, nome: f.name, conta: cand.length === 1 ? cand[0].id : optContas.length === 1 ? optContas[0].v : '', res: null })
+    } catch (x) { avisar(x.message, 'erro') } }
+  const aplicarRetorno = () => tentar(async () => {
+    const res = await q(sb.rpc('fin_retorno_aplicar', { p_conta: ret.conta, p_arquivo: ret.nome, p_itens: ret.pagamentos.map((p) => ({ chave: p.chave, nome: p.nome, situacao: p.situacao, data: p.data, valor: p.valor, motivo: p.motivo })) }))
+    setRet({ ...ret, res }); const n = res.filter((x) => x.resultado === 'baixado').length
+    avisar(n ? `${n} pagamento(s) baixado(s) pelo retorno do banco.` : 'Nenhuma baixa foi feita por este arquivo.', n ? 'ok' : 'alerta')
+  }, recarregar)
   const novoAvulso = async () => { const r = await perguntar('Guia de imposto ou título avulso', [{ k: 'descricao', label: 'Descrição', req: true }, { k: 'favorecido', label: 'Favorecido' }, { k: 'documento', label: 'Documento' },
       { k: 'vencimento', label: 'Vencimento', type: 'date', req: true }, { k: 'valor', label: 'Valor (R$)', type: 'number', req: true }, { k: 'obra', label: 'Obra', options: obras.map((o) => ({ v: o.id, l: o.codigo })), def: todas ? '' : obra.id }],
       { msg: 'Use para guias (DARF, GPS, FGTS, ISS) e outros pagamentos que não nascem de compra, folha ou recibo. Não gera custo de obra: o custo de impostos e encargos já vem das outras telas.', ok: 'Lançar' })
@@ -149,7 +161,7 @@ export default function Financeiro() {
       {aba === 'pagar' && <section className="bloco">
         <div className="bloco-topo"><h3>Contas a pagar {todas ? '· todas as obras' : '· ' + obra.codigo}</h3>
           <SelFiltro opcoes={[['abertos', 'Em aberto e programados'], ['programado', 'Só programados'], ['pendente_aprovacao', 'Pendentes de aprovação'], ['pago', 'Pagos'], ['todos', 'Todos']]} />
-          <button className="sec" onClick={novoAvulso}>+ Guia / título avulso</button><button className="sec" onClick={remessa}>Arquivo para o banco</button><button disabled={!selecionados.length} onClick={programar}>Programar {selecionados.length || ''} selecionado(s)</button></div>
+          <button className="sec" onClick={novoAvulso}>+ Guia / título avulso</button><button className="sec" onClick={remessa}>Arquivo para o banco</button><label className="botao sec" style={{ cursor: 'pointer' }}>Ler retorno do banco<input type="file" accept=".ret,.rem,.txt" hidden onChange={abrirRetorno} aria-label="Arquivo de retorno do banco" /></label><button disabled={!selecionados.length} onClick={programar}>Programar {selecionados.length || ''} selecionado(s)</button></div>
         <div className="cartoes">
           <div className={'kpi' + (pagar.some((t) => emAberto(t) && t.vencimento < hoje) ? ' destaque' : '')}><span>Vencidos</span><b>{brl(soma(pagar.filter((t) => emAberto(t) && t.vencimento < hoje), (t) => t.valor))}</b></div>
           <div className="kpi"><span>Vencem em 7 dias</span><b>{brl(soma(pagar.filter((t) => emAberto(t) && t.vencimento >= hoje && t.vencimento <= mais(hoje, 7)), (t) => t.valor))}</b></div>
@@ -239,6 +251,21 @@ export default function Financeiro() {
           <table><thead><tr><th>Título</th><th className="dir">Valor</th><th>Motivo</th></tr></thead>
             <tbody>{rem.fora.map((f, i) => <tr key={i}><td>{f.descricao}</td><td className="dir">{brl(f.valor)}</td><td>{f.motivo}</td></tr>)}</tbody></table></>}
         <div className="form-acoes"><button onClick={() => setRem(null)}>Fechar</button></div>
+      </Modal>}
+      {ret && <Modal titulo={'Retorno do banco · ' + ret.nome} onClose={() => setRet(null)} largo>
+        <p>{ret.empresa} · banco {ret.banco} · arquivo nº {ret.sequencial}{ret.gerado ? ' · gerado em ' + dataBR(ret.gerado) : ''} · <b>{ret.pagamentos.length}</b> pagamento(s):{' '}
+          <Selo tom="ok">{ret.pagamentos.filter((p) => p.situacao === 'pago').length} pago(s) · {brl(soma(ret.pagamentos.filter((p) => p.situacao === 'pago'), (p) => p.valor))}</Selo>{' '}
+          <Selo tom="ruim">{ret.pagamentos.filter((p) => p.situacao === 'rejeitado').length} rejeitado(s)</Selo> <Selo tom="alerta">{ret.pagamentos.filter((p) => p.situacao === 'agendado').length} agendado(s)</Selo></p>
+        {!ret.res && <label className="linha">Conta que pagou <select value={ret.conta} onChange={(e) => setRet({ ...ret, conta: e.target.value })} aria-label="Conta do retorno"><option value="">—</option>{optContas.map((c) => <option key={c.v} value={c.v}>{c.l}</option>)}</select></label>}
+        <div className="rolagem" style={{ maxHeight: 380 }}><table>
+          <thead><tr><th>Favorecido</th><th>Data</th><th className="dir">Valor</th><th>O que o banco informou</th>{ret.res && <th>O que o sistema fez</th>}</tr></thead>
+          <tbody>{ret.pagamentos.map((p, i) => { const x = ret.res?.[i]; const R = { baixado: ['Baixado', 'ok'], ja_pago: ['Já estava baixado', ''], rejeitado: ['Sem baixa: rejeitado', 'ruim'], agendado: ['Sem baixa: só agendado', 'alerta'], nao_encontrado: ['Não localizado', 'ruim'], folha_parcial: ['Folha não baixada', 'alerta'], erro: ['Erro na baixa', 'ruim'] }[x?.resultado] || ['—', '']
+            return <tr key={i}><td>{p.nome}</td><td>{dataBR(p.data)}</td><td className="dir">{brl(p.valor)}</td><td><Selo tom={p.situacao === 'pago' ? 'ok' : p.situacao === 'rejeitado' ? 'ruim' : 'alerta'}>{p.situacao}</Selo> {p.motivo}</td>
+              {ret.res && <td><Selo tom={R[1]}>{R[0]}</Selo>{['nao_encontrado', 'folha_parcial', 'erro', 'ja_pago'].includes(x?.resultado) && <><br /><small className="nota">{x.detalhe}</small></>}</td>}</tr> })}</tbody>
+        </table></div>
+        {!ret.res ? <p className="nota">Ao aplicar, só os pagamentos que o banco confirmou como pagos e que saíram de um arquivo gerado por esta conta são baixados, pela data e pelo valor informados. Rejeitados e agendados continuam programados. A folha só é baixada quando todos os salários do arquivo foram pagos.</p>
+          : ret.res.some((x) => x.resultado === 'rejeitado') && <p className="aviso">Há pagamento rejeitado pelo banco: corrija o cadastro do favorecido e inclua o título em um novo arquivo.</p>}
+        <div className="form-acoes"><button className="sec" onClick={() => setRet(null)}>Fechar</button>{!ret.res && <button disabled={!ret.conta} onClick={aplicarRetorno}>Aplicar baixas</button>}</div>
       </Modal>}
     </>
   )

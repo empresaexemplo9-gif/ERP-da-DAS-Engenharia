@@ -49,12 +49,13 @@ férias, 13º e rescisão. Falta sem justificativa desconta o dia e o descanso r
 com opção por obra de não descontar. A tela "Alimentação" confere as refeições marcadas no ponto com a nota de cada fornecedor.
 O financeiro gera o **arquivo de pagamento ao banco** (remessa CNAB 240, padrão FEBRABAN) com os créditos em conta
 programados para uma data: fornecedores, férias, 13º, rescisão e DGP; a folha, por colaborador, só quando o diretor gera.
-Guias e boletos não entram, não há leitura do arquivo de retorno e cada banco precisa homologar o arquivo.
+Guias e boletos não entram e cada banco precisa homologar o arquivo. O **retorno do banco** é lido na mesma tela: o que o
+banco confirmou como pago é baixado; rejeitados (com o motivo) e agendados continuam programados.
 Na folha ainda não há: eventos do eSocial.
 As tabelas de INSS e IRRF vêm com valores de **exemplo (referência de 2024)**: a folha calcula para conferência, mas só
 fecha depois que o DP cadastra as tabelas do ano e desmarca "exemplo".
 
-No financeiro ainda não há: leitura do arquivo de retorno do banco, baixa parcial de um título e faturamento projetado no fluxo de caixa.
+No financeiro ainda não há: baixa parcial de um título e faturamento projetado no fluxo de caixa.
 
 No contábil: o plano de contas, o de-para e as contas dos lançamentos automáticos vêm como **exemplo** e precisam ser
 validados pelo contador; a exportação é um CSV genérico (o leiaute do software do contador não está definido); não há

@@ -60,4 +60,36 @@ select pg_temp.confere((select count(*) = 2 and sum((x->>'valor')::numeric) = (s
   from r2, jsonb_array_elements(j->'linhas') x where x->>'origem' = 'folha'), 'diretor: a folha entra com uma linha por colaborador, pelo líquido');
 select pg_temp.confere((select count(*) = 1 from r2, jsonb_array_elements(j->'fora') x where x->>'descricao' like 'Colaborador C%'), 'colaborador sem conta cadastrada fica fora, identificado');
 select pg_temp.confere((select bool_and(situacao = 'programado') from fin_titulos() where programado_para = '2026-12-21'), 'gerar o arquivo não dá baixa: os títulos continuam programados');
+
+-- ------------------------------------------------------------ retorno do banco
+-- linhas do último arquivo do diretor (r2): fornecedor, 13º do EX-01 e os salários de EX-01 e EX-02
+create temp table ch as select x->>'origem' origem, x->>'origem_id' origem_id, x->>'nome' nome, (x->>'valor')::numeric valor, fin_remessa_chave(x->>'origem', x->>'origem_id') chave from r2, jsonb_array_elements(j->'linhas') x;
+grant select on ch to authenticated;
+create function pg_temp.ret(p_filtro text, p_sit text, p_motivo text default 'Pagamento efetuado') returns jsonb language sql as $$
+  select jsonb_agg(jsonb_build_object('chave', chave, 'nome', nome, 'situacao', p_sit, 'data', current_date, 'valor', valor, 'motivo', p_motivo)) from ch where origem || ' ' || nome like p_filtro $$;
+select pg_temp.como('c'); select pg_temp.deve_falhar('select fin_retorno_aplicar(''44444444-4444-4444-4444-444444444444'', ''r.ret'', pg_temp.ret(''compra%'', ''pago''))', 'controller ler retorno do banco');
+select pg_temp.como('3');
+select pg_temp.confere((select x->>'resultado' = 'rejeitado' and x->>'detalhe' = 'Conta ou dígito do favorecido inválido' from jsonb_array_elements(fin_retorno_aplicar('44444444-4444-4444-4444-444444444444', 'r1.ret', pg_temp.ret('compra%', 'rejeitado', 'Conta ou dígito do favorecido inválido'))) x)
+  and (select situacao = 'programado' from fin_titulos() where origem = 'compra' and origem_id = (select origem_id from ch where origem = 'compra')), 'pagamento rejeitado pelo banco: título continua programado, com o motivo');
+select pg_temp.confere((select x->>'resultado' = 'agendado' from jsonb_array_elements(fin_retorno_aplicar('44444444-4444-4444-4444-444444444444', 'r2.ret', pg_temp.ret('compra%', 'agendado', 'Inclusão efetuada com sucesso (agendado)'))) x)
+  and (select situacao = 'programado' from fin_titulos() where origem = 'compra' and origem_id = (select origem_id from ch where origem = 'compra')), 'pagamento só agendado não dá baixa');
+select pg_temp.confere((select bool_and(x->>'resultado' = 'baixado') and count(*) = 2 from jsonb_array_elements(fin_retorno_aplicar('44444444-4444-4444-4444-444444444444', 'r3.ret', pg_temp.ret('compra%', 'pago') || pg_temp.ret('evento%', 'pago'))) x),
+  'pagos pelo banco: fornecedor e 13º baixados');
+select pg_temp.confere((select situacao = 'pago' and valor_pago = 1500.50 and pago_em = current_date and forma = 'Arquivo bancário' from fin_titulos() where origem = 'compra' and origem_id = (select origem_id from ch where origem = 'compra'))
+  and (select status = 'paga' from compras where numero = 'R-1') and (select status = 'pago' from folha_eventos where id::text = (select origem_id from ch where origem = 'evento')), 'baixa com valor, data e conta; compra e recibo passam a pagos');
+select pg_temp.confere((select bool_and(x->>'resultado' = 'ja_pago') from jsonb_array_elements(fin_retorno_aplicar('44444444-4444-4444-4444-444444444444', 'r3.ret', pg_temp.ret('compra%', 'pago'))) x), 'ler o mesmo retorno de novo não paga duas vezes');
+select pg_temp.confere((select x->>'resultado' = 'nao_encontrado' from jsonb_array_elements(fin_retorno_aplicar('44444444-4444-4444-4444-444444444444', 'x.ret', '[{"chave":"OUTROSISTEMA123","nome":"X","situacao":"pago","data":"2026-12-14","valor":10,"motivo":"Pagamento efetuado"}]')) x),
+  'pagamento que não saiu deste sistema é apontado, sem baixa');
+-- folha: o título tem 3 salários, só 2 estavam no arquivo (EX-03 sem conta) → não baixa sozinho
+select pg_temp.confere((select bool_and(x->>'resultado' = 'folha_parcial') and count(*) = 1 from jsonb_array_elements(fin_retorno_aplicar('44444444-4444-4444-4444-444444444444', 'f1.ret', pg_temp.ret('folha Colaborador A', 'pago'))) x), 'salário pago isolado é reconhecido como parte da folha');
+select pg_temp.confere((select situacao = 'programado' from fin_titulos() where origem = 'folha'), 'folha com só parte dos salários paga pelo arquivo não é baixada');
+reset role; select set_config('request.jwt.claim.sub','',false);
+update colaborador_privado set banco_codigo = '237', agencia = '0001', conta = '556', conta_dv = '1' where colaborador_id = (select id from ids where chapa = 'EX-03');
+select pg_temp.como('d');
+create temp table r3 as select fin_remessa_gerar('44444444-4444-4444-4444-444444444444', '2026-12-21') j;
+truncate ch; insert into ch select x->>'origem', x->>'origem_id', x->>'nome', (x->>'valor')::numeric, fin_remessa_chave(x->>'origem', x->>'origem_id') from r3, jsonb_array_elements(j->'linhas') x;
+select pg_temp.confere((select count(*) = 3 from ch where origem = 'folha') and (select count(*) = 3 from ch), 'novo arquivo traz só o que ainda está programado: os 3 salários');
+select pg_temp.confere((select bool_and(x->>'resultado' = 'baixado') and count(*) = 3 from jsonb_array_elements(fin_retorno_aplicar('44444444-4444-4444-4444-444444444444', 'f2.ret', pg_temp.ret('folha%', 'pago'))) x), 'todos os salários pagos e somando o título: o retorno baixa a folha');
+select pg_temp.confere((select situacao = 'pago' and valor_pago = valor from fin_titulos() where origem = 'folha'), 'título da folha pago pelo total dos salários');
+select pg_temp.confere((select count(*) = 7 from fin_retornos), 'cada leitura de retorno fica registrada');
 \echo ACEITE REMESSA BANCÁRIA: TODOS OS TESTES PASSARAM

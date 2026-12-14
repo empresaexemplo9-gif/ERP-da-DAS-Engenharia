@@ -34,3 +34,29 @@ export function montarCnab240(r, agora = new Date()) {
   return { texto: out.join('\r\n') + '\r\n', lotes: nLote, registros: nReg + 1, pagamentos: r.linhas.length, total: total / 100,
     nome: `PG${N(c.banco, 3)}_${dma(r.data)}_${N(r.sequencial, 6)}.REM` }
 }
+
+// ---------- retorno do banco (mesmo layout da remessa, com as ocorrências nas posições 231 a 240 de cada registro)
+const OCORRENCIAS = { '00': 'Pagamento efetuado', '03': 'Débito autorizado pela agência: efetuado', BD: 'Inclusão efetuada com sucesso (agendado)', BE: 'Alteração efetuada com sucesso', BF: 'Exclusão efetuada com sucesso',
+  '01': 'Insuficiência de fundos', '02': 'Crédito ou débito cancelado pelo pagador ou credor', AA: 'Controle inválido', AB: 'Tipo de operação inválido', AC: 'Tipo de serviço inválido', AD: 'Forma de lançamento inválida',
+  AE: 'Tipo ou número de inscrição inválido', AF: 'Código de convênio inválido', AG: 'Agência, conta ou dígito inválido', AH: 'Número sequencial do registro no lote inválido', AI: 'Código de segmento de detalhe inválido',
+  AJ: 'Tipo de movimento inválido', AK: 'Código da câmara de compensação do banco favorecido inválido', AL: 'Código do banco favorecido inválido', AM: 'Agência do favorecido inválida', AN: 'Conta ou dígito do favorecido inválido',
+  AO: 'Nome do favorecido não informado', AP: 'Data de lançamento inválida', AQ: 'Tipo ou quantidade da moeda inválido', AR: 'Valor do lançamento inválido', AT: 'Tipo ou número de inscrição do favorecido inválido',
+  BG: 'Agência ou conta impedida legalmente', BH: 'Empresa não pagou salário', BI: 'Falecimento do mutuário', CA: 'Código de barras: banco inválido', HA: 'Lote não aceito', HB: 'Inscrição da empresa inválida para o contrato',
+  HC: 'Convênio com a empresa inexistente ou inválido', HD: 'Agência ou conta da empresa inexistente ou inválida', TA: 'Lote não aceito: totais do lote com diferença', ZA: 'Agência ou conta do favorecido substituída' }
+const PAGO = ['00', '03'], ACEITO = ['BD', 'BE', 'ZA']
+const amd = (d) => (/^\d{8}$/.test(d) && d !== '00000000' ? `${d.slice(4)}-${d.slice(2, 4)}-${d.slice(0, 2)}` : null)
+
+export function lerRetorno240(texto) {
+  const L = String(texto).split(/\r?\n/).filter((l) => l.trim())
+  if (!L.length || L.some((l) => l.length !== 240)) throw new Error('O arquivo não está no formato CNAB 240 (todas as linhas devem ter 240 posições).')
+  const h = L[0]; if (h[7] !== '0') throw new Error('O arquivo não começa com o registro de cabeçalho.')
+  if (h[142] === '1') throw new Error('Este é um arquivo de remessa (o que a empresa envia), não o retorno do banco.')
+  const pagamentos = []
+  for (const l of L) { if (l[7] !== '3' || l[13] !== 'A') continue
+    const cod = (l.slice(230, 240).match(/.{2}/g) || []).map((x) => x.trim()).filter(Boolean)
+    const pago = cod.some((c) => PAGO.includes(c)); const rejeitado = !pago && cod.some((c) => !ACEITO.includes(c))
+    pagamentos.push({ chave: l.slice(73, 93).trim(), nome: l.slice(43, 73).trim(), banco: l.slice(20, 23), data: amd(l.slice(154, 162)) || amd(l.slice(93, 101)), valor: (Number(l.slice(162, 177)) || Number(l.slice(119, 134))) / 100,
+      ocorrencias: cod, situacao: pago ? 'pago' : rejeitado ? 'rejeitado' : 'agendado', motivo: cod.map((c) => OCORRENCIAS[c] || 'Ocorrência ' + c).join('; ') || 'Sem ocorrência informada' }) }
+  if (!pagamentos.length) throw new Error('O arquivo não traz nenhum pagamento (segmento A).')
+  return { banco: h.slice(0, 3), empresa: h.slice(72, 102).trim(), sequencial: Number(h.slice(157, 163)), gerado: amd(h.slice(143, 151)), pagamentos }
+}
