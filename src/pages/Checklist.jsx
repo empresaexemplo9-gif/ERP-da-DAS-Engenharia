@@ -1,0 +1,191 @@
+import { useEffect, useRef, useState } from 'react'
+import { sb, q } from '../lib/sb'
+import { Crud } from '../lib/Crud'
+import { useDados, Erro, Modal, Carregando, Selo, brl, num, dataHora, dataBR, hojeISO, tentar, avisar, confirmar, perguntar } from '../lib/util'
+import { useApp } from '../App'
+
+const TIPO = { entrada: 'Entrada na obra', saida: 'Saída da obra', diario: 'Diário' }
+const TANQUE = ['vazio', '1/4', '1/2', '3/4', 'cheio']
+const FOTOS = [['frente', 'Frente'], ['traseira', 'Traseira'], ['lateral_esq', 'Lateral esquerda'], ['lateral_dir', 'Lateral direita'], ['painel', 'Painel com horímetro'], ['pneus', 'Pneus'], ['tanque', 'Marcador do tanque'], ['avaria', 'Avaria (uma por avaria)']]
+const OBRIG = ['frente', 'traseira', 'lateral_esq', 'lateral_dir', 'painel', 'pneus']
+const VAL = { pendente: ['Aguardando validação do dono', 'alerta'], validado: ['Validado pelo dono', 'ok'], contestado: ['Contestado pelo dono', 'ruim'], sem_resposta: ['Validado por falta de resposta', ''] }
+export const situacaoVal = (c, prazo) => (c.validacao === 'pendente' && c.enviado_em && (Date.now() - new Date(c.enviado_em)) / 864e5 > prazo ? 'sem_resposta' : c.validacao)
+export const linkValidacao = (c) => `${location.origin}${location.pathname}#validar/${c.token}`
+const abrirFoto = (path) => tentar(async () => { const { data, error } = await sb.storage.from('equip').createSignedUrl(path, 300); if (error) throw new Error(error.message); window.open(data.signedUrl, '_blank', 'noopener') })
+
+function Assinatura({ onPronto }) {
+  const ref = useRef(null); const des = useRef(false)
+  const pos = (e) => { const r = ref.current.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top] }
+  const ini = (e) => { des.current = true; const g = ref.current.getContext('2d'); g.lineWidth = 2; g.lineCap = 'round'; g.beginPath(); g.moveTo(...pos(e)); ref.current.setPointerCapture(e.pointerId) }
+  const mov = (e) => { if (!des.current) return; const g = ref.current.getContext('2d'); g.lineTo(...pos(e)); g.stroke(); onPronto(ref.current) }
+  return <div className="assinatura"><canvas ref={ref} width={340} height={110} onPointerDown={ini} onPointerMove={mov} onPointerUp={() => (des.current = false)} aria-label="Assinatura na tela" />
+    <button type="button" className="link" onClick={() => { ref.current.getContext('2d').clearRect(0, 0, 340, 110); onPronto(null) }}>Limpar</button></div>
+}
+
+function Ficha({ id, equips, onClose }) {
+  const { obra, eh } = useApp()
+  const pode = eh('adm_equip', 'engenheiro', 'diretor')
+  const [c, setC] = useState(null); const [resp, setResp] = useState([]); const [fotos, setFotos] = useState([]); const [ent, setEnt] = useState(null); const [err, setErr] = useState(null); const [ocupado, setOcupado] = useState(false)
+  const assin = useRef(null)
+  const carregar = async () => {
+    const [ck, rs, fs] = await Promise.all([q(sb.from('chk').select('*').eq('id', id).single()), q(sb.from('chk_respostas').select('*').eq('chk_id', id).order('ordem')), q(sb.from('chk_fotos').select('*').eq('chk_id', id))])
+    setC(ck); setResp(rs); setFotos(fs)
+    if (ck.tipo === 'saida') setEnt((await q(sb.from('chk').select('*').eq('equipamento_id', ck.equipamento_id).eq('obra_id', ck.obra_id).eq('tipo', 'entrada').eq('status', 'finalizado').order('data_hora', { ascending: false }).limit(1)))[0] || null)
+  }
+  useEffect(() => { carregar().catch((e) => setErr(e.message)) /* eslint-disable-next-line */ }, [id])
+  if (err && !c) return <Modal titulo="Checklist" onClose={() => onClose(false)}><Erro msg={err} /></Modal>
+  if (!c) return <Modal titulo="Checklist" onClose={() => onClose(false)}><Carregando /></Modal>
+  const eq = equips.find((e) => e.id === c.equipamento_id) || {}
+  const edita = pode && c.status === 'rascunho'
+  const setR = (item, k, v) => setResp(resp.map((r) => (r.item_id === item ? { ...r, [k]: v, sujo: true } : r)))
+  const grupos = [...new Set(resp.map((r) => r.grupo))]
+  const salvar = async () => {
+    await q(sb.from('chk').update({ medidor: c.medidor === '' || c.medidor == null ? null : Number(c.medidor), tanque: c.tanque || null, origem_destino: c.origem_destino || null, operador: c.operador || null, obs: c.obs || null, acessorios: c.acessorios }).eq('id', id))
+    await Promise.all(resp.filter((r) => r.sujo).map((r) => q(sb.from('chk_respostas').update({ resposta: r.resposta, obs: r.obs || null }).eq('chk_id', id).eq('item_id', r.item_id))))
+    setResp(resp.map((r) => ({ ...r, sujo: false })))
+  }
+  const acao = async (finalizar) => {
+    if (ocupado) return
+    setErr(null); setOcupado(true)
+    try {
+      await salvar()
+      if (finalizar) {
+        if (assin.current) { const blob = await new Promise((r) => assin.current.toBlob(r, 'image/png')); const p = `${obra.id}/${id}/assinatura.png`
+          const { error } = await sb.storage.from('equip').upload(p, blob, { upsert: false }); if (!error) await q(sb.from('chk').update({ assinatura_path: p }).eq('id', id)) }
+        await q(sb.rpc('chk_finalizar', { p_id: id })); avisar('Checklist finalizado.' + (c.tipo !== 'diario' ? ' Envie o link de validação ao dono do equipamento.' : ''), 'ok'); await carregar()
+      } else avisar('Rascunho salvo.', 'ok')
+    } catch (x) { setErr(x.message) } finally { setOcupado(false) }
+  }
+  const subir = async (arq, tipo, item) => { if (!arq) return
+    if (arq.size > 12 * 1024 * 1024) return avisar('Foto acima de 12 MB.')
+    await tentar(async () => { const p = `${obra.id}/${id}/${tipo}-${Date.now()}-${arq.name.replace(/[^\w.\-]/g, '_')}`
+      const { error } = await sb.storage.from('equip').upload(p, arq); if (error) throw new Error(error.message)
+      if (item) { await q(sb.from('chk_respostas').update({ foto_path: p }).eq('chk_id', id).eq('item_id', item)); setResp((rs) => rs.map((r) => (r.item_id === item ? { ...r, foto_path: p } : r))) }
+      else { const f = await q(sb.from('chk_fotos').insert({ chk_id: id, tipo, path: p }).select().single()); setFotos((fs) => [...fs, f]) } }) }
+  const excluir = async () => (await confirmar('Este rascunho de checklist será excluído.', { titulo: 'Excluir rascunho', ok: 'Excluir', perigo: true })) && tentar(() => q(sb.from('chk').delete().eq('id', id)), () => onClose(true))
+  const sit = situacaoVal(c, obra.chk_prazo_dias)
+  const link = linkValidacao(c)
+  const mailto = `mailto:${encodeURIComponent(eq.email_dono || '')}?subject=${encodeURIComponent(`Checklist de ${TIPO[c.tipo].toLowerCase()} · ${eq.codigo} · ${obra.codigo}`)}&body=${encodeURIComponent(`Olá,\n\nO checklist de ${TIPO[c.tipo].toLowerCase()} do equipamento ${eq.codigo} · ${eq.descricao} na obra ${obra.codigo} foi finalizado em ${dataHora(c.finalizado_em)}.\nHorímetro/odômetro: ${c.medidor} · Tanque: ${c.tanque}\n\nPara validar ou contestar, acesse:\n${link}\n\nSem resposta em ${obra.chk_prazo_dias} dias, o checklist é considerado validado.`)}`
+  const faltaFoto = OBRIG.filter((t) => !fotos.some((f) => f.tipo === t))
+
+  return (
+    <Modal titulo={`${TIPO[c.tipo]} · ${eq.codigo} · ${eq.descricao}`} onClose={() => onClose(true)} largo>
+      <div className="linha"><Selo tom={c.status === 'finalizado' ? 'ok' : 'alerta'}>{c.status === 'finalizado' ? 'Finalizado por ' + c.feito_por + ' em ' + dataHora(c.finalizado_em) : 'Rascunho'}</Selo>
+        {sit && <Selo tom={VAL[sit][1]}>{VAL[sit][0]}</Selo>}<span className="nota">Aberto em {dataHora(c.data_hora)}</span></div>
+      {c.validacao_comentario && <p className={c.validacao === 'contestado' ? 'erro' : 'aviso'}>Dono do equipamento em {dataHora(c.respondido_em)}: {c.validacao_comentario}</p>}
+      {c.status === 'finalizado' && c.tipo !== 'diario' && <div className="aviso"><b>Validação pelo dono do equipamento.</b> Envie este link a ele; a página abre sem senha e registra a leitura e a resposta{c.lido_em ? ` (lido em ${dataHora(c.lido_em)})` : ' (ainda não lido)'}.
+        <div className="linha" style={{ marginTop: 6 }}><input readOnly value={link} style={{ flex: 1, minWidth: 220 }} aria-label="Link de validação" onFocus={(e) => e.target.select()} />
+          <button className="sec" onClick={() => navigator.clipboard?.writeText(link).then(() => avisar('Link copiado.', 'ok'))}>Copiar link</button><a className="botao" href={mailto}>Abrir e-mail{eq.email_dono ? ' para ' + eq.email_dono : ''}</a></div></div>}
+      {ent && <p className="aviso">Comparação com a entrada de {dataBR(ent.data_hora)}: horímetro {num(ent.medidor)} → {c.medidor ?? '?'}{c.medidor != null && c.medidor !== '' ? ` (${num(c.medidor - ent.medidor)} h ou km)` : ''} · tanque {ent.tanque} → {c.tanque || '?'}. Avarias novas viram ocorrência.</p>}
+      <div className="form">
+        <label><span>Horímetro / odômetro *</span><input type="number" step="any" disabled={!edita} value={c.medidor ?? ''} onChange={(e) => setC({ ...c, medidor: e.target.value })} /></label>
+        <label><span>Tanque {c.tipo !== 'diario' && '*'}</span><select disabled={!edita} value={c.tanque || ''} onChange={(e) => setC({ ...c, tanque: e.target.value })}><option value="">—</option>{TANQUE.map((t) => <option key={t}>{t}</option>)}</select></label>
+        {c.tipo !== 'diario' && <label><span>{c.tipo === 'entrada' ? 'De onde veio *' : 'Para onde vai *'}</span><input disabled={!edita} value={c.origem_destino || ''} onChange={(e) => setC({ ...c, origem_destino: e.target.value })} /></label>}
+        <label><span>Operador</span><input disabled={!edita} value={c.operador || ''} onChange={(e) => setC({ ...c, operador: e.target.value })} /></label>
+        {Object.keys(c.acessorios || {}).length > 0 && <fieldset className="cheio"><legend>Acessórios que {c.tipo === 'saida' ? 'saíram' : 'vieram'} com o equipamento</legend><div className="linha">
+          {Object.keys(c.acessorios).map((a) => <label key={a} style={{ flexDirection: 'row', gap: 6 }}><input type="checkbox" disabled={!edita} checked={!!c.acessorios[a]} onChange={(e) => setC({ ...c, acessorios: { ...c.acessorios, [a]: e.target.checked } })} />{a}</label>)}</div></fieldset>}
+      </div>
+      {c.tipo !== 'diario' && <><h4>Fotos {edita && faltaFoto.length > 0 ? <Selo tom="alerta">faltam {faltaFoto.length} obrigatórias</Selo> : <Selo tom="ok">{fotos.length} foto(s)</Selo>}</h4>
+        <div className="fotos">{FOTOS.map(([t, l]) => { const fs = fotos.filter((f) => f.tipo === t)
+          return <div key={t} className={'foto' + (OBRIG.includes(t) && !fs.length ? ' falta' : '')}><b>{l}{OBRIG.includes(t) && ' *'}</b>
+            {fs.map((f, i) => <button key={f.id} className="link" onClick={() => abrirFoto(f.path)}>ver {fs.length > 1 ? i + 1 : 'foto'}</button>)}
+            {edita && <input type="file" accept="image/*" capture="environment" aria-label={'Foto ' + l} onChange={(e) => { subir(e.target.files[0], t); e.target.value = '' }} />}</div> })}</div></>}
+      <h4>Itens do checklist</h4>
+      <div className="rolagem"><table><tbody>
+        {grupos.flatMap((g) => [<tr key={g} className="nivel1"><td colSpan="4">{g}</td></tr>, ...resp.filter((r) => r.grupo === g).map((r) => <tr key={r.item_id} className={r.resposta === 'nao_ok' ? 'chk-ruim' : ''}>
+          <td>{r.descricao}</td>
+          <td style={{ whiteSpace: 'nowrap' }}>{[['ok', 'OK'], ['nao_ok', 'NÃO OK'], ['na', 'NÃO APLICA']].map(([v, l]) => <label key={v} className={'opcao ' + v + (r.resposta === v ? ' sel' : '')}><input type="radio" name={'r' + r.item_id} disabled={!edita} checked={r.resposta === v} onChange={() => setR(r.item_id, 'resposta', v)} aria-label={`${l}: ${r.descricao}`} />{l}</label>)}</td>
+          <td><input type="text" style={{ textAlign: 'left', minWidth: 150 }} placeholder="Observação" disabled={!edita} value={r.obs || ''} onChange={(e) => setR(r.item_id, 'obs', e.target.value)} aria-label={'Observação: ' + r.descricao} /></td>
+          <td className="acoes">{r.foto_path && <button className="link" onClick={() => abrirFoto(r.foto_path)}>ver foto</button>}
+            {edita && r.resposta === 'nao_ok' && <input type="file" accept="image/*" capture="environment" style={{ maxWidth: 190 }} aria-label={'Foto do item: ' + r.descricao} onChange={(e) => { subir(e.target.files[0], 'item', r.item_id); e.target.value = '' }} />}
+            {r.resposta === 'nao_ok' && !r.foto_path && <Selo tom="ruim">exige foto</Selo>}</td></tr>)])}
+      </tbody></table></div>
+      <label className="form"><span className="nota">Outras observações</span><textarea className="cheio" disabled={!edita} value={c.obs || ''} onChange={(e) => setC({ ...c, obs: e.target.value })} /></label>
+      {edita && <div><h4>Assinatura de quem fez o checklist (opcional na tela; o sistema registra usuário, data e hora)</h4><Assinatura onPronto={(cv) => (assin.current = cv)} /></div>}
+      {c.assinatura_path && <button className="link" onClick={() => abrirFoto(c.assinatura_path)}>Ver assinatura</button>}
+      <Erro msg={err} />
+      {edita && <div className="form-acoes"><button className="link perigo" onClick={excluir}>Excluir rascunho</button><button className="sec" disabled={ocupado} onClick={() => acao(false)}>Salvar rascunho</button><button disabled={ocupado} onClick={() => acao(true)}>{ocupado ? 'Gravando…' : 'Finalizar checklist'}</button></div>}
+    </Modal>
+  )
+}
+
+export function Checklists() {
+  const { obra, eh } = useApp()
+  const pode = eh('adm_equip', 'engenheiro', 'diretor')
+  const [ficha, setFicha] = useState(null); const [filtro, setFiltro] = useState('')
+  const { dados, erro, recarregar } = useDados(async () => {
+    const [chks, equips, resp, ocs] = await Promise.all([
+      q(sb.from('chk').select('*').eq('obra_id', obra.id).order('data_hora', { ascending: false }).limit(500)), q(sb.from('equipamentos').select('*').or(`obra_id.eq.${obra.id},obra_id.is.null`).order('codigo')),
+      q(sb.from('chk_respostas').select('chk_id, resposta, chk!inner(obra_id)').eq('chk.obra_id', obra.id).eq('resposta', 'nao_ok')), q(sb.from('ocorrencias').select('equipamento_id').eq('obra_id', obra.id).eq('status', 'aberta')),
+    ])
+    return { chks, equips, resp, ocs }
+  }, [obra.id])
+  if (erro) return <Erro msg={erro} />
+  if (!dados) return <Carregando />
+  const fin = dados.chks.filter((c) => c.status === 'finalizado')
+  const naObra = (e) => { const en = fin.filter((c) => c.equipamento_id === e.id && c.tipo === 'entrada')[0]; return en && !fin.some((c) => c.equipamento_id === e.id && c.tipo === 'saida' && c.data_hora > en.data_hora) }
+  const presentes = dados.equips.filter(naObra)
+  const semDiario = presentes.filter((e) => !fin.some((c) => c.equipamento_id === e.id && c.tipo === 'diario' && c.data_hora.slice(0, 10) === hojeISO()))
+  const semEntrada = dados.equips.filter((e) => e.ativo && e.obra_id === obra.id && !naObra(e))
+  const novo = async () => { const r = await perguntar('Novo checklist', [{ k: 'equip', label: 'Equipamento', req: true, options: dados.equips.filter((e) => e.ativo).map((e) => ({ v: e.id, l: `${e.codigo} · ${e.descricao}` })) },
+      { k: 'tipo', label: 'Momento', req: true, def: 'diario', options: Object.entries(TIPO).map(([v, l]) => ({ v, l })) }], { msg: 'Entrada e saída são completos (fotos, horímetro, tanque, acessórios). O diário é feito antes de começar o turno.', ok: 'Abrir checklist' })
+    r && tentar(async () => setFicha(await q(sb.rpc('chk_novo', { p_equip: r.equip, p_obra: obra.id, p_tipo: r.tipo }))), recarregar) }
+  const lista = dados.chks.filter((c) => !filtro || c.tipo === filtro)
+  const eq = (id) => dados.equips.find((e) => e.id === id) || {}
+
+  return (
+    <>
+      <section className="bloco">
+        <div className="bloco-topo"><h3>Checklists de {obra.codigo}</h3>
+          <select value={filtro} onChange={(e) => setFiltro(e.target.value)} aria-label="Tipo"><option value="">Todos os momentos</option>{Object.entries(TIPO).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+          {pode && <button onClick={novo}>+ Novo checklist</button>}</div>
+        <div className="cartoes">
+          <div className="kpi"><span>Equipamentos na obra</span><b>{presentes.length}</b><small>com checklist de entrada</small></div>
+          <div className={'kpi' + (semEntrada.length ? ' destaque' : '')}><span>Sem checklist de entrada</span><b>{semEntrada.length}</b><small>{semEntrada.map((e) => e.codigo).join(', ') || 'não recebem apontamento'}</small></div>
+          <div className={'kpi' + (semDiario.length ? ' destaque' : '')}><span>Sem checklist do dia</span><b>{semDiario.length}</b><small>{semDiario.map((e) => e.codigo).join(', ') || 'todos em dia'}</small></div>
+          <div className={'kpi' + (dados.ocs.length ? ' destaque' : '')}><span>Itens NÃO OK em aberto</span><b>{dados.ocs.length}</b><small>ocorrências para o mecânico</small></div>
+        </div>
+        <p className="nota">Sem checklist de entrada finalizado o equipamento não recebe apontamento de horas nem diesel. O checklist de saída encerra o equipamento na obra.</p>
+        <div className="rolagem"><table>
+          <thead><tr><th>Data</th><th>Equipamento</th><th>Momento</th><th className="dir">Horímetro</th><th>Tanque</th><th>Itens NÃO OK</th><th>Situação</th><th>Feito por</th><th /></tr></thead>
+          <tbody>{lista.map((c) => { const nok = dados.resp.filter((r) => r.chk_id === c.id).length; const sit = situacaoVal(c, obra.chk_prazo_dias)
+            return <tr key={c.id} className="clicavel" onClick={() => setFicha(c.id)}><td>{dataHora(c.data_hora)}</td><td>{eq(c.equipamento_id).codigo} · {eq(c.equipamento_id).descricao}</td><td>{TIPO[c.tipo]}</td><td className="dir">{num(c.medidor)}</td><td>{c.tanque || '—'}</td>
+              <td>{nok ? <Selo tom="ruim">{nok}</Selo> : '—'}</td><td>{c.status === 'rascunho' ? <Selo tom="alerta">Rascunho</Selo> : sit ? <Selo tom={VAL[sit][1]}>{VAL[sit][0]}</Selo> : <Selo tom="ok">Finalizado</Selo>}</td><td>{c.feito_por}</td><td className="acoes">Abrir</td></tr> })}
+            {!lista.length && <tr><td colSpan="9" className="vazio">Nenhum checklist.</td></tr>}</tbody>
+        </table></div>
+      </section>
+      {ficha && <Ficha id={ficha} equips={dados.equips} onClose={() => { setFicha(null); recarregar() }} />}
+    </>
+  )
+}
+
+export function Ocorrencias() {
+  const { obra, eh } = useApp()
+  const { dados: equips } = useDados(() => q(sb.from('equipamentos').select('id, codigo, descricao').or(`obra_id.eq.${obra.id},obra_id.is.null`).order('codigo')), [obra.id])
+  if (!equips) return <Carregando />
+  return (<><p className="nota">Cada quebra ou manutenção: parada, liberação, mecânico e custo. Todo item NÃO OK de um checklist abre uma ocorrência aqui. As peças e os serviços entram no custo pela compra (NF), no serviço onde o equipamento está alocado.</p>
+    <Crud table="ocorrencias" titulo="Ocorrências mecânicas e manutenção" filter={{ obra_id: obra.id }} order="parada_em" asc={false} podeEditar={eh('adm_equip', 'engenheiro', 'diretor')} podeExcluir={false}
+      antesSalvar={(r) => { if (r.status === 'resolvida' && !r.liberado_em) r.liberado_em = new Date().toISOString(); if (!r.parada_em) delete r.parada_em; r.custo = r.custo || 0; return r }} cols={[
+        { k: 'equipamento_id', label: 'Equipamento', type: 'select', req: true, options: equips.map((e) => ({ v: e.id, l: `${e.codigo} · ${e.descricao}` })) },
+        { k: 'tipo', label: 'Tipo', type: 'select', req: true, def: 'corretiva', options: [['preventiva', 'Preventiva'], ['corretiva', 'Corretiva'], ['avaria', 'Avaria']].map(([v, l]) => ({ v, l })) },
+        { k: 'descricao', label: 'Descrição', type: 'textarea', req: true }, { k: 'parada_em', label: 'Parada em', ro: true, fmt: (v) => dataHora(v) }, { k: 'mecanico', label: 'Mecânico (próprio ou terceiro)' },
+        { k: 'solucao', label: 'Solução / peças usadas', type: 'textarea', hide: true }, { k: 'custo', label: 'Custo estimado', type: 'money', def: 0 },
+        { k: 'status', label: 'Situação', type: 'select', req: true, def: 'aberta', options: [{ v: 'aberta', l: 'Aberta' }, { v: 'resolvida', l: 'Resolvida' }], fmt: (v) => <Selo tom={v === 'aberta' ? 'ruim' : 'ok'}>{v === 'aberta' ? 'Aberta' : 'Resolvida'}</Selo> },
+        { k: 'liberado_em', label: 'Liberado em', ro: true, fmt: (v) => (v ? dataHora(v) : '—') }, { k: 'aberto_por', label: 'Aberta por', ro: true }]} /></>)
+}
+
+export function Modelos() {
+  const { eh } = useApp()
+  const pode = eh('adm_equip', 'engenheiro', 'diretor')
+  const [sel, setSel] = useState(null); const [n, setN] = useState(0)
+  const { dados } = useDados(() => q(sb.from('chk_modelos').select('*').order('nome')), [n])
+  if (!dados) return <Carregando />
+  const m = dados.find((x) => x.id === sel) || dados[0]
+  const acess = async () => { const r = await perguntar('Acessórios do tipo ' + m.nome, [{ k: 'lista', label: 'Um por linha', type: 'textarea', def: (m.acessorios || []).join('\n') }], { msg: 'No checklist de entrada e de saída, marca-se o que veio com o equipamento.', ok: 'Salvar' })
+    r && tentar(() => q(sb.from('chk_modelos').update({ acessorios: r.lista.split('\n').map((x) => x.trim()).filter(Boolean) }).eq('id', m.id)), () => setN(n + 1)) }
+  return (<><p className="nota">Um modelo por tipo de equipamento. Crie novos tipos (escavadeira, motoniveladora, usina) e novos itens sem programador. Mudanças valem para os próximos checklists; os já feitos não mudam.</p>
+    <Crud table="chk_modelos" titulo="Tipos de equipamento" order="nome" podeEditar={pode} podeExcluir={false} aoMudar={() => setN(n + 1)} acoes={(r) => <button className="link" onClick={() => setSel(r.id)}>Itens</button>} cols={[
+      { k: 'nome', label: 'Tipo de equipamento', req: true }, { k: 'acessorios', label: 'Acessórios', ro: true, fmt: (v) => (v || []).join(', ') || '—' }, { k: 'ativo', label: 'Ativo', type: 'bool', def: true }]} />
+    {m && <><div className="linha"><b>{m.nome}</b>{pode && <button className="sec" onClick={acess}>Editar acessórios</button>}</div>
+      <Crud key={m.id} table="chk_itens" titulo={'Itens de ' + m.nome} filter={{ modelo_id: m.id }} order="ordem" podeEditar={pode} cols={[{ k: 'grupo', label: 'Grupo', req: true }, { k: 'descricao', label: 'Item', req: true }, { k: 'ordem', label: 'Ordem', type: 'number', def: 999 }]} /></>}</>)
+}

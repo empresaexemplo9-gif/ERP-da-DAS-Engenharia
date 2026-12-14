@@ -20,6 +20,7 @@ import Eventos from './pages/Eventos'
 import Financeiro from './pages/Financeiro'
 import Contabil from './pages/Contabil'
 import Impostos from './pages/Impostos'
+import Validar from './pages/Validar'
 import Usuarios from './pages/Usuarios'
 import Auditoria from './pages/Auditoria'
 
@@ -155,6 +156,8 @@ export default function App() {
   }
   useEffect(() => { if (sessao) carregar(); else setApp(null) /* eslint-disable-next-line */ }, [sessao?.user?.id, sessao?.teste])
 
+  // página pública do dono do equipamento: abre pelo link, sem login
+  if (configurado && tela.startsWith('validar/')) return <Validar token={tela.slice(8)} />
   if (!configurado) return <div className="login"><div className="cartao"><Marca /><Erro msg="Aplicação sem conexão configurada com o banco de dados (variáveis VITE_SUPABASE_URL e VITE_SUPABASE_KEY)." /></div></div>
   if (sessao === undefined) return <div className="login"><Carregando /></div>
   if (!sessao) return <Login />

@@ -11,7 +11,7 @@ obra + mês de competência + serviço + centro de custo.
 | Contrato | Contrato e RPFO | Itens com preço inicial, revisões versionadas, quantidade vigente = última revisão aprovada pelo cliente |
 | M1 Planejamento | Planejamento | Versões, plano de ataque, recursos por dia / unidade / mês com CC, distribuição mensal, resumo por CC, comparação de versões, aprovação do diretor e congelamento |
 | M2 Produção | Produção diária | Lançamento por item, frente e estaca; cálculo por dimensões; mês previsto de medição |
-| M3 Equipamentos | Equipamentos e diesel | Apontamento de horas e diesel, consumo real × padrão, medição mensal (próprio e alugado) gerando custo |
+| M3 Equipamentos | Equipamentos e diesel | Apontamento de horas e diesel, consumo real × padrão, medição mensal (próprio e alugado) gerando custo; checklist de entrada, saída e diário por modelo de equipamento, com fotos, ocorrência automática para item NÃO OK, bloqueio de apontamento sem entrada e validação do dono por link; ocorrências mecânicas |
 | M4 Compras | Compras e NF | NF com anexo obrigatório, itens por serviço e CC, parcelas, aprovação engenheiro → diretor, programação e pagamento |
 | M5 Pessoal | Colaboradores, Ponto diário, Folha, DGP | Admissão com checklist de 14 documentos e finalização pelo DP; ponto diário por equipe com tipos de dia, horas extras 50%/100% e separação do que passa do limite; mapa do mês; aprovação do engenheiro; folha (salário, HE, DSR, INSS, IRRF, FGTS, encargos) com holerite; custo de pessoal por serviço e CC; DGP com custo no mês do erro; férias com 1/3 e abono, 13º em duas parcelas e rescisão (aviso, proporcionais, multa do FGTS) |
 | M6 Medições | Medição do cliente | Prévia e medição aprovada com NF; executado × medido × aguardando medição × a executar |
@@ -32,7 +32,7 @@ obra + mês de competência + serviço + centro de custo.
 
 ## Ainda não faz (próximas fases)
 
-Checklist de equipamento com validação por e-mail, estoque físico, reajustamento por índice, importação de XML de NF-e e exportação Excel.
+Estoque físico, reajustamento por índice, importação de XML de NF-e e exportação Excel.
 
 Na folha ainda não há: eventos do eSocial, guias de FGTS e INSS, arquivo de pagamento ao banco,
 adicional noturno, insalubridade/periculosidade, desconto de DSR por falta e conferência de alimentação por fornecedor.
@@ -56,7 +56,7 @@ Simplificações que precisam de validação do diretor:
 ## Estrutura
 
 - `supabase/migrations/` – esquema, regras, permissões e carga inicial (Postgres / Supabase).
-- `tests/aceite.sql`, `tests/aceite_pessoal.sql`, `tests/aceite_eventos.sql`, `tests/aceite_financeiro.sql`, `tests/aceite_contabil.sql` e `tests/aceite_impostos.sql` – testes de aceite reproduzíveis sobre a obra fictícia `DEMO-001`.
+- `tests/aceite.sql`, `tests/aceite_pessoal.sql`, `tests/aceite_eventos.sql`, `tests/aceite_financeiro.sql`, `tests/aceite_contabil.sql`, `tests/aceite_impostos.sql` e `tests/aceite_checklist.sql` – testes de aceite reproduzíveis sobre a obra fictícia `DEMO-001`.
 - `src/` – aplicação web (React + Vite).
 
 ## Rodar localmente

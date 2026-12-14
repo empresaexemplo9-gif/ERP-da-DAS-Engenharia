@@ -211,3 +211,15 @@ table.mapa td.folga { background: #f3eee3 !important; color: var(--suave); } tab
 table.mapa td.acima { background: var(--ambar-suave) !important; color: #7a5200; } table.mapa td.vazio-dia { background: #fbd5d0 !important; color: var(--ruim); }
 table.mapa td.fora { background: repeating-linear-gradient(-45deg, #f3eee3 0 4px, #fff 4px 8px) !important; cursor: default; }
 input[type=time] { min-width: 104px; }
+
+/* ---------- checklist de equipamento */
+.opcao { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; margin-right: 4px; border: 1px solid var(--borda2); border-radius: 99px; font-size: 12.5px; font-weight: 600; cursor: pointer; background: #fff; }
+.opcao input { width: 13px; height: 13px; } .opcao.sel.ok { background: var(--ok-suave); border-color: #7cc79b; color: #116139; }
+.opcao.sel.nao_ok { background: var(--ruim-suave); border-color: #e59a92; color: #8f1b12; } .opcao.sel.na { background: #e9e4d9; }
+tr.chk-ruim > td { background: #fff5f3 !important; }
+.fotos { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.foto { border: 1px dashed var(--borda2); border-radius: 8px; padding: 9px 10px; display: flex; flex-direction: column; gap: 5px; background: #fff; font-size: 13px; } .foto.falta { border-color: var(--ruim); background: #fff7f6; }
+.foto input[type=file] { font-size: 12px; padding: 3px; }
+.assinatura { display: flex; align-items: flex-end; gap: 8px; } .assinatura canvas { border: 1px solid var(--borda2); border-radius: 8px; background: #fff; touch-action: none; max-width: 100%; }
+a.botao { display: inline-block; font-weight: 600; padding: 8px 15px; border-radius: 7px; color: #fff; text-decoration: none; border: 1px solid #0f1317; background: linear-gradient(#333c46, var(--asfalto)); box-shadow: 0 -2px 0 var(--ambar) inset; white-space: nowrap; }
+.cartao table td { padding: 5px 8px; } .cartao ul { margin: 0; padding-left: 18px; }

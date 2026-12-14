@@ -3,18 +3,20 @@ import { sb, q } from '../lib/sb'
 import { Crud } from '../lib/Crud'
 import { useDados, Erro, num, brl, hojeISO, fimDoMes, soma, tentar, Selo, Carregando, avisar, confirmar } from '../lib/util'
 import { useApp } from '../App'
+import { Checklists, Ocorrencias, Modelos } from './Checklist'
 
 export default function Equipamentos() {
   const { obra, eh, servicos, ccs } = useApp()
   const edita = eh('diretor', 'engenheiro', 'adm_equip')
-  const [aba, setAba] = useState('apont'); const [mes, setMes] = useState(hojeISO().slice(0, 7)); const [n, setN] = useState(0)
+  const [aba, setAba] = useState('chk'); const [mes, setMes] = useState(hojeISO().slice(0, 7)); const [n, setN] = useState(0)
   const comp = mes + '-01'
   const { dados, erro, recarregar } = useDados(async () => {
-    const [eqs, ap] = await Promise.all([
+    const [eqs, ap, modelos] = await Promise.all([
       q(sb.from('equipamentos').select('*').or(`obra_id.eq.${obra.id},obra_id.is.null`).order('codigo')),
       q(sb.from('equip_apontamentos').select('*').eq('obra_id', obra.id).gte('data', comp).lte('data', fimDoMes(comp))),
+      q(sb.from('chk_modelos').select('id, nome').eq('ativo', true).order('nome')),
     ])
-    return { eqs, ap }
+    return { eqs, ap, modelos }
   }, [obra.id, mes, n])
   if (erro) return <Erro msg={erro} />
   if (!dados) return <Carregando />
@@ -28,8 +30,11 @@ export default function Equipamentos() {
 
   return (
     <>
-      <div className="abas">{[['apont', 'Apontamento diário'], ['med', 'Medição e consumo do mês'], ['frota', 'Cadastro de frota']].map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{l}</button>)}</div>
-      {aba !== 'frota' && <label className="linha">Mês <input type="month" value={mes} onChange={(e) => e.target.value && setMes(e.target.value)} /></label>}
+      <div className="abas">{[['chk', 'Checklists'], ['apont', 'Apontamento diário'], ['oc', 'Ocorrências'], ['med', 'Medição e consumo do mês'], ['frota', 'Cadastro de frota'], ['mod', 'Modelos de checklist']].map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{l}</button>)}</div>
+      {['apont', 'med'].includes(aba) && <label className="linha">Mês <input type="month" value={mes} onChange={(e) => e.target.value && setMes(e.target.value)} /></label>}
+      {aba === 'chk' && <Checklists />}
+      {aba === 'oc' && <Ocorrencias />}
+      {aba === 'mod' && <Modelos />}
       {aba === 'apont' && <Crud key={mes} chave={mes} consulta={(c) => c.gte('data', comp).lte('data', fimDoMes(comp))} table="equip_apontamentos" titulo={'Horas e diesel de ' + mes} filter={{ obra_id: obra.id }} order="data" asc={false} podeEditar={edita} aoMudar={() => setN(n + 1)}
         antesSalvar={(r) => { if (r.medidor_ini != null && r.medidor_fim != null && !r.horas_trab) r.horas_trab = r.medidor_fim - r.medidor_ini; r.horas_trab = r.horas_trab || 0; r.horas_paradas = r.horas_paradas || 0; r.litros = r.litros || 0; return r }} cols={[
           { k: 'data', label: 'Data', type: 'date', req: true, def: () => (hojeISO().slice(0, 7) === mes ? hojeISO() : comp) }, { k: 'equipamento_id', label: 'Equipamento', type: 'select', req: true, options: optEq },
@@ -52,8 +57,9 @@ export default function Equipamentos() {
       </section>}
       {aba === 'frota' && <Crud table="equipamentos" titulo="Frota" order="codigo" podeEditar={edita} podeExcluir={false} aoMudar={() => setN(n + 1)} defaults={{}} cols={[
         { k: 'codigo', label: 'Código de frota', req: true }, { k: 'placa', label: 'Placa', hide: true }, { k: 'descricao', label: 'Descrição', req: true }, { k: 'tipo', label: 'Tipo', hide: true },
+        { k: 'modelo_id', label: 'Modelo de checklist', type: 'select', req: true, options: dados.modelos.map((m) => ({ v: m.id, l: m.nome })), fmt: (v) => dados.modelos.find((m) => m.id === v)?.nome || <Selo tom="ruim">definir</Selo> },
         { k: 'propriedade', label: 'Propriedade', type: 'select', req: true, def: 'proprio', options: [{ v: 'proprio', l: 'Próprio' }, { v: 'alugado', l: 'Alugado' }] },
-        { k: 'locador', label: 'Locador', hide: true }, { k: 'email_dono', label: 'E-mail do dono / locador', hide: true },
+        { k: 'locador', label: 'Locador', hide: true }, { k: 'email_dono', label: 'E-mail do dono / locador', hide: true, dica: 'Usado para enviar o link de validação dos checklists de entrada e de saída.' },
         { k: 'valor', label: 'Valor de aluguel', type: 'money', req: true, def: 0 },
         { k: 'valor_unidade', label: 'Por', type: 'select', req: true, def: 'hora', options: ['hora', 'dia', 'mes'].map((v) => ({ v, l: v })) },
         { k: 'garantia_horas', label: 'Garantia mínima (h/mês)', type: 'number', def: 0 }, { k: 'consumo_padrao', label: 'Consumo padrão (L/h)', type: 'number' },
