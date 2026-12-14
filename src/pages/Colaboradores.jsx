@@ -158,6 +158,9 @@ export default function Colaboradores() {
           <label><span>Hora noturna reduzida</span><select disabled={!eh('diretor', 'dp')} value={dados.cfg?.noturno_hora_reduzida ? 's' : 'n'} aria-label="Hora noturna reduzida"
             onChange={(e) => tentar(() => q(sb.from('ponto_config').update({ noturno_hora_reduzida: e.target.value === 's' }).eq('obra_id', obra.id)), recarregar, 'Configuração salva.')}>
             <option value="s">Sim · hora de 52min30s</option><option value="n">Não · hora de 60 min</option></select><small>Com a hora reduzida, cada hora de relógio no período noturno vale 1,1429 hora.</small></label>
+          <label><span>Falta sem justificativa desconta o DSR</span><select disabled={!eh('diretor', 'dp')} value={dados.cfg?.desconta_dsr === false ? 'n' : 's'} aria-label="Desconto de DSR por falta"
+            onChange={(e) => tentar(() => q(sb.from('ponto_config').update({ desconta_dsr: e.target.value === 's' }).eq('obra_id', obra.id)), recarregar, 'Configuração salva.')}>
+            <option value="s">Sim · perde o domingo e o feriado da semana</option><option value="n">Não · desconta só o dia da falta</option></select><small>Lei 605/49, art. 6º. Só a falta “F” conta; atestado, abono e afastamento não.</small></label>
         </div></section>}
       {ficha && <Ficha col={ficha.id ? ficha : null} cad={dados} onClose={async (mudou, id) => { setFicha(null); if (mudou) { recarregar(); if (id && !ficha.id) { const c = await q(sb.from('colaboradores').select('*').eq('id', id).single()); const p = await q(sb.from('colaborador_privado').select('*').eq('colaborador_id', id).maybeSingle()); setFicha({ ...c, priv: p, docs: [] }) } } }} />}
     </>
