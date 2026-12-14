@@ -51,7 +51,14 @@ export default function Financeiro() {
       ...(rec ? [{ k: 'desconto', label: 'Diferença / glosa no recebimento (R$)', type: 'number', def: '' }] : [{ k: 'juros', label: 'Juros (R$)', type: 'number', def: '' }, { k: 'multa', label: 'Multa (R$)', type: 'number', def: '' }, { k: 'desconto', label: 'Desconto (R$)', type: 'number', def: '' }]),
       { k: 'forma', label: 'Forma', options: FORMAS, def: t.forma || '' }], { msg: `${t.favorecido || ''} · ${t.documento || t.descricao} · ${brl(t.valor)} · vencimento ${dataBR(t.vencimento)}`, ok: rec ? 'Registrar recebimento' : 'Registrar pagamento' })
     r && tentar(() => q(sb.rpc('fin_baixar', { p_origem: t.origem, p_id: t.origem_id, p_data: r.data, p_conta: r.conta, p_valor: Number(r.valor), p_juros: Number(r.juros) || 0, p_multa: Number(r.multa) || 0, p_desconto: Number(r.desconto) || 0, p_forma: r.forma || null })), recarregar, rec ? 'Recebimento registrado.' : 'Pagamento registrado.') }
-  const estornar = async (t) => { const r = await perguntar('Estornar baixa', [{ k: 'motivo', label: 'Motivo', type: 'textarea', req: true }], { msg: `${t.documento || t.descricao} · ${brl(t.valor_pago)} em ${dataBR(t.pago_em)}. O título volta a ficar em aberto e o estorno fica na auditoria.`, ok: 'Estornar', perigo: true })
+  const parcial = async (t) => { if (semConta()) return
+    const rec = t.tipo === 'receber'
+    const r = await perguntar(rec ? 'Recebimento parcial' : 'Pagamento parcial', [
+      { k: 'data', label: rec ? 'Data do crédito' : 'Data do pagamento', type: 'date', req: true, def: hoje }, { k: 'conta', label: 'Conta bancária', req: true, options: optContas, def: t.conta_id || (optContas.length === 1 ? optContas[0].v : '') },
+      { k: 'valor', label: rec ? 'Valor recebido agora (R$)' : 'Valor pago agora (R$)', type: 'number', req: true, def: '' }, { k: 'forma', label: 'Forma', options: FORMAS, def: t.forma || '' }],
+      { msg: `${t.favorecido || ''} · ${t.documento || t.descricao} · saldo de ${brl(t.valor)}. O título continua em aberto pelo que faltar; a parte ${rec ? 'recebida' : 'paga'} entra no banco na data informada. Para quitar o saldo inteiro, use “${rec ? 'Receber' : 'Pagar'}”.`, ok: 'Registrar parcial' })
+    r && tentar(async () => { const s = await q(sb.rpc('fin_parcial', { p_origem: t.origem, p_id: t.origem_id, p_data: r.data, p_conta: r.conta, p_valor: Number(r.valor), p_forma: r.forma || null })); avisar(`Parcial registrada. Saldo em aberto: ${brl(s)}.`, 'ok') }, recarregar) }
+  const estornar = async (t) => { const r = await perguntar('Estornar baixa', [{ k: 'motivo', label: 'Motivo', type: 'textarea', req: true }], { msg: `${t.documento || t.descricao} · ${brl(t.valor_pago)} em ${dataBR(t.pago_em)}. ${String(t.origem_id).includes('#') ? 'O valor volta para o saldo do título' : 'O título volta a ficar em aberto'} e o estorno fica na auditoria.`, ok: 'Estornar', perigo: true })
     r && tentar(() => q(sb.rpc('fin_estornar', { p_origem: t.origem, p_id: t.origem_id, p_motivo: r.motivo })), recarregar) }
   const programar = async () => { if (semConta()) return
     const itens = pagar.filter((t) => sel[chave(t)] && emAberto(t))
@@ -111,6 +118,7 @@ export default function Financeiro() {
           {t.situacao === 'programado' && <><br /><small className="nota">{dataBR(t.programado_para)} · {nomeConta(t.conta_id)}{t.forma ? ' · ' + t.forma : ''}</small></>}
           {t.situacao === 'pago' && <><br /><small className="nota">{dataBR(t.pago_em)}{t.conta_id ? ' · ' + nomeConta(t.conta_id) : ''}</small></>}</td>
         <td className="acoes">{emAberto(t) && <button className="link" onClick={() => baixar(t)}>{rec ? 'Receber' : 'Pagar'}</button>}
+          {emAberto(t) && <button className="link" onClick={() => parcial(t)}>Parcial</button>}
           {rec && t.origem === 'medicao' && t.situacao === 'aberto' && <button className="link" onClick={() => retencoes(t)}>Retenções</button>}
           {t.situacao === 'pago' && <button className="link perigo" onClick={() => estornar(t)}>Estornar</button>}
           {t.origem === 'avulso' && emAberto(t) && <button className="link perigo" onClick={() => cancelarAvulso(t)}>Cancelar</button>}</td></tr> })}

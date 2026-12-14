@@ -55,7 +55,8 @@ Na folha ainda não há: eventos do eSocial.
 As tabelas de INSS e IRRF vêm com valores de **exemplo (referência de 2024)**: a folha calcula para conferência, mas só
 fecha depois que o DP cadastra as tabelas do ano e desmarca "exemplo".
 
-No financeiro ainda não há: baixa parcial de um título e faturamento projetado no fluxo de caixa.
+Títulos a pagar e a receber aceitam **baixa parcial**: cada parte paga vira uma linha própria e o título segue em aberto pelo saldo.
+No financeiro ainda não há: faturamento projetado no fluxo de caixa.
 
 No contábil: o plano de contas, o de-para e as contas dos lançamentos automáticos vêm como **exemplo** e precisam ser
 validados pelo contador; a exportação é um CSV genérico (o leiaute do software do contador não está definido); não há
@@ -71,7 +72,7 @@ Simplificações que precisam de validação do diretor:
 ## Estrutura
 
 - `supabase/migrations/` – esquema, regras, permissões e carga inicial (Postgres / Supabase).
-- `tests/aceite.sql`, `tests/aceite_pessoal.sql`, `tests/aceite_eventos.sql`, `tests/aceite_financeiro.sql`, `tests/aceite_contabil.sql`, `tests/aceite_impostos.sql`, `tests/aceite_checklist.sql`, `tests/aceite_estoque.sql`, `tests/aceite_reajuste.sql`, `tests/aceite_fichas.sql`, `tests/aceite_rd_precos.sql`, `tests/aceite_noturno_guias.sql`, `tests/aceite_cartao.sql`, `tests/aceite_adicionais.sql`, `tests/aceite_dsr.sql`, `tests/aceite_prorrogacao.sql`, `tests/aceite_guia_eventos.sql` e `tests/aceite_remessa.sql` – testes de aceite reproduzíveis sobre a obra fictícia `DEMO-001`.
+- `tests/aceite.sql`, `tests/aceite_pessoal.sql`, `tests/aceite_eventos.sql`, `tests/aceite_financeiro.sql`, `tests/aceite_contabil.sql`, `tests/aceite_impostos.sql`, `tests/aceite_checklist.sql`, `tests/aceite_estoque.sql`, `tests/aceite_reajuste.sql`, `tests/aceite_fichas.sql`, `tests/aceite_rd_precos.sql`, `tests/aceite_noturno_guias.sql`, `tests/aceite_cartao.sql`, `tests/aceite_adicionais.sql`, `tests/aceite_dsr.sql`, `tests/aceite_prorrogacao.sql`, `tests/aceite_guia_eventos.sql`, `tests/aceite_remessa.sql` e `tests/aceite_parcial.sql` – testes de aceite reproduzíveis sobre a obra fictícia `DEMO-001`.
 - `src/` – aplicação web (React + Vite).
 
 ## Rodar localmente
