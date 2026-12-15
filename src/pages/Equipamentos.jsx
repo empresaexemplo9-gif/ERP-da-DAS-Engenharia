@@ -5,6 +5,7 @@ import { useDados, Erro, num, brl, hojeISO, fimDoMes, soma, tentar, Selo, Carreg
 import { useApp } from '../App'
 import { Checklists, Ocorrencias, Modelos } from './Checklist'
 import Cartao from './Cartao'
+import MedLocacao from './MedLocacao'
 
 export default function Equipamentos() {
   const { obra, obras, eh, servicos, ccs } = useApp()
@@ -61,6 +62,7 @@ export default function Equipamentos() {
           { k: 'abast_origem', label: 'Abastecido por', type: 'select', hide: true, options: [['tanque', 'Tanque da obra'], ['comboio', 'Comboio'], ['cartao', 'Cartão combustível'], ['posto', 'Posto']].map(([v, l]) => ({ v, l })) },
           { k: 'medidor_abast', label: 'Medidor no abastecimento', type: 'number', hide: true }, { k: 'obs', label: 'Observação', type: 'textarea', hide: true },
         ]} />}
+      {aba === 'med' && <MedLocacao key={comp + n} comp={comp} mes={mes} />}
       {aba === 'med' && <section className="bloco">
         <div className="bloco-topo"><h3>Medição de {mes}: próprio e alugado geram custo</h3>{edita && <button onClick={fechar}>Fechar medição do mês → custo</button>}</div>
         <p className="nota">Locação por hora paga o maior entre horas trabalhadas e garantia. Equipamento próprio é cobrado pelo aluguel interno. O custo vai para o CC do equipamento, no serviço apontado.</p>

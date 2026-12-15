@@ -41,14 +41,14 @@ As referências (A1, B2…) agrupam os requisitos por seção do documento; "spe
 
 ## C. Equipamentos e compras (spec 283-405)
 
-- ◐ C1 (título a pagar ao locador feito; documento de medição com aprovação NÃO) medição de equipamento alugado vira documento de cobrança (compra 'Fatura de locação') com aprovação e conta a pagar; C3 equip_medicoes como documento (período, descontos por parada, valor final, status), dia de corte por obra
+- ◐ C1 (feitos: medição de locação como documento com período, descontos, valor final, fatura anexada e aprovação antes da conta a pagar; dia de corte por obra NÃO, usa o mês civil) medição de equipamento alugado vira documento de cobrança (compra 'Fatura de locação') com aprovação e conta a pagar; C3 equip_medicoes como documento (período, descontos por parada, valor final, status), dia de corte por obra
 - ✅ C2 (contrato, anexo obrigatório e aprovação engenheiro → diretor) medição de terceiro vira compra com anexo/aprovação (ver D1)
 - ◐ (feitos: tanque como estoque com baixa pelo apontamento, origem do abastecimento, medidor, mínimo com aviso; inclusão manual no cartão NÃO) C4 tanque de diesel como estoque (saída = litros apontados; régua = inventário); C5 abastecimentos (origem tanque/comboio/cartão, medidor); C20 mínimo do tanque + sugestão de pedido de carga; C21 cartão: inclusão manual e serviço
 - ✅ C6 custo de diesel/lubrificante por equipamento (litros × preço médio) exibido; C7 compra_itens.equipamento_id/ocorrencia_id e custo de manutenção por equipamento; C32 destino físico "equipamento"
 - ◐ (feitos: avisos no sino para compra, checklist contestado e admissão; e-mail automático ao dono NÃO, continua por link) C8 notificações (tabela + contador no menu) em compra_transicao; C10 checklist contestado avisa; C9 e-mail automático ao dono (Edge Function) — hoje mailto
 - ☐ C11 negociações de preço com aprovação eng→diretor
 - ✅ C12 apontamento: frente; C13 operador_id; C14 horas à disposição; C15 alerta leitura menor/salto, km separado
-- ☐ C16 locação mensal proporcional aos dias na obra (checklists); C17 medidores dos checklists como limites; C18 medição mostra checklists entrada/saída e validação
+- ◐ (feitos: locação mensal proporcional aos dias na obra C16 e checklists de entrada e saída com a validação do dono na medição C18; medidores como limites C17 NÃO) C16 locação mensal proporcional aos dias na obra (checklists); C17 medidores dos checklists como limites; C18 medição mostra checklists entrada/saída e validação
 - ◐ (feitos: km/L e % de desvio por obra; comparação com o planejado NÃO) C19 consumo km/L, × planejado, % desvio configurável por obra
 - ◐ (feitos: mecânico próprio/terceiro, pendências NÃO OK mostradas no checklist, foto do tanque, histórico por equipamento; diferenças entrada × saída e assinaturas obrigatórias NÃO) C22 ocorrência: mecânico próprio/terceiro, parada_em editável; C23 item NÃO OK pendente aparece nos diários; C24 diferenças entrada×saída viram ocorrência; C25 foto do tanque obrigatória; C26 assinatura obrigatória + do operador; C27 e-mail sede p/ próprio
 - ◐ (feitos: horas por serviço, disponibilidade, paradas por motivo e histórico de manutenção por equipamento; custo planejado × realizado × medido NÃO) C28 relatório de horas por serviço + disponibilidade + motivo de parada; C29 custo de equipamento por serviço planejado×realizado×medido; C30 histórico de manutenção/NÃO OK por equipamento
@@ -57,7 +57,7 @@ As referências (A1, B2…) agrupam os requisitos por seção do documento; "spe
 ## D. Pessoal e medições (spec 406-599)
 
 - ✅ D1 (tela Contratos de terceiros) contratos e medição de subempreiteiros/carreteiros (itens, vigência, retenções, aprovação, conta a pagar, saldo)
-- ☐ D2 conta a pagar ao locador (= C1)
+- ✅ D2 conta a pagar ao locador (= C1)
 - ☐ D3 eSocial (S-2200/S-1200/S-2299) — só geração de arquivo é possível
 - ◐ (feito: painel de horas acima do limite com semanas e reincidência D5; rubricas D4 e relatórios D6 NÃO) D4 rubricas da folha + classificação das horas acima do limite por obra/período; D5 painel de alertas de horas acima do limite (semana/mês/reincidência); D6 relatórios de pessoal (quadro indireto previsto×pago, por colaborador, produção×HE, HE realizada×prevista)
 - ◐ (feitos: documento obrigatório com upload D7 e encargos no custo D9; D8 e D10 NÃO) D7 DGP anexo obrigatório + upload; D8 DGP avulso ou próxima folha; D9 DGP com encargos e rateio; D10 DGP em mês fechado no drill-down + justificativa
@@ -71,7 +71,7 @@ As referências (A1, B2…) agrupam os requisitos por seção do documento; "spe
 
 ## E. RD, projeção, impostos, financeiro, contábil, transversais (600-790)
 
-- ◐ E1 contas a pagar recebe medição de equipamento alugado e de terceiros (= C1/D1)
+- ✅ E1 contas a pagar recebe medição de equipamento alugado e de terceiros (= C1/D1)
 - ☐ E2 projeção montada pelo saldo (RPFO − medido), serviços/recursos clonados do plano, preços com histórico, executado não medido como faturamento; E3 distribuição do saldo por item (% custo/fat por mês, soma ≤ 100) + indireto residual; E4 registro automático de alterações entre projeções
 - ✅ E5 BUG: projeção nova — custo dos meses futuros sem adm central e impostos (0002:496)
 - ☐ E6 fechar_mes deve validar justificativas no banco; E7 mês fechado congelado de fato (snapshot por linha, impostos com vigência retroativa barrados)
