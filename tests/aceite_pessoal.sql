@@ -31,7 +31,7 @@ select pg_temp.deve_falhar('insert into ponto_dias (obra_id, colaborador_id, dat
 
 -- admissão: sem checklist completo não vai ao DP; sem finalizar no DP não recebe ponto
 insert into colaboradores (id, obra_id, nome, tipo, servico) select '22222222-2222-2222-2222-222222222222', id, 'Colaborador D', 'direto', 'SER.PAV' from obras;
-insert into colaborador_privado (colaborador_id, salario) values ('22222222-2222-2222-2222-222222222222', 2000);
+insert into colaborador_privado (colaborador_id, salario, cpf) values ('22222222-2222-2222-2222-222222222222', 2000, '000.000.000-00');
 select pg_temp.deve_falhar('select colaborador_transicao(''22222222-2222-2222-2222-222222222222'', ''enviar'')', 'enviar admissão com checklist incompleto');
 select pg_temp.deve_falhar('insert into admissao_docs values (''22222222-2222-2222-2222-222222222222'', 1, null, true)', 'obra marcar CPF como "não se aplica"');
 insert into admissao_docs select '22222222-2222-2222-2222-222222222222', d, 'x/y/doc' || d, false from generate_series(1, 14) d;
@@ -86,15 +86,15 @@ select pg_temp.confere((select count(*) > 0 from lancamentos_custo where ref = '
 -- DGP: custo no mês do erro, mesmo com o RD fechado
 select pg_temp.como('e'); select fechar_mes((select id from obras), '2026-11-01');
 select pg_temp.como('2');
-insert into dgp (id, obra_id, colaborador_id, competencia_ref, tipo, quantidade, motivo)
-  select '33333333-3333-3333-3333-333333333333', obra_id, id, '2026-11-01', 'he50', 2, '2 h em 03/11 não digitadas' from colaboradores where chapa = 'EX-01';
+insert into dgp (id, obra_id, colaborador_id, competencia_ref, tipo, quantidade, motivo, anexo_path)
+  select '33333333-3333-3333-3333-333333333333', obra_id, id, '2026-11-01', 'he50', 2, '2 h em 03/11 não digitadas', 'x/dgp/folha.pdf' from colaboradores where chapa = 'EX-01';
 select pg_temp.deve_falhar('select dgp_transicao(''33333333-3333-3333-3333-333333333333'', ''aprovar'')', 'ADM aprovar o próprio DGP');
 select pg_temp.como('1'); select pg_temp.deve_falhar('select dgp_transicao(''33333333-3333-3333-3333-333333333333'', ''programar'')', 'DP programar DGP sem aprovação do engenheiro');
 select pg_temp.como('e'); select dgp_transicao('33333333-3333-3333-3333-333333333333', 'aprovar');
 select pg_temp.como('1'); select dgp_transicao('33333333-3333-3333-3333-333333333333', 'programar');
 select pg_temp.confere((select valor_calculado = 30 and status = 'programado' from dgp), 'DGP de 2 h a 50% calculado sobre o salário (R$ 30,00)');
 select pg_temp.como('e');
-select pg_temp.confere((select data = '2026-11-30' and valor = 30 from lancamentos_custo where ref like 'DGP %'), 'custo do DGP entra em novembro, mês do erro, mesmo já fechado');
-select pg_temp.confere((select (snapshot->>'custo')::numeric + 30 = (resultado_mes(obra_id, competencia)->>'custo')::numeric from fechamentos), 'RD guarda a versão fechada original e mostra a diferença do ajuste');
+select pg_temp.confere((select bool_and(data = '2026-11-30') and sum(valor) = 46.87 from lancamentos_custo where ref like 'DGP %'), 'custo do DGP (R$ 30,00 + R$ 16,87 de encargos) entra em novembro, mês do erro, mesmo já fechado');
+select pg_temp.confere((select (snapshot->>'custo')::numeric + 46.87 = (resultado_mes(obra_id, competencia)->>'custo')::numeric from fechamentos), 'RD guarda a versão fechada original e mostra a diferença do ajuste');
 reset role;
 select 'ACEITE PESSOAL: TODOS OS TESTES PASSARAM' as resultado;

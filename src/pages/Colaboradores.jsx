@@ -8,10 +8,10 @@ export const DOCS = ['CPF', 'Título de eleitor', 'Certidão de alistamento mili
   'Certidão de nascimento ou de casamento', 'Comprovante de residência', 'Comprovante de escolaridade', 'Dependentes: RG ou certidão e CPF de cada um',
   'Cartão da conta bancária para crédito do salário', 'Carteira de trabalho', 'CNH', 'Cartão de vacina atualizado (tétano e febre amarela)', '2 fotos 3×4']
 const CONDICIONAIS = [3, 9, 12]
-const SIT = { em_levantamento: ['Em levantamento', 'alerta'], enviada_dp: ['Enviada ao DP', 'azul'], devolvida: ['Devolvida', 'ruim'], ativo: ['Ativo', 'ok'], desligado: ['Desligado', ''] }
+const SIT = { em_levantamento: ['Em levantamento', 'alerta'], enviada_dp: ['Em registro no DP', 'azul'], devolvida: ['Devolvida', 'ruim'], ativo: ['Ativo', 'ok'], desligado: ['Desligado', ''] }
 
 function Ficha({ col, cad, onClose }) {
-  const { obra, eh, servicos } = useApp()
+  const { obra, obras, eh, servicos } = useApp()
   const vePriv = eh('diretor', 'dp', 'adm')
   const novo = !col
   const [c, setC] = useState(col || { nome: '', funcao_id: '', equipe_id: '', servico: '', tipo: 'direto', inicio_previsto: hojeISO(), alojado: false })
@@ -31,7 +31,7 @@ function Ficha({ col, cad, onClose }) {
       let id = c.id
       if (id) await q(sb.from('colaboradores').update(reg).eq('id', id))
       else id = (await q(sb.from('colaboradores').insert({ ...reg, obra_id: obra.id }).select().single())).id
-      await q(sb.from('colaborador_privado').upsert({ colaborador_id: id, cpf: pv.cpf || null, salario: Number(pv.salario) || 0, dependentes: Number(pv.dependentes) || 0, banco: pv.banco || null, banco_codigo: pv.banco_codigo || null, agencia: pv.agencia || null, conta: pv.conta || null, conta_dv: pv.conta_dv || null, pix_tipo: pv.pix_tipo || null, pix_chave: pv.pix_tipo && pv.pix_tipo !== 'cpf_cnpj' ? pv.pix_chave || null : null,
+      await q(sb.from('colaborador_privado').upsert({ colaborador_id: id, cpf: pv.cpf || null, ctps_numero: pv.ctps_numero || null, ctps_serie: pv.ctps_serie || null, salario: Number(pv.salario) || 0, dependentes: Number(pv.dependentes) || 0, banco: pv.banco || null, banco_codigo: pv.banco_codigo || null, agencia: pv.agencia || null, conta: pv.conta || null, conta_dv: pv.conta_dv || null, pix_tipo: pv.pix_tipo || null, pix_chave: pv.pix_tipo && pv.pix_tipo !== 'cpf_cnpj' ? pv.pix_chave || null : null,
         adicional: pv.adicional || 'nenhum', insalubridade_grau: pv.adicional === 'insalubridade' ? Number(pv.insalubridade_grau) || 20 : null }))
       avisar(novo ? 'Admissão aberta. Agora anexe os documentos do checklist.' : 'Dados salvos.', 'ok'); onClose(true, id)
     } catch (x) { setErr(x.message) } finally { setOcupado(false) }
@@ -51,12 +51,18 @@ function Ficha({ col, cad, onClose }) {
   const devolver = async () => { const r = await perguntar('Devolver admissão à obra', [{ k: 'motivo', label: 'O que falta ou está errado', type: 'textarea', req: true }], { ok: 'Devolver' }); r && fluxo('devolver', r) }
   const desligar = async () => { const r = await perguntar('Desligar colaborador', [{ k: 'demissao', label: 'Data de demissão', type: 'date', req: true, def: hojeISO() }, { k: 'motivo', label: 'Observação', type: 'textarea' }],
     { msg: 'Depois da data de demissão o colaborador não recebe mais ponto. O registro no eSocial é feito fora do sistema.', ok: 'Desligar', perigo: true }); r && fluxo('desligar', r) }
+  const pedirDemissao = async () => { const r = await perguntar('Pedir a demissão ao DP', [{ k: 'motivo', label: 'Motivo do pedido', type: 'textarea', req: true }],
+    { msg: 'O DP é avisado e faz o desligamento. Até lá o colaborador segue ativo e recebendo ponto.', ok: 'Enviar pedido' }); r && fluxo('pedir_demissao', r, 'Pedido de demissão enviado ao DP.') }
+  const transferir = async () => { const r = await perguntar('Transferir para outra obra', [{ k: 'obra_id', label: 'Obra de destino', req: true, options: obras.filter((o) => o.id !== c.obra_id).map((o) => ({ v: o.id, l: `${o.codigo} · ${o.nome}` })) },
+    { k: 'data', label: 'A partir de', type: 'date', req: true, def: hojeISO() }], { msg: 'O ponto da obra atual precisa estar lançado só até a véspera. As duas obras são avisadas e a transferência fica no histórico.', ok: 'Transferir' })
+    r && fluxo('transferir', r, 'Colaborador transferido.') }
   const excluir = async () => (await confirmar('Esta admissão em levantamento será excluída.', { titulo: 'Excluir admissão', ok: 'Excluir', perigo: true })) && tentar(() => q(sb.from('colaboradores').delete().eq('id', c.id)), () => onClose(true))
 
   return (
     <Modal titulo={novo ? 'Nova admissão' : `${c.chapa ? c.chapa + ' · ' : ''}${c.nome}`} onClose={() => onClose(false)} largo>
       {!novo && <div className="linha"><Selo tom={SIT[c.situacao][1]}>{SIT[c.situacao][0]}</Selo>
         {c.admissao && <span>Admissão {dataBR(c.admissao)}</span>}{c.demissao && <span>Demissão {dataBR(c.demissao)}</span>}{c.esocial_recibo && <span>eSocial {c.esocial_recibo}</span>}</div>}
+      {c.situacao === 'ativo' && c.demissao_pedida_em && <p className="aviso">Demissão pedida pela obra em {dataBR(c.demissao_pedida_em)} por {c.demissao_pedida_por}: {c.demissao_pedida_motivo}</p>}
       {c.motivo && <p className="aviso">{c.situacao === 'devolvida' ? 'Devolvida pelo DP: ' : ''}{c.motivo}</p>}
       <form className="form" onSubmit={salvar}>
         <label><span>Nome completo *</span><input required disabled={!editavel} value={c.nome} onChange={(e) => setC({ ...c, nome: e.target.value })} /></label>
@@ -68,7 +74,9 @@ function Ficha({ col, cad, onClose }) {
         <label><span>Empresa do registro</span><input disabled={!vePriv} value={c.empresa || ''} onChange={(e) => setC({ ...c, empresa: e.target.value })} placeholder="Em branco = a própria empresa" /></label>
         <label style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><input type="checkbox" disabled={!vePriv} checked={!!c.alojado} onChange={(e) => setC({ ...c, alojado: e.target.checked })} /> Alojado</label>
         {vePriv && <>
-          <label><span>CPF</span><input disabled={!editavel} value={pv.cpf || ''} onChange={(e) => setPv({ ...pv, cpf: e.target.value })} /></label>
+          <label><span>CPF *</span><input disabled={!editavel} value={pv.cpf || ''} onChange={(e) => setPv({ ...pv, cpf: e.target.value })} /><small>Obrigatório para enviar a admissão ao DP.</small></label>
+          <label><span>Carteira de trabalho · número</span><input disabled={!editavel} value={pv.ctps_numero || ''} onChange={(e) => setPv({ ...pv, ctps_numero: e.target.value })} /></label>
+          <label><span>Carteira de trabalho · série</span><input disabled={!editavel} value={pv.ctps_serie || ''} onChange={(e) => setPv({ ...pv, ctps_serie: e.target.value })} /></label>
           <label><span>Salário *</span><input type="number" step="any" min="0" required disabled={!editavel} value={pv.salario} onChange={(e) => setPv({ ...pv, salario: e.target.value })} /></label>
           <label><span>Dependentes (IRRF)</span><input type="number" min="0" disabled={!editavel} value={pv.dependentes} onChange={(e) => setPv({ ...pv, dependentes: e.target.value })} /></label>
           <label><span>Conta para crédito do salário</span><input disabled={!editavel} value={pv.banco || ''} onChange={(e) => setPv({ ...pv, banco: e.target.value })} /></label>
@@ -101,6 +109,8 @@ function Ficha({ col, cad, onClose }) {
         {['em_levantamento', 'devolvida'].includes(c.situacao) && vePriv && <><button className="link perigo" onClick={excluir}>Excluir admissão</button>
           <button onClick={() => fluxo('enviar', {}, 'Admissão enviada ao DP.')}>Enviar ao DP</button></>}
         {c.situacao === 'enviada_dp' && eh('dp', 'diretor') && <><button className="sec" onClick={devolver}>Devolver à obra</button><button onClick={finalizar}>Finalizar admissão</button></>}
+        {c.situacao === 'ativo' && eh('adm', 'engenheiro', 'diretor') && <button className="sec" onClick={pedirDemissao}>Pedir demissão ao DP</button>}
+        {c.situacao === 'ativo' && eh('dp', 'diretor') && obras.length > 1 && <button className="sec" onClick={transferir}>Transferir de obra</button>}
         {c.situacao === 'ativo' && eh('dp', 'diretor') && <button className="perigo" onClick={desligar}>Desligar</button>}
       </div>}
     </Modal>
@@ -159,6 +169,7 @@ export default function Colaboradores() {
           {cfgCampo('dia_inicio', 'Dia de início do período', 'number', '26 = período de 26 a 25. Use 1 para mês civil.')}
           {cfgCampo('carga_util', 'Carga em dia útil (h)')}{cfgCampo('carga_sabado', 'Carga no sábado (h)')}
           {cfgCampo('limite_he', 'Limite diário de hora extra (h)', 'number', 'Padrão de 2 h (CLT, art. 59).')}
+          {cfgCampo('limite_he_sabado', 'Limite de hora extra no sábado (h)', 'number', 'Em branco = o mesmo do dia útil.')}
           {cfgCampo('limite_he_folga', 'Limite em domingo, feriado e folga trabalhada (h)', 'number', 'Em branco = sem limite.')}
           {cfgCampo('entrada_padrao', 'Entrada padrão', 'time')}{cfgCampo('saida_padrao', 'Saída padrão', 'time')}{cfgCampo('intervalo_padrao', 'Intervalo padrão (min)')}
           {cfgCampo('noturno_ini', 'Início do horário noturno', 'time', 'Padrão urbano: 22h (CLT, art. 73).')}{cfgCampo('noturno_fim', 'Fim do horário noturno', 'time', 'Padrão urbano: 5h.')}

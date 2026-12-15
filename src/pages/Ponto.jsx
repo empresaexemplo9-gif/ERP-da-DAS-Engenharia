@@ -100,7 +100,7 @@ export default function Ponto() {
         {dados.periodo?.motivo && aberto && <p className="aviso">Devolvido para correção: {dados.periodo.motivo}</p>}
       </section>
 
-      <div className="abas">{[['dia', 'Lançar o dia'], ['mapa', 'Mapa do mês'], ['resumo', 'Resumo por colaborador'], ['extras', 'Lançamentos complementares']].map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{l}</button>)}</div>
+      <div className="abas">{[['dia', 'Lançar o dia'], ['mapa', 'Mapa do mês'], ['resumo', 'Resumo por colaborador'], ['acima', 'Horas acima do limite'], ['extras', 'Lançamentos complementares']].map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{l}</button>)}</div>
 
       {aba === 'dia' && <section className="bloco">
         <div className="bloco-topo"><h3>Folha de ponto de {dataBR(dia)} ({DIAS[dow(dia)]}{folga(dia) && dow(dia) !== 0 ? ', feriado' : ''})</h3>
@@ -112,7 +112,7 @@ export default function Ponto() {
         <div className="rolagem"><table>
           <thead><tr><th>Chapa</th><th>Colaborador</th><th>Tipo do dia</th><th>Entrada</th><th>Saída</th><th>Intervalo (min)</th><th>C</th><th>A</th><th>L</th><th>J</th><th className="dir">Trabalhadas</th><th className="dir">Noturnas</th><th className="dir">Extras</th><th className="dir">Acima do limite</th></tr></thead>
           <tbody>{doDia.map((c) => { const e = ed[c.id]; if (!e) return null; const r = reg(c, dia); const trab = ['T', 'DT'].includes(e.tipo); const tr = !(aberto && lanca)
-            return <tr key={c.id}><td style={{ whiteSpace: 'nowrap' }}>{c.chapa}</td><td style={{ whiteSpace: 'nowrap' }}>{c.nome}{!e.salvo && <> <Selo tom="alerta">não gravado</Selo></>}</td>
+            return <tr key={c.id} className={r && (r.he50_acima || r.he100_acima) ? 'acima' : ''}><td style={{ whiteSpace: 'nowrap' }}>{c.chapa}</td><td style={{ whiteSpace: 'nowrap' }}>{c.nome}{!e.salvo && <> <Selo tom="alerta">não gravado</Selo></>}</td>
               <td><select disabled={tr} value={e.tipo} onChange={(x) => set(c.id, 'tipo', x.target.value)} aria-label={'Tipo ' + c.nome}>{Object.entries(TIPOS).filter(([k]) => folga(dia) || dow(dia) === 6 || k !== 'D').map(([k, l]) => <option key={k} value={k}>{k} · {l}</option>)}</select></td>
               <td><input type="time" disabled={tr || !trab} value={trab ? e.entrada : ''} onChange={(x) => set(c.id, 'entrada', x.target.value)} aria-label={'Entrada ' + c.nome} /></td>
               <td><input type="time" disabled={tr || !trab} value={trab ? e.saida : ''} onChange={(x) => set(c.id, 'saida', x.target.value)} aria-label={'Saída ' + c.nome} /></td>
@@ -124,6 +124,8 @@ export default function Ponto() {
             {!doDia.length && <tr><td colSpan="14" className="vazio">Nenhum colaborador ativo nesta data{equipe ? ' nesta equipe' : ''}.</td></tr>}</tbody>
         </table></div>
       </section>}
+
+      {aba === 'acima' && <Acima obra={obra} ini={dados.ini} fim={dados.fim} cfg={dados.cfg} />}
 
       {aba === 'mapa' && <section className="bloco"><div className="bloco-topo"><h3>Mapa de apontamentos</h3></div>
         <p className="nota">Uma coluna por dia do período, com o tipo de dia. Em vermelho, dia já passado sem lançamento. Clique numa célula para abrir o dia.</p>
@@ -154,4 +156,23 @@ export default function Ponto() {
           { k: 'memoria', label: 'Memória de cálculo', type: 'textarea', req: true }, { k: 'lancado_por', label: 'Lançado por', ro: true }]} />}
     </>
   )
+}
+
+// painel de alertas: quem passou do limite diário de hora extra no período, em quantas semanas, e quem reincidiu
+function Acima({ obra, ini, fim, cfg }) {
+  const [de, setDe] = useState(ini); const [ate, setAte] = useState(fim)
+  useEffect(() => { setDe(ini); setAte(fim) }, [ini, fim])
+  const { dados, erro } = useDados(() => q(sb.rpc('he_acima_painel', { p_obra: obra.id, p_ini: de, p_fim: ate })), [obra.id, de, ate])
+  return (<section className="bloco"><div className="bloco-topo"><h3>Horas acima do limite</h3>
+    <label className="linha">De <input type="date" value={de} onChange={(e) => e.target.value && setDe(e.target.value)} aria-label="Início do período" /></label>
+    <label className="linha">até <input type="date" value={ate} onChange={(e) => e.target.value && setAte(e.target.value)} aria-label="Fim do período" /></label></div>
+    <p className="nota">Limites da obra: {num(cfg.limite_he)} h por dia útil, {num(cfg.limite_he_sabado ?? cfg.limite_he)} h no sábado{cfg.limite_he_folga != null ? ` e ${num(cfg.limite_he_folga)} h em domingo, feriado e folga trabalhada` : ''}.
+      As horas acima do limite continuam registradas e pagas; o painel mostra onde está o excesso para a obra agir. “Reincidente” = excesso em duas ou mais semanas do período.</p>
+    <Erro msg={erro} />{!dados && !erro && <Carregando />}
+    {dados && <div className="rolagem"><table><thead><tr><th>Chapa</th><th>Colaborador</th><th>Equipe</th><th className="dir">Dias acima</th><th className="dir">Horas acima</th><th className="dir">Maior excesso num dia</th><th className="dir">Semanas</th><th>Alerta</th></tr></thead>
+      <tbody>{dados.map((r) => <tr key={r.colaborador_id} className={r.reincidente ? 'acima' : ''}><td>{r.chapa}</td><td>{r.nome}</td><td>{r.equipe || '—'}</td><td className="dir">{r.dias}</td><td className="dir"><b>{num(r.horas)} h</b></td>
+        <td className="dir">{num(r.maior_dia)} h</td><td className="dir">{r.semanas}</td><td>{r.reincidente ? <Selo tom="ruim">Reincidente</Selo> : <Selo tom="alerta">Pontual</Selo>}</td></tr>)}
+        {!dados.length && <tr><td colSpan="8" className="vazio">Ninguém passou do limite neste período.</td></tr>}</tbody>
+      {dados.length > 0 && <tfoot><tr><td colSpan="3">Total</td><td className="dir">{soma(dados, (r) => r.dias)}</td><td className="dir">{num(soma(dados, (r) => r.horas))} h</td><td colSpan="3" /></tr></tfoot>}</table></div>}
+  </section>)
 }

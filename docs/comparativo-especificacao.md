@@ -59,15 +59,15 @@ As referências (A1, B2…) agrupam os requisitos por seção do documento; "spe
 - ✅ D1 (tela Contratos de terceiros) contratos e medição de subempreiteiros/carreteiros (itens, vigência, retenções, aprovação, conta a pagar, saldo)
 - ☐ D2 conta a pagar ao locador (= C1)
 - ☐ D3 eSocial (S-2200/S-1200/S-2299) — só geração de arquivo é possível
-- ☐ D4 rubricas da folha + classificação das horas acima do limite por obra/período; D5 painel de alertas de horas acima do limite (semana/mês/reincidência); D6 relatórios de pessoal (quadro indireto previsto×pago, por colaborador, produção×HE, HE realizada×prevista)
-- ☐ D7 DGP anexo obrigatório + upload; D8 DGP avulso ou próxima folha; D9 DGP com encargos e rateio; D10 DGP em mês fechado no drill-down + justificativa
+- ◐ (feito: painel de horas acima do limite com semanas e reincidência D5; rubricas D4 e relatórios D6 NÃO) D4 rubricas da folha + classificação das horas acima do limite por obra/período; D5 painel de alertas de horas acima do limite (semana/mês/reincidência); D6 relatórios de pessoal (quadro indireto previsto×pago, por colaborador, produção×HE, HE realizada×prevista)
+- ◐ (feitos: documento obrigatório com upload D7 e encargos no custo D9; D8 e D10 NÃO) D7 DGP anexo obrigatório + upload; D8 DGP avulso ou próxima folha; D9 DGP com encargos e rateio; D10 DGP em mês fechado no drill-down + justificativa
 - ☐ D11 alimentação bloqueia aprovação da compra acima do limite; D12 rateio da NF de alimentação por serviço; D13 marmitas por equipe; D14 exceção de fornecedor de um dia; D15 modalidade marmitex/mesa + sigla; D16 lista diária impressa por fornecedor
-- ☐ D17 folha de ponto impressa própria (cabeçalho, manhã/tarde, assinatura, produtividade); D18 entrada2/saida2; D19 horário de produtividade da equipe; D20 carga por dia da semana (ponto_config_dia); D21 limite HE sábado e DT separados; D22 vigilância regra própria; D23 matriz tipo de dia × dia
-- ☐ D24 transferência entre obras com data (lotações); D25 demissão pedida pela obra; D26 situação "em registro"; D27 aviso à obra (notificação)
+- ◐ (feito: limite de hora extra próprio do sábado D21; demais NÃO) D17 folha de ponto impressa própria (cabeçalho, manhã/tarde, assinatura, produtividade); D18 entrada2/saida2; D19 horário de produtividade da equipe; D20 carga por dia da semana (ponto_config_dia); D21 limite HE sábado e DT separados; D22 vigilância regra própria; D23 matriz tipo de dia × dia
+- ✅ ("em registro" = situação Em registro no DP) D24 transferência entre obras com data (lotações); D25 demissão pedida pela obra; D26 situação "em registro"; D27 aviso à obra (notificação)
 - ☐ D28 descontos vale/pensão/adiantamento + adiantamento salarial; D29 estimativa de encargos enquanto não há folha; D30 alojamento: contratos de imóveis → custo CC0016
-- ☐ D31 resumo do ponto por equipe, função, HE100 dentro do limite, passagens; D32 destaque da linha acima do limite na digitação; D33 reembolso passagem × alimentação separados; D34 ajuste de HE e subtipo de gratificação
+- ◐ (feito: destaque da linha acima do limite D32; demais NÃO) D31 resumo do ponto por equipe, função, HE100 dentro do limite, passagens; D32 destaque da linha acima do limite na digitação; D33 reembolso passagem × alimentação separados; D34 ajuste de HE e subtipo de gratificação
 - ◐ (feitos: material aplicado, RPFO e saldo na medição, selo de atraso; D37 e D38 NÃO) D35 medicao_nf.material_aplicado; D36 medição mostra Qtd RPFO e saldo; D37 mês previsto dos não medidos; D38 resumo executivo medido/faturado/recebido/prazo médio; D39 selo de prévia atrasada (dia 15)
-- ◐ (feito: empresa do colaborador D43; demais NÃO) D40 CNH obrigatória p/ motorista/operador (flag em funções); D41 "não se aplica" só DP (confirmar); D42 CPF obrigatório no envio + CTPS nº/série; D43 campo empresa do colaborador
+- ◐ (feitos: empresa D43, CNH obrigatória por função D40, CPF obrigatório e CTPS D42; D41 a confirmar) D40 CNH obrigatória p/ motorista/operador (flag em funções); D41 "não se aplica" só DP (confirmar); D42 CPF obrigatório no envio + CTPS nº/série; D43 campo empresa do colaborador
 
 ## E. RD, projeção, impostos, financeiro, contábil, transversais (600-790)
 

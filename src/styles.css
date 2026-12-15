@@ -338,3 +338,6 @@ button.sino-item { display: flex; flex-direction: column; align-items: flex-star
 button.sino-item:hover { background: #fff8e6; filter: none; } button.sino-item.novo { border-left: 4px solid var(--ambar); background: #fffdf4; }
 button.sino-item span { color: var(--suave); font-size: 13.5px; } button.sino-item small { color: var(--suave); font-size: 12px; }
 @media print { .sino { display: none; } }
+
+/* linha com hora extra acima do limite */
+tbody tr.acima > td { background: #fdf3e6 !important; } tbody tr.acima > td:first-child { box-shadow: inset 4px 0 0 var(--ruim); }
