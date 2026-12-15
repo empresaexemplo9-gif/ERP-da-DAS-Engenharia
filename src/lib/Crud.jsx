@@ -17,6 +17,7 @@ export function Crud({ table, cols, filter = {}, defaults = {}, order = 'id', as
   const mostrar = (c, r) => {
     const v = r[c.k]
     if (c.fmt) return c.fmt(v, r)
+    if (c.type === 'file') return v ? <button className="link" onClick={async () => { const { data, error } = await sb.storage.from(c.bucket).createSignedUrl(v, 300); if (error) avisar(error.message); else window.open(data.signedUrl, '_blank', 'noopener') }}>Abrir</button> : '—'
     if (c.type === 'select') return c.options?.find((o) => String(o.v) === String(v))?.l ?? v ?? '—'
     if (c.type === 'money') return brl(v)
     if (c.type === 'number') return num(v, 4)
@@ -91,7 +92,13 @@ export function Crud({ table, cols, filter = {}, defaults = {}, order = 'id', as
             {cols.filter((c) => !c.ro).map((c) => (
               <label key={c.k} className={c.type === 'textarea' ? 'cheio' : ''}>
                 <span>{c.label}{c.req && ' *'}</span>
-                {c.type === 'select' ? (
+                {c.type === 'file' ? (<>
+                  <input type="file" accept=".pdf,image/*" required={c.req && !edit[c.k]} aria-label={c.label} onChange={async (e) => { const arq = e.target.files[0]; if (!arq) return
+                    const caminho = `${c.pasta}/${Date.now()}-${arq.name.replace(/[^\w.\-]/g, '_')}`; setOcupado(true)
+                    const { error } = await sb.storage.from(c.bucket).upload(caminho, arq); setOcupado(false)
+                    if (error) setErr(error.message); else setEdit((x) => ({ ...x, [c.k]: caminho })) }} />
+                  {edit[c.k] && <small>Arquivo anexado.</small>}</>
+                ) : c.type === 'select' ? (
                   <select value={edit[c.k] ?? ''} required={c.req} onChange={(e) => setEdit({ ...edit, [c.k]: e.target.value, ...(c.aoEscolher ? c.aoEscolher(e.target.value) : {}) })}>
                     <option value="">—</option>
                     {c.options?.map((o) => <option key={o.v} value={o.v}>{o.l}</option>)}

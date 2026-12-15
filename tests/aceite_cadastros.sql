@@ -44,7 +44,7 @@ select pg_temp.confere((select count(*) >= 1 and bool_and(valor_unit > 0) from v
 
 -- ADM: lança caixa da obra, e só caixa
 select pg_temp.como('2');
-insert into lancamentos_custo (obra_id, data, servico, cc, origem, descricao, valor) values ((select id from o), current_date, 'C.INDIRETO', 'CC0019', 'caixa', 'Despesa miúda', 50);
+insert into lancamentos_custo (obra_id, data, servico, cc, origem, descricao, valor, anexo_path) values ((select id from o), current_date, 'C.INDIRETO', 'CC0019', 'caixa', 'Despesa miúda', 50, 'x/caixa/cupom.jpg');
 select pg_temp.deve_falhar('insert into lancamentos_custo (obra_id, data, servico, cc, origem, descricao, valor) values ((select id from o), current_date, ''C.INDIRETO'', ''CC0019'', ''ajuste'', ''x'', 50)', 'ADM lançar ajuste');
 select pg_temp.confere((select count(*) = 1 from lancamentos_custo where origem = 'caixa' and descricao = 'Despesa miúda') and (select count(*) = 0 from lancamentos_custo where origem = 'folha'), 'ADM lança o caixa da obra e continua sem ver folha');
 

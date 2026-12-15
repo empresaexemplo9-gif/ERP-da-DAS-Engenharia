@@ -64,7 +64,7 @@ select pg_temp.confere((select situacao = 'pago' from fin_titulos() where origem
 -- avulso (guia) e caixa da obra
 insert into fin_avulsos (obra_id, categoria, descricao, favorecido, vencimento, valor) select id, 'guia', 'GPS 11/2026', 'Receita Federal', '2026-12-20', 1234.56 from obras;
 select pg_temp.confere((select count(*) = 1 from fin_titulos() where origem = 'avulso' and situacao = 'aberto'), 'guia lançada pelo financeiro entra em contas a pagar');
-select pg_temp.como('c'); insert into lancamentos_custo (obra_id, data, servico, cc, origem, descricao, valor) select id, '2026-12-05', 'C.INDIRETO', 'CC0022', 'caixa', 'Cópias e cartório', 180 from obras;
+select pg_temp.como('c'); insert into lancamentos_custo (obra_id, data, servico, cc, origem, descricao, anexo_path, valor) select id, '2026-12-05', 'C.INDIRETO', 'CC0022', 'caixa', 'Cópias e cartório', 'x/caixa/recibo.jpg', 180 from obras;
 select pg_temp.como('3'); select pg_temp.confere(caixa_a_repor((select id from obras)) = 180, 'despesa do caixa da obra aparece como valor a repor');
 insert into fin_avulsos (obra_id, categoria, descricao, vencimento, valor) select id, 'reposicao_caixa', 'Reposição do caixa da obra', '2026-12-15', 180 from obras;
 select pg_temp.confere(caixa_a_repor((select id from obras)) = 0, 'reposição gerada zera o valor a repor');

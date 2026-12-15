@@ -1,17 +1,26 @@
 import { Crud } from '../lib/Crud'
 import { sb, q } from '../lib/sb'
-import { hojeISO, useDados, dataBR } from '../lib/util'
+import { hojeISO, useDados, dataBR, brl } from '../lib/util'
 import { useApp } from '../App'
 
 export default function OutrosCustos() {
   const { obra, servicos, ccs, eh } = useApp()
   const { dados: forn } = useDados(() => q(sb.from('fornecedores').select('id, razao').order('razao')), [])
+  const { dados: cx, recarregar: recx } = useDados(() => q(sb.rpc('caixa_saldo', { p_obra: obra.id })).then((r) => (Array.isArray(r) ? r[0] : r)), [obra.id])
   const soCaixa = eh('adm')   // o ADM da obra lança só o caixa da obra
   return (
     <>
-      <p className="nota">Custos que não nascem de NF de fornecedor: folha do mês (resumo por serviço e CC), medições de terceiros, caixa da obra e ajustes.
+      <p className="nota">Custos que não nascem de NF de fornecedor: folha do mês (resumo por serviço e CC), medições de terceiros, caixa da obra e ajustes. Toda despesa do caixa precisa do comprovante anexado; o saldo em mãos é o que foi entregue ao responsável menos o que foi gasto.
         A medição de equipamentos é gerada na tela “Equipamentos e diesel”. A medição de terceiro e a locação de equipamento alugado viram conta a pagar no financeiro. A competência é a data do lançamento. Correções são feitas por cancelamento (exclusão lógica).</p>
-      <Crud table="lancamentos_custo" titulo="Lançamentos de custo" filter={{ obra_id: obra.id }} order="data" asc={false} podeExcluir={false} cols={[
+      {cx && <div className="cartoes">
+        <div className="kpi"><span>Caixa da obra · entregue</span><b>{brl(cx.entregue)}</b><small>{cx.ultima_reposicao ? 'última reposição em ' + dataBR(cx.ultima_reposicao) : 'nenhuma reposição registrada'}</small></div>
+        <div className="kpi"><span>Gasto com comprovante</span><b>{brl(cx.gasto)}</b></div>
+        <div className={'kpi' + (Number(cx.saldo) < 0 ? ' destaque' : '')}><span>Saldo em mãos</span><b>{brl(cx.saldo)}</b><small>fundo fixo da obra: {brl(cx.fundo)}</small></div>
+      </div>}
+      <Crud table="caixa_reposicoes" titulo="Caixa da obra: dinheiro entregue ao responsável" filter={{ obra_id: obra.id }} order="data" asc={false} podeEditar={eh('diretor', 'controller')} aoMudar={recx} vazio="Nenhuma entrega de dinheiro registrada." cols={[
+        { k: 'data', label: 'Data', type: 'date', req: true, def: hojeISO }, { k: 'valor', label: 'Valor entregue', type: 'money', req: true }, { k: 'responsavel', label: 'Responsável pelo caixa', req: true },
+        { k: 'documento', label: 'Documento (PIX, cheque, recibo)' }, { k: 'obs', label: 'Observação', hide: true }, { k: 'criado_por', label: 'Registrado por', ro: true }]} />
+      <Crud table="lancamentos_custo" titulo="Lançamentos de custo" filter={{ obra_id: obra.id }} order="data" asc={false} podeExcluir={false} aoMudar={recx} cols={[
         { k: 'data', label: 'Data', type: 'date', req: true, def: hojeISO },
         { k: 'origem', label: 'Origem', type: 'select', req: true, def: soCaixa ? 'caixa' : undefined, options: soCaixa ? [{ v: 'caixa', l: 'Caixa da obra' }] : [{ v: 'folha', l: 'Folha' }, { v: 'terceiro', l: 'Terceiro / subempreiteiro' }, { v: 'caixa', l: 'Caixa da obra' }, { v: 'ajuste', l: 'Ajuste' }],
           fmt: (v) => v },
@@ -21,7 +30,9 @@ export default function OutrosCustos() {
         { k: 'fornecedor_id', label: 'Terceiro (fornecedor)', type: 'select', hide: true, options: (forn || []).map((f) => ({ v: f.id, l: f.razao })), dica: 'Medição de terceiro com fornecedor vira conta a pagar no financeiro.' },
         { k: 'vencimento', label: 'Vencimento', type: 'date', hide: true, dica: 'Só para medição de terceiro. Em branco = data + prazo do fornecedor (ou 30 dias).', fmt: (v) => dataBR(v) },
         { k: 'quantidade', label: 'Quantidade', type: 'number', hide: true }, { k: 'valor_unit', label: 'Valor unitário', type: 'money', hide: true },
-        { k: 'valor', label: 'Valor', type: 'money', req: true }, { k: 'cancelado', label: 'Cancelado', type: 'bool' },
+        { k: 'valor', label: 'Valor', type: 'money', req: true }, { k: 'anexo_path', label: 'Comprovante', type: 'file', bucket: 'anexos', pasta: `${obra.id}/custos`, dica: 'Obrigatório no caixa da obra (nota, cupom ou recibo).' },
+        { k: 'responsavel', label: 'Responsável (caixa)', hide: true },
+        { k: 'cancelado', label: 'Cancelado', type: 'bool' }, { k: 'cancelado_motivo', label: 'Motivo do cancelamento', hide: true, dica: 'Obrigatório ao cancelar. Fica registrado com o seu nome e a data.' },
         { k: 'criado_por_nome', label: 'Lançado por', ro: true },
       ]} />
     </>
