@@ -24,13 +24,13 @@ As referências (A1, B2…) agrupam os requisitos por seção do documento; "spe
 
 ## B. Planejamento e produção (spec 174-282)
 
-- ☐ B1 executado e não medido: relatório (qtd, valor, mês previsto) e entrada na projeção/fluxo no mês informado
+- ◐ (feitos: relatório no painel com mês previsto e entrada no fluxo de caixa; entrada na projeção NÃO) B1 executado e não medido: relatório (qtd, valor, mês previsto) e entrada na projeção/fluxo no mês informado
 - ◐ (feitos: custo unitário e resultado por serviço, % indireto/direto; por ITEM do contrato NÃO) B2 tela custo unitário × preço por item (abre por tipo de recurso) + B3 % indireto = indireto/direto + B16 rentabilidade por serviço/item
-- ☐ B4 faturamento do plano com reajuste e arredondamentos, qtd do plano
-- ☐ B5 plano do ano seguinte a partir do saldo (plan_do_saldo)
-- ☐ B6 plan_dist.dias_trab/qtd física; B7 plan_servicos.mes_inicio, ordem + distribuição automática
-- ☐ B8 diesel e lubrificante (5% parametrizável) no plano; B9 garantia de horas na locação do plano; B10 HE + DSR + leis sociais % no plano
-- ☐ B11 abas por tipo de recurso com campos próprios; B12 parâmetros técnicos (jsonb) no plano
+- ✅ B4 faturamento do plano com reajuste e arredondamentos, qtd do plano
+- ✅ B5 plano do ano seguinte a partir do saldo (plan_do_saldo)
+- ✅ B6 plan_dist.dias_trab/qtd física; B7 plan_servicos.mes_inicio, ordem + distribuição automática
+- ◐ (feito por geradores de linhas com a regra: diesel + lubrificante %, salário + HE com DSR + leis sociais %, locação com garantia) B8 diesel e lubrificante (5% parametrizável) no plano; B9 garantia de horas na locação do plano; B10 HE + DSR + leis sociais % no plano
+- ◐ (feitos: parâmetros do plano; abas por tipo de recurso NÃO) B11 abas por tipo de recurso com campos próprios; B12 parâmetros técnicos (jsonb) no plano
 - ◐ (feitos: resumo nas linhas de CC, comparação por serviço, resultado e acumulado mensal) B13 resumo de custos nas 48 linhas de CC c/ subtotais; B14 comparação de versões por serviço; B15 distribuição mensal com resultado e acumulado
 - ◐ (feito: eficiência e média diária no RD; consumo de materiais e produção por dia/frente NÃO) B17 consumo de materiais taxa projeto × campo; B18 eficiência (prod real/dia ÷ planejada); B19 produção por dia e frente × meta
 - ☐ B20 resumo de carreteiros p/ pagamento (viagens); B21 momento de transporte como produção

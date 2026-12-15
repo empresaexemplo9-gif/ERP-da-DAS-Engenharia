@@ -1,0 +1,50 @@
+-- Teste de aceite: complementos do planejamento e executado e não medido (DEMO-001: contrato 100 un a R$ 1.000, 80 executadas, 60 medidas).
+\set ON_ERROR_STOP 1
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-00000000000d','diretor@teste'),('00000000-0000-0000-0000-00000000000e','eng@teste'),('00000000-0000-0000-0000-00000000000c','controller@teste'),('00000000-0000-0000-0000-000000000003','fin@teste');
+grant usage on schema public, auth to authenticated;
+create or replace function pg_temp.como(u text) returns void language sql as $$
+  select set_config('role','authenticated',false), set_config('request.jwt.claim.sub','00000000-0000-0000-0000-00000000000'||u,false) $$;
+create or replace function pg_temp.deve_falhar(q text, rotulo text) returns void language plpgsql as $$
+begin
+  begin execute q; exception when others then raise notice 'OK  bloqueado: % → %', rotulo, sqlerrm; return; end;
+  raise exception 'FALHA: "%" deveria ter sido bloqueado', rotulo;
+end $$;
+create or replace function pg_temp.confere(cond boolean, rotulo text) returns void language plpgsql as $$
+begin if cond is not true then raise exception 'FALHA: %', rotulo; end if; raise notice 'OK  %', rotulo; end $$;
+select pg_temp.como('d');
+select usuario_definir('00000000-0000-0000-0000-00000000000e','engenheiro','Eng Teste', array(select id from obras));
+select usuario_definir('00000000-0000-0000-0000-00000000000c','controller','Controller Teste', array(select id from obras));
+select usuario_definir('00000000-0000-0000-0000-000000000003','financeiro','Fin Teste', '{}');
+create temp table o as select id from obras where codigo = 'DEMO-001'; grant select on o to authenticated;
+
+-- executado e não medido
+select pg_temp.como('c');
+select pg_temp.confere((select count(*) = 1 and bool_and(quantidade = 20 and valor = 20000 and mes_previsto = '2026-12-01') from exec_nao_medido((select id from o))), 'executado e não medido: 20 un × R$ 1.000 = R$ 20.000, com medição prevista para dezembro');
+select pg_temp.como('3');
+select pg_temp.confere((select valor = 20000 and documento = 'executado e não medido' and situacao = 'projetado' from fin_titulos() where origem = 'projetado' and origem_id like '%:nm'),
+  'o executado e não medido entra no fluxo de caixa como recebimento previsto');
+reset role; select set_config('request.jwt.claim.sub','',false);
+update producao set mes_previsto_medicao = (date_trunc('month', current_date) + interval '2 months')::date where item_id is not null;
+select pg_temp.como('3');
+select pg_temp.confere((select origem_id like '%:' || (date_trunc('month', current_date) + interval '2 months')::date || ':nm' from fin_titulos() where origem = 'projetado' and origem_id like '%:nm'), 'com o mês previsto de medição informado, a previsão vai para esse mês');
+
+-- rascunho a partir do plano aprovado
+select pg_temp.como('e');
+create temp table r as select plan_duplicar((select id from planejamentos where status = 'aprovado'), 'Revisão') id; grant select on r to authenticated;
+select pg_temp.confere(plan_faturamento((select id from r)) = 40000, 'faturamento do plano = saldo a medir (40 un) × preço, com os arredondamentos da medição');
+update plan_servicos set mes_inicio = 11, quantidade = 200 where plan_id = (select id from r) and servico = 'SER.PAV';
+select pg_temp.confere(plan_distribuir((select id from r)) = 1, 'distribuição automática de um serviço com mês de início');
+select pg_temp.confere((select string_agg(mes || ':' || pct_custo || ':' || qtd_fisica || ':' || dias_trab, ' ' order by mes) = '11:60.00:120.00:24.00 12:40.00:80.00:16.00'
+  from plan_dist d join plan_servicos s on s.id = d.plan_servico_id where s.plan_id = (select id from r) and s.servico = 'SER.PAV'),
+  '200 un a 5/dia = 40 dias trabalhados e 50 corridos: 30 dias em novembro (60%, 120 un) e 20 em dezembro (40%, 80 un)');
+select pg_temp.deve_falhar('select plan_distribuir((select id from planejamentos where status = ''aprovado''))', 'redistribuir plano aprovado');
+select pg_temp.como('c'); select pg_temp.deve_falhar('select plan_do_saldo((select id from o), 2027)', 'controller criar plano');
+-- plano do ano seguinte pelo saldo
+select pg_temp.como('e');
+create temp table n as select plan_do_saldo((select id from o), 2027) id; grant select on n to authenticated;
+select pg_temp.confere((select ano = 2027 and status = 'rascunho' and versao = 1 from planejamentos where id = (select id from n))
+  and (select quantidade = 40 from plan_servicos where plan_id = (select id from n) and servico = 'SER.PAV'), 'plano de 2027 nasce como rascunho, com SER.PAV = saldo a medir de 40 un');
+select pg_temp.confere((select count(*) from plan_recursos pr join plan_servicos ps on ps.id = pr.plan_servico_id where ps.plan_id = (select id from n))
+  = (select count(*) from plan_recursos pr join plan_servicos ps on ps.id = pr.plan_servico_id join planejamentos p on p.id = ps.plan_id where p.status = 'aprovado'), 'os recursos e preços do plano aprovado são copiados');
+select pg_temp.confere(plan_faturamento((select id from n)) = 40000, 'e o faturamento do novo plano é o do saldo');
+\echo ACEITE PLANEJAMENTO (COMPLEMENTOS): TODOS OS TESTES PASSARAM

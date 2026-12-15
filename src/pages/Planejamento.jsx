@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { sb, q } from '../lib/sb'
 import { Crud } from '../lib/Crud'
-import { useDados, Erro, brl, num, pct, soma, Selo, MESES, tentar, dataHora, Carregando, confirmar, perguntar } from '../lib/util'
+import { useDados, Erro, brl, num, pct, soma, Selo, MESES, tentar, dataHora, Carregando, confirmar, perguntar, avisar } from '../lib/util'
 import { useApp } from '../App'
 
 const TOM = { rascunho: 'alerta', enviado: 'azul', aprovado: 'ok' }
@@ -55,13 +55,33 @@ export default function Planejamento() {
     if (r) tentar(async () => { const id = await q(sb.rpc('plan_duplicar', { p_id: pl.id, p_nome: r.nome })); setSel(id) }, recarregar) }
   const excluir = async () => (await confirmar('Este rascunho de planejamento será excluído com todos os serviços e recursos.', { titulo: 'Excluir rascunho', ok: 'Excluir', perigo: true })) && tentar(() => q(sb.from('planejamentos').delete().eq('id', pl.id)), () => { setSel(null); recarregar() })
   const param = (k, v) => tentar(() => q(sb.from('planejamentos').update({ [k]: k === 'nome' ? v : Number(v) }).eq('id', pl.id)), recarregar)
-  const puxarFat = () => tentar(async () => {
-    const saldos = await q(sb.from('v_saldo_itens').select('*').eq('obra_id', obra.id))
-    for (const s of servs) {
-      const v = soma(saldos.filter((x) => x.servico === s.servico), (x) => x.qtd_contrato * x.preco_unit) * (1 - obra.desagio_pct / 100)
-      await q(sb.from('plan_servicos').update({ faturamento: Math.round(v * 100) / 100 }).eq('id', s.id))
-    }
-  }, recarregar)
+  // faturamento = saldo a medir do contrato × preço reajustado, com os arredondamentos da medição (calculado no banco)
+  const puxarFat = () => tentar(async () => { const v = await q(sb.rpc('plan_faturamento', { p_plan: pl.id })); avisar(`Faturamento do plano: ${brl(v)} (saldo a medir × preço reajustado, menos o deságio).`, 'ok') }, recarregar)
+  const distribuir = async () => (await confirmar('Cada serviço com mês de início é distribuído pelos meses conforme os dias corridos (30 por mês): percentual de custo, de faturamento, quantidade física e dias trabalhados. A distribuição digitada desses serviços é substituída.', { titulo: 'Distribuir pelos meses', ok: 'Distribuir' })) &&
+    tentar(async () => { const n = await q(sb.rpc('plan_distribuir', { p_plan: pl.id })); avisar(n ? `${n} serviço(s) distribuído(s).` : 'Nenhum serviço tem mês de início e produção por dia. Informe-os no plano de ataque.', n ? 'ok' : 'alerta') }, recarregar)
+  const doSaldo = async () => (await confirmar(`Cria um rascunho para ${ano} a partir do plano aprovado mais recente de ano anterior: cada serviço entra com a quantidade que ainda falta medir no contrato, com os mesmos recursos e preços para você atualizar.`, { titulo: `Planejamento de ${ano} pelo saldo`, ok: 'Criar' })) &&
+    tentar(async () => { const id = await q(sb.rpc('plan_do_saldo', { p_obra: obra.id, p_ano: ano })); setSel(id) }, recarregar)
+  // geradores de linhas de recurso com as regras de cálculo do planejamento (4.2)
+  const gerar = async (tipo) => {
+    const P = { diesel: ['Diesel e lubrificante de um equipamento', [['desc', 'Equipamento', 'text'], ['qtd', 'Quantidade de equipamentos', 'number', 1], ['lh', 'Consumo (L/h)', 'number'], ['hd', 'Horas por dia', 'number', 8], ['preco', 'Preço do litro (R$)', 'number']]],
+      he: ['Horas extras e leis sociais de uma função', [['desc', 'Função', 'text'], ['qtd', 'Quantidade de pessoas', 'number', 1], ['sal', 'Salário mensal (R$)', 'number'], ['he', 'Horas extras por dia', 'number', 2], ['meses', 'Meses no serviço', 'number', 1]]],
+      loc: ['Locação com garantia mínima de horas', [['desc', 'Equipamento', 'text'], ['qtd', 'Quantidade', 'number', 1], ['vh', 'Valor da hora (R$)', 'number'], ['hd', 'Horas por dia', 'number', 8], ['gar', 'Garantia mínima (h/mês)', 'number', 200], ['meses', 'Meses no serviço', 'number', 1]]] }[tipo]
+    const r = await perguntar(P[0], P[1].map(([k, label, type, def]) => ({ k, label, type, req: true, def: def == null ? '' : String(def) })), { ok: 'Gerar linhas' })
+    if (!r) return
+    const n = (k) => Number(r[k]) || 0; const L = (o) => ({ plan_servico_id: serv.id, meses: 1, coef: 1, ...o })
+    const direto = ccs.find((c) => c.codigo === (serv.servico === 'C.INDIRETO' ? 'CC0001' : 'CC0031'))?.codigo || ccs[0].codigo
+    const linhas = tipo === 'diesel' ? [
+      L({ tipo: 'material', cc: 'CC0026', descricao: `Diesel · ${r.desc}`, base: 'dia', quantidade: n('qtd'), coef: n('lh') * n('hd'), preco: n('preco') }),
+      L({ tipo: 'material', cc: 'CC0026', descricao: `Lubrificante (${num(pl.lubrificante_pct)}% do diesel) · ${r.desc}`, base: 'dia', quantidade: n('qtd'), coef: n('lh') * n('hd'), preco: Math.round(n('preco') * pl.lubrificante_pct) / 100 })]
+      : tipo === 'he' ? (() => { const he = n('sal') / 220 * 1.5 * n('he') * (1 + 1 / 6); const enc = serv.servico === 'C.INDIRETO' ? 'CC0002' : 'CC0032'; return [
+        L({ tipo: 'mao_de_obra', cc: direto, descricao: `Salário · ${r.desc}`, base: 'mes', quantidade: n('qtd'), preco: n('sal'), meses: n('meses') }),
+        L({ tipo: 'mao_de_obra', cc: direto, descricao: `Horas extras com DSR (${num(n('he'))} h/dia a 50% + 1/6) · ${r.desc}`, base: 'dia', quantidade: n('qtd'), preco: Math.round(he * 100) / 100 }),
+        L({ tipo: 'mao_de_obra', cc: enc, descricao: `Leis sociais (${num(pl.leis_sociais_pct)}%) sobre o salário · ${r.desc}`, base: 'mes', quantidade: n('qtd'), preco: Math.round(n('sal') * pl.leis_sociais_pct) / 100, meses: n('meses') }),
+        L({ tipo: 'mao_de_obra', cc: enc, descricao: `Leis sociais (${num(pl.leis_sociais_pct)}%) sobre as horas extras · ${r.desc}`, base: 'dia', quantidade: n('qtd'), preco: Math.round(he * pl.leis_sociais_pct) / 100 })] })()
+      : (() => { const hMes = n('hd') * 30 / (pl.fator_dias || 1); const pago = Math.max(hMes, n('gar')); return [
+        L({ tipo: 'equipamento', cc: 'CC0033', descricao: `Locação · ${r.desc} (${num(pago)} h/mês: maior entre ${num(hMes)} h previstas e ${num(n('gar'))} h de garantia)`, base: 'mes', quantidade: n('qtd'), preco: Math.round(pago * n('vh') * 100) / 100, meses: n('meses') })] })()
+    tentar(() => q(sb.from('plan_recursos').insert(linhas)), recarregar, `${linhas.length} linha(s) de recurso gerada(s). Confira o centro de custo de cada uma.`)
+  }
   const puxarImposto = () => tentar(async () => { const v = await q(sb.rpc('imposto_pct', { p_obra: obra.id, p_data: `${ano}-01-01` })); await q(sb.from('planejamentos').update({ imposto_pct: Number(v) }).eq('id', pl.id)) }, recarregar, 'Alíquota atualizada pelo módulo de impostos.')
   const distDe = (sid, mes) => dados.dist.find((d) => d.plan_servico_id === sid && d.mes === mes) || { pct_custo: 0, pct_fat: 0 }
   const gravarDist = (sid, mes, campo, v) => tentar(() => q(sb.from('plan_dist').upsert({ ...{ pct_custo: distDe(sid, mes).pct_custo, pct_fat: distDe(sid, mes).pct_fat }, plan_servico_id: sid, mes, [campo]: Number(v) || 0 })), recarregar)
@@ -76,7 +96,7 @@ export default function Planejamento() {
         <div className="bloco-topo">
           <h3>Planejamentos de {obra.codigo}</h3>
           <label className="linha">Ano <input type="number" value={ano} onChange={(e) => { setAno(Number(e.target.value)); setSel(null) }} style={{ width: 90 }} /></label>
-          {eh('diretor', 'engenheiro') && <button onClick={novo}>+ Nova versão em branco</button>}
+          {eh('diretor', 'engenheiro') && <><button className="sec" onClick={doSaldo}>Criar pelo saldo do contrato</button><button onClick={novo}>+ Nova versão em branco</button></>}
         </div>
         <table><thead><tr><th>Versão</th><th>Nome</th><th>Situação</th><th>Aprovação</th><th /></tr></thead><tbody>
           {dados.planos.map((p) => <tr key={p.id} className="clicavel" onClick={() => { setSel(p.id); setServSel(null) }}>
@@ -95,11 +115,13 @@ export default function Planejamento() {
               <button onClick={() => acao('aprovar', 'Aprovar este planejamento? Depois de aprovado ele fica congelado e nunca mais pode ser alterado.')}>Aprovar e congelar</button>
               <button className="sec" onClick={() => acao('devolver')}>Devolver</button></>}
             {eh('diretor', 'engenheiro') && <button className="sec" onClick={duplicar}>Duplicar versão</button>}
+            {edita && <button className="sec" onClick={distribuir}>Distribuir pelos meses</button>}
             {edita && <button className="link perigo" onClick={excluir}>Excluir rascunho</button>}
           </div>
           {pl.status === 'aprovado' && <p className="aviso">Este é o “Planejado” de {pl.ano}: o mínimo esperado pela empresa. Está congelado; as análises mensais comparam contra ele.</p>}
           <div className="form">
-            {[['nome', 'Nome da versão', 'text'], ['fator_dias', 'Fator de dias corridos (chuva e folgas)', 'number'], ['adm_central_pct', 'Taxa de adm. central (% do faturamento)', 'number'], ['imposto_pct', 'Impostos sobre o faturamento (%)', 'number']].map(([k, l, t]) => (
+            {[['nome', 'Nome da versão', 'text'], ['fator_dias', 'Fator de dias corridos (chuva e folgas)', 'number'], ['adm_central_pct', 'Taxa de adm. central (% do faturamento)', 'number'], ['imposto_pct', 'Impostos sobre o faturamento (%)', 'number'],
+              ['mes_inicio', 'Mês de início do plano (1 a 12)', 'number'], ['lubrificante_pct', 'Lubrificante (% do diesel)', 'number'], ['leis_sociais_pct', 'Leis sociais (% sobre salário e HE)', 'number']].map(([k, l, t]) => (
               <label key={k}><span>{l}</span><input type={t} step="any" disabled={!edita} defaultValue={pl[k]} key={pl.id + k + pl[k]} onBlur={(e) => String(e.target.value) !== String(pl[k]) && param(k, e.target.value)} /></label>))}
           </div>
           <div className="cartoes" style={{ marginTop: 12 }}>
@@ -115,6 +137,7 @@ export default function Planejamento() {
               { k: 'servico', label: 'Serviço', type: 'select', req: true, options: servicos.map((s) => ({ v: s.codigo, l: `${s.codigo} · ${s.nome}` })), fmt: (v) => v },
               { k: 'unidade', label: 'Un', def: 'un', req: true }, { k: 'quantidade', label: 'Quantidade', type: 'number', def: 0 },
               { k: 'producao_dia', label: 'Produção por dia', type: 'number', def: 0 }, { k: 'faturamento', label: 'Faturamento', type: 'money', def: 0 },
+              { k: 'mes_inicio', label: 'Mês de início (1 a 12)', type: 'number', dica: 'Em branco = mês de início do plano. Usado em “Distribuir pelos meses”.' }, { k: 'ordem', label: 'Ordem de ataque', type: 'number', def: 0 },
             ]} />}
           <table><thead><tr><th>Serviço</th><th className="dir">Dias trabalhados</th><th className="dir">Dias corridos</th><th className="dir">Produção em 30 dias</th><th className="dir">Custo direto</th><th className="dir">Custo unitário</th><th className="dir">Faturamento</th><th className="dir">Resultado direto</th><th className="dir">%</th></tr></thead><tbody>
             {servs.map((s) => <tr key={s.id} className="clicavel" onClick={() => setServSel(s.id)}><td>{s.id === servSel ? '▸ ' : ''}{s.servico}</td><td className="dir">{num(s.dias_trab, 1)}</td><td className="dir">{num(s.dias_corridos, 0)}</td>
@@ -125,6 +148,7 @@ export default function Planejamento() {
         </section>
 
         {serv && <section className="bloco">
+          {edita && <div className="linha"><b>Gerar linhas com a regra de cálculo:</b><button className="sec" onClick={() => gerar('diesel')}>Diesel e lubrificante</button><button className="sec" onClick={() => gerar('he')}>Salário, horas extras e leis sociais</button><button className="sec" onClick={() => gerar('loc')}>Locação com garantia de horas</button></div>}
           <p className="nota">Cada recurso guarda o custo de <b>um dia</b> de serviço, de <b>uma unidade</b> produzida ou de <b>um mês</b> (indiretos). Custo-base = quantidade × coeficiente × preço.
             É esse detalhe que permite calcular o Projetado I e II no fechamento.</p>
           <Crud table="plan_recursos" titulo={'Recursos de ' + serv.servico} filter={{ plan_servico_id: serv.id }} order="cc" podeEditar={edita} aoMudar={recarregar} key={serv.id + pl.status} cols={[
@@ -153,6 +177,7 @@ export default function Planejamento() {
                     : (distDe(s.id, i + 1)[campo] ? num(distDe(s.id, i + 1)[campo]) : '')}</td>)}
                   <td className={'dir ' + (tot > 100.001 ? 'neg' : '')}>{num(tot)}%</td></tr>
               }))}
+              {servs.filter((s) => MESES.some((_m, i) => Number(distDe(s.id, i + 1).qtd_fisica))).map((s) => <tr key={s.id + 'fis'}><td>{s.servico}</td><td>físico</td>{MESES.map((m, i) => <td key={m} className="dir">{Number(distDe(s.id, i + 1).qtd_fisica) ? num(distDe(s.id, i + 1).qtd_fisica) : ''}</td>)}<td className="dir">{num(MESES.reduce((a, _m, i) => a + Number(distDe(s.id, i + 1).qtd_fisica || 0), 0))} {s.unidade}</td></tr>)}
               <tr className="total"><td>Custo no mês</td><td />{mensal.map((m, i) => <td key={i} className="dir">{m.custo ? num(m.custo, 0) : ''}</td>)}<td className="dir">{num(soma(mensal, (m) => m.custo), 0)}</td></tr>
               <tr className="total"><td>Faturamento no mês</td><td />{mensal.map((m, i) => <td key={i} className="dir">{m.fat ? num(m.fat, 0) : ''}</td>)}<td className="dir">{num(soma(mensal, (m) => m.fat), 0)}</td></tr>
               <tr><td><b>Resultado no mês</b></td><td />{mensal.map((m, i) => <td key={i} className={'dir ' + (m.fat - m.custo < 0 ? 'neg' : 'pos')}>{m.fat || m.custo ? num(m.fat - m.custo, 0) : ''}</td>)}<td className="dir"><b>{num(soma(mensal, (m) => m.fat - m.custo), 0)}</b></td></tr>

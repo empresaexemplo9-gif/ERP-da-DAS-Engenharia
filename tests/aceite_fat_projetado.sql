@@ -32,7 +32,7 @@ insert into fin_contas (id, nome, saldo_inicial, data_saldo) values ('44444444-4
 set session_replication_role = origin;
 select pg_temp.como('3');
 select pg_temp.deve_falhar('select * from fat_projetado()', 'chamar a rotina interna de projeção pela API');
-select pg_temp.confere((select count(*) = 2 and bool_and(tipo = 'receber' and situacao = 'projetado' and documento = 'planejamento aprovado') from fin_titulos() where origem = 'projetado'), 'sem medição lançada: mês atual e seguinte entram como faturamento projetado, pelo planejamento');
+select pg_temp.confere((select count(*) = 2 and bool_and(tipo = 'receber' and situacao = 'projetado' and documento = 'planejamento aprovado') from fin_titulos() where origem = 'projetado' and origem_id not like '%:nm'), 'sem medição lançada: mês atual e seguinte entram como faturamento projetado, pelo planejamento');
 select pg_temp.confere((select valor = 40000 and vencimento = (select (m1 + 14) + (select prazo from o) from c) from fin_titulos() where origem = 'projetado' and origem_id like '%:' || (select m0 from c)), 'mês atual: 40% de R$ 100.000, recebimento no dia 15 do mês seguinte + prazo da obra');
 select pg_temp.confere((select valor = 25000 from fin_titulos() where origem = 'projetado' and origem_id like '%:' || (select m1 from c)), 'mês seguinte: 25% de R$ 100.000');
 select pg_temp.deve_falhar('select fin_baixar(''projetado'', (select origem_id from fin_titulos() where origem = ''projetado'' limit 1), current_date, ''44444444-4444-4444-4444-444444444444'', 10)', 'receber um faturamento que é só projeção');

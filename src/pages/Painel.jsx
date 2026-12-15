@@ -7,12 +7,12 @@ export default function Painel() {
   const veContrato = eh('diretor', 'engenheiro', 'controller', 'financeiro')
   const veCompras = eh('diretor', 'engenheiro', 'controller', 'adm', 'financeiro')
   const { dados, erro } = useDados(async () => {
-    const [saldos, fech, compras] = await Promise.all([
+    const [nm, saldos, fech, compras] = await Promise.all([sb.rpc('exec_nao_medido', { p_obra: obra.id }).then((r) => r.data || []),
       veContrato ? q(sb.from('v_saldo_itens').select('*').eq('obra_id', obra.id).order('codigo')) : [],
       q(sb.from('fechamentos').select('*').eq('obra_id', obra.id).order('competencia', { ascending: false }).limit(6)),
       veCompras ? q(sb.from('compras').select('status').eq('obra_id', obra.id)) : [],
     ])
-    return { saldos, fech, compras }
+    return { saldos, fech, compras, nm }
   }, [obra.id])
   if (erro) return <Erro msg={erro} />
   if (!dados) return <Carregando />
@@ -33,10 +33,10 @@ export default function Painel() {
       {veContrato && (
         <section className="bloco">
           <div className="bloco-topo"><h3>Saldos do contrato: executado × medido</h3></div>
-          <p className="nota">“Aguardando medição” é o que já foi executado e o cliente ainda não mediu. “A executar” é o que falta produzir. Os dois saldos nunca se misturam.</p>
+          <p className="nota">“Aguardando medição” é o que já foi executado e o cliente ainda não mediu. “A executar” é o que falta produzir. Os dois saldos nunca se misturam. O valor aguardando medição entra no fluxo de caixa como recebimento previsto no mês de medição informado na produção.</p>
           <div className="rolagem"><table>
             <thead><tr><th>Item</th><th>Descrição</th><th>Un</th><th className="dir">Contrato (RPFO vigente)</th><th className="dir">Executado</th><th className="dir">Medido</th>
-              <th className="dir">Aguardando medição</th><th className="dir">A executar</th><th className="dir">Valor aguardando medição</th></tr></thead>
+              <th className="dir">Aguardando medição</th><th className="dir">A executar</th><th className="dir">Valor aguardando medição</th><th>Medição prevista</th></tr></thead>
             <tbody>
               {dados.saldos.map((s) => (
                 <tr key={s.item_id}>
@@ -45,9 +45,10 @@ export default function Painel() {
                   <td className="dir">{s.aguardando_medicao > 0 ? <Selo tom="alerta">{num(s.aguardando_medicao)}</Selo> : num(s.aguardando_medicao)}</td>
                   <td className="dir">{num(s.a_executar)}</td>
                   <td className="dir">{brl(Math.max(0, s.aguardando_medicao) * s.preco_unit * (1 - obra.desagio_pct / 100))}</td>
+                  <td>{s.aguardando_medicao > 0 ? (dados.nm.find((x) => x.item_id === s.item_id)?.mes_previsto ? mesBR(dados.nm.find((x) => x.item_id === s.item_id).mes_previsto) : <Selo tom="alerta">mês não informado</Selo>) : ''}</td>
                 </tr>
               ))}
-              {!dados.saldos.length && <tr><td colSpan="9" className="vazio">Nenhum item de contrato cadastrado.</td></tr>}
+              {!dados.saldos.length && <tr><td colSpan="10" className="vazio">Nenhum item de contrato cadastrado.</td></tr>}
             </tbody>
           </table></div>
         </section>
