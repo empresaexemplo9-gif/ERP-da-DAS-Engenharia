@@ -3,7 +3,7 @@ import { sb, q } from './sb'
 import { useDados, Erro, Modal, Carregando, avisar, brl, num, dataBR, confirmar } from './util'
 
 // Tabela + formulário genéricos. cols: {k, label, type, options, req, hide, fmt, ro, def}
-export function Crud({ table, cols, filter = {}, defaults = {}, order = 'id', asc = true, podeEditar = true, podeExcluir = true,
+export function Crud({ table, cols, filter = {}, defaults = {}, order = 'id', asc = true, podeEditar = true, podeExcluir = true, podeCriar = true,
   titulo, pk = 'id', aoMudar, acoes, vazio = 'Nenhum registro.', antesSalvar, limite = 500, consulta, chave = '' }) {
   const { dados, erro, recarregar } = useDados(
     () => { let c = sb.from(table).select('*').match(filter); if (consulta) c = consulta(c); return q(c.order(order, { ascending: asc }).limit(limite)) },
@@ -62,7 +62,7 @@ export function Crud({ table, cols, filter = {}, defaults = {}, order = 'id', as
       <div className="bloco-topo">
         {titulo ? <h3>{titulo}</h3> : <span style={{ flex: 1 }} />}
         {dados && dados.length > 8 && <input type="search" className="busca" placeholder="Buscar…" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label={'Buscar em ' + (titulo || table)} />}
-        {podeEditar && <button onClick={novo}>+ Novo</button>}
+        {podeEditar && podeCriar && <button onClick={novo}>+ Novo</button>}
       </div>
       <Erro msg={erro} />
       <div className="rolagem">
@@ -102,8 +102,9 @@ export function Crud({ table, cols, filter = {}, defaults = {}, order = 'id', as
                   <textarea value={edit[c.k] ?? ''} required={c.req} onChange={(e) => setEdit({ ...edit, [c.k]: e.target.value })} />
                 ) : (
                   <input type={c.type === 'money' || c.type === 'number' ? 'number' : c.type === 'date' ? 'date' : 'text'} step="any"
-                    value={edit[c.k] ?? ''} required={c.req} onChange={(e) => setEdit({ ...edit, [c.k]: e.target.value })} />
+                    value={edit[c.k] ?? ''} required={c.req} list={c.lista ? 'lista-' + c.k : undefined} onChange={(e) => setEdit({ ...edit, [c.k]: e.target.value })} />
                 )}
+                {c.lista && <datalist id={'lista-' + c.k}>{c.lista.map((v) => <option key={v} value={v} />)}</datalist>}
                 {c.dica && <small>{c.dica}</small>}
               </label>
             ))}

@@ -4,7 +4,8 @@ import { useDados, Erro, brl, pct, soma, Selo, MESES, dataHora, tentar, Carregan
 import { useApp } from '../App'
 
 export default function Projecao() {
-  const { obra } = useApp()
+  const { obra, eh } = useApp()
+  const podeProjetar = eh('diretor', 'engenheiro')
   const [ano, setAno] = useState(new Date().getFullYear()); const [sel, setSel] = useState(null)
   const { dados, erro, recarregar } = useDados(async () => {
     const [projs, plano] = await Promise.all([
@@ -28,7 +29,7 @@ export default function Projecao() {
   const pj = dados.projs.find((p) => p.id === sel) || dados.projs[dados.projs.length - 1]
   const meses = pj ? [...pj.projecao_meses].sort((a, b) => a.mes - b.mes) : []
   const anterior = pj ? dados.projs.filter((p) => p.numero < pj.numero && p.status === 'salva').slice(-1)[0] : null
-  const edita = pj?.status === 'rascunho'
+  const edita = pj?.status === 'rascunho' && podeProjetar
   const nova = () => tentar(async () => setSel(await q(sb.rpc('projecao_nova', { p_obra: obra.id, p_ano: ano }))), recarregar)
   const gravarMes = (mes, campo, v) => tentar(() => q(sb.from('projecao_meses').update({ [campo]: Number(v) || 0 }).eq('projecao_id', pj.id).eq('mes', mes)), recarregar)
   const gravarTxt = (campo, v) => tentar(() => q(sb.from('projecoes').update({ [campo]: v }).eq('id', pj.id)), recarregar)
@@ -42,7 +43,7 @@ export default function Projecao() {
       <section className="bloco">
         <div className="bloco-topo"><h3>Histórico de projeções de {obra.codigo}</h3>
           <label className="linha">Ano <input type="number" value={ano} onChange={(e) => { setAno(Number(e.target.value)); setSel(null) }} style={{ width: 90 }} /></label>
-          <button onClick={nova}>+ Nova projeção</button></div>
+          {podeProjetar && <button onClick={nova}>+ Nova projeção</button>}</div>
         <p className="nota">A projeção não substitui o planejamento, que continua fixo. Meses fechados entram com o realizado do fechamento; os demais são preenchidos pelo engenheiro.</p>
         <table><thead><tr><th>Versão</th><th>Data</th><th className="dir">Faturamento final</th><th className="dir">Custo final</th><th className="dir">Lucratividade</th><th className="dir">%</th><th className="dir">Diferença p/ anterior</th><th /></tr></thead><tbody>
           {tp && <tr><td>Planejamento inicial</td><td>—</td><td className="dir">{brl(tp.f)}</td><td className="dir">{brl(tp.c)}</td><td className="dir">{brl(tp.l)}</td><td className="dir">{pct(tp.p)}</td><td /><td /></tr>}

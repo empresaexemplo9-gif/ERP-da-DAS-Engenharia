@@ -7,17 +7,19 @@ import { Checklists, Ocorrencias, Modelos } from './Checklist'
 import Cartao from './Cartao'
 
 export default function Equipamentos() {
-  const { obra, eh, servicos, ccs } = useApp()
+  const { obra, obras, eh, servicos, ccs } = useApp()
   const edita = eh('diretor', 'engenheiro', 'adm_equip')
   const [aba, setAba] = useState('chk'); const [mes, setMes] = useState(hojeISO().slice(0, 7)); const [n, setN] = useState(0)
   const comp = mes + '-01'
   const { dados, erro, recarregar } = useDados(async () => {
-    const [eqs, ap, modelos] = await Promise.all([
+    const [eqs, ap, modelos, forn, ops, aloc] = await Promise.all([
       q(sb.from('equipamentos').select('*').or(`obra_id.eq.${obra.id},obra_id.is.null`).order('codigo')),
       q(sb.from('equip_apontamentos').select('*').eq('obra_id', obra.id).gte('data', comp).lte('data', fimDoMes(comp))),
       q(sb.from('chk_modelos').select('id, nome').eq('ativo', true).order('nome')),
+      q(sb.from('fornecedores').select('id, razao').order('razao')), sb.from('colaboradores').select('id, nome, chapa').eq('obra_id', obra.id).eq('situacao', 'ativo').order('nome').then((r) => r.data || []),
+      q(sb.from('equip_alocacoes').select('*').order('de', { ascending: false }).limit(400)),
     ])
-    return { eqs, ap, modelos }
+    return { eqs, ap, modelos, forn, ops, aloc }
   }, [obra.id, mes, n])
   if (erro) return <Erro msg={erro} />
   if (!dados) return <Carregando />
@@ -58,19 +60,28 @@ export default function Equipamentos() {
         </tbody></table>
       </section>}
       {aba === 'frota' && <Crud table="equipamentos" titulo="Frota" order="codigo" podeEditar={edita} podeExcluir={false} aoMudar={() => setN(n + 1)} defaults={{}} cols={[
-        { k: 'codigo', label: 'Código de frota', req: true }, { k: 'placa', label: 'Placa', hide: true }, { k: 'descricao', label: 'Descrição', req: true }, { k: 'tipo', label: 'Tipo', hide: true },
+        { k: 'codigo', label: 'Código de frota', req: true }, { k: 'placa', label: 'Placa', hide: true }, { k: 'descricao', label: 'Descrição', req: true }, { k: 'tipo', label: 'Tipo', hide: true }, { k: 'modelo', label: 'Fabricante e modelo', hide: true },
+        { k: 'operador_id', label: 'Operador habitual', type: 'select', hide: true, options: dados.ops.map((c) => ({ v: c.id, l: `${c.chapa || ''} ${c.nome}`.trim() })) },
         { k: 'modelo_id', label: 'Modelo de checklist', type: 'select', req: true, options: dados.modelos.map((m) => ({ v: m.id, l: m.nome })), fmt: (v) => dados.modelos.find((m) => m.id === v)?.nome || <Selo tom="ruim">definir</Selo> },
         { k: 'propriedade', label: 'Propriedade', type: 'select', req: true, def: 'proprio', options: [{ v: 'proprio', l: 'Próprio' }, { v: 'alugado', l: 'Alugado' }] },
-        { k: 'locador', label: 'Locador', hide: true }, { k: 'email_dono', label: 'E-mail do dono / locador', hide: true, dica: 'Usado para enviar o link de validação dos checklists de entrada e de saída.' },
+        { k: 'locador_id', label: 'Locador (fornecedor)', type: 'select', hide: true, options: dados.forn.map((f) => ({ v: f.id, l: f.razao })) }, { k: 'locador', label: 'Locador (texto livre)', hide: true },
+        { k: 'locacao_ini', label: 'Locação: início da vigência', type: 'date', hide: true }, { k: 'locacao_fim', label: 'Locação: fim da vigência', type: 'date', hide: true },
+        { k: 'email_dono', label: 'E-mail(s) do dono / locador', hide: true, dica: 'Recebe o link de validação dos checklists de entrada e de saída. Vários e-mails: separe por vírgula.' },
         { k: 'valor', label: 'Valor de aluguel', type: 'money', req: true, def: 0 },
         { k: 'valor_unidade', label: 'Por', type: 'select', req: true, def: 'hora', options: ['hora', 'dia', 'mes'].map((v) => ({ v, l: v })) },
-        { k: 'garantia_horas', label: 'Garantia mínima (h/mês)', type: 'number', def: 0 }, { k: 'consumo_padrao', label: 'Consumo padrão (L/h)', type: 'number' },
+        { k: 'garantia_horas', label: 'Garantia mínima (h/mês)', type: 'number', def: 0 }, { k: 'consumo_padrao', label: 'Consumo padrão (L/h ou km/L)', type: 'number', dica: 'L/h para horímetro; km/L para odômetro.' },
         { k: 'medidor', label: 'Medidor', type: 'select', def: 'horimetro', req: true, hide: true, options: [{ v: 'horimetro', l: 'Horímetro' }, { v: 'odometro', l: 'Odômetro' }] },
-        { k: 'obra_id', label: 'Obra atual', type: 'select', def: obra.id, options: [{ v: obra.id, l: obra.codigo }], fmt: (v) => (v ? obra.codigo : 'Sem obra') },
+        { k: 'obra_id', label: 'Obra atual', type: 'select', def: obra.id, options: obras.map((o) => ({ v: o.id, l: o.codigo })), fmt: (v) => obras.find((o) => o.id === v)?.codigo || 'Sem obra', dica: 'A troca de obra ou de serviço fica no histórico do equipamento.' },
         { k: 'servico', label: 'Serviço atual', type: 'select', options: optServ, hide: true },
         { k: 'cc', label: 'CC do custo', type: 'select', req: true, def: 'CC0033', hide: true, options: ccs.filter((c) => ['CC0033', 'CC0026'].includes(c.codigo)).map((c) => ({ v: c.codigo, l: `${c.codigo} · ${c.nome}` })) },
         { k: 'ativo', label: 'Ativo', type: 'bool', def: true },
       ]} />}
+      {aba === 'frota' && <section className="bloco"><div className="bloco-topo"><h3>Histórico de obra e serviço dos equipamentos</h3></div>
+        <div className="rolagem" style={{ maxHeight: 360 }}><table><thead><tr><th>Equipamento</th><th>Obra</th><th>Serviço</th><th>De</th><th>Até</th><th>Registrado por</th></tr></thead>
+          <tbody>{dados.aloc.map((a) => { const e = dados.eqs.find((x) => x.id === a.equipamento_id); if (!e) return null
+            return <tr key={a.id}><td>{e.codigo} · {e.descricao}</td><td>{obras.find((o) => o.id === a.obra_id)?.codigo || '—'}</td><td>{a.servico || '—'}</td><td>{a.de.split('-').reverse().join('/')}</td><td>{a.ate ? a.ate.split('-').reverse().join('/') : <Selo tom="ok">atual</Selo>}</td><td>{a.por || '—'}</td></tr> })}
+            {!dados.aloc.length && <tr><td colSpan="6" className="vazio">Sem movimentações registradas.</td></tr>}</tbody></table></div>
+        <p className="nota">Gerado sozinho quando a obra ou o serviço do equipamento muda no cadastro.</p></section>}
     </>
   )
 }

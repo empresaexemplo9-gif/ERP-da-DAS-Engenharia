@@ -1,14 +1,25 @@
 import { useState } from 'react'
+import { sb, q } from '../lib/sb'
 import { Crud } from '../lib/Crud'
+import { useDados, brl, num, dataBR } from '../lib/util'
 import { useApp } from '../App'
 import Indices from './Indices'
 
+const REGIMES = ['Lucro presumido', 'Lucro real', 'Simples Nacional', 'Consórcio / SCP'].map((v) => ({ v, l: v }))
+
 export default function Cadastros() {
-  const { eh, servicos, ccs, obras, recarregarApp } = useApp()
+  const { eh, servicos, ccs, obras, obra, recarregarApp } = useApp()
+  const [insumoHist, setInsumoHist] = useState('')
+  // listas de apoio dos formulários: grupos de CC, grupos de reajuste em uso e quem pode ser engenheiro responsável
+  const { dados: ap } = useDados(async () => { const [gcc, ind, perfis, insumos] = await Promise.all([q(sb.from('gcc').select('*').order('ordem')), q(sb.from('indices').select('grupo')),
+    eh('diretor') ? q(sb.from('perfis').select('user_id, nome, perfil').in('perfil', ['engenheiro', 'diretor']).order('nome')) : [], q(sb.from('insumos').select('id, codigo, descricao').order('codigo'))]); return { gcc, grupos: [...new Set([...['pav', 'cap', 'emul', 'dren', 'sinh', 'sinv', 'incc', 'mob', 'adm'], ...ind.map((i) => i.grupo)])].sort(), perfis, insumos } }, [])
+  const { dados: hist } = useDados(async () => (insumoHist ? q(sb.from('v_insumo_precos').select('*').eq('insumo_id', insumoHist).order('data', { ascending: false }).limit(200)) : []), [insumoHist])
+  const optGrupo = (ap?.grupos || ['pav', 'cap', 'emul', 'dren', 'sinh', 'sinv', 'incc', 'mob', 'adm']).map((v) => ({ v, l: v }))
   const optCC = ccs.map((c) => ({ v: c.codigo, l: `${c.codigo} · ${c.nome}` }))
   const abas = [
+    eh('diretor', 'financeiro') && ['empresa', 'Empresa'],
     eh('diretor') && ['obras', 'Obras'],
-    ['servicos', 'Serviços'], ['ccs', 'Centros de custo'], ['insumos', 'Insumos'], ['fornecedores', 'Fornecedores'],
+    ['servicos', 'Serviços'], ['ccs', 'Centros de custo'], eh('diretor') && ['gcc', 'Grupos (GCC)'], ['insumos', 'Insumos'], ['fornecedores', 'Fornecedores'],
     eh('diretor', 'engenheiro', 'dp') && ['funcoes', 'Funções'],
     eh('diretor', 'financeiro', 'engenheiro', 'controller') && ['indices', 'Índices de reajuste'],
   ].filter(Boolean)
@@ -18,13 +29,21 @@ export default function Cadastros() {
   return (
     <>
       <div className="abas">{abas.map(([id, n]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{n}</button>)}</div>
+      {aba === 'empresa' && <><p className="nota">Dados da empresa que aparecem nos documentos e arquivos gerados. As contas bancárias ficam em Financeiro → Bancos e conciliação.</p>
+        <Crud table="empresa" pk="id" titulo="Empresa" podeExcluir={false} podeCriar={false} cols={[
+          { k: 'razao', label: 'Razão social', req: true }, { k: 'cnpj', label: 'CNPJ' },
+          { k: 'regime_padrao', label: 'Regime tributário padrão', type: 'select', options: REGIMES },
+          { k: 'email_equipamentos', label: 'E-mail do responsável de equipamentos (sede)', dica: 'Recebe o checklist de entrada e de saída dos equipamentos próprios.' }]} /></>}
+      {aba === 'gcc' && <><p className="nota">Grupos em que os centros de custo são reunidos nos relatórios. Só o diretor altera.</p>
+        <Crud table="gcc" pk="nome" titulo="Grupos de centros de custo (GCC)" order="ordem" podeExcluir={false} aoMudar={recarregarApp} cols={[{ k: 'nome', label: 'Grupo', req: true }, { k: 'ordem', label: 'Ordem nos relatórios', type: 'number', def: 0 }]} /></>}
       {aba === 'obras' && <Crud table="obras" titulo="Obras" order="codigo" podeExcluir={false} aoMudar={recarregarApp} cols={[
         { k: 'codigo', label: 'Código', req: true }, { k: 'nome', label: 'Nome', req: true }, { k: 'rodovia', label: 'Rodovia', hide: true },
         { k: 'trecho', label: 'Trecho', hide: true }, { k: 'extensao_km', label: 'Extensão (km)', type: 'number', hide: true },
-        { k: 'municipio', label: 'Município(s)', hide: true }, { k: 'cliente', label: 'Cliente' }, { k: 'contrato', label: 'Nº do contrato' },
+        { k: 'municipio', label: 'Município(s)', hide: true }, { k: 'cliente', label: 'Cliente' }, { k: 'contrato', label: 'Nº do contrato' }, { k: 'processo', label: 'Nº do processo', hide: true },
+        { k: 'engenheiro_id', label: 'Engenheiro responsável', type: 'select', hide: true, options: (ap?.perfis || []).map((p) => ({ v: p.user_id, l: p.nome || p.user_id })) },
         { k: 'data_inicio', label: 'Início', type: 'date' }, { k: 'prazo_dias', label: 'Prazo (dias)', type: 'number', hide: true },
         { k: 'tipo', label: 'Tipo', type: 'select', def: 'obra', req: true, options: [{ v: 'obra', l: 'Obra' }, { v: 'projeto', l: 'Projeto' }] },
-        { k: 'regime', label: 'Regime tributário', hide: true }, { k: 'iss_pct', label: 'ISSQN (%)', type: 'number', def: 0, hide: true },
+        { k: 'regime', label: 'Regime tributário', type: 'select', hide: true, options: REGIMES }, { k: 'iss_pct', label: 'ISSQN (%)', type: 'number', def: 0, hide: true },
         { k: 'desagio_pct', label: 'Deságio (%)', type: 'number', def: 0 },
         { k: 'desvio_pct', label: 'Desvio que exige justificativa (%)', type: 'number', def: 5, hide: true },
         { k: 'desvio_valor', label: 'Desvio que exige justificativa (R$)', type: 'money', def: 1000, hide: true },
@@ -43,17 +62,27 @@ export default function Cadastros() {
         <Crud table="centros_custo" pk="codigo" titulo="Centros de custo" order="ordem" podeEditar={dir} podeExcluir={false} aoMudar={recarregarApp} cols={[
           { k: 'codigo', label: 'Código', req: true }, { k: 'ordem', label: 'Ordem', type: 'number', req: true }, { k: 'nome', label: 'Linha de custo', req: true },
           { k: 'tipo', label: 'Tipo', type: 'select', req: true, options: [{ v: 'indireto', l: 'Indireto' }, { v: 'direto', l: 'Direto' }] },
-          { k: 'gcc', label: 'Grupo (GCC)', type: 'select', options: ['Pessoal', 'Serviços', 'Infraestrutura', 'Equipamentos', 'Materiais', 'Combustíveis'].map((v) => ({ v, l: v })) },
+          { k: 'gcc', label: 'Grupo (GCC)', type: 'select', options: (ap?.gcc || []).map((g) => ({ v: g.nome, l: g.nome })) },
         ]} /></>}
       {aba === 'insumos' && <Crud table="insumos" titulo="Insumos" order="codigo" podeEditar={eh('diretor', 'engenheiro', 'controller', 'adm', 'adm_equip')} cols={[
         { k: 'codigo', label: 'Código', req: true }, { k: 'descricao', label: 'Descrição', req: true }, { k: 'unidade', label: 'Unidade', req: true },
-        { k: 'cc', label: 'CC padrão', type: 'select', options: optCC }, { k: 'estoque', label: 'Controla estoque físico', type: 'bool' },
+        { k: 'cc', label: 'CC padrão', type: 'select', options: optCC }, { k: 'grupo_reajuste', label: 'Grupo de reajuste', type: 'select', options: optGrupo, hide: true }, { k: 'estoque', label: 'Controla estoque físico', type: 'bool' },
         { k: 'unidade_consumo', label: 'Unidade de consumo', hide: true, dica: 'Se diferente da unidade de compra (ex.: compra em m³, consome em t).' }, { k: 'fator_conversao', label: 'Fator de conversão (compra → consumo)', type: 'number', def: 1, hide: true, dica: 'Ex.: densidade para converter m³ em tonelada.' },
       ]} />}
+      {aba === 'insumos' && <section className="bloco"><div className="bloco-topo"><h3>Histórico de preços praticados</h3>
+        <select value={insumoHist} onChange={(e) => setInsumoHist(e.target.value)} aria-label="Insumo do histórico"><option value="">Escolha o insumo…</option>{(ap?.insumos || []).map((i) => <option key={i.id} value={i.id}>{i.codigo} · {i.descricao}</option>)}</select></div>
+        <p className="nota">Vem das compras aprovadas das obras a que você tem acesso; nada é digitado aqui. Serve de referência para o planejamento e a projeção.</p>
+        {insumoHist && <div className="rolagem"><table><thead><tr><th>Data</th><th>Obra</th><th>Fornecedor</th><th>Documento</th><th className="dir">Quantidade</th><th className="dir">Preço unitário</th></tr></thead>
+          <tbody>{(hist || []).map((h, i) => <tr key={i}><td>{dataBR(h.data)}</td><td>{obras.find((o) => o.id === h.obra_id)?.codigo || '—'}</td><td>{h.fornecedor}</td><td>{h.documento}</td><td className="dir">{num(h.quantidade, 4)} {h.unidade}</td><td className="dir">{brl(h.valor_unit)}</td></tr>)}
+            {hist && !hist.length && <tr><td colSpan="6" className="vazio">Nenhuma compra aprovada deste insumo ainda.</td></tr>}
+            {hist && hist.length > 0 && <tr className="total"><td colSpan="5">Preço médio ponderado · última compra</td><td className="dir">{brl(hist.reduce((a, h) => a + h.quantidade * h.valor_unit, 0) / hist.reduce((a, h) => a + Number(h.quantidade), 0))} · {brl(hist[0].valor_unit)}</td></tr>}</tbody></table></div>}
+      </section>}
       {aba === 'fornecedores' && <Crud table="fornecedores" titulo="Fornecedores e terceiros" order="razao" podeEditar={!eh('dp')} cols={[
         { k: 'razao', label: 'Razão social', req: true }, { k: 'cnpj', label: 'CNPJ / CPF' },
         { k: 'tipo', label: 'Tipo', type: 'select', options: ['Fornecedor de material', 'Locador de equipamento', 'Transportador / carreteiro', 'Subempreiteiro', 'Prestador de serviço'].map((v) => ({ v, l: v })) },
         { k: 'prazo_dias', label: 'Prazo padrão (dias)', type: 'number' },
+        { k: 'cubagem_m3', label: 'Carreteiro: cubagem do caminhão (m³)', type: 'number', hide: true }, { k: 'preco_km', label: 'Carreteiro: preço por unidade × km (R$)', type: 'number', hide: true, dica: 'Usado na medição do transportador.' },
+        { k: 'preco_km_unidade', label: 'Carreteiro: unidade do preço', type: 'select', hide: true, options: ['t·km', 'm³·km'].map((v) => ({ v, l: v })) },
         { k: 'banco_codigo', label: 'Código do banco (3 dígitos)', hide: true, dica: 'Para o arquivo de pagamento ao banco. Ex.: 001, 237, 341.' }, { k: 'agencia', label: 'Agência (sem dígito)', hide: true }, { k: 'conta', label: 'Conta (sem dígito)', hide: true }, { k: 'conta_dv', label: 'Dígito da conta', hide: true },
         { k: 'pix_tipo', label: 'Tipo de chave PIX', type: 'select', hide: true, options: [{ v: 'cpf_cnpj', l: 'CPF / CNPJ (o do cadastro)' }, { v: 'telefone', l: 'Telefone' }, { v: 'email', l: 'E-mail' }, { v: 'aleatoria', l: 'Chave aleatória' }], dica: 'Com chave PIX, o arquivo de pagamento usa PIX em vez de TED.' },
         { k: 'pix_chave', label: 'Chave PIX', hide: true, dica: 'Deixe em branco quando a chave é o próprio CPF/CNPJ.' },

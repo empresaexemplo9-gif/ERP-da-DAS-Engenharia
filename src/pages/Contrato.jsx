@@ -6,6 +6,8 @@ import { useApp } from '../App'
 
 export default function Contrato() {
   const { obra, eh, servicos } = useApp()
+  const { dados: ind } = useDados(() => q(sb.from('indices').select('grupo')), [])
+  const grupos = [...new Set(['pav', 'cap', 'emul', 'dren', 'sinh', 'sinv', 'incc', 'mob', 'adm', ...(ind || []).map((i) => i.grupo)])].sort()
   const edita = eh('diretor', 'engenheiro')
   const [n, setN] = useState(0)
   const { dados, erro, recarregar } = useDados(async () => {
@@ -25,7 +27,8 @@ export default function Contrato() {
       <Crud table="contrato_itens" titulo="Itens do contrato (planilha de preços)" filter={{ obra_id: obra.id }} order="codigo" podeEditar={edita} aoMudar={() => setN(n + 1)} cols={[
         { k: 'codigo', label: 'Item', req: true }, { k: 'descricao', label: 'Descrição', req: true }, { k: 'unidade', label: 'Un', req: true },
         { k: 'preco_unit', label: 'Preço unitário inicial (PI)', type: 'money', req: true },
-        { k: 'grupo_reajuste', label: 'Grupo de reajuste', type: 'select', options: ['pav', 'cap', 'emul', 'dren', 'sinh', 'sinv', 'incc', 'mob', 'adm'].map((v) => ({ v, l: v })) },
+        { k: 'grupo_reajuste', label: 'Grupo de reajuste', type: 'select', options: grupos.map((v) => ({ v, l: v })), dica: 'Os grupos são os da tabela de índices de reajuste.' },
+        { k: 'dt_licitada', label: 'DT licitada (km)', type: 'number', hide: true, dica: 'Distância de transporte do item na planilha licitada.' }, { k: 'taxa_licitada', label: 'Taxa licitada', type: 'number', hide: true, dica: 'Taxa de aplicação ou de consumo do item na planilha licitada.' },
         { k: 'servico', label: 'Serviço', type: 'select', req: true, options: servicos.map((s) => ({ v: s.codigo, l: `${s.codigo} · ${s.nome}` })) },
       ]} />
       <Crud table="contrato_revisoes" titulo="Revisões de projeto (RPFO)" filter={{ obra_id: obra.id }} order="numero" podeEditar={edita} aoMudar={() => setN(n + 1)} cols={[

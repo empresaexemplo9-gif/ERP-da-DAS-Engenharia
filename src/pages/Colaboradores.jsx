@@ -146,6 +146,7 @@ export default function Colaboradores() {
       {aba === 'eq' && <Crud table="equipes" titulo="Equipes da obra" filter={{ obra_id: obra.id }} order="nome" podeEditar={vePriv} aoMudar={recarregar} cols={[
         { k: 'nome', label: 'Equipe', req: true },
         { k: 'tipo', label: 'Tipo', type: 'select', options: ['Administração', 'Apoio obra', 'Central de equipamentos', 'Laboratório', 'Manutenção', 'Produção', 'Topografia', 'Vigilância', 'Zeladoria'].map((v) => ({ v, l: v })) },
+        { k: 'servico', label: 'Serviço principal', type: 'select', options: servicos.map((s) => ({ v: s.codigo, l: `${s.codigo} · ${s.nome}` })), dica: 'A equipe é a frente de serviço escolhida na produção.' },
         { k: 'encarregado', label: 'Encarregado' }, { k: 'tem_he', label: 'Equipe tem hora extra', type: 'bool', def: true }, { k: 'ativo', label: 'Ativa', type: 'bool', def: true }]} />}
       {aba === 'fer' && <><p className="nota">Em feriado a carga é zero e toda hora trabalhada é extra a 100%. Feriados nacionais (sem obra) são cadastrados pelo DP ou pelo diretor.</p>
         <Crud table="feriados" titulo="Feriados" order="data" podeEditar={vePriv} consulta={(c) => c.or(`obra_id.is.null,obra_id.eq.${obra.id}`)} defaults={eh('adm') ? { obra_id: obra.id } : {}} cols={[

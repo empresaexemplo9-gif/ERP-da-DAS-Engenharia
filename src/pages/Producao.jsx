@@ -5,6 +5,7 @@ import { useApp } from '../App'
 
 export default function Producao() {
   const { obra, servicos } = useApp()
+  const { dados: frentes } = useDados(() => q(sb.from('equipes').select('nome, servico').eq('obra_id', obra.id).eq('ativo', true).order('nome')), [obra.id])
   const { dados: itens } = useDados(() => q(sb.from('contrato_itens').select('*').eq('obra_id', obra.id).order('codigo')), [obra.id])
   const { dados: mat } = useDados(async () => { const [ins, deps] = await Promise.all([q(sb.from('insumos').select('*').eq('estoque', true).order('descricao')), q(sb.from('depositos').select('*').eq('obra_id', obra.id).eq('ativo', true).order('nome'))]); return { ins, deps } }, [obra.id])
   if (!itens || !mat) return <Carregando />
@@ -33,7 +34,7 @@ export default function Producao() {
         { k: 'item_id', label: 'Item do contrato', type: 'select', options: itens.map((i) => ({ v: i.id, l: `${i.codigo} · ${i.descricao} (${i.unidade})` })),
           aoEscolher: (v) => (item(v) ? { servico: item(v).servico, unidade: item(v).unidade } : {}) },
         { k: 'servico', label: 'Serviço', type: 'select', req: true, options: servicos.map((s) => ({ v: s.codigo, l: s.codigo })) },
-        { k: 'frente', label: 'Frente / equipe' },
+        { k: 'frente', label: 'Frente / equipe', lista: (frentes || []).map((f) => f.nome), dica: 'Escolha uma equipe da obra ou digite outra frente.' },
         { k: 'lado', label: 'Lado', type: 'select', hide: true, options: ['LD', 'LE', 'Eixo'].map((v) => ({ v, l: v })) },
         { k: 'estaca_ini', label: 'Estaca inicial', type: 'number', hide: true }, { k: 'estaca_fim', label: 'Estaca final', type: 'number', hide: true },
         { k: 'largura', label: 'Largura (m)', type: 'number', hide: true }, { k: 'espessura', label: 'Espessura (m)', type: 'number', hide: true },

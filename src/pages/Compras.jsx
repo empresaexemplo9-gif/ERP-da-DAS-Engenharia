@@ -116,7 +116,7 @@ function Form({ compra, onClose, cad }) {
 export default function Compras() {
   const { obra, eh, obras } = useApp()
   const [filtro, setFiltro] = useState(''); const [todas, setTodas] = useState(false); const [form, setForm] = useState(null); const [ver, setVer] = useState(null)
-  const lanca = eh('diretor', 'engenheiro', 'controller', 'adm')
+  const lanca = eh('diretor', 'engenheiro', 'controller', 'adm', 'adm_equip')
   const { dados, erro, recarregar } = useDados(async () => {
     let c = sb.from('compras').select('*, fornecedores(razao), compra_itens(*), compra_parcelas(*), compra_eventos(*)').order('data_emissao', { ascending: false }).limit(500)
     if (!todas) c = c.eq('obra_id', obra.id)

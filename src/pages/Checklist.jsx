@@ -174,6 +174,25 @@ export function Ocorrencias() {
         { k: 'liberado_em', label: 'Liberado em', ro: true, fmt: (v) => (v ? dataHora(v) : '—') }, { k: 'aberto_por', label: 'Aberta por', ro: true }]} /></>)
 }
 
+// checklist diário em branco, para o operador preencher no papel e o ADM de equipamentos digitar depois
+async function imprimirChecklist(m) {
+  const itens = await q(sb.from('chk_itens').select('*').eq('modelo_id', m.id).order('ordem'))
+  const esc = (x) => String(x ?? '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]))
+  const grupos = [...new Set(itens.map((i) => i.grupo))]
+  const w = window.open('', '_blank'); if (!w) return avisar('O navegador bloqueou a janela de impressão. Libere pop-ups para este site.')
+  w.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Checklist diário · ${esc(m.nome)}</title><style>
+    body{font:12px Arial,sans-serif;margin:14mm;color:#111} h1{font-size:16px;margin:0 0 2px} .sub{color:#555;margin:0 0 10px}
+    table{border-collapse:collapse;width:100%;margin-bottom:8px} td,th{border:1px solid #555;padding:4px 6px;text-align:left} th{background:#eee}
+    .cab td{height:22px} .g td{background:#ddd;font-weight:bold} .c{width:34px;text-align:center} .o{width:34%} .ass td{height:46px;vertical-align:bottom;font-size:11px}
+    @media print{button{display:none}}</style></head><body>
+    <h1>EAR · DAS Engenharia · Checklist diário · ${esc(m.nome)}</h1><p class="sub">Preencher antes de ligar o equipamento. Item NÃO OK precisa de observação. Entregar ao ADM de equipamentos.</p>
+    <table class="cab"><tr><td>Frota / placa:</td><td>Data: ____/____/______</td><td>Obra:</td></tr><tr><td>Operador:</td><td>Horímetro / odômetro inicial:</td><td>Horímetro / odômetro final:</td></tr></table>
+    <table><tr><th>Item</th><th class="c">OK</th><th class="c">Não OK</th><th class="c">N/A</th><th class="o">Observação</th></tr>
+    ${grupos.map((g) => `<tr class="g"><td colspan="5">${esc(g)}</td></tr>` + itens.filter((i) => i.grupo === g).map((i) => `<tr><td>${esc(i.descricao)}</td><td class="c"></td><td class="c"></td><td class="c"></td><td></td></tr>`).join('')).join('')}</table>
+    <table class="ass"><tr><td>Assinatura do operador</td><td>Visto do encarregado</td><td>Recebido pelo ADM de equipamentos</td></tr></table>
+    <button onclick="print()">Imprimir</button></body></html>`); w.document.close()
+}
+
 export function Modelos() {
   const { eh } = useApp()
   const pode = eh('adm_equip', 'engenheiro', 'diretor')
@@ -186,6 +205,6 @@ export function Modelos() {
   return (<><p className="nota">Um modelo por tipo de equipamento. Crie novos tipos (escavadeira, motoniveladora, usina) e novos itens sem programador. Mudanças valem para os próximos checklists; os já feitos não mudam.</p>
     <Crud table="chk_modelos" titulo="Tipos de equipamento" order="nome" podeEditar={pode} podeExcluir={false} aoMudar={() => setN(n + 1)} acoes={(r) => <button className="link" onClick={() => setSel(r.id)}>Itens</button>} cols={[
       { k: 'nome', label: 'Tipo de equipamento', req: true }, { k: 'acessorios', label: 'Acessórios', ro: true, fmt: (v) => (v || []).join(', ') || '—' }, { k: 'ativo', label: 'Ativo', type: 'bool', def: true }]} />
-    {m && <><div className="linha"><b>{m.nome}</b>{pode && <button className="sec" onClick={acess}>Editar acessórios</button>}</div>
+    {m && <><div className="linha"><b>{m.nome}</b>{pode && <button className="sec" onClick={acess}>Editar acessórios</button>}<button className="sec" onClick={() => tentar(() => imprimirChecklist(m))}>Imprimir checklist diário em branco</button></div>
       <Crud key={m.id} table="chk_itens" titulo={'Itens de ' + m.nome} filter={{ modelo_id: m.id }} order="ordem" podeEditar={pode} cols={[{ k: 'grupo', label: 'Grupo', req: true }, { k: 'descricao', label: 'Item', req: true }, { k: 'ordem', label: 'Ordem', type: 'number', def: 999 }]} /></>}</>)
 }
