@@ -37,6 +37,17 @@ function Form({ compra, onClose, cad }) {
       avisar(`NF-e ${x.numero} lida: ${x.itens.length} item(ns), total de ${brl(x.total)}. Escolha o serviço e o centro de custo de cada item.`, 'ok')
     } catch (z) { setErr(z.message) }
   }
+  const novoFornecedor = async () => { const r = await perguntar('Cadastrar fornecedor', [{ k: 'razao', label: 'Razão social', req: true }, { k: 'cnpj', label: 'CNPJ / CPF', req: true }], { msg: 'Cadastro rápido; os demais dados (banco, PIX, prazo) ficam em Cadastros → Fornecedores.', ok: 'Cadastrar' })
+    if (!r) return
+    tentar(async () => { const dig = r.cnpj.replace(/\D/g, ''); const ja = forns.find((o) => String(o.cnpj || '').replace(/\D/g, '') === dig)
+      const f = ja || await q(sb.from('fornecedores').insert({ razao: r.razao.trim(), cnpj: r.cnpj.trim() }).select().single())
+      if (!ja) setForns([...forns, f].sort((a, b) => a.razao.localeCompare(b.razao))); setC((x) => ({ ...x, fornecedor_id: f.id })); if (ja) avisar('Já havia um fornecedor com este CNPJ: ele foi selecionado.', 'info') }) }
+  // rateio de um item entre serviços: divide a linha em duas pela porcentagem, mantendo o total
+  const dividir = async (k) => { const i = itens[k]; const r = await perguntar('Dividir o item entre serviços', [{ k: 'pct', label: 'Percentual que vai para o outro serviço (%)', type: 'number', req: true, def: '50' }, { k: 'servico', label: 'Outro serviço', req: true, options: servicos.map((s) => ({ v: s.codigo, l: `${s.codigo} · ${s.nome}` })) },
+      { k: 'cc', label: 'Centro de custo', req: true, options: ccs.map((x) => ({ v: x.codigo, l: `${x.codigo} · ${x.nome}` })), def: i.cc || '' }], { msg: `${i.descricao || 'Item'}: a quantidade é repartida entre o serviço atual e o outro, pelo percentual informado. Repita para dividir em mais partes.`, ok: 'Dividir' })
+    const p = Number(r?.pct); if (!r || !(p > 0 && p < 100)) return r && avisar('Informe um percentual entre 0 e 100.')
+    const q2 = Math.round(Number(i.quantidade) * p) / 100
+    setItens([...itens.slice(0, k), { ...i, quantidade: Math.round((Number(i.quantidade) - q2) * 1e6) / 1e6 }, { ...i, id: undefined, quantidade: q2, servico: r.servico, cc: r.cc, deposito_id: '' }, ...itens.slice(k + 1)]) }
   const paraTodos = (campo, v) => v && setItens(itens.map((i) => ({ ...i, [campo]: i[campo] || v })))
   const total = soma(itens, (i) => Math.round(i.quantidade * i.valor_unit * 100) / 100)
   const setItem = (k, campo, v) => setItens(itens.map((x, j) => {
@@ -70,10 +81,10 @@ function Form({ compra, onClose, cad }) {
       <form onSubmit={salvar} className="form">
         {!c.id && <div className="cheio linha"><label className="botao sec" style={{ cursor: 'pointer' }}>Ler XML da NF-e<input type="file" accept=".xml,text/xml,application/xml" hidden onChange={lerXml} aria-label="XML da NF-e" /></label>
           <small className="nota">{nfe ? `NF-e ${nfe.numero} de ${nfe.emitente.nome} · chave ${nfe.chave} · o XML fica anexado à compra.` : 'Opcional: o XML preenche fornecedor, número, data, itens e vencimentos, e já fica como anexo.'}</small></div>}
-        <label><span>Fornecedor *</span><select required value={c.fornecedor_id} onChange={(e) => setC({ ...c, fornecedor_id: e.target.value })}><option value="">—</option>{forns.map((f) => <option key={f.id} value={f.id}>{f.razao}</option>)}</select></label>
+        <label><span>Fornecedor * <button type="button" className="link" onClick={novoFornecedor}>+ cadastrar</button></span><select required value={c.fornecedor_id} onChange={(e) => setC({ ...c, fornecedor_id: e.target.value })}><option value="">—</option>{forns.map((f) => <option key={f.id} value={f.id}>{f.razao}</option>)}</select></label>
         <label><span>Tipo de documento *</span><select value={c.tipo_doc} onChange={(e) => setC({ ...c, tipo_doc: e.target.value })}>{['NF-e', 'NFS-e', 'Recibo', 'RPA', 'Fatura de locação', 'Guia de imposto'].map((t) => <option key={t}>{t}</option>)}</select></label>
         <label><span>Número *</span><input required value={c.numero} onChange={(e) => setC({ ...c, numero: e.target.value })} /></label>
-        <label><span>Série</span><input value={c.serie || ''} onChange={(e) => setC({ ...c, serie: e.target.value })} /></label>
+        <label><span>Série {['NF-e', 'NFS-e'].includes(c.tipo_doc) ? '*' : ''}</span><input required={['NF-e', 'NFS-e'].includes(c.tipo_doc)} value={c.serie || ''} onChange={(e) => setC({ ...c, serie: e.target.value })} /></label>
         <label><span>Data de emissão * (define a competência)</span><input type="date" required value={c.data_emissao} onChange={(e) => setC({ ...c, data_emissao: e.target.value })} /></label>
         <label><span>Arquivo da NF (PDF ou XML) {c.anexo_path ? '· já anexado' : arq && nfe ? '· ' + arq.name : '*'}</span><input type="file" accept=".pdf,.xml,image/*" onChange={(e) => setArq(e.target.files[0] || null)} /></label>
         <label className="cheio"><span>Justificativa da compra *</span><textarea required value={c.obs} onChange={(e) => setC({ ...c, obs: e.target.value })} /></label>
@@ -90,7 +101,7 @@ function Form({ compra, onClose, cad }) {
             <td><select required value={i.cc} onChange={(e) => setItem(k, 'cc', e.target.value)} style={{ maxWidth: 190 }} aria-label="CC"><option value="">—</option>{ccs.map((x) => <option key={x.codigo} value={x.codigo}>{x.codigo} · {x.nome}</option>)}</select></td>
             <td>{cad.insumos.find((x) => x.id === i.insumo_id)?.estoque ? <select value={i.deposito_id} onChange={(e) => setItem(k, 'deposito_id', e.target.value)} aria-label="Depósito de destino" style={{ maxWidth: 140 }}><option value="">(sem entrada)</option>{cad.depositos.map((d) => <option key={d.id} value={d.id}>{d.nome}</option>)}</select> : <small className="nota">—</small>}</td>
             <td><select value={i.equipamento_id || ''} onChange={(e) => setItem(k, 'equipamento_id', e.target.value)} aria-label="Equipamento de destino" style={{ maxWidth: 130 }} title="Peça, serviço ou diesel destinado a um equipamento"><option value="">—</option>{cad.equips.map((e) => <option key={e.id} value={e.id}>{e.codigo}</option>)}</select></td>
-            <td>{itens.length > 1 && <button type="button" className="link perigo" onClick={() => setItens(itens.filter((_, j) => j !== k))}>✕</button>}</td>
+            <td style={{ whiteSpace: 'nowrap' }}><button type="button" className="link" title="Ratear este item entre dois serviços" onClick={() => dividir(k)}>dividir</button>{itens.length > 1 && <button type="button" className="link perigo" onClick={() => setItens(itens.filter((_, j) => j !== k))}>✕</button>}</td>
           </tr>)}
             <tr className="total"><td colSpan="5"><button type="button" className="sec" onClick={() => setItens([...itens, itemVazio()])}>+ Item</button></td><td className="dir">{brl(total)}</td>
               <td><select value="" onChange={(e) => paraTodos('servico', e.target.value)} aria-label="Serviço para os itens em branco" title="Preenche o serviço dos itens que ainda estão em branco"><option value="">↑ em branco</option>{servicos.map((s) => <option key={s.codigo}>{s.codigo}</option>)}</select></td>
@@ -154,6 +165,7 @@ export default function Compras() {
       <div className="bloco-topo"><h3>Compras</h3>
         <select value={filtro} onChange={(e) => setFiltro(e.target.value)} aria-label="Situação"><option value="">Todas as situações</option>{Object.entries(STATUS_COMPRA).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
         {eh('diretor', 'financeiro') && <label className="linha"><input type="checkbox" checked={todas} onChange={(e) => setTodas(e.target.checked)} /> Todas as obras</label>}
+        {eh('engenheiro', 'diretor') && <button className="sec" onClick={() => { setFiltro(eh('diretor') ? 'aguardando_diretor' : 'aguardando_engenheiro'); if (eh('diretor')) setTodas(true) }}>Minhas aprovações</button>}
         {lanca && <button onClick={() => setForm({})}>+ Nova compra</button>}
       </div>
       <p className="nota">O custo entra no mês da data de emissão assim que a compra é enviada, marcado como pendente até a aprovação do engenheiro e do diretor. O vencimento serve só ao financeiro.</p>

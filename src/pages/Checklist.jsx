@@ -25,11 +25,12 @@ function Assinatura({ onPronto }) {
 function Ficha({ id, equips, onClose }) {
   const { obra, eh } = useApp()
   const pode = eh('adm_equip', 'engenheiro', 'diretor')
-  const [c, setC] = useState(null); const [resp, setResp] = useState([]); const [fotos, setFotos] = useState([]); const [ent, setEnt] = useState(null); const [err, setErr] = useState(null); const [ocupado, setOcupado] = useState(false)
+  const [c, setC] = useState(null); const [resp, setResp] = useState([]); const [fotos, setFotos] = useState([]); const [ent, setEnt] = useState(null); const [pend, setPend] = useState([]); const [err, setErr] = useState(null); const [ocupado, setOcupado] = useState(false)
   const assin = useRef(null)
   const carregar = async () => {
     const [ck, rs, fs] = await Promise.all([q(sb.from('chk').select('*').eq('id', id).single()), q(sb.from('chk_respostas').select('*').eq('chk_id', id).order('ordem')), q(sb.from('chk_fotos').select('*').eq('chk_id', id))])
     setC(ck); setResp(rs); setFotos(fs)
+    setPend(await q(sb.from('ocorrencias').select('id, descricao, parada_em, tipo').eq('equipamento_id', ck.equipamento_id).eq('status', 'aberta').order('parada_em')))
     if (ck.tipo === 'saida') setEnt((await q(sb.from('chk').select('*').eq('equipamento_id', ck.equipamento_id).eq('obra_id', ck.obra_id).eq('tipo', 'entrada').eq('status', 'finalizado').order('data_hora', { ascending: false }).limit(1)))[0] || null)
   }
   useEffect(() => { carregar().catch((e) => setErr(e.message)) /* eslint-disable-next-line */ }, [id])
@@ -72,6 +73,8 @@ function Ficha({ id, equips, onClose }) {
     <Modal titulo={`${TIPO[c.tipo]} · ${eq.codigo} · ${eq.descricao}`} onClose={() => onClose(true)} largo>
       <div className="linha"><Selo tom={c.status === 'finalizado' ? 'ok' : 'alerta'}>{c.status === 'finalizado' ? 'Finalizado por ' + c.feito_por + ' em ' + dataHora(c.finalizado_em) : 'Rascunho'}</Selo>
         {sit && <Selo tom={VAL[sit][1]}>{VAL[sit][0]}</Selo>}<span className="nota">Aberto em {dataHora(c.data_hora)}</span></div>
+      {pend.length > 0 && <div className="aviso"><b>{pend.length} pendência(s) em aberto neste equipamento</b> (item NÃO OK ou manutenção ainda não resolvida). Confira cada uma neste checklist; elas saem daqui quando a ocorrência for marcada como resolvida.
+        <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>{pend.map((p) => <li key={p.id}>{p.descricao} <small className="nota">· desde {dataHora(p.parada_em)}</small></li>)}</ul></div>}
       {c.validacao_comentario && <p className={c.validacao === 'contestado' ? 'erro' : 'aviso'}>Dono do equipamento em {dataHora(c.respondido_em)}: {c.validacao_comentario}</p>}
       {c.status === 'finalizado' && c.tipo !== 'diario' && <div className="aviso"><b>Validação pelo dono do equipamento.</b> Envie este link a ele; a página abre sem senha e registra a leitura e a resposta{c.lido_em ? ` (lido em ${dataHora(c.lido_em)})` : ' (ainda não lido)'}.
         <div className="linha" style={{ marginTop: 6 }}><input readOnly value={link} style={{ flex: 1, minWidth: 220 }} aria-label="Link de validação" onFocus={(e) => e.target.select()} />
@@ -162,9 +165,18 @@ export function Checklists() {
 export function Ocorrencias() {
   const { obra, eh } = useApp()
   const { dados: equips } = useDados(() => q(sb.from('equipamentos').select('id, codigo, descricao').or(`obra_id.eq.${obra.id},obra_id.is.null`).order('codigo')), [obra.id])
+  const [n, setN] = useState(0)
+  const { dados: ocs } = useDados(() => q(sb.from('ocorrencias').select('equipamento_id, status, custo, parada_em, liberado_em').eq('obra_id', obra.id)), [obra.id, n])
   if (!equips) return <Carregando />
-  return (<><p className="nota">Cada quebra ou manutenção: parada, liberação, mecânico e custo. Todo item NÃO OK de um checklist abre uma ocorrência aqui. As peças e os serviços entram no custo pela compra (NF), no serviço onde o equipamento está alocado.</p>
-    <Crud table="ocorrencias" titulo="Ocorrências mecânicas e manutenção" filter={{ obra_id: obra.id }} order="parada_em" asc={false} podeEditar={eh('adm_equip', 'engenheiro', 'diretor')} podeExcluir={false}
+  const porEq = equips.map((e) => { const l = (ocs || []).filter((o) => o.equipamento_id === e.id); const h = l.filter((o) => o.liberado_em).reduce((a, o) => a + (new Date(o.liberado_em) - new Date(o.parada_em)) / 36e5, 0)
+    return { e, abertas: l.filter((o) => o.status === 'aberta').length, total: l.length, custo: l.reduce((a, o) => a + Number(o.custo || 0), 0), h } }).filter((x) => x.total)
+  return (<>
+    {porEq.length > 0 && <section className="bloco"><div className="bloco-topo"><h3>Histórico de manutenção por equipamento</h3></div>
+      <table><thead><tr><th>Equipamento</th><th className="dir">Em aberto</th><th className="dir">Ocorrências</th><th className="dir">Horas parado (resolvidas)</th><th className="dir">Custo estimado</th></tr></thead>
+        <tbody>{porEq.sort((a, b) => b.abertas - a.abertas || b.total - a.total).map((x) => <tr key={x.e.id}><td>{x.e.codigo} · {x.e.descricao}</td><td className="dir">{x.abertas ? <Selo tom="ruim">{x.abertas}</Selo> : 0}</td><td className="dir">{x.total}</td><td className="dir">{num(x.h, 1)}</td><td className="dir">{brl(x.custo)}</td></tr>)}</tbody></table>
+      <p className="nota">Para ver as ocorrências de um equipamento, digite o código dele na busca da tabela abaixo.</p></section>}
+    <p className="nota">Cada quebra ou manutenção: parada, liberação, mecânico e custo. Todo item NÃO OK de um checklist abre uma ocorrência aqui. As peças e os serviços entram no custo pela compra (NF), no serviço onde o equipamento está alocado.</p>
+    <Crud table="ocorrencias" titulo="Ocorrências mecânicas e manutenção" filter={{ obra_id: obra.id }} order="parada_em" asc={false} podeEditar={eh('adm_equip', 'engenheiro', 'diretor')} podeExcluir={false} aoMudar={() => setN(n + 1)}
       antesSalvar={(r) => { if (r.status === 'resolvida' && !r.liberado_em) r.liberado_em = new Date().toISOString(); if (!r.parada_em) delete r.parada_em; r.custo = r.custo || 0; return r }} cols={[
         { k: 'equipamento_id', label: 'Equipamento', type: 'select', req: true, options: equips.map((e) => ({ v: e.id, l: `${e.codigo} · ${e.descricao}` })) },
         { k: 'tipo', label: 'Tipo', type: 'select', req: true, def: 'corretiva', options: [['preventiva', 'Preventiva'], ['corretiva', 'Corretiva'], ['avaria', 'Avaria']].map(([v, l]) => ({ v, l })) },

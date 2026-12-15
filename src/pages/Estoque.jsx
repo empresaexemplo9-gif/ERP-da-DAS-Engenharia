@@ -10,7 +10,7 @@ const ORIG = { compra: 'Compra', producao: 'Aplicado na produção', requisicao:
 export default function Estoque() {
   const { obra, eh } = useApp()
   const pode = eh('diretor', 'engenheiro', 'controller', 'adm', 'adm_equip')
-  const [aba, setAba] = useState('saldo'); const [mes, setMes] = useState(hojeISO().slice(0, 7)); const [n, setN] = useState(0)
+  const [aba, setAba] = useState('saldo'); const [ate, setAte] = useState(''); const [mes, setMes] = useState(hojeISO().slice(0, 7)); const [n, setN] = useState(0)
   const { dados, erro, recarregar } = useDados(async () => {
     const [movs, deps, ins] = await Promise.all([
       q(sb.from('v_estoque_mov').select('*').eq('obra_id', obra.id).order('data', { ascending: false }).limit(5000)), q(sb.from('depositos').select('*').eq('obra_id', obra.id).order('nome')),
@@ -23,7 +23,7 @@ export default function Estoque() {
   const minimoDe = (s) => { const d = dados.deps.find((x) => x.id === s.deposito_id); return d && d.insumo_id === s.insumo_id && d.minimo != null ? Number(d.minimo) : null }
   const ins = (id) => dados.ins.find((i) => i.id === id) || {}
   const un = (i) => ins(i).unidade_consumo || ins(i).unidade || ''
-  const saldos = Object.values(dados.movs.reduce((a, m) => { const k = m.deposito_id + '|' + m.insumo_id; (a[k] ||= { deposito_id: m.deposito_id, insumo_id: m.insumo_id, saldo: 0, ultimo: m.data }).saldo += Number(m.quantidade); if (m.data > a[k].ultimo) a[k].ultimo = m.data; return a }, {}))
+  const saldos = Object.values(dados.movs.filter((m) => !ate || m.data <= ate).reduce((a, m) => { const k = m.deposito_id + '|' + m.insumo_id; (a[k] ||= { deposito_id: m.deposito_id, insumo_id: m.insumo_id, saldo: 0, ultimo: m.data }).saldo += Number(m.quantidade); if (m.data > a[k].ultimo) a[k].ultimo = m.data; return a }, {}))
     .sort((a, b) => (ins(a.insumo_id).descricao || '').localeCompare(ins(b.insumo_id).descricao || '') || dep(a.deposito_id).localeCompare(dep(b.deposito_id)))
   const optDep = dados.deps.filter((d) => d.ativo).map((d) => ({ v: d.id, l: d.nome })); const optIns = dados.ins.map((i) => ({ v: i.id, l: `${i.codigo} · ${i.descricao} (${i.unidade_consumo || i.unidade})` }))
   const mov = async (tipo, s) => {
@@ -48,7 +48,7 @@ export default function Estoque() {
       {(aba === 'saldo' || aba === 'mov') && pode && <div className="linha"><button onClick={() => mov('requisicao')}>Requisição avulsa</button><button className="sec" onClick={() => mov('transferencia')}>Transferência</button><button className="sec" onClick={() => mov('inventario')}>Inventário físico</button></div>}
       {!dados.deps.length && <p className="aviso">Cadastre ao menos um depósito (usina, pátio, jazida) na aba “Depósitos” e marque os insumos como “controla estoque físico” em Cadastros → Insumos.</p>}
 
-      {aba === 'saldo' && <section className="bloco"><div className="bloco-topo"><h3>Saldo físico de {obra.codigo}</h3><button className="sec" onClick={() => baixarExcel(`estoque-${obra.codigo}`, ['Material', 'Depósito', 'Saldo', 'Unidade', 'Último movimento'], saldos.map((s) => [ins(s.insumo_id).descricao, dep(s.deposito_id), s.saldo, un(s.insumo_id), dataBR(s.ultimo)]))}>Exportar Excel</button></div>
+      {aba === 'saldo' && <section className="bloco"><div className="bloco-topo"><h3>Saldo físico de {obra.codigo}{ate ? ' em ' + dataBR(ate) : ''}</h3><label className="linha">Saldo em <input type="date" value={ate} onChange={(e) => setAte(e.target.value)} aria-label="Data do saldo" /></label>{ate && <button className="link" onClick={() => setAte('')}>ver o saldo de hoje</button>}<button className="sec" onClick={() => baixarExcel(`estoque-${obra.codigo}`, ['Material', 'Depósito', 'Saldo', 'Unidade', 'Último movimento'], saldos.map((s) => [ins(s.insumo_id).descricao, dep(s.deposito_id), s.saldo, un(s.insumo_id), dataBR(s.ultimo)]))}>Exportar Excel</button></div>
         <div className="rolagem"><table><thead><tr><th>Material</th><th>Depósito</th><th className="dir">Saldo</th><th>Un</th><th>Último movimento</th><th /></tr></thead><tbody>
           {saldos.map((s) => <tr key={s.deposito_id + s.insumo_id}><td>{ins(s.insumo_id).codigo} · {ins(s.insumo_id).descricao}</td><td>{dep(s.deposito_id)}</td><td className={'dir ' + (s.saldo < 0 ? 'neg' : '')}><b>{num(s.saldo, 4)}</b>{s.saldo < 0 && <> <Selo tom="ruim">negativo</Selo></>}{minimoDe(s) != null && s.saldo >= 0 && s.saldo < minimoDe(s) && <> <Selo tom="alerta">abaixo do mínimo de {num(minimoDe(s))}: pedir carga</Selo></>}</td><td>{un(s.insumo_id)}</td><td>{dataBR(s.ultimo)}</td>
             <td className="acoes">{pode && <><button className="link" onClick={() => mov('inventario', s)}>Inventário</button><button className="link" onClick={() => mov('requisicao', s)}>Requisição</button></>}</td></tr>)}
