@@ -116,9 +116,11 @@ export default function Planejamento() {
               { k: 'unidade', label: 'Un', def: 'un', req: true }, { k: 'quantidade', label: 'Quantidade', type: 'number', def: 0 },
               { k: 'producao_dia', label: 'Produção por dia', type: 'number', def: 0 }, { k: 'faturamento', label: 'Faturamento', type: 'money', def: 0 },
             ]} />}
-          <table><thead><tr><th>Serviço</th><th className="dir">Dias trabalhados</th><th className="dir">Dias corridos</th><th className="dir">Produção em 30 dias</th><th className="dir">Custo direto</th><th className="dir">Faturamento</th></tr></thead><tbody>
+          <table><thead><tr><th>Serviço</th><th className="dir">Dias trabalhados</th><th className="dir">Dias corridos</th><th className="dir">Produção em 30 dias</th><th className="dir">Custo direto</th><th className="dir">Custo unitário</th><th className="dir">Faturamento</th><th className="dir">Resultado direto</th><th className="dir">%</th></tr></thead><tbody>
             {servs.map((s) => <tr key={s.id} className="clicavel" onClick={() => setServSel(s.id)}><td>{s.id === servSel ? '▸ ' : ''}{s.servico}</td><td className="dir">{num(s.dias_trab, 1)}</td><td className="dir">{num(s.dias_corridos, 0)}</td>
-              <td className="dir">{num(s.producao_30d)} {s.unidade}</td><td className="dir">{brl(s.custo_total)}</td><td className="dir">{brl(s.faturamento)}</td></tr>)}
+              <td className="dir">{num(s.producao_30d)} {s.unidade}</td><td className="dir">{brl(s.custo_total)}</td><td className="dir">{Number(s.quantidade) ? brl(s.custo_total / s.quantidade) + ' / ' + s.unidade : '—'}</td><td className="dir">{brl(s.faturamento)}</td>
+              <td className={'dir ' + (s.faturamento - s.custo_total >= 0 ? 'pos' : 'neg')}>{Number(s.faturamento) ? brl(s.faturamento - s.custo_total) : '—'}</td><td className="dir">{Number(s.faturamento) ? pct((s.faturamento - s.custo_total) / s.faturamento * 100) : '—'}</td></tr>)}
+            <tr className="total"><td colSpan="4">Total</td><td className="dir">{brl(soma(servs, (s) => s.custo_total))}</td><td /><td className="dir">{brl(res.fat)}</td><td className="dir">{brl(res.fat - soma(servs, (s) => s.custo_total))}</td><td className="dir">{res.fat ? pct((res.fat - soma(servs, (s) => s.custo_total)) / res.fat * 100) : '—'}</td></tr>
           </tbody></table>
         </section>
 
@@ -153,6 +155,8 @@ export default function Planejamento() {
               }))}
               <tr className="total"><td>Custo no mês</td><td />{mensal.map((m, i) => <td key={i} className="dir">{m.custo ? num(m.custo, 0) : ''}</td>)}<td className="dir">{num(soma(mensal, (m) => m.custo), 0)}</td></tr>
               <tr className="total"><td>Faturamento no mês</td><td />{mensal.map((m, i) => <td key={i} className="dir">{m.fat ? num(m.fat, 0) : ''}</td>)}<td className="dir">{num(soma(mensal, (m) => m.fat), 0)}</td></tr>
+              <tr><td><b>Resultado no mês</b></td><td />{mensal.map((m, i) => <td key={i} className={'dir ' + (m.fat - m.custo < 0 ? 'neg' : 'pos')}>{m.fat || m.custo ? num(m.fat - m.custo, 0) : ''}</td>)}<td className="dir"><b>{num(soma(mensal, (m) => m.fat - m.custo), 0)}</b></td></tr>
+              <tr><td><b>Resultado acumulado</b></td><td />{mensal.map((m, i) => { const ac = soma(mensal.slice(0, i + 1), (x) => x.fat - x.custo); return <td key={i} className={'dir ' + (ac < 0 ? 'neg' : 'pos')}>{mensal.slice(0, i + 1).some((x) => x.fat || x.custo) ? num(ac, 0) : ''}</td> })}<td /></tr>
             </tbody>
           </table></div>
         </section>
@@ -168,6 +172,23 @@ export default function Planejamento() {
               {outro && <><td className="dir">{brl(resOutro[k])}</td><td className="dir">{brl(res[k] - resOutro[k])}</td></>}</tr>)}
             <tr><td colSpan="2">Rentabilidade %</td><td className="dir">{pct(res.margem)}</td>{outro && <><td className="dir">{pct(resOutro.margem)}</td><td /></>}</tr>
           </tbody></table>
+          {outro && <><h4>Custo por serviço: v{pl.versao} × v{outro.versao}</h4>
+            <table><thead><tr><th>Serviço</th><th className="dir">v{pl.versao}</th><th className="dir">v{outro.versao}</th><th className="dir">Diferença</th></tr></thead><tbody>
+              {[...new Set([...Object.keys(res.linhas), ...Object.keys(resOutro.linhas)].map((k) => k.split('|')[0]))].sort().map((sv) => { const de = (r) => soma(Object.entries(r.linhas).filter(([k]) => k.split('|')[0] === sv), ([, v]) => v); const a = de(res), b = de(resOutro)
+                return <tr key={sv}><td>{sv}</td><td className="dir">{brl(a)}</td><td className="dir">{brl(b)}</td><td className={'dir ' + (a - b > 0 ? 'neg' : a - b < 0 ? 'pos' : '')}>{brl(a - b)}</td></tr> })}</tbody></table></>}
+        </section>
+
+        <section className="bloco">
+          <div className="bloco-topo"><h3>Resumo de custos pelas linhas de centro de custo</h3></div>
+          {(() => { const porCC = {}; for (const [k, v] of Object.entries(res.linhas)) { const c = k.split('|')[1]; porCC[c] = (porCC[c] || 0) + v }
+            const lista = [...ccs].sort((a, b) => a.ordem - b.ordem); const tot = (t) => soma(lista.filter((c) => c.tipo === t), (c) => porCC[c.codigo] || 0); const ind = tot('indireto'), dir = tot('direto')
+            return <><div className="rolagem" style={{ maxHeight: 520 }}><table><thead><tr><th>CC</th><th>Linha de custo</th><th>Grupo</th><th className="dir">Custo planejado</th><th className="dir">% do custo</th></tr></thead><tbody>
+              {['indireto', 'direto'].flatMap((t) => [<tr key={t} className="nivel1"><td colSpan="3">Custo {t}</td><td className="dir">{brl(tot(t))}</td><td className="dir">{res.custo ? pct(tot(t) / res.custo * 100) : '—'}</td></tr>,
+                ...lista.filter((c) => c.tipo === t).map((c) => <tr key={c.codigo}><td>{c.codigo}</td><td>{c.nome}</td><td>{c.gcc || '—'}</td><td className="dir">{porCC[c.codigo] ? brl(porCC[c.codigo]) : ''}</td><td className="dir">{porCC[c.codigo] && res.custo ? pct(porCC[c.codigo] / res.custo * 100) : ''}</td></tr>)])}
+              <tr className="total"><td colSpan="3">Custo total</td><td className="dir">{brl(res.custo)}</td><td className="dir">100%</td></tr>
+              <tr className="total"><td colSpan="3">Faturamento</td><td className="dir">{brl(res.fat)}</td><td /></tr>
+              <tr className="total"><td colSpan="3">Rentabilidade</td><td className={'dir ' + (res.resultado >= 0 ? 'pos' : 'neg')}>{brl(res.resultado)}</td><td className="dir">{pct(res.margem)}</td></tr></tbody></table></div>
+              <p className="nota">Percentual de indireto sobre o direto: <b>{dir ? pct(ind / dir * 100) : '—'}</b>. É esse percentual que se aplica igualmente sobre o custo direto de cada item para chegar ao custo unitário completo: custo unitário direto × (1 + {dir ? num(ind / dir * 100) : '0'}%).</p></> })()}
         </section>
       </>}
     </>

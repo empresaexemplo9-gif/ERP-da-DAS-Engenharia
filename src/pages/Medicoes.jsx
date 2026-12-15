@@ -42,6 +42,9 @@ export default function Medicoes() {
     r && tentar(() => q(sb.rpc('medicao_aprovar', { p_id: m.id, p_nf: r.nf, p_nf_data: r.data })), recarregar) }
   const excluir = async () => (await confirmar('Esta prévia de medição será excluída.', { titulo: 'Excluir prévia', ok: 'Excluir', perigo: true })) && tentar(() => q(sb.from('medicoes').delete().eq('id', m.id)), () => { setSel(null); recarregar() })
 
+  // a medição aprovada com a NF deve sair até o dia 15 do mês seguinte ao da competência
+  const atrasada = (x) => { const d = new Date(x.competencia + 'T12:00'); d.setMonth(d.getMonth() + 1); d.setDate(15); return new Date() > d }
+
   return (
     <>
       <section className="bloco">
@@ -50,7 +53,7 @@ export default function Medicoes() {
         <p className="nota">Dia 1º: prévia fechada com o fiscal (receita prevista do mês anterior). Até o dia 15: medição aprovada com a NF, que substitui a prévia e passa a contar como “medido”.</p>
         <table><thead><tr><th>Competência</th><th>Situação</th><th>NF</th><th className="dir">Valor (com reajuste e deságio)</th><th>Aprovação</th></tr></thead><tbody>
           {dados.meds.map((x) => <tr key={x.id} className="clicavel" onClick={() => setSel(x.id)}><td>{x.id === m?.id ? '▸ ' : ''}{mesBR(x.competencia)}</td>
-            <td><Selo tom={x.status === 'aprovada' ? 'ok' : 'alerta'}>{x.status === 'aprovada' ? 'Aprovada' : 'Prévia'}</Selo></td>
+            <td><Selo tom={x.status === 'aprovada' ? 'ok' : 'alerta'}>{x.status === 'aprovada' ? 'Aprovada' : 'Prévia'}</Selo>{x.status !== 'aprovada' && atrasada(x) && <> <Selo tom="ruim">NF em atraso (passou do dia 15)</Selo></>}</td>
             <td>{x.nf_numero ? `${x.nf_numero} · ${dataBR(x.nf_data)}` : '—'}</td><td className="dir">{brl(valor(x.id))}</td><td>{x.aprovado_por || '—'}</td></tr>)}
           {!dados.meds.length && <tr><td colSpan="5" className="vazio">Nenhuma medição.</td></tr>}
         </tbody></table>
@@ -64,7 +67,7 @@ export default function Medicoes() {
           <thead><tr><th>Item</th><th>Un</th><th className="dir">Executado</th><th className="dir">Já medido</th><th className="dir">Aguardando</th><th className="dir">Qtd desta medição</th><th className="dir">Valor a PI</th><th className="dir">Fator</th><th className="dir">Reajustamento</th><th className="dir">Total</th></tr></thead>
           <tbody>
             {dados.saldos.map((s) => <tr key={s.item_id}><td>{s.codigo} · {s.descricao}</td><td>{s.unidade}</td><td className="dir">{num(s.executado)}</td>
-              <td className="dir">{num(s.medido)}</td><td className="dir">{num(s.aguardando_medicao)}</td>
+              <td className="dir">{num(s.medido)}<br /><small className="nota">RPFO {num(s.qtd_contrato)} · saldo {num(s.saldo_a_medir)}</small></td><td className="dir">{num(s.aguardando_medicao)}</td>
               <td className="dir">{m.status === 'previa' && edita
                 ? <input type="number" step="any" defaultValue={qtd(s.item_id)} key={m.id + s.item_id + qtd(s.item_id)} aria-label={'Quantidade ' + s.codigo} onBlur={(e) => String(e.target.value) !== String(qtd(s.item_id)) && gravar(s.item_id, e.target.value)} />
                 : num(qtd(s.item_id), 4)}</td>

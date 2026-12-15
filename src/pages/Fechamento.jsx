@@ -64,7 +64,8 @@ export default function Fechamento() {
   const Cel = ({ l }) => { const d = l.real - l.p2; return <>
     <td className="dir">{brl(l.real)}{l.pend > 0 && <><br /><Selo tom="alerta">{brl(l.pend)} pendente</Selo></>}</td>
     <td className="dir">{brl(l.p1)}</td><td className="dir">{brl(l.p2)}</td>
-    <td className={'dir ' + (d > 0.005 ? 'neg' : d < -0.005 ? 'pos' : '')}>{brl(d)}</td><td className="dir">{l.p2 ? pct(d / l.p2 * 100) : '—'}</td></> }
+    <td className={'dir ' + (d > 0.005 ? 'neg' : d < -0.005 ? 'pos' : '')}>{brl(d)}</td><td className="dir">{l.p2 ? pct(d / l.p2 * 100) : '—'}</td>
+    <td className="dir">{brl(l.p2 - l.p1)}</td><td className={'dir ' + (l.real - l.p1 > 0.005 ? 'neg' : l.real - l.p1 < -0.005 ? 'pos' : '')}>{brl(l.real - l.p1)}</td></> }
 
   const fechar = async () => {
     if (faltam.length) return avisar('Faltam justificativas para: ' + faltam.map((l) => `${l.servico} / ${l.cc}`).join('; '))
@@ -88,7 +89,8 @@ export default function Fechamento() {
   const lancs = det ? dados.custos.filter((c) => c.servico === det.servico && c.cc === det.cc) : []
   const abrirAnexo = (c) => tentar(async () => { const { data, error } = await sb.storage.from('anexos').createSignedUrl(c.anexo_path, 300); if (error) throw new Error(error.message); window.open(data.signedUrl, '_blank', 'noopener') })
   const custoAtual = T.real; const snap = fech?.snapshot
-  const ranking = [...linhas].map((l) => ({ ...l, d: l.real - l.p2 })).filter((l) => Math.abs(l.d) > 0.005).sort((a, b) => Math.abs(b.d) - Math.abs(a.d)).slice(0, 5)
+  const desvios = [...linhas].map((l) => ({ ...l, d: l.real - l.p2 })).filter((l) => Math.abs(l.d) > 0.005)
+  const estouros = desvios.filter((l) => l.d > 0).sort((a, b) => b.d - a.d).slice(0, 5); const economias = desvios.filter((l) => l.d < 0).sort((a, b) => a.d - b.d).slice(0, 5)
 
   return (
     <>
@@ -114,9 +116,10 @@ export default function Fechamento() {
       <section className="bloco">
         <div className="bloco-topo"><h3>Realizado × Projetado I × Projetado II</h3></div>
         <p className="nota"><b>Projetado I</b>: custo de 30 dias do planejamento (referência de preço). <b>Projetado II</b>: custo que o planejamento teria para produzir o que a obra produziu no mês (eficiência).
-          Diferença = Realizado − Projetado II. Clique numa linha para ver os lançamentos e justificar.</p>
+          Diferença = Realizado − Projetado II. Clique numa linha para ver os lançamentos e justificar.
+          <b> Decomposição:</b> Realizado − Projetado I = efeito produção (Projetado II − Projetado I: produziu-se mais ou menos que 30 dias de plano) + diferença contra o Projetado II (preço, consumo e o que não foi explicado). O efeito de preço por recurso está detalhado mais abaixo.</p>
         <div className="rolagem"><table>
-          <thead><tr><th>Serviço → Grupo → Centro de custo</th><th className="dir">Realizado</th><th className="dir">Projetado I</th><th className="dir">Projetado II</th><th className="dir">Diferença R$</th><th className="dir">%</th><th>Justificativa</th></tr></thead>
+          <thead><tr><th>Serviço → Grupo → Centro de custo</th><th className="dir">Realizado</th><th className="dir">Projetado I</th><th className="dir">Projetado II</th><th className="dir">Diferença R$</th><th className="dir">%</th><th className="dir" title="Projetado II − Projetado I: quanto do desvio vem de ter produzido mais ou menos que 30 dias de plano">Efeito produção</th><th className="dir" title="Realizado − Projetado I">Realizado − PI</th><th>Justificativa</th></tr></thead>
           <tbody>
             {[...new Set(linhas.map((l) => l.servico))].sort((a, b) => ordServ(a) - ordServ(b)).flatMap((sv) => {
               const ls = linhas.filter((l) => l.servico === sv)
@@ -130,23 +133,25 @@ export default function Fechamento() {
                 })]
             })}
             <tr className="total"><td>Custo total</td><Cel l={T} /><td /></tr>
-            <tr className="total"><td>Faturamento</td><td className="dir">{brl(fatReal)}</td><td className="dir">{brl(fatP1)}</td><td className="dir">{brl(fatP2)}</td><td className="dir">{brl(fatReal - fatP2)}</td><td /><td /></tr>
-            <tr className="total"><td>Resultado</td><td className="dir">{brl(fatReal - T.real)}</td><td className="dir">{brl(fatP1 - T.p1)}</td><td className="dir">{brl(fatP2 - T.p2)}</td><td /><td /><td /></tr>
-            <tr><td>Margem</td><td className="dir">{fatReal ? pct((fatReal - T.real) / fatReal * 100) : '—'}</td><td className="dir">{fatP1 ? pct((fatP1 - T.p1) / fatP1 * 100) : '—'}</td><td className="dir">{fatP2 ? pct((fatP2 - T.p2) / fatP2 * 100) : '—'}</td><td /><td /><td /></tr>
+            <tr className="total"><td>Faturamento</td><td className="dir">{brl(fatReal)}</td><td className="dir">{brl(fatP1)}</td><td className="dir">{brl(fatP2)}</td><td className="dir">{brl(fatReal - fatP2)}</td><td /><td className="dir">{brl(fatP2 - fatP1)}</td><td className="dir">{brl(fatReal - fatP1)}</td><td /></tr>
+            <tr className="total"><td>Resultado</td><td className="dir">{brl(fatReal - T.real)}</td><td className="dir">{brl(fatP1 - T.p1)}</td><td className="dir">{brl(fatP2 - T.p2)}</td><td /><td /><td /><td /><td /></tr>
+            <tr><td>Margem</td><td className="dir">{fatReal ? pct((fatReal - T.real) / fatReal * 100) : '—'}</td><td className="dir">{fatP1 ? pct((fatP1 - T.p1) / fatP1 * 100) : '—'}</td><td className="dir">{fatP2 ? pct((fatP2 - T.p2) / fatP2 * 100) : '—'}</td><td /><td /><td /><td /><td /></tr>
           </tbody>
         </table></div>
       </section>
 
       <div className="cartoes" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))' }}>
         <section className="bloco"><div className="bloco-topo"><h3>Produção do mês e dias equivalentes</h3></div>
-          <table><thead><tr><th>Serviço</th><th className="dir">Plano/dia</th><th className="dir">Plano em 30 dias</th><th className="dir">Produzido</th><th className="dir">Dias equivalentes</th><th className="dir">Dias com produção</th></tr></thead><tbody>
+          <table><thead><tr><th>Serviço</th><th className="dir">Plano/dia</th><th className="dir">Plano em 30 dias</th><th className="dir">Produzido</th><th className="dir">Dias equivalentes</th><th className="dir">Dias com produção</th><th className="dir">Média por dia</th><th className="dir">Eficiência</th><th className="dir">Saldo do plano</th></tr></thead><tbody>
             {produtivos.map((s) => <tr key={s.id}><td>{s.servico}</td><td className="dir">{num(s.producao_dia)} {s.unidade}</td><td className="dir">{num(s.producao_30d)}</td><td className="dir">{num(prodReal(s))}</td>
-              <td className="dir">{num(prodReal(s) / s.producao_30d * 30, 2)}</td><td className="dir">{new Set(dados.prod.filter((p) => p.servico === s.servico).map((p) => p.data)).size}</td></tr>)}
-            {!produtivos.length && <tr><td colSpan="6" className="vazio">Sem serviços produtivos no planejamento.</td></tr>}
+              <td className="dir">{num(prodReal(s) / s.producao_30d * 30, 2)}</td>{(() => { const dias = new Set(dados.prod.filter((p) => p.servico === s.servico).map((p) => p.data)).size; const med = dias ? prodReal(s) / dias : null; const ef = med != null && Number(s.producao_dia) ? med / s.producao_dia * 100 : null
+                return <><td className="dir">{dias}</td><td className="dir">{med == null ? '—' : num(med)}</td><td className="dir">{ef == null ? '—' : <Selo tom={ef >= 100 ? 'ok' : ef >= 85 ? 'alerta' : 'ruim'}>{pct(ef)}</Selo>}</td><td className="dir">{num(Number(s.quantidade) - prodReal(s))}</td></> })()}</tr>)}
+            {!produtivos.length && <tr><td colSpan="9" className="vazio">Sem serviços produtivos no planejamento.</td></tr>}
           </tbody></table></section>
         <section className="bloco"><div className="bloco-topo"><h3>Maiores desvios do mês</h3></div>
-          <table><tbody>{ranking.map((l) => <tr key={l.servico + l.cc} className="clicavel" onClick={() => setDet(l)}><td>{l.servico} · {l.cc} {ccs.find((c) => c.codigo === l.cc)?.nome}</td><td className={'dir ' + (l.d > 0 ? 'neg' : 'pos')}>{brl(l.d)}</td></tr>)}
-            {!ranking.length && <tr><td className="vazio">Sem desvios.</td></tr>}</tbody></table></section>
+          {[['Maiores estouros (gastou mais que o Projetado II)', estouros], ['Maiores economias', economias]].map(([t, lista]) => <div key={t}><h4>{t}</h4>
+            <table><tbody>{lista.map((l) => <tr key={l.servico + l.cc} className="clicavel" onClick={() => setDet(l)}><td>{l.servico} · {l.cc} {ccs.find((c) => c.codigo === l.cc)?.nome}</td><td className={'dir ' + (l.d > 0 ? 'neg' : 'pos')}>{brl(l.d)}</td></tr>)}
+              {!lista.length && <tr><td className="vazio">Nenhum.</td></tr>}</tbody></table></div>)}</section>
       </div>
 
       <section className="bloco">

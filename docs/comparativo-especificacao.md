@@ -1,0 +1,106 @@
+# Comparativo: especificação funcional × sistema EAR
+
+Comparação seção por seção do documento "Especificação funcional e roteiro de demonstração" com o que está implantado.
+Só aparece aqui o que estava **ausente ou parcial** na auditoria; o que não está listado foi conferido como atendido.
+
+Legenda: ✅ implantado · ◐ implantado em parte (o texto diz o que falta) · ☐ pendente
+
+As referências (A1, B2…) agrupam os requisitos por seção do documento; "spec" indica as linhas do texto original.
+
+
+## A. Cadastros e perfis (spec 1-173)
+
+- ✅ A1 empresa (razao, cnpj, regime padrão) + aba
+- ✅ A2 obras.engenheiro responsável; A3 obras.processo; A28 regime como select
+- ✅ A4 contrato_itens dt_licitada, taxa_licitada; A5 grupo de reajuste aceita grupos de `indices`
+- ✅ A6 insumos.grupo_reajuste; A7 histórico de preços por insumo/obra (view + tela)
+- ✅ A8 fornecedor carreteiro: cubagem_m3, preco_km, unidade (t·km / m³·km)
+- ◐ A9 (falta A13 lista real, A14 cálculo km/L) equip operador_id; A10 equip_alocacoes (histórico obra/serviço); A11 locacao_ini/fim; A12 locador_id->fornecedores; A13 emails vários; A14 km/L p/ odômetro; A15 modelo texto; A16 obra atual = qualquer obra
+- ✅ A17 equipes.servico + frente da produção escolhida das equipes
+- ✅ A18 aba GCC (diretor) e opções do CC vindas da tabela
+- ◐ A19 (A20 RD p/ ADM não feito) ADM lança caixa da obra; A20 ADM consulta RD (leitura); A22 adm_equip lança compra de peças; A24 controller lê projeção
+- ✅ A25 imprimir checklist diário em branco
+- ☐ A21 alojamento (definir: compra no CC0016); A23 chamada de mecânico / pedido de carga de diesel (ver seção 6); A27 "negociações" (indefinido)
+
+## B. Planejamento e produção (spec 174-282)
+
+- ☐ B1 executado e não medido: relatório (qtd, valor, mês previsto) e entrada na projeção/fluxo no mês informado
+- ◐ (feitos: custo unitário e resultado por serviço, % indireto/direto; por ITEM do contrato NÃO) B2 tela custo unitário × preço por item (abre por tipo de recurso) + B3 % indireto = indireto/direto + B16 rentabilidade por serviço/item
+- ☐ B4 faturamento do plano com reajuste e arredondamentos, qtd do plano
+- ☐ B5 plano do ano seguinte a partir do saldo (plan_do_saldo)
+- ☐ B6 plan_dist.dias_trab/qtd física; B7 plan_servicos.mes_inicio, ordem + distribuição automática
+- ☐ B8 diesel e lubrificante (5% parametrizável) no plano; B9 garantia de horas na locação do plano; B10 HE + DSR + leis sociais % no plano
+- ☐ B11 abas por tipo de recurso com campos próprios; B12 parâmetros técnicos (jsonb) no plano
+- ◐ (feitos: resumo nas linhas de CC, comparação por serviço, resultado e acumulado mensal) B13 resumo de custos nas 48 linhas de CC c/ subtotais; B14 comparação de versões por serviço; B15 distribuição mensal com resultado e acumulado
+- ◐ (feito: eficiência e média diária no RD; consumo de materiais e produção por dia/frente NÃO) B17 consumo de materiais taxa projeto × campo; B18 eficiência (prod real/dia ÷ planejada); B19 produção por dia e frente × meta
+- ☐ B20 resumo de carreteiros p/ pagamento (viagens); B21 momento de transporte como produção
+- ☐ B22 avanço físico por trecho/estaca; B23 produção × HE por equipe
+- ☐ B24 CBUQ usina: CAP, óleo, agregados, rejeito, teor, L/t; B25 terraplenagem: escavadeira, destino, m³/h; B26 ficha reparo profundo/remendos; B27 cascalheira; B28 TSD diferença p/ projeto; B29 reciclagem cimento/m³, brita/m²
+- ☐ B30 Diário EH grava em equip_apontamentos; B31 topografia libera frente; B32 km_ini/km_fim; B33 status medido/não medido; B34 comprimento; B35-37 colunas das fichas (assinaturas, acumulado); B38 tolerância cadastrada
+- ☐ desejável: anexo de cubação no planejamento
+
+## C. Equipamentos e compras (spec 283-405)
+
+- ◐ C1 (título a pagar ao locador feito; documento de medição com aprovação NÃO) medição de equipamento alugado vira documento de cobrança (compra 'Fatura de locação') com aprovação e conta a pagar; C3 equip_medicoes como documento (período, descontos por parada, valor final, status), dia de corte por obra
+- ◐ C2 (título do terceiro feito; contrato/aprovação = D1 NÃO) medição de terceiro vira compra com anexo/aprovação (ver D1)
+- ☐ C4 tanque de diesel como estoque (saída = litros apontados; régua = inventário); C5 abastecimentos (origem tanque/comboio/cartão, medidor); C20 mínimo do tanque + sugestão de pedido de carga; C21 cartão: inclusão manual e serviço
+- ☐ C6 custo de diesel/lubrificante por equipamento (litros × preço médio) exibido; C7 compra_itens.equipamento_id/ocorrencia_id e custo de manutenção por equipamento; C32 destino físico "equipamento"
+- ☐ C8 notificações (tabela + contador no menu) em compra_transicao; C10 checklist contestado avisa; C9 e-mail automático ao dono (Edge Function) — hoje mailto
+- ☐ C11 negociações de preço com aprovação eng→diretor
+- ☐ C12 apontamento: frente; C13 operador_id; C14 horas à disposição; C15 alerta leitura menor/salto, km separado
+- ☐ C16 locação mensal proporcional aos dias na obra (checklists); C17 medidores dos checklists como limites; C18 medição mostra checklists entrada/saída e validação
+- ☐ C19 consumo km/L, × planejado, % desvio configurável por obra
+- ☐ C22 ocorrência: mecânico próprio/terceiro, parada_em editável; C23 item NÃO OK pendente aparece nos diários; C24 diferenças entrada×saída viram ocorrência; C25 foto do tanque obrigatória; C26 assinatura obrigatória + do operador; C27 e-mail sede p/ próprio
+- ☐ C28 relatório de horas por serviço + disponibilidade + motivo de parada; C29 custo de equipamento por serviço planejado×realizado×medido; C30 histórico de manutenção/NÃO OK por equipamento
+- ☐ C31 rateio de item da compra entre serviços por %; C33 caixa da obra com comprovante e reposição vinculada; C34 custo do material posto na obra (frete, DT fixo); C35 saldo de estoque numa data; C36 justificativa comprado×aplicado por material; C37 reclassificar compra para outro mês; C38 "+ fornecedor" no form; C39 custo ao lançar (ponto em aberto); C40 série obrigatória NF-e/NFS-e; C41 atalho "Minhas aprovações"
+
+## D. Pessoal e medições (spec 406-599)
+
+- ☐ D1 contratos e medição de subempreiteiros/carreteiros (itens, vigência, retenções, aprovação, conta a pagar, saldo)
+- ☐ D2 conta a pagar ao locador (= C1)
+- ☐ D3 eSocial (S-2200/S-1200/S-2299) — só geração de arquivo é possível
+- ☐ D4 rubricas da folha + classificação das horas acima do limite por obra/período; D5 painel de alertas de horas acima do limite (semana/mês/reincidência); D6 relatórios de pessoal (quadro indireto previsto×pago, por colaborador, produção×HE, HE realizada×prevista)
+- ☐ D7 DGP anexo obrigatório + upload; D8 DGP avulso ou próxima folha; D9 DGP com encargos e rateio; D10 DGP em mês fechado no drill-down + justificativa
+- ☐ D11 alimentação bloqueia aprovação da compra acima do limite; D12 rateio da NF de alimentação por serviço; D13 marmitas por equipe; D14 exceção de fornecedor de um dia; D15 modalidade marmitex/mesa + sigla; D16 lista diária impressa por fornecedor
+- ☐ D17 folha de ponto impressa própria (cabeçalho, manhã/tarde, assinatura, produtividade); D18 entrada2/saida2; D19 horário de produtividade da equipe; D20 carga por dia da semana (ponto_config_dia); D21 limite HE sábado e DT separados; D22 vigilância regra própria; D23 matriz tipo de dia × dia
+- ☐ D24 transferência entre obras com data (lotações); D25 demissão pedida pela obra; D26 situação "em registro"; D27 aviso à obra (notificação)
+- ☐ D28 descontos vale/pensão/adiantamento + adiantamento salarial; D29 estimativa de encargos enquanto não há folha; D30 alojamento: contratos de imóveis → custo CC0016
+- ☐ D31 resumo do ponto por equipe, função, HE100 dentro do limite, passagens; D32 destaque da linha acima do limite na digitação; D33 reembolso passagem × alimentação separados; D34 ajuste de HE e subtipo de gratificação
+- ◐ (feitos: material aplicado, RPFO e saldo na medição, selo de atraso; D37 e D38 NÃO) D35 medicao_nf.material_aplicado; D36 medição mostra Qtd RPFO e saldo; D37 mês previsto dos não medidos; D38 resumo executivo medido/faturado/recebido/prazo médio; D39 selo de prévia atrasada (dia 15)
+- ◐ (feito: empresa do colaborador D43; demais NÃO) D40 CNH obrigatória p/ motorista/operador (flag em funções); D41 "não se aplica" só DP (confirmar); D42 CPF obrigatório no envio + CTPS nº/série; D43 campo empresa do colaborador
+
+## E. RD, projeção, impostos, financeiro, contábil, transversais (600-790)
+
+- ◐ E1 contas a pagar recebe medição de equipamento alugado e de terceiros (= C1/D1)
+- ☐ E2 projeção montada pelo saldo (RPFO − medido), serviços/recursos clonados do plano, preços com histórico, executado não medido como faturamento; E3 distribuição do saldo por item (% custo/fat por mês, soma ≤ 100) + indireto residual; E4 registro automático de alterações entre projeções
+- ✅ E5 BUG: projeção nova — custo dos meses futuros sem adm central e impostos (0002:496)
+- ☐ E6 fechar_mes deve validar justificativas no banco; E7 mês fechado congelado de fato (snapshot por linha, impostos com vigência retroativa barrados)
+- ◐ (feitos: efeito produção e Realizado − PI por linha; Δ quantidade/indefinido separados NÃO) E8 decomposição Δ (= F20); E9 acumulado do ano P1/P2 + árvore GCC→CC; E10 filtros várias obras/serviço/GCC no RD
+- ☐ E11 "Resultado da obra" planejado × realizado mensal e acumulado + painel executivo (= F22)
+- ☐ E12 comparativos de mão de obra (indireta quadro previsto × pago; direta por funcionário); E13 equipamentos: efeito produção; E14 consumo de materiais + relatório terraplenagem/pavimentação por grupo
+- ✅ E15 auditoria nas tabelas que faltam (plan_*, compra_parcelas, projecao_meses, justificativas, cadastros, folha_itens, ficha_linhas, chk_respostas, fin_remessas/retornos, comb_cartao insert)
+- ☐ E16 exclusão lógica com motivo fora de compras (produção, apontamentos, medição, contrato, movimentos, colaboradores, chk; lancamentos_custo e fin_avulsos pedem motivo)
+- ☐ E17 2FA para diretor e financeiro; política de senha
+- ☐ E18 anexos em lançamentos de terceiros/caixa, NF da medição e comprovante de pagamento; E19 caixa da obra: responsável, comprovante, prestação de contas
+- ☐ E20 fluxo realizado por banco e saldo projetado por banco; E21 prazo médio de recebimento por cliente/obra
+- ☐ E22 INSS retido na NF compensado na guia; E23 regime tributário por obra usado no cálculo; E24 retenções por tipo de cliente; E25 sem faturamento: média ISS 3 meses ou 4%; E26 imposto do planejado por vigência mensal
+- ☐ E27 contábil: aba Apoio (pagar/receber em aberto no fim do mês, folha, impostos); E28 de-para por tipo de documento; E29 depreciação de equipamento próprio
+- ☐ E30 carga inicial de cadastros por planilha (importar no Crud); E31 parâmetros com vigência (adm central, lubrificante, densidade CBUQ)
+- ◐ (feitos: ranking separado E33 e diferença contra PI E34; demais NÃO) E32 diretor lança em mês fechado com motivo sem reabrir; E33 ranking: estouros e economias separados; E34 diferença também contra Projetado I; E35 medicoes.nf_valor; E36 ganhos/perdas com valor; E37 quadro da projeção com custo/fat planejados e cor; E38 avulso do financeiro limitado; E39 auditoria: filtro de período, todas as tabelas, financeiro lê as suas; E40 Excel no celular; E41 arredondamentos; E42 backup (plano do Supabase); E43 medições de equipamento/terceiros no RD
+- ☐ desejável: apoio para restauração; anexo na projeção
+
+## F. Anexos (791-1084) — o que é novo em relação a A–D
+
+- ☐ F2 ficha IMPRIMAÇÃO (e decidir TICKET separado); F3 terraplenagem: lado, equipamento de carga, estacas do corte; F4 fichas.obs e anexo (foto do papel)
+- ☐ F8 ponto: foto da folha, conferência e divergências (ponto_folhas)
+- ☐ F10 alimentação: taxa de entrega com autorização
+- ☐ F15 equipamento: situação (parado/rodando/à disposição) e movimentos entre obras com medidor
+- ☐ F17 diesel ideal × planejado × real por equipamento, lubrificante no apontamento
+- ☐ F20 RD: decomposição Δpreço / Δprodutividade / Δquantidade-indefinido; F21 acumulado do ano com P1/P2, filtros serviço/GCC/várias obras
+- ☐ F22 painel custo × medição × resultado por mês; medido × faturado × recebido + prazo médio
+- ☐ F23 quadro de mão de obra indireta previsto × pago; F24 equipamentos por serviço planejado × praticado × medido; F25 consumo de materiais taxa planejada × real em R$
+- ☐ F26 imóveis/alojamento (= D30)
+- ☐ F27 projeção por item/serviço/CC (projecao_itens), saldo a executar, indireto por setor; F28 comparação de versões detalhada
+- ☐ F29 cronograma e previsão física mensal; F30 custo unitário por serviço e visões por tipo; F31 % físico no painel, levantamentos/cubação
+- ☐ F32 producao.equipamento_id e resumo serviço × mês; F33 produção por equipamento de carga; F34 comparativo de produção: média diária, saldo
+- ☐ F35 estoque valorizado e planejado × realizado diário; F36 espessura por linha na aplicação, teor % em taxas; F42 vigência da equipe do colaborador e setor; F44 serviço na tabela da folha; F45 chk.medidor_fim no diário
