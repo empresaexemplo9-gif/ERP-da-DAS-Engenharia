@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { sb, q } from '../lib/sb'
-import { useDados, Erro, Modal, Carregando, Selo, num, dataBR, hojeISO, soma, tentar, avisar, confirmar, perguntar } from '../lib/util'
+import { useDados, Erro, Modal, Carregando, Selo, num, dataBR, hojeISO, soma, tentar, avisar, confirmar, perguntar, fimDoMes } from '../lib/util'
 import { useApp } from '../App'
 
 const n = (v) => { const x = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(x) ? x : 0 }
@@ -11,21 +11,23 @@ const E = [{ k: 'estaca_ini', l: 'Estaca inicial', t: 'n' }, { k: 'estaca_fim', 
 // Cada tipo: campos do cabeçalho, campos da linha (na ordem do papel), colunas calculadas por linha e o resumo da ficha.
 // "qtd" é o que vai para a produção ao conferir (null = ficha só de controle).
 export const TIPOS = {
-  viagens: { nome: 'Viagens de caminhão (terraplenagem, cascalho)', linhasPapel: 21,
-    cab: [{ k: 'material', l: 'Material' }, { k: 'placa', l: 'Placa / prefixo' }, { k: 'contratada', l: 'Contratada' }, { k: 'capacidade', l: 'Capacidade do caminhão (m³)', t: 'n' }, { k: 'estaca_origem', l: 'Estaca da jazida / origem', t: 'n' }, { k: 'dmt', l: 'DMT informada (km)', t: 'n', d: 'Em branco: calcula pela estaca de origem e de descarga.' }, { k: 'dt_min', l: 'DT mínimo (km)', t: 'n' }],
+  viagens: { nome: 'Viagens de caminhão (terraplenagem, cascalho)', linhasPapel: 21, assin: ['Rubrica na saída', 'Rubrica na chegada'],
+    cab: [{ k: 'local', l: 'Local / trecho' }, { k: 'lado', l: 'Lado' }, { k: 'carga', l: 'Equipamento de carga (escavadeira)' }, { k: 'h_carga', l: 'Horas do equipamento de carga', t: 'n' }, { k: 'destino', l: 'Jazida / cascalheira / destino' }, { k: 'material', l: 'Material' }, { k: 'placa', l: 'Placa / prefixo' }, { k: 'contratada', l: 'Contratada' }, { k: 'capacidade', l: 'Capacidade do caminhão (m³)', t: 'n' }, { k: 'estaca_origem', l: 'Estaca da jazida / origem', t: 'n' }, { k: 'dmt', l: 'DMT informada (km)', t: 'n', d: 'Em branco: calcula pela estaca de origem e de descarga.' }, { k: 'dt_min', l: 'DT mínimo (km)', t: 'n' }],
     lin: [{ k: 'saida', l: 'Saída', t: 'h' }, { k: 'chegada', l: 'Chegada', t: 'h' }, { k: 'material', l: 'Material' }, { k: 'estaca', l: 'Descarga (estaca)', t: 'n' }],
     calc: (c, ls) => { const v = ls.length, vol = v * n(c.capacidade); const dist = ls.filter((l) => l.estaca !== '' && l.estaca != null && c.estaca_origem !== '' && c.estaca_origem != null).map((l) => Math.abs(n(l.estaca) - n(c.estaca_origem)) * 0.02)
       const dmt = Math.max(n(c.dmt) || (dist.length ? soma(dist, (x) => x) / dist.length : 0), n(c.dt_min))
-      return { res: [['Viagens', v, ''], ['Volume (viagens × capacidade)', vol, 'm³'], ['DMT', dmt, 'km'], ['Momento de transporte', vol * dmt, 'm³·km']], qtd: vol, un: 'm³' } } },
+      return { res: [['Viagens', v, ''], ['Volume (viagens × capacidade)', vol, 'm³'], ['DMT', dmt, 'km'], ['Momento de transporte', vol * dmt, 'm³·km'], ...(n(c.h_carga) ? [['Produção do equipamento de carga', vol / n(c.h_carga), 'm³/h']] : [])], qtd: vol, un: 'm³', momento: vol * dmt } } },
   usina: { nome: 'Usina: tickets de pesagem de massa', linhasPapel: 25,
-    cab: [{ k: 'faixa', l: 'Faixa do CBUQ' }],
+    cab: [{ k: 'faixa', l: 'Faixa do CBUQ' }, { k: 'cap', l: 'CAP consumido no dia (t)', t: 'n' }, { k: 'teor_projeto', l: 'Teor de CAP de projeto (%)', t: 'n' }, { k: 'agregados', l: 'Agregados consumidos (t)', t: 'n' }, { k: 'oleo', l: 'Óleo de queima (L)', t: 'n' }, { k: 'rejeito', l: 'Rejeito (t)', t: 'n' }],
     lin: [{ k: 'ticket', l: 'Nº do ticket' }, { k: 'placa', l: 'Placa' }, { k: 'hora', l: 'Hora de saída', t: 'h' }, { k: 'bruto', l: 'Bruto (t)', t: 'n' }, { k: 'tara', l: 'Tara (t)', t: 'n' }, { k: 'temp', l: 'Temperatura (°C)', t: 'n' }],
-    lc: [['Líquido (t)', (l) => n(l.bruto) - n(l.tara)]],
-    calc: (c, ls) => { const t = soma(ls, (l) => n(l.bruto) - n(l.tara)); return { res: [['Tickets', ls.length, ''], ['Toneladas produzidas no dia', t, 't']], qtd: t, un: 't' } } },
+    lc: [['Líquido (t)', (l) => n(l.bruto) - n(l.tara)], ['Acumulado (t)', (l, i, ls) => soma(ls.slice(0, i + 1), (x) => n(x.bruto) - n(x.tara))]],
+    calc: (c, ls) => { const t = soma(ls, (l) => n(l.bruto) - n(l.tara)); const usinado = t + n(c.rejeito); const teor = usinado && n(c.cap) ? n(c.cap) / usinado * 100 : 0
+      return { res: [['Tickets', ls.length, ''], ['Toneladas produzidas no dia', t, 't'], ...(n(c.rejeito) ? [['Rejeito', n(c.rejeito), 't']] : []), ...(teor ? [['Teor de CAP real', teor, '%']] : []), ...(n(c.oleo) && usinado ? [['Óleo de queima', n(c.oleo) / usinado, 'L/t']] : [])], qtd: t, un: 't',
+        alerta: teor && n(c.teor_projeto) && Math.abs(teor - n(c.teor_projeto)) > 0.3 ? `Teor de CAP de ${num(teor)}% fora do projeto (${num(c.teor_projeto)}% ± 0,3).` : null } } },
   aplicacao: { nome: 'Aplicação de CBUQ', linhasPapel: 20,
     cab: [{ k: 'densidade', l: 'Densidade (t/m³)', t: 'n', def: 2.375 }, { k: 'esp_projeto', l: 'Espessura de projeto (cm)', t: 'n' }, { k: 'tolerancia', l: 'Tolerância (cm)', t: 'n', def: 0.5 }],
     lin: [{ k: 'ticket', l: 'Ticket' }, { k: 'placa', l: 'Placa' }, { k: 'peso', l: 'Peso (t)', t: 'n' }, ...E, { k: 'largura', l: 'Largura (m)', t: 'n' }],
-    lc: [['Área (m²)', (l) => ext(l) * n(l.largura)]],
+    lc: [['Área (m²)', (l) => ext(l) * n(l.largura)], ['Espessura (cm)', (l, _i, _ls, c) => (ext(l) * n(l.largura) && n(c.densidade) ? n(l.peso) / (ext(l) * n(l.largura)) / n(c.densidade) * 100 : 0)]],
     calc: (c, ls) => { const t = soma(ls, (l) => n(l.peso)), a = soma(ls, (l) => ext(l) * n(l.largura)); const esp = a && n(c.densidade) ? t / a / n(c.densidade) * 100 : 0; const fora = n(c.esp_projeto) && esp && Math.abs(esp - n(c.esp_projeto)) > n(c.tolerancia)
       return { res: [['Toneladas aplicadas', t, 't'], ['Área aplicada', a, 'm²'], ['Espessura média', esp, 'cm']], qtd: t, un: 't', alerta: fora ? `Espessura média de ${num(esp)} cm fora da tolerância (projeto ${num(c.esp_projeto)} ± ${num(c.tolerancia)} cm).` : null } } },
   taxas: { nome: 'Taxas por bandeja (ligante ou agregado)', linhasPapel: 15,
@@ -38,7 +40,9 @@ export const TIPOS = {
     lin: [...E, { k: 'largura', l: 'Largura (m)', t: 'n' }, { k: 'b0', l: 'Brita B0 (kg)', t: 'n' }, { k: 'b1', l: 'Brita B1 (kg)', t: 'n' }, { k: 'e1', l: 'Emulsão 1º banho (L)', t: 'n' }, { k: 'e2', l: 'Emulsão 2º banho (L)', t: 'n' }],
     lc: [['Área (m²)', (l) => ext(l) * n(l.largura)]],
     calc: (c, ls) => { const a = soma(ls, (l) => ext(l) * n(l.largura)), b = soma(ls, (l) => n(l.b0) + n(l.b1)), e = soma(ls, (l) => n(l.e1) + n(l.e2))
-      return { res: [['Área executada', a, 'm²'], ['Brita aplicada', b, 'kg'], ['Taxa de brita no campo', a ? b / a : 0, 'kg/m²'], ['Emulsão aplicada', e, 'L'], ['Taxa de emulsão no campo', a ? e / a : 0, 'L/m²']], qtd: a, un: 'm²' } } },
+      const tb = a ? b / a : 0, te = a ? e / a : 0; const fora = (x, p) => n(p) && x && Math.abs(x - n(p)) / n(p) > 0.1
+      return { res: [['Área executada', a, 'm²'], ['Brita aplicada', b, 'kg'], ['Taxa de brita no campo', tb, 'kg/m²'], ...(n(c.taxa_brita) ? [['Brita: diferença para o projeto', tb - n(c.taxa_brita), 'kg/m²']] : []), ['Emulsão aplicada', e, 'L'], ['Taxa de emulsão no campo', te, 'L/m²'], ...(n(c.taxa_emulsao) ? [['Emulsão: diferença para o projeto', te - n(c.taxa_emulsao), 'L/m²']] : [])], qtd: a, un: 'm²',
+        alerta: fora(tb, c.taxa_brita) || fora(te, c.taxa_emulsao) ? 'Taxa de campo mais de 10% diferente da taxa de projeto.' : null } } },
   bgs: { nome: 'BGS: base e sub-base de brita graduada', linhasPapel: 15, cab: [{ k: 'capacidade', l: 'Capacidade do caminhão (m³)', t: 'n' }],
     lin: [...E, { k: 'lado', l: 'Lado' }, { k: 'largura', l: 'Largura (m)', t: 'n' }, { k: 'espessura', l: 'Espessura (m)', t: 'n' }, { k: 'viagens', l: 'Viagens', t: 'n' }],
     lc: [['Volume aplicado (m³)', (l) => ext(l) * n(l.largura) * n(l.espessura)]],
@@ -48,7 +52,19 @@ export const TIPOS = {
     lin: [...E, { k: 'largura', l: 'Largura (m)', t: 'n' }, { k: 'espessura', l: 'Espessura (m)', t: 'n' }, { k: 'cimento', l: 'Cimento (kg)', t: 'n' }, { k: 'brita', l: 'Brita (t)', t: 'n' }],
     lc: [['Área (m²)', (l) => ext(l) * n(l.largura)]],
     calc: (c, ls) => { const a = soma(ls, (l) => ext(l) * n(l.largura)), v = soma(ls, (l) => ext(l) * n(l.largura) * n(l.espessura)), ci = soma(ls, (l) => n(l.cimento))
-      return { res: [['Área reciclada', a, 'm²'], ['Volume', v, 'm³'], ['Cimento', ci, 'kg'], ['Consumo de cimento', a ? ci / a : 0, 'kg/m²'], ['Brita', soma(ls, (l) => n(l.brita)), 't']], qtd: a, un: 'm²' } } },
+      return { res: [['Área reciclada', a, 'm²'], ['Volume', v, 'm³'], ['Cimento', ci, 'kg'], ['Consumo de cimento', a ? ci / a : 0, 'kg/m²'], ['Cimento por volume', v ? ci / v : 0, 'kg/m³'], ['Cimento em sacos de 50 kg', ci / 50, 'sc'], ['Brita', soma(ls, (l) => n(l.brita)), 't'], ['Brita por área', a ? soma(ls, (l) => n(l.brita)) * 1000 / a : 0, 'kg/m²']], qtd: a, un: 'm²' } } },
+  imprimacao: { nome: 'Imprimação e pintura de ligação', linhasPapel: 15, cab: [{ k: 'material', l: 'Ligante (CM-30, emulsão…)' }, { k: 'taxa_projeto', l: 'Taxa de projeto (L/m²)', t: 'n' }],
+    lin: [...E, { k: 'lado', l: 'Lado' }, { k: 'largura', l: 'Largura (m)', t: 'n' }, { k: 'litros', l: 'Ligante aplicado (L)', t: 'n' }],
+    lc: [['Área (m²)', (l) => ext(l) * n(l.largura)], ['Taxa (L/m²)', (l) => (ext(l) * n(l.largura) ? n(l.litros) / (ext(l) * n(l.largura)) : 0)]],
+    calc: (c, ls) => { const a = soma(ls, (l) => ext(l) * n(l.largura)), lt = soma(ls, (l) => n(l.litros)); const tx = a ? lt / a : 0
+      return { res: [['Área executada', a, 'm²'], ['Ligante aplicado', lt, 'L'], ['Taxa de campo', tx, 'L/m²'], ...(n(c.taxa_projeto) ? [['Diferença para o projeto', tx - n(c.taxa_projeto), 'L/m²']] : [])], qtd: a, un: 'm²',
+        alerta: n(c.taxa_projeto) && tx && Math.abs(tx - n(c.taxa_projeto)) / n(c.taxa_projeto) > 0.1 ? `Taxa de ${num(tx)} L/m² mais de 10% diferente do projeto (${num(c.taxa_projeto)}).` : null } } },
+  reparo: { nome: 'Reparo profundo e remendos', linhasPapel: 15, cab: [],
+    lin: [{ k: 'segmento', l: 'Segmento / estaca' }, { k: 'solucao', l: 'Solução' }, { k: 'comprimento', l: 'Comprimento (m)', t: 'n' }, { k: 'largura', l: 'Largura (m)', t: 'n' }, { k: 'espessura', l: 'Espessura (cm)', t: 'n' }, { k: 'area_projeto', l: 'Área de projeto (m²)', t: 'n' }],
+    lc: [['Área (m²)', (l) => n(l.comprimento) * n(l.largura)], ['Volume (m³)', (l) => n(l.comprimento) * n(l.largura) * n(l.espessura) / 100]],
+    calc: (c, ls) => { const a = soma(ls, (l) => n(l.comprimento) * n(l.largura)), pj = soma(ls, (l) => n(l.area_projeto))
+      return { res: [['Reparos', ls.length, ''], ['Área executada', a, 'm²'], ['Volume', soma(ls, (l) => n(l.comprimento) * n(l.largura) * n(l.espessura) / 100), 'm³'], ...(pj ? [['Área de projeto', pj, 'm²'], ['Executado − projeto', a - pj, 'm²']] : [])], qtd: a, un: 'm²',
+        alerta: pj && a > pj * 1.05 ? `Área executada ${num(a)} m² acima da de projeto (${num(pj)} m²): confirme se há revisão com reflexo financeiro.` : null } } },
   fresa: { nome: 'Fresagem', linhasPapel: 15, cab: [],
     lin: [...E, { k: 'largura', l: 'Largura (m)', t: 'n' }, { k: 'espessura', l: 'Espessura (cm)', t: 'n' }, { k: 'viagens', l: 'Viagens', t: 'n' }],
     lc: [['Área (m²)', (l) => ext(l) * n(l.largura)]],
@@ -83,8 +99,8 @@ function imprimirEmBranco(tipo, f, obra) {
     .ass{display:grid;grid-template-columns:repeat(3,1fr);gap:30px;margin-top:38px;text-align:center} .ass div{border-top:1px solid #000;padding-top:4px} @media print{button{display:none}}
   </style></head><body><h1>EAR · DAS Engenharia · ${esc(T.nome)}</h1><p class="sub">Ficha do apontador. Entregar ao controller no fim do expediente.</p>
   <div class="cab">${cab.map(([l, v]) => `<div><b>${esc(l)}:</b> ${esc(v)}</div>`).join('')}</div>
-  <table><thead><tr><th>Nº</th>${T.lin.map((c) => `<th>${esc(c.l)}</th>`).join('')}<th>Visto</th></tr></thead><tbody>
-  ${Array.from({ length: T.linhasPapel }, (_, i) => `<tr><td class="n">${i + 1}</td>${T.lin.map(() => '<td></td>').join('')}<td></td></tr>`).join('')}</tbody></table>
+  <table><thead><tr><th>Nº</th>${T.lin.map((c) => `<th>${esc(c.l)}</th>`).join('')}${(T.assin || ['Visto']).map((a) => `<th>${esc(a)}</th>`).join('')}</tr></thead><tbody>
+  ${Array.from({ length: T.linhasPapel }, (_, i) => `<tr><td class="n">${i + 1}</td>${T.lin.map(() => '<td></td>').join('')}${(T.assin || ['Visto']).map(() => '<td></td>').join('')}</tr>`).join('')}</tbody></table>
   <p>Observações (chuva, parada, retrabalho, motivo de baixa produção): ____________________________________________________________</p>
   <div class="ass"><div>Apontador</div><div>Encarregado</div><div>Controller (conferência)</div></div><script>window.onload=()=>window.print()</script></body></html>`
   const w = window.open('', '_blank'); if (!w) return avisar('O navegador bloqueou a janela de impressão. Permita pop-ups para este site.')
@@ -104,7 +120,7 @@ function Editor({ id, itens, onClose }) {
   const setL = (i, k, v) => { setLs(ls.map((l, j) => (j === i ? { ...l, [k]: v } : l))); setSujo(true) }
   const setCab = (k, v) => { setF({ ...f, cabecalho: { ...f.cabecalho, [k]: v } }); setSujo(true) }
   const salvar = async () => {
-    await q(sb.from('fichas').update({ cabecalho: f.cabecalho, frente: f.frente || null, item_id: f.item_id || null }).eq('id', id))
+    await q(sb.from('fichas').update({ cabecalho: f.cabecalho, frente: f.frente || null, item_id: f.item_id || null, obs: f.obs || null }).eq('id', id))
     // grava as linhas novas antes de apagar as antigas, para nunca ficar sem nada se a conexão cair no meio
     const novas = validas.length ? await q(sb.from('ficha_linhas').insert(validas.map((d, i) => ({ ficha_id: id, ordem: i + 1, dados: d }))).select('id')) : []
     if (ids.length) await q(sb.from('ficha_linhas').delete().in('id', ids))
@@ -114,12 +130,27 @@ function Editor({ id, itens, onClose }) {
     setErr(null); setOcupado(true)
     try { if (edita) await salvar()
       if (conferir) { const semProd = r.qtd == null
-        if (!(await confirmar(semProd ? 'Esta ficha é só de controle: será marcada como conferida, sem lançamento na produção.' : `Serão lançados ${num(r.qtd, 4)} ${r.un} na produção de ${dataBR(f.data)}, serviço ${f.servico}.`, { titulo: 'Conferir ficha', ok: semProd ? 'Marcar como conferida' : 'Conferir e lançar na produção' }))) return
-        await q(sb.rpc('ficha_conferir', { p_id: id, p_qtd: semProd ? 0 : Math.round(r.qtd * 10000) / 10000, p_unidade: r.un || 'un', p_obs: `Ficha do apontador: ${T.nome}` })); avisar('Ficha conferida.', 'ok'); await carregar() }
+        if (!(await confirmar(semProd ? (f.tipo === 'diario_eh' ? 'As horas trabalhadas e paradas de cada equipamento serão lançadas no apontamento de equipamentos desta data.' : 'Esta ficha é só de controle: será marcada como conferida, sem lançamento na produção.') : `Serão lançados ${num(r.qtd, 4)} ${r.un} na produção de ${dataBR(f.data)}, serviço ${f.servico}.`, { titulo: 'Conferir ficha', ok: semProd ? 'Marcar como conferida' : 'Conferir e lançar na produção' }))) return
+        const extra = {}
+        if (r.momento) extra.momento = Math.round(r.momento * 100) / 100
+        if (f.tipo === 'diario_eh') {   // as horas de cada equipamento vão para o apontamento de equipamentos
+          const eqs = await q(sb.from('equipamentos').select('id, codigo').eq('ativo', true)); const g = {}; const semCad = new Set()
+          for (const l of validas) { const cod = String(l.equipamento || '').trim().toUpperCase(); const e = eqs.find((x) => x.codigo.toUpperCase() === cod); if (!e) { semCad.add(l.equipamento || '(em branco)'); continue }
+            g[e.id] = g[e.id] || { equipamento_id: e.id, horas: 0, paradas: 0, motivo: '' }; const h = horas(l.inicio, l.fim)
+            if (l.situacao === 'Parado') { g[e.id].paradas += h; g[e.id].motivo = g[e.id].motivo || l.motivo || '' } else g[e.id].horas += h }
+          if (semCad.size) throw new Error(`Equipamento não encontrado no cadastro de frota: ${[...semCad].join(', ')}. Use o código de frota na coluna “Equipamento”.`)
+          extra.apontamentos = Object.values(g).map((x) => ({ ...x, horas: Math.round(x.horas * 100) / 100, paradas: Math.round(x.paradas * 100) / 100 }))
+        }
+        await q(sb.rpc('ficha_conferir_ext', { p_id: id, p_qtd: semProd ? 0 : Math.round(r.qtd * 10000) / 10000, p_unidade: r.un || 'un', p_obs: `Ficha do apontador: ${T.nome}`, p_extra: extra })); avisar(f.tipo === 'diario_eh' ? 'Ficha conferida e horas lançadas nos equipamentos.' : 'Ficha conferida.', 'ok'); await carregar() }
       else avisar('Ficha salva.', 'ok') } catch (x) { setErr(x.message) } finally { setOcupado(false) } }
   const reabrir = async () => (await confirmar('A conferência será reaberta e o lançamento desta ficha sai da produção.', { titulo: 'Reabrir conferência', ok: 'Reabrir' })) && tentar(() => q(sb.rpc('ficha_reabrir', { p_id: id })), carregar)
   const excluir = async () => (await confirmar('Esta ficha será excluída.', { titulo: 'Excluir ficha', ok: 'Excluir', perigo: true })) && tentar(() => q(sb.from('fichas').delete().eq('id', id)), () => onClose(true))
   const tipoInput = (c) => (c.t === 'n' ? 'number' : c.t === 'h' ? 'time' : 'text')
+  // a foto do papel fica guardada com a ficha; pode ser anexada mesmo depois de conferida
+  const anexar = (arq) => arq && tentar(async () => { if (arq.size > 15 * 1024 * 1024) throw new Error('O arquivo passa de 15 MB.')
+    const caminho = `${obra.id}/fichas/${id}/${Date.now()}-${arq.name.replace(/[^\w.\-]/g, '_')}`; const { error } = await sb.storage.from('anexos').upload(caminho, arq); if (error) throw new Error(error.message)
+    await q(sb.rpc('ficha_anexar', { p_id: id, p_path: caminho })); setF((x) => ({ ...x, anexo_path: caminho })) }, null, 'Ficha em papel anexada.')
+  const verAnexo = () => tentar(async () => { const { data, error } = await sb.storage.from('anexos').createSignedUrl(f.anexo_path, 300); if (error) throw new Error(error.message); window.open(data.signedUrl, '_blank', 'noopener') })
 
   return (
     <Modal titulo={`${T.nome} · ${dataBR(f.data)}`} onClose={() => onClose(true)} largo>
@@ -137,9 +168,12 @@ function Editor({ id, itens, onClose }) {
             ? <select disabled={!edita} value={l[c.k] ?? ''} onChange={(e) => setL(i, c.k, e.target.value)} aria-label={`${c.l} linha ${i + 1}`}><option value="">—</option>{c.op.map((o) => <option key={o}>{o}</option>)}</select>
             : <input type={tipoInput(c)} step="any" disabled={!edita} value={l[c.k] ?? ''} onChange={(e) => setL(i, c.k, e.target.value)} aria-label={`${c.l} linha ${i + 1}`} style={{ textAlign: c.t === 'n' ? 'right' : 'left' }}
               onKeyDown={(e) => { if (e.key === 'Enter' && i === ls.length - 1 && j === T.lin.length - 1) { e.preventDefault(); setLs([...ls, {}]) } }} />}</td>)}
-          {(T.lc || []).map(([lb, fn]) => <td key={lb} className="dir">{num(fn(l), 3)}</td>)}
+          {(T.lc || []).map(([lb, fn]) => <td key={lb} className="dir">{num(fn(l, i, ls, f.cabecalho || {}), 3)}</td>)}
           <td>{edita && ls.length > 1 && <button className="link perigo" aria-label={'Remover linha ' + (i + 1)} onClick={() => { setLs(ls.filter((_, j) => j !== i)); setSujo(true) }}>✕</button>}</td></tr>)}</tbody>
       </table></div>
+      <div className="form"><label className="cheio"><span>Observações do apontador (chuva, parada, retrabalho, motivo de baixa produção)</span><textarea disabled={!edita} value={f.obs || ''} onChange={(e) => { setF({ ...f, obs: e.target.value }); setSujo(true) }} /></label>
+        <label><span>Foto ou PDF da ficha em papel {f.anexo_path ? '· já anexada' : ''}</span><input type="file" accept=".pdf,image/*" onChange={(e) => anexar(e.target.files[0])} aria-label="Foto da ficha" /></label>
+        {f.anexo_path && <label><span>&nbsp;</span><button type="button" className="sec" onClick={verAnexo}>Abrir a ficha anexada</button></label>}</div>
       {edita && <div><button className="sec" onClick={() => setLs([...ls, {}])}>+ Linha</button> <small className="nota">Enter no último campo abre a próxima linha.</small></div>}
       <div className="cartoes">{r.res.map(([l, v, u]) => <div className="kpi" key={l}><span>{l}</span><b>{num(v, 3)}</b><small>{u}</small></div>)}</div>
       {r.alerta && <p className="erro">{r.alerta}</p>}
@@ -154,7 +188,8 @@ function Editor({ id, itens, onClose }) {
 
 export default function Fichas() {
   const { obra, servicos } = useApp()
-  const [ed, setEd] = useState(null); const [filtro, setFiltro] = useState('')
+  const [ed, setEd] = useState(null); const [filtro, setFiltro] = useState(''); const [aba, setAba] = useState('fichas'); const [mes, setMes] = useState(hojeISO().slice(0, 7))
+  const { dados: car } = useDados(async () => (aba === 'car' ? q(sb.rpc('carreteiros_resumo', { p_obra: obra.id, p_ini: mes + '-01', p_fim: fimDoMes(mes + '-01') })) : null), [obra.id, aba, mes])
   const { dados, erro, recarregar } = useDados(async () => {
     const [fichas, itens] = await Promise.all([q(sb.from('fichas').select('*, ficha_linhas(dados)').eq('obra_id', obra.id).order('data', { ascending: false }).limit(400)), q(sb.from('contrato_itens').select('*').eq('obra_id', obra.id).order('codigo'))])
     return { fichas, itens }
@@ -168,8 +203,15 @@ export default function Fichas() {
     const cab = Object.fromEntries(TIPOS[r.tipo].cab.filter((c) => c.def != null).map((c) => [c.k, c.def]))
     tentar(async () => setEd((await q(sb.from('fichas').insert({ obra_id: obra.id, tipo: r.tipo, data: r.data, servico: r.servico, frente: r.frente || null, cabecalho: cab }).select().single())).id), recarregar) }
   const lista = dados.fichas.filter((f) => !filtro || f.tipo === filtro)
-  return (
-    <section className="bloco">
+  return (<>
+    <div className="abas">{[['fichas', 'Fichas'], ['car', 'Resumo de carreteiros']].map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{l}</button>)}</div>
+    {aba === 'car' && <section className="bloco"><div className="bloco-topo"><h3>Carreteiros de {mes}: viagens para pagamento</h3><input type="month" value={mes} onChange={(e) => e.target.value && setMes(e.target.value)} aria-label="Mês dos carreteiros" /></div>
+      <p className="nota">Soma das fichas de viagens conferidas no mês, por contratada e placa. O valor usa o preço por m³·km (ou t·km) do cadastro do fornecedor com o mesmo nome da contratada; lance a medição do terceiro em “Terceiros, caixa e ajustes” para virar conta a pagar.</p>
+      <div className="rolagem"><table><thead><tr><th>Contratada</th><th>Placa</th><th className="dir">Viagens</th><th className="dir">Volume (m³)</th><th className="dir">Momento de transporte</th><th className="dir">Preço</th><th className="dir">Valor</th></tr></thead>
+        <tbody>{(car || []).map((c) => <tr key={c.contratada + c.placa}><td>{c.contratada}{!c.fornecedor_id && <> <Selo tom="alerta">sem cadastro de fornecedor</Selo></>}</td><td>{c.placa}</td><td className="dir">{c.viagens}</td><td className="dir">{num(c.volume)}</td><td className="dir">{num(c.momento)}</td><td className="dir">{c.preco_km ? `${num(c.preco_km, 4)} / ${c.unidade || 'm³·km'}` : '—'}</td><td className="dir"><b>{c.valor ? num(c.valor) : '—'}</b></td></tr>)}
+          {car && !car.length && <tr><td colSpan="7" className="vazio">Nenhuma ficha de viagens conferida neste mês.</td></tr>}
+          {car && car.length > 0 && <tr className="total"><td colSpan="2">Total</td><td className="dir">{soma(car, (c) => c.viagens)}</td><td className="dir">{num(soma(car, (c) => c.volume))}</td><td className="dir">{num(soma(car, (c) => c.momento))}</td><td /><td className="dir">{num(soma(car, (c) => c.valor))}</td></tr>}</tbody></table></div></section>}
+    {aba === 'fichas' && <section className="bloco">
       <div className="bloco-topo"><h3>Fichas do apontador de {obra.codigo}</h3>
         <select value={filtro} onChange={(e) => setFiltro(e.target.value)} aria-label="Tipo de ficha"><option value="">Todas as fichas</option>{Object.entries(TIPOS).map(([v, t]) => <option key={v} value={v}>{t.nome}</option>)}</select>
         <button className="sec" onClick={() => nova(true)}>Imprimir ficha em branco</button><button onClick={() => nova(false)}>+ Nova ficha</button></div>
@@ -183,6 +225,6 @@ export default function Fichas() {
           {!lista.length && <tr><td colSpan="9" className="vazio">Nenhuma ficha digitada.</td></tr>}</tbody>
       </table></div>
       {ed && <Editor id={ed} itens={dados.itens} onClose={() => { setEd(null); recarregar() }} />}
-    </section>
-  )
+    </section>}
+  </>)
 }
