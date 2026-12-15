@@ -168,7 +168,7 @@ export function Ocorrencias() {
       antesSalvar={(r) => { if (r.status === 'resolvida' && !r.liberado_em) r.liberado_em = new Date().toISOString(); if (!r.parada_em) delete r.parada_em; r.custo = r.custo || 0; return r }} cols={[
         { k: 'equipamento_id', label: 'Equipamento', type: 'select', req: true, options: equips.map((e) => ({ v: e.id, l: `${e.codigo} · ${e.descricao}` })) },
         { k: 'tipo', label: 'Tipo', type: 'select', req: true, def: 'corretiva', options: [['preventiva', 'Preventiva'], ['corretiva', 'Corretiva'], ['avaria', 'Avaria']].map(([v, l]) => ({ v, l })) },
-        { k: 'descricao', label: 'Descrição', type: 'textarea', req: true }, { k: 'parada_em', label: 'Parada em', ro: true, fmt: (v) => dataHora(v) }, { k: 'mecanico', label: 'Mecânico (próprio ou terceiro)' },
+        { k: 'descricao', label: 'Descrição', type: 'textarea', req: true }, { k: 'parada_em', label: 'Parada em', ro: true, fmt: (v) => dataHora(v) }, { k: 'mecanico', label: 'Mecânico' }, { k: 'mecanico_tipo', label: 'Mecânico é', type: 'select', hide: true, options: [{ v: 'proprio', l: 'Próprio' }, { v: 'terceiro', l: 'Terceiro' }] },
         { k: 'solucao', label: 'Solução / peças usadas', type: 'textarea', hide: true }, { k: 'custo', label: 'Custo estimado', type: 'money', def: 0 },
         { k: 'status', label: 'Situação', type: 'select', req: true, def: 'aberta', options: [{ v: 'aberta', l: 'Aberta' }, { v: 'resolvida', l: 'Resolvida' }], fmt: (v) => <Selo tom={v === 'aberta' ? 'ruim' : 'ok'}>{v === 'aberta' ? 'Aberta' : 'Resolvida'}</Selo> },
         { k: 'liberado_em', label: 'Liberado em', ro: true, fmt: (v) => (v ? dataHora(v) : '—') }, { k: 'aberto_por', label: 'Aberta por', ro: true }]} /></>)

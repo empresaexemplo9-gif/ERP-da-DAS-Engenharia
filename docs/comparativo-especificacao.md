@@ -44,14 +44,14 @@ As referências (A1, B2…) agrupam os requisitos por seção do documento; "spe
 - ◐ C1 (título a pagar ao locador feito; documento de medição com aprovação NÃO) medição de equipamento alugado vira documento de cobrança (compra 'Fatura de locação') com aprovação e conta a pagar; C3 equip_medicoes como documento (período, descontos por parada, valor final, status), dia de corte por obra
 - ◐ C2 (título do terceiro feito; contrato/aprovação = D1 NÃO) medição de terceiro vira compra com anexo/aprovação (ver D1)
 - ☐ C4 tanque de diesel como estoque (saída = litros apontados; régua = inventário); C5 abastecimentos (origem tanque/comboio/cartão, medidor); C20 mínimo do tanque + sugestão de pedido de carga; C21 cartão: inclusão manual e serviço
-- ☐ C6 custo de diesel/lubrificante por equipamento (litros × preço médio) exibido; C7 compra_itens.equipamento_id/ocorrencia_id e custo de manutenção por equipamento; C32 destino físico "equipamento"
+- ✅ C6 custo de diesel/lubrificante por equipamento (litros × preço médio) exibido; C7 compra_itens.equipamento_id/ocorrencia_id e custo de manutenção por equipamento; C32 destino físico "equipamento"
 - ☐ C8 notificações (tabela + contador no menu) em compra_transicao; C10 checklist contestado avisa; C9 e-mail automático ao dono (Edge Function) — hoje mailto
 - ☐ C11 negociações de preço com aprovação eng→diretor
-- ☐ C12 apontamento: frente; C13 operador_id; C14 horas à disposição; C15 alerta leitura menor/salto, km separado
+- ✅ C12 apontamento: frente; C13 operador_id; C14 horas à disposição; C15 alerta leitura menor/salto, km separado
 - ☐ C16 locação mensal proporcional aos dias na obra (checklists); C17 medidores dos checklists como limites; C18 medição mostra checklists entrada/saída e validação
-- ☐ C19 consumo km/L, × planejado, % desvio configurável por obra
-- ☐ C22 ocorrência: mecânico próprio/terceiro, parada_em editável; C23 item NÃO OK pendente aparece nos diários; C24 diferenças entrada×saída viram ocorrência; C25 foto do tanque obrigatória; C26 assinatura obrigatória + do operador; C27 e-mail sede p/ próprio
-- ☐ C28 relatório de horas por serviço + disponibilidade + motivo de parada; C29 custo de equipamento por serviço planejado×realizado×medido; C30 histórico de manutenção/NÃO OK por equipamento
+- ◐ (feitos: km/L e % de desvio por obra; comparação com o planejado NÃO) C19 consumo km/L, × planejado, % desvio configurável por obra
+- ◐ (feito: mecânico próprio/terceiro; C23 a C27 NÃO) C22 ocorrência: mecânico próprio/terceiro, parada_em editável; C23 item NÃO OK pendente aparece nos diários; C24 diferenças entrada×saída viram ocorrência; C25 foto do tanque obrigatória; C26 assinatura obrigatória + do operador; C27 e-mail sede p/ próprio
+- ◐ (feitos: horas por serviço, disponibilidade e paradas por motivo; C29 e C30 NÃO) C28 relatório de horas por serviço + disponibilidade + motivo de parada; C29 custo de equipamento por serviço planejado×realizado×medido; C30 histórico de manutenção/NÃO OK por equipamento
 - ☐ C31 rateio de item da compra entre serviços por %; C33 caixa da obra com comprovante e reposição vinculada; C34 custo do material posto na obra (frete, DT fixo); C35 saldo de estoque numa data; C36 justificativa comprado×aplicado por material; C37 reclassificar compra para outro mês; C38 "+ fornecedor" no form; C39 custo ao lançar (ponto em aberto); C40 série obrigatória NF-e/NFS-e; C41 atalho "Minhas aprovações"
 
 ## D. Pessoal e medições (spec 406-599)

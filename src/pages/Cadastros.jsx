@@ -47,6 +47,7 @@ export default function Cadastros() {
         { k: 'desagio_pct', label: 'Deságio (%)', type: 'number', def: 0 },
         { k: 'desvio_pct', label: 'Desvio que exige justificativa (%)', type: 'number', def: 5, hide: true },
         { k: 'desvio_valor', label: 'Desvio que exige justificativa (R$)', type: 'money', def: 1000, hide: true },
+        { k: 'consumo_desvio_pct', label: 'Desvio de consumo de diesel que acende o alerta (%)', type: 'number', def: 10, hide: true }, { k: 'medidor_salto_h', label: 'Salto máximo do horímetro num dia (h)', type: 'number', def: 24, hide: true },
         { k: 'data_base', label: 'Data-base do contrato (reajuste)', type: 'date', hide: true, dica: 'Mês do índice inicial. Em branco, a obra não reajusta.' },
         { k: 'reajuste_inicio', label: 'Reajustar medições a partir de', type: 'date', hide: true, dica: 'Em branco = desde a data-base. Use quando o reajuste só vale após o aniversário do contrato.' },
         { k: 'prazo_recebimento_dias', label: 'Prazo de recebimento do cliente (dias após a NF)', type: 'number', def: 30, hide: true },
@@ -66,7 +67,7 @@ export default function Cadastros() {
         ]} /></>}
       {aba === 'insumos' && <Crud table="insumos" titulo="Insumos" order="codigo" podeEditar={eh('diretor', 'engenheiro', 'controller', 'adm', 'adm_equip')} cols={[
         { k: 'codigo', label: 'Código', req: true }, { k: 'descricao', label: 'Descrição', req: true }, { k: 'unidade', label: 'Unidade', req: true },
-        { k: 'cc', label: 'CC padrão', type: 'select', options: optCC }, { k: 'grupo_reajuste', label: 'Grupo de reajuste', type: 'select', options: optGrupo, hide: true }, { k: 'estoque', label: 'Controla estoque físico', type: 'bool' },
+        { k: 'cc', label: 'CC padrão', type: 'select', options: optCC }, { k: 'grupo_reajuste', label: 'Grupo de reajuste', type: 'select', options: optGrupo, hide: true }, { k: 'estoque', label: 'Controla estoque físico', type: 'bool' }, { k: 'combustivel', label: 'É combustível (diesel)', type: 'bool', hide: true, dica: 'As compras deste insumo dão o preço médio do litro usado no custo de diesel por equipamento.' },
         { k: 'unidade_consumo', label: 'Unidade de consumo', hide: true, dica: 'Se diferente da unidade de compra (ex.: compra em m³, consome em t).' }, { k: 'fator_conversao', label: 'Fator de conversão (compra → consumo)', type: 'number', def: 1, hide: true, dica: 'Ex.: densidade para converter m³ em tonelada.' },
       ]} />}
       {aba === 'insumos' && <section className="bloco"><div className="bloco-topo"><h3>Histórico de preços praticados</h3>
