@@ -32,11 +32,11 @@ As referências (A1, B2…) agrupam os requisitos por seção do documento; "spe
 - ◐ (feito por geradores de linhas com a regra: diesel + lubrificante %, salário + HE com DSR + leis sociais %, locação com garantia) B8 diesel e lubrificante (5% parametrizável) no plano; B9 garantia de horas na locação do plano; B10 HE + DSR + leis sociais % no plano
 - ◐ (feitos: parâmetros do plano; abas por tipo de recurso NÃO) B11 abas por tipo de recurso com campos próprios; B12 parâmetros técnicos (jsonb) no plano
 - ◐ (feitos: resumo nas linhas de CC, comparação por serviço, resultado e acumulado mensal) B13 resumo de custos nas 48 linhas de CC c/ subtotais; B14 comparação de versões por serviço; B15 distribuição mensal com resultado e acumulado
-- ◐ (feito: eficiência e média diária no RD; consumo de materiais e produção por dia/frente NÃO) B17 consumo de materiais taxa projeto × campo; B18 eficiência (prod real/dia ÷ planejada); B19 produção por dia e frente × meta
-- ☐ B20 resumo de carreteiros p/ pagamento (viagens); B21 momento de transporte como produção
-- ☐ B22 avanço físico por trecho/estaca; B23 produção × HE por equipe
-- ☐ B24 CBUQ usina: CAP, óleo, agregados, rejeito, teor, L/t; B25 terraplenagem: escavadeira, destino, m³/h; B26 ficha reparo profundo/remendos; B27 cascalheira; B28 TSD diferença p/ projeto; B29 reciclagem cimento/m³, brita/m²
-- ☐ B30 Diário EH grava em equip_apontamentos; B31 topografia libera frente; B32 km_ini/km_fim; B33 status medido/não medido; B34 comprimento; B35-37 colunas das fichas (assinaturas, acumulado); B38 tolerância cadastrada
+- ◐ (feitos: consumo de materiais, eficiência e produção por dia e frente × meta) B17 consumo de materiais taxa projeto × campo; B18 eficiência (prod real/dia ÷ planejada); B19 produção por dia e frente × meta
+- ✅ B20 resumo de carreteiros p/ pagamento (viagens); B21 momento de transporte como produção
+- ✅ B22 avanço físico por trecho/estaca; B23 produção × HE por equipe
+- ◐ (feitos: usina com CAP, óleo, rejeito e teor; escavadeira e m³/h; reparo profundo; TSD com diferença para o projeto; reciclagem; destino/cascalheira como campo) B24 CBUQ usina: CAP, óleo, agregados, rejeito, teor, L/t; B25 terraplenagem: escavadeira, destino, m³/h; B26 ficha reparo profundo/remendos; B27 cascalheira; B28 TSD diferença p/ projeto; B29 reciclagem cimento/m³, brita/m²
+- ◐ (feitos: Diário EH → equipamentos, km, comprimento, assinaturas na viagem, acumulado na usina; topografia liberando frente, status medido e tolerância cadastrada NÃO) B30 Diário EH grava em equip_apontamentos; B31 topografia libera frente; B32 km_ini/km_fim; B33 status medido/não medido; B34 comprimento; B35-37 colunas das fichas (assinaturas, acumulado); B38 tolerância cadastrada
 - ☐ desejável: anexo de cubação no planejamento
 
 ## C. Equipamentos e compras (spec 283-405)
@@ -91,16 +91,16 @@ As referências (A1, B2…) agrupam os requisitos por seção do documento; "spe
 
 ## F. Anexos (791-1084) — o que é novo em relação a A–D
 
-- ☐ F2 ficha IMPRIMAÇÃO (e decidir TICKET separado); F3 terraplenagem: lado, equipamento de carga, estacas do corte; F4 fichas.obs e anexo (foto do papel)
+- ◐ (feitos: imprimação, campos da terraplenagem, observação e foto do papel; TICKET separado NÃO) F2 ficha IMPRIMAÇÃO (e decidir TICKET separado); F3 terraplenagem: lado, equipamento de carga, estacas do corte; F4 fichas.obs e anexo (foto do papel)
 - ☐ F8 ponto: foto da folha, conferência e divergências (ponto_folhas)
 - ☐ F10 alimentação: taxa de entrega com autorização
 - ☐ F15 equipamento: situação (parado/rodando/à disposição) e movimentos entre obras com medidor
-- ☐ F17 diesel ideal × planejado × real por equipamento, lubrificante no apontamento
-- ☐ F20 RD: decomposição Δpreço / Δprodutividade / Δquantidade-indefinido; F21 acumulado do ano com P1/P2, filtros serviço/GCC/várias obras
+- ◐ (feitos: lubrificante no apontamento e diesel real em R$; ideal × planejado por equipamento NÃO) F17 diesel ideal × planejado × real por equipamento, lubrificante no apontamento
+- ◐ (feitos: efeito produção e Realizado − PI; acumulado do ano com P1/P2 e filtros NÃO) F20 RD: decomposição Δpreço / Δprodutividade / Δquantidade-indefinido; F21 acumulado do ano com P1/P2, filtros serviço/GCC/várias obras
 - ☐ F22 painel custo × medição × resultado por mês; medido × faturado × recebido + prazo médio
-- ☐ F23 quadro de mão de obra indireta previsto × pago; F24 equipamentos por serviço planejado × praticado × medido; F25 consumo de materiais taxa planejada × real em R$
+- ◐ (feito: consumo de materiais em R$; quadro de indireta e equipamentos por serviço NÃO) F23 quadro de mão de obra indireta previsto × pago; F24 equipamentos por serviço planejado × praticado × medido; F25 consumo de materiais taxa planejada × real em R$
 - ☐ F26 imóveis/alojamento (= D30)
 - ☐ F27 projeção por item/serviço/CC (projecao_itens), saldo a executar, indireto por setor; F28 comparação de versões detalhada
-- ☐ F29 cronograma e previsão física mensal; F30 custo unitário por serviço e visões por tipo; F31 % físico no painel, levantamentos/cubação
-- ☐ F32 producao.equipamento_id e resumo serviço × mês; F33 produção por equipamento de carga; F34 comparativo de produção: média diária, saldo
-- ☐ F35 estoque valorizado e planejado × realizado diário; F36 espessura por linha na aplicação, teor % em taxas; F42 vigência da equipe do colaborador e setor; F44 serviço na tabela da folha; F45 chk.medidor_fim no diário
+- ◐ (feitos: previsão física mensal e custo unitário por serviço; % físico no painel e levantamentos NÃO) F29 cronograma e previsão física mensal; F30 custo unitário por serviço e visões por tipo; F31 % físico no painel, levantamentos/cubação
+- ◐ (feitos: equipamento na produção, média diária e saldo; produção por equipamento de carga NÃO) F32 producao.equipamento_id e resumo serviço × mês; F33 produção por equipamento de carga; F34 comparativo de produção: média diária, saldo
+- ◐ (feito: espessura por linha na aplicação; estoque valorizado, vigência de equipe, setor e serviço na folha NÃO) F35 estoque valorizado e planejado × realizado diário; F36 espessura por linha na aplicação, teor % em taxas; F42 vigência da equipe do colaborador e setor; F44 serviço na tabela da folha; F45 chk.medidor_fim no diário
