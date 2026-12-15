@@ -5,7 +5,7 @@ import { useDados, Erro, Carregando, Selo, num, dataBR, hojeISO, fimDoMes, soma,
 import { baixarExcel } from '../lib/xlsx'
 import { useApp } from '../App'
 
-const ORIG = { compra: 'Compra', producao: 'Aplicado na produção', requisicao: 'Requisição avulsa', transferencia: 'Transferência', inventario: 'Ajuste de inventário' }
+const ORIG = { compra: 'Compra', producao: 'Aplicado na produção', requisicao: 'Requisição avulsa', transferencia: 'Transferência', inventario: 'Ajuste de inventário', abastecimento: 'Abastecimento de equipamento' }
 
 export default function Estoque() {
   const { obra, eh } = useApp()
@@ -20,6 +20,7 @@ export default function Estoque() {
   if (erro) return <Erro msg={erro} />
   if (!dados) return <Carregando />
   const dep = (id) => dados.deps.find((d) => d.id === id)?.nome || '—'
+  const minimoDe = (s) => { const d = dados.deps.find((x) => x.id === s.deposito_id); return d && d.insumo_id === s.insumo_id && d.minimo != null ? Number(d.minimo) : null }
   const ins = (id) => dados.ins.find((i) => i.id === id) || {}
   const un = (i) => ins(i).unidade_consumo || ins(i).unidade || ''
   const saldos = Object.values(dados.movs.reduce((a, m) => { const k = m.deposito_id + '|' + m.insumo_id; (a[k] ||= { deposito_id: m.deposito_id, insumo_id: m.insumo_id, saldo: 0, ultimo: m.data }).saldo += Number(m.quantidade); if (m.data > a[k].ultimo) a[k].ultimo = m.data; return a }, {}))
@@ -49,7 +50,7 @@ export default function Estoque() {
 
       {aba === 'saldo' && <section className="bloco"><div className="bloco-topo"><h3>Saldo físico de {obra.codigo}</h3><button className="sec" onClick={() => baixarExcel(`estoque-${obra.codigo}`, ['Material', 'Depósito', 'Saldo', 'Unidade', 'Último movimento'], saldos.map((s) => [ins(s.insumo_id).descricao, dep(s.deposito_id), s.saldo, un(s.insumo_id), dataBR(s.ultimo)]))}>Exportar Excel</button></div>
         <div className="rolagem"><table><thead><tr><th>Material</th><th>Depósito</th><th className="dir">Saldo</th><th>Un</th><th>Último movimento</th><th /></tr></thead><tbody>
-          {saldos.map((s) => <tr key={s.deposito_id + s.insumo_id}><td>{ins(s.insumo_id).codigo} · {ins(s.insumo_id).descricao}</td><td>{dep(s.deposito_id)}</td><td className={'dir ' + (s.saldo < 0 ? 'neg' : '')}><b>{num(s.saldo, 4)}</b>{s.saldo < 0 && <> <Selo tom="ruim">negativo</Selo></>}</td><td>{un(s.insumo_id)}</td><td>{dataBR(s.ultimo)}</td>
+          {saldos.map((s) => <tr key={s.deposito_id + s.insumo_id}><td>{ins(s.insumo_id).codigo} · {ins(s.insumo_id).descricao}</td><td>{dep(s.deposito_id)}</td><td className={'dir ' + (s.saldo < 0 ? 'neg' : '')}><b>{num(s.saldo, 4)}</b>{s.saldo < 0 && <> <Selo tom="ruim">negativo</Selo></>}{minimoDe(s) != null && s.saldo >= 0 && s.saldo < minimoDe(s) && <> <Selo tom="alerta">abaixo do mínimo de {num(minimoDe(s))}: pedir carga</Selo></>}</td><td>{un(s.insumo_id)}</td><td>{dataBR(s.ultimo)}</td>
             <td className="acoes">{pode && <><button className="link" onClick={() => mov('inventario', s)}>Inventário</button><button className="link" onClick={() => mov('requisicao', s)}>Requisição</button></>}</td></tr>)}
           {!saldos.length && <tr><td colSpan="6" className="vazio">Nenhum material em estoque.</td></tr>}</tbody></table></div>
         <p className="nota">Saldo negativo indica material aplicado sem a entrada correspondente (compra sem depósito de destino) ou contagem pendente.</p></section>}
@@ -68,7 +69,9 @@ export default function Estoque() {
 
       {aba === 'dep' && <Crud table="depositos" titulo={'Depósitos de ' + obra.codigo} filter={{ obra_id: obra.id }} order="nome" podeEditar={pode} podeExcluir={false} aoMudar={() => setN(n + 1)} cols={[
         { k: 'nome', label: 'Depósito', req: true }, { k: 'tipo', label: 'Tipo', type: 'select', options: ['Usina', 'Pátio', 'Jazida', 'Almoxarifado', 'Tanque'].map((v) => ({ v, l: v })) },
-        { k: 'km', label: 'Km de localização', type: 'number' }, { k: 'responsavel', label: 'Responsável' }, { k: 'ativo', label: 'Ativo', type: 'bool', def: true }]} />}
+        { k: 'km', label: 'Km de localização', type: 'number' }, { k: 'responsavel', label: 'Responsável' },
+        { k: 'insumo_id', label: 'Combustível guardado (tanque ou comboio)', type: 'select', hide: true, options: dados.ins.filter((i) => i.combustivel).map((i) => ({ v: i.id, l: `${i.codigo} · ${i.descricao}` })), dica: 'Com o combustível definido, o diesel apontado nos equipamentos com este tanque baixa o saldo. Marque o insumo como combustível em Cadastros.' },
+        { k: 'minimo', label: 'Saldo mínimo (aviso de pedido de carga)', type: 'number', hide: true }, { k: 'ativo', label: 'Ativo', type: 'bool', def: true }]} />}
     </>
   )
 }

@@ -327,3 +327,14 @@ td.acoes button.link { margin-left: 2px; }
 
 @media (max-width: 860px) { .app { grid-template-columns: 1fr; } header { padding: 10px 14px; } .conteudo { padding: 16px 12px 60px; } nav a.ativo::before { left: -12px; } .kpi b { font-size: 24px; } }
 @media print { .conteudo { animation: none; } }
+
+/* ---------- avisos (sino no topo) */
+.sino { position: relative; }
+.sino > button { padding: 7px 10px; display: inline-flex; align-items: center; gap: 6px; }
+.sino > button b { background: var(--ruim); color: #fff; border-radius: 99px; padding: 0 7px; font-size: 12px; line-height: 1.6; }
+.sino-lista { position: absolute; right: 0; top: calc(100% + 8px); width: min(400px, 92vw); max-height: 70vh; overflow-y: auto; background: #fff; border: 1px solid var(--borda2); border-radius: 12px; box-shadow: 0 24px 50px -18px rgba(0,0,0,.45); z-index: 30; }
+.sino-topo { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--borda); position: sticky; top: 0; background: #fff; }
+button.sino-item { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; text-align: left; white-space: normal; padding: 10px 14px; border: 0; border-bottom: 1px solid #f0ebe1; border-radius: 0; background: #fff; box-shadow: none; color: var(--texto); font-weight: 400; }
+button.sino-item:hover { background: #fff8e6; filter: none; } button.sino-item.novo { border-left: 4px solid var(--ambar); background: #fffdf4; }
+button.sino-item span { color: var(--suave); font-size: 13.5px; } button.sino-item small { color: var(--suave); font-size: 12px; }
+@media print { .sino { display: none; } }

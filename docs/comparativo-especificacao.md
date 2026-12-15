@@ -43,9 +43,9 @@ As referências (A1, B2…) agrupam os requisitos por seção do documento; "spe
 
 - ◐ C1 (título a pagar ao locador feito; documento de medição com aprovação NÃO) medição de equipamento alugado vira documento de cobrança (compra 'Fatura de locação') com aprovação e conta a pagar; C3 equip_medicoes como documento (período, descontos por parada, valor final, status), dia de corte por obra
 - ◐ C2 (título do terceiro feito; contrato/aprovação = D1 NÃO) medição de terceiro vira compra com anexo/aprovação (ver D1)
-- ☐ C4 tanque de diesel como estoque (saída = litros apontados; régua = inventário); C5 abastecimentos (origem tanque/comboio/cartão, medidor); C20 mínimo do tanque + sugestão de pedido de carga; C21 cartão: inclusão manual e serviço
+- ◐ (feitos: tanque como estoque com baixa pelo apontamento, origem do abastecimento, medidor, mínimo com aviso; inclusão manual no cartão NÃO) C4 tanque de diesel como estoque (saída = litros apontados; régua = inventário); C5 abastecimentos (origem tanque/comboio/cartão, medidor); C20 mínimo do tanque + sugestão de pedido de carga; C21 cartão: inclusão manual e serviço
 - ✅ C6 custo de diesel/lubrificante por equipamento (litros × preço médio) exibido; C7 compra_itens.equipamento_id/ocorrencia_id e custo de manutenção por equipamento; C32 destino físico "equipamento"
-- ☐ C8 notificações (tabela + contador no menu) em compra_transicao; C10 checklist contestado avisa; C9 e-mail automático ao dono (Edge Function) — hoje mailto
+- ◐ (feitos: avisos no sino para compra, checklist contestado e admissão; e-mail automático ao dono NÃO, continua por link) C8 notificações (tabela + contador no menu) em compra_transicao; C10 checklist contestado avisa; C9 e-mail automático ao dono (Edge Function) — hoje mailto
 - ☐ C11 negociações de preço com aprovação eng→diretor
 - ✅ C12 apontamento: frente; C13 operador_id; C14 horas à disposição; C15 alerta leitura menor/salto, km separado
 - ☐ C16 locação mensal proporcional aos dias na obra (checklists); C17 medidores dos checklists como limites; C18 medição mostra checklists entrada/saída e validação

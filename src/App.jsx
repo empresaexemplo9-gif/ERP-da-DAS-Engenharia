@@ -95,6 +95,25 @@ function useOnline() {
   return on
 }
 
+// avisos para quem precisa agir: compra a aprovar, checklist contestado, admissão enviada ou finalizada
+function Sino({ eu }) {
+  const [lista, setLista] = useState([]); const [aberto, setAberto] = useState(false)
+  const carregar = () => sb.from('notificacoes').select('*').order('criado_em', { ascending: false }).limit(30).then((r) => r.data && setLista(r.data))
+  useEffect(() => { carregar(); const t = setInterval(carregar, 60000); return () => clearInterval(t) }, [])
+  const novas = lista.filter((n) => !(n.lida_por || []).includes(eu.user_id))
+  const ler = async (n) => { if (n) { setAberto(false); if (n.tela) window.location.hash = n.tela } await sb.rpc('notif_ler', { p_id: n ? n.id : null }); carregar() }
+  return (
+    <div className="sino">
+      <button className="sec" onClick={() => setAberto(!aberto)} aria-label={`Avisos: ${novas.length} não lido(s)`} title="Avisos"><svg className="icone" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20a2 2 0 0 0 4 0" /></svg>{novas.length > 0 && <b>{novas.length}</b>}</button>
+      {aberto && <div className="sino-lista" role="dialog" aria-label="Avisos">
+        <div className="sino-topo"><b>Avisos</b>{novas.length > 0 && <button className="link" onClick={() => ler(null)}>Marcar todos como lidos</button>}</div>
+        {lista.map((n) => <button key={n.id} className={'sino-item' + (novas.includes(n) ? ' novo' : '')} onClick={() => ler(n)}><b>{n.titulo}</b>{n.corpo && <span>{n.corpo}</span>}<small>{new Date(n.criado_em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</small></button>)}
+        {!lista.length && <p className="nota" style={{ padding: 14 }}>Nenhum aviso.</p>}
+      </div>}
+    </div>
+  )
+}
+
 function Login() {
   const [modo, setModo] = useState('entrar')
   const [email, setEmail] = useState(''); const [senha, setSenha] = useState(''); const [nome, setNome] = useState('')
@@ -219,6 +238,7 @@ export default function App() {
             <button className="sec excel" title="Baixa em Excel as tabelas que estão na tela (ou na janela aberta), uma aba por tabela"
               onClick={() => { const jan = [...document.querySelectorAll('.modal:not(.dialogo)')].pop(); const nome = `${atual.nome}${obra ? ' ' + obra.codigo : ''}`.replace(/[^\wÀ-ú]+/g, '_')
                 if (!tabelasParaExcel(jan || document.querySelector('.conteudo'), nome)) avisar('Não há tabela com dados nesta tela para exportar.', 'alerta') }}>Excel</button>
+            <Sino eu={app.eu} />
             <label className="obra-sel"><span>Obra</span>
               <select value={obra?.id || ''} onChange={(e) => escolherObra(e.target.value)}>
                 {!app.obras.length && <option value="">Nenhuma obra liberada</option>}

@@ -12,7 +12,7 @@ export default function Equipamentos() {
   const [aba, setAba] = useState('chk'); const [mes, setMes] = useState(hojeISO().slice(0, 7)); const [n, setN] = useState(0)
   const comp = mes + '-01'
   const { dados, erro, recarregar } = useDados(async () => {
-    const [eqs, ap, modelos, forn, ops, aloc, custos, frentes] = await Promise.all([
+    const [tanques, eqs, ap, modelos, forn, ops, aloc, custos, frentes] = await Promise.all([sb.from('depositos').select('id, nome').eq('obra_id', obra.id).eq('ativo', true).not('insumo_id', 'is', null).order('nome').then((r) => r.data || []),
       q(sb.from('equipamentos').select('*').or(`obra_id.eq.${obra.id},obra_id.is.null`).order('codigo')),
       q(sb.from('equip_apontamentos').select('*').eq('obra_id', obra.id).gte('data', comp).lte('data', fimDoMes(comp))),
       q(sb.from('chk_modelos').select('id, nome').eq('ativo', true).order('nome')),
@@ -20,7 +20,7 @@ export default function Equipamentos() {
       q(sb.from('equip_alocacoes').select('*').order('de', { ascending: false }).limit(400)),
       q(sb.rpc('equip_custos', { p_obra: obra.id, p_ini: comp, p_fim: fimDoMes(comp) })), sb.from('equipes').select('nome').eq('obra_id', obra.id).eq('ativo', true).order('nome').then((r) => r.data || []),
     ])
-    return { eqs, ap, modelos, forn, ops, aloc, custos, frentes }
+    return { eqs, ap, modelos, forn, ops, aloc, custos, frentes, tanques }
   }, [obra.id, mes, n])
   if (erro) return <Erro msg={erro} />
   if (!dados) return <Carregando />
@@ -56,7 +56,10 @@ export default function Equipamentos() {
           { k: 'medidor_obs', label: 'Observação da leitura', hide: true, dica: 'Obrigatória quando a leitura é menor que a anterior ou o salto é fora do normal (ex.: medidor trocado).' },
           { k: 'horas_trab', label: 'Horas trabalhadas', type: 'number', dica: 'Em branco: final − inicial (horímetro).' }, { k: 'horas_paradas', label: 'Horas paradas', type: 'number' }, { k: 'horas_disposicao', label: 'Horas à disposição', type: 'number', def: 0 },
           { k: 'motivo_parada', label: 'Motivo da parada', type: 'select', options: ['Chuva', 'Manutenção', 'Falta de frente', 'Falta de operador', 'Outros'].map((v) => ({ v, l: v })) },
-          { k: 'litros', label: 'Diesel (L)', type: 'number' }, { k: 'lubrificante_l', label: 'Lubrificante (L)', type: 'number', def: 0, hide: true }, { k: 'obs', label: 'Observação', type: 'textarea', hide: true },
+          { k: 'litros', label: 'Diesel (L)', type: 'number' }, { k: 'lubrificante_l', label: 'Lubrificante (L)', type: 'number', def: 0, hide: true },
+          { k: 'deposito_id', label: 'Diesel saiu do tanque', type: 'select', hide: true, options: dados.tanques.map((d) => ({ v: d.id, l: d.nome })), dica: 'Com o tanque informado, os litros baixam o estoque de diesel da obra. Em branco = posto ou cartão.' },
+          { k: 'abast_origem', label: 'Abastecido por', type: 'select', hide: true, options: [['tanque', 'Tanque da obra'], ['comboio', 'Comboio'], ['cartao', 'Cartão combustível'], ['posto', 'Posto']].map(([v, l]) => ({ v, l })) },
+          { k: 'medidor_abast', label: 'Medidor no abastecimento', type: 'number', hide: true }, { k: 'obs', label: 'Observação', type: 'textarea', hide: true },
         ]} />}
       {aba === 'med' && <section className="bloco">
         <div className="bloco-topo"><h3>Medição de {mes}: próprio e alugado geram custo</h3>{edita && <button onClick={fechar}>Fechar medição do mês → custo</button>}</div>
