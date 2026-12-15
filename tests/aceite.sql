@@ -57,7 +57,8 @@ select pg_temp.confere((select status = 'aprovada' from compras where numero = '
 -- 5. fechamento e correção depois do fechamento
 select pg_temp.como('c');
 select pg_temp.deve_falhar('select fechar_mes((select id from obras), ''2026-11-01'')', 'controller fechar o mês');
-select pg_temp.como('e'); select fechar_mes((select id from obras), '2026-11-01');
+select pg_temp.como('e'); select pg_temp.deve_falhar('select fechar_mes((select id from obras), ''2026-11-01'')', 'fechar o mês com desvio sem justificativa');
+insert into justificativas (obra_id, competencia, servico, cc, texto) select (select id from obras), '2026-11-01', servico, cc, 'Desvio conferido com a produção do mês' from rd_pendencias((select id from obras), '2026-11-01'); select fechar_mes((select id from obras), '2026-11-01');
 select pg_temp.como('c');
 select pg_temp.deve_falhar('insert into producao (obra_id, data, servico, quantidade) select id, ''2026-11-28'', ''SER.PAV'', 1 from obras', 'lançar produção em mês fechado');
 select pg_temp.deve_falhar('select reclassificar_item((select id from compra_itens where descricao = ''Brita''), ''SER.PAV'', ''CC0045'', ''erro de CC'')', 'controller reclassificar em mês fechado');

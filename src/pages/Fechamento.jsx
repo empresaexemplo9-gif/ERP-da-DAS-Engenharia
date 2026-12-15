@@ -68,7 +68,9 @@ export default function Fechamento() {
     <td className="dir">{brl(l.p2 - l.p1)}</td><td className={'dir ' + (l.real - l.p1 > 0.005 ? 'neg' : l.real - l.p1 < -0.005 ? 'pos' : '')}>{brl(l.real - l.p1)}</td></> }
 
   const fechar = async () => {
-    if (faltam.length) return avisar('Faltam justificativas para: ' + faltam.map((l) => `${l.servico} / ${l.cc}`).join('; '))
+    let pend = faltam
+    try { pend = await q(sb.rpc('rd_pendencias', { p_obra: obra.id, p_comp: comp })) } catch { /* usa a conta da tela */ }
+    if (pend.length) return avisar('Faltam justificativas para: ' + pend.map((l) => `${l.servico} / ${l.cc}`).join('; '))
     ;(await confirmar(`Depois de fechado, nenhum lançamento com data em ${mesBR(comp)} é aceito, exceto pelo diretor com justificativa.`, { titulo: 'Fechar ' + mesBR(comp), ok: 'Fechar o mês' })) &&
       tentar(() => q(sb.rpc('fechar_mes', { p_obra: obra.id, p_comp: comp })), recarregar)
   }

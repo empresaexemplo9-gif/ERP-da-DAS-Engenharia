@@ -74,7 +74,7 @@ As referências (A1, B2…) agrupam os requisitos por seção do documento; "spe
 - ✅ E1 contas a pagar recebe medição de equipamento alugado e de terceiros (= C1/D1)
 - ☐ E2 projeção montada pelo saldo (RPFO − medido), serviços/recursos clonados do plano, preços com histórico, executado não medido como faturamento; E3 distribuição do saldo por item (% custo/fat por mês, soma ≤ 100) + indireto residual; E4 registro automático de alterações entre projeções
 - ✅ E5 BUG: projeção nova — custo dos meses futuros sem adm central e impostos (0002:496)
-- ☐ E6 fechar_mes deve validar justificativas no banco; E7 mês fechado congelado de fato (snapshot por linha, impostos com vigência retroativa barrados)
+- ◐ (feito: o banco exige as justificativas de desvio para fechar E6; congelamento por linha E7 NÃO, guarda o total do mês) E6 fechar_mes deve validar justificativas no banco; E7 mês fechado congelado de fato (snapshot por linha, impostos com vigência retroativa barrados)
 - ◐ (feitos: efeito produção e Realizado − PI por linha; Δ quantidade/indefinido separados NÃO) E8 decomposição Δ (= F20); E9 acumulado do ano P1/P2 + árvore GCC→CC; E10 filtros várias obras/serviço/GCC no RD
 - ✅ (no Painel da obra) E11 "Resultado da obra" planejado × realizado mensal e acumulado + painel executivo (= F22)
 - ☐ E12 comparativos de mão de obra (indireta quadro previsto × pago; direta por funcionário); E13 equipamentos: efeito produção; E14 consumo de materiais + relatório terraplenagem/pavimentação por grupo

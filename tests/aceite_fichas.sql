@@ -30,7 +30,7 @@ select pg_temp.confere((select not conferida and producao_id is null from fichas
 update ficha_linhas set dados = dados || '{"material":"Brita"}' where ordem = 1;
 select ficha_conferir('77777777-7777-7777-7777-777777777777', 196.56, 'm³');
 select pg_temp.como('a'); select pg_temp.confere((select count(*) = 0 from fichas), 'perfil de equipamentos não vê as fichas de produção');
-select pg_temp.como('d'); select fechar_mes((select id from obras), '2026-12-01');
+select pg_temp.como('d'); insert into justificativas (obra_id, competencia, servico, cc, texto) select (select id from obras), '2026-12-01', servico, cc, 'Desvio conferido com a produção do mês' from rd_pendencias((select id from obras), '2026-12-01'); select fechar_mes((select id from obras), '2026-12-01');
 select pg_temp.como('c');
 select pg_temp.deve_falhar('select ficha_reabrir(''77777777-7777-7777-7777-777777777777'')', 'reabrir conferência em mês fechado');
 insert into fichas (id, obra_id, tipo, data, servico) select '88888888-8888-8888-8888-888888888888', id, 'usina', '2026-12-11', 'SER.CBUQ' from obras;

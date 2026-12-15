@@ -84,7 +84,7 @@ select pg_temp.confere((select count(*) = 0 from colaboradores) and (select coun
 select pg_temp.confere((select count(*) > 0 from lancamentos_custo where ref = 'FOLHA 12/2026'), 'controller vê o custo de pessoal agregado por serviço e CC');
 
 -- DGP: custo no mês do erro, mesmo com o RD fechado
-select pg_temp.como('e'); select fechar_mes((select id from obras), '2026-11-01');
+select pg_temp.como('e'); insert into justificativas (obra_id, competencia, servico, cc, texto) select (select id from obras), '2026-11-01', servico, cc, 'Desvio conferido com a produção do mês' from rd_pendencias((select id from obras), '2026-11-01'); select fechar_mes((select id from obras), '2026-11-01');
 select pg_temp.como('2');
 insert into dgp (id, obra_id, colaborador_id, competencia_ref, tipo, quantidade, motivo, anexo_path)
   select '33333333-3333-3333-3333-333333333333', obra_id, id, '2026-11-01', 'he50', 2, '2 h em 03/11 não digitadas', 'x/dgp/folha.pdf' from colaboradores where chapa = 'EX-01';
