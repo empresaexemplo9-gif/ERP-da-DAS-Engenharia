@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Marca } from '../App'
 import { sb, q } from '../lib/sb'
 import { Erro, Carregando, Selo, num, dataHora } from '../lib/util'
 
@@ -13,7 +14,7 @@ export default function Validar({ token }) {
   const T = { entrada: 'entrada na obra', saida: 'saída da obra' }
   return (
     <div className="login"><div className="cartao" style={{ width: 'min(560px, 100%)' }}>
-      <div className="marca"><span className="marca-selo">DAS</span><div><b>ERP DAS</b><small>Checklist de equipamento</small></div></div><div className="faixa" />
+      <Marca sub="Checklist de equipamento" /><div className="faixa" />
       {d === undefined ? <Carregando /> : !d ? <><h1>Link inválido</h1><p>Este link de validação não existe ou o checklist ainda não foi finalizado. Peça um novo link à obra.</p><Erro msg={err} /></> : <>
         <h1>Checklist de {T[d.tipo]}</h1>
         <p><b>{d.equipamento}</b><br />{d.obra}</p>

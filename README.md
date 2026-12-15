@@ -1,4 +1,4 @@
-# ERP da DAS Engenharia
+# EAR · gestão de obras da DAS Engenharia
 
 Sistema de gestão de obras rodoviárias. Cada fato é lançado uma única vez e alimenta o resto:
 obra + mês de competência + serviço + centro de custo.

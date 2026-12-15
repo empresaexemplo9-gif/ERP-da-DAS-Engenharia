@@ -1,4 +1,4 @@
-/* ERP DAS Engenharia · identidade: asfalto, faixa de sinalização e papel de projeto */
+/* EAR · DAS Engenharia · identidade: asfalto, faixa de sinalização e papel de projeto */
 :root {
   --asfalto: #1b2026; --asfalto2: #252c34; --asfalto3: #313a44;
   --ambar: #f2a900; --ambar2: #c98a00; --ambar-suave: #fff3d1;
@@ -232,3 +232,98 @@ table.ficha td { padding: 3px 4px; } table.ficha td input, table.ficha td select
 label.botao:hover { filter: brightness(1.04); }
 header button.excel { padding: 7px 12px; font-size: 13px; }
 @media (max-width: 860px) { header button.excel { display: none; } }
+
+/* =====================================================================================================
+   EAR · acabamento (2ª geração do visual): mesma identidade de pista e papel de projeto, com tipografia
+   própria no texto, superfícies mais limpas, hierarquia mais clara e ação principal em âmbar.
+   ===================================================================================================== */
+:root {
+  --asfalto: #171b20; --asfalto2: #20262d; --asfalto3: #2e3741;
+  --papel: #f2efe8; --cartao: #ffffff; --borda: #e2dccf; --borda2: #cfc6b4;
+  --texto: #1a2128; --suave: #5f6973;
+  --sombra: 0 1px 2px rgba(40,32,12,.05), 0 8px 24px -16px rgba(40,32,12,.35);
+  --raio: 12px;
+}
+body { font: 15px/1.5 "Barlow", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background-image: var(--grao), linear-gradient(rgba(120,100,60,.05) 1px, transparent 1px), linear-gradient(90deg, rgba(120,100,60,.05) 1px, transparent 1px);
+  background-size: 180px 180px, 28px 28px, 28px 28px; }
+::selection { background: rgba(242,169,0,.35); }
+* { scrollbar-width: thin; scrollbar-color: #c9bfad transparent; }
+
+/* ações: a principal é âmbar com texto escuro; a secundária é discreta; o estado ativo de abas segue escuro */
+button { color: var(--asfalto); border: 1px solid #b98300; background: linear-gradient(#ffc123, var(--ambar)); border-radius: 9px; padding: 8px 16px; letter-spacing: .01em;
+  box-shadow: 0 1px 0 rgba(255,255,255,.5) inset, 0 1px 2px rgba(120,80,0,.25), 0 6px 14px -8px rgba(201,138,0,.9); }
+button:hover { filter: brightness(1.05) saturate(1.05); } button:active { transform: translateY(1px); box-shadow: 0 1px 0 rgba(255,255,255,.4) inset; }
+button.sec { background: #fff; border-color: var(--borda2); box-shadow: 0 1px 2px rgba(40,32,12,.08); }
+button.sec:hover { border-color: var(--asfalto3); background: #fbfaf6; }
+button.perigo { color: #fff; }
+button.link { box-shadow: none; border: 0; background: none; border-radius: 6px; } button.link:hover { background: rgba(29,93,138,.08); } button.link.perigo:hover { background: rgba(180,35,24,.08); }
+a.botao { color: var(--asfalto); border-color: #b98300; background: linear-gradient(#ffc123, var(--ambar)); border-radius: 9px; box-shadow: 0 1px 0 rgba(255,255,255,.5) inset, 0 6px 14px -8px rgba(201,138,0,.9); }
+label.botao, .form label.botao { border-radius: 9px; background: #fff; }
+input, select, textarea { border-radius: 9px; padding: 8px 10px; box-shadow: none; }
+:is(input, select, textarea):focus { border-color: var(--ambar2); box-shadow: 0 0 0 3px rgba(242,169,0,.25); }
+
+/* barra lateral */
+.app { grid-template-columns: 264px 1fr; }
+aside { background-image: var(--brita), radial-gradient(140% 50% at 0% 0%, rgba(242,169,0,.10), transparent 60%), linear-gradient(180deg, #1d232a, #121519); border-right: 0; box-shadow: 1px 0 0 #0b0d10, 8px 0 30px -18px rgba(0,0,0,.7); }
+.marca { gap: 13px; padding: 22px 20px 18px; }
+.marca-selo { width: 44px; height: 44px; padding: 0; display: grid; place-items: center; border-radius: 12px; color: var(--asfalto); border: 0;
+  background: linear-gradient(150deg, #ffcf4a, var(--ambar) 55%, #dc9a00); box-shadow: 0 1px 0 rgba(255,255,255,.6) inset, 0 8px 18px -8px rgba(242,169,0,.8); }
+.marca-selo svg { width: 28px; height: 28px; }
+.marca b { font-size: 25px; letter-spacing: .14em; line-height: 1; } .marca small { font-size: 12px; color: #9aa6b2; margin-top: 3px; }
+.faixa { margin: 0 20px; opacity: .8; }
+nav { padding: 8px 12px 16px; }
+.nav-grupo h4 { font-size: 10.5px; letter-spacing: .16em; color: #7f8b97; padding: 18px 10px 6px; }
+nav a { padding: 9px 11px; border-radius: 9px; border-left: 0; color: #cbd3da; position: relative; font-weight: 500; }
+nav a.ativo { background: rgba(242,169,0,.14); color: #fff; font-weight: 600; box-shadow: inset 0 0 0 1px rgba(242,169,0,.28); }
+nav a.ativo::before { content: ""; position: absolute; left: -12px; top: 8px; bottom: 8px; width: 4px; border-radius: 0 4px 4px 0; background: var(--ambar); }
+.quem { padding: 14px 18px; background: rgba(0,0,0,.28); }
+
+/* cabeçalho da tela */
+header { padding: 14px 30px; background: rgba(255,255,255,.86); backdrop-filter: blur(10px) saturate(1.2); box-shadow: none; }
+header::after { height: 2px; bottom: -2px; opacity: .5; }
+.titulo h2 { font-size: 24px; } .titulo-icone { width: 42px; height: 42px; border-radius: 11px; box-shadow: 0 6px 14px -8px rgba(0,0,0,.6), 0 -2px 0 var(--ambar) inset; }
+.conteudo { padding: 28px 30px 80px; gap: 22px; max-width: 1560px; animation: entra .22s ease-out; }
+@keyframes entra { from { opacity: 0; transform: translateY(6px); } }
+
+/* cartões */
+.bloco { border-radius: var(--raio); padding: 18px 20px 20px; gap: 14px; }
+.bloco-topo { padding-bottom: 13px; border-bottom-color: #eee9de; }
+.bloco-topo h3 { font-size: 18px; } .bloco-topo h3::before { width: 4px; height: 20px; box-shadow: none; }
+.cartoes { gap: 16px; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+.kpi { border-radius: var(--raio); padding: 16px 18px 15px; }
+.kpi::before { left: 18px; right: auto; top: 0; bottom: auto; width: 34px; height: 3px; border-radius: 0 0 3px 3px; background: var(--borda2); } .kpi::after { display: none; }
+.kpi span { font-size: 12px; letter-spacing: .1em; margin-top: 4px; } .kpi b { font-size: 30px; line-height: 1.2; display: block; margin-top: 2px; }
+.kpi.destaque { background: linear-gradient(160deg, #fff6d9, #fff 75%); border-color: #ecd08a; } .kpi.destaque::before { background: var(--ambar); width: 56px; }
+
+/* tabelas */
+.rolagem, .bloco > table { border-color: #e8e2d6; border-radius: 10px; }
+th, td { padding: 10px 13px; border-bottom-color: #f0ebe1; }
+th { font-size: 12px; letter-spacing: .09em; color: #5b6570; background: #f7f4ed; border-bottom-color: var(--borda); padding-top: 9px; padding-bottom: 9px; }
+tbody tr:nth-child(even) > td { background: #fdfcf9; } tbody tr:hover > td { background: #fff8e6; }
+tr.clicavel > td { transition: background .1s; }
+tr.total > td { border-top: 2px solid var(--asfalto3); background: #f7f4ed !important; }
+tr.nivel0 > td { background: var(--asfalto2) !important; letter-spacing: .02em; }
+td.acoes button.link { margin-left: 2px; }
+
+/* selos, avisos e abas */
+.selo { font-family: "Barlow", system-ui, sans-serif; font-size: 12.5px; padding: 1px 10px 1px 8px; border-color: transparent; }
+.erro, .aviso { border-radius: 10px; border-left-width: 4px; }
+.abas { gap: 2px; padding: 4px; background: rgba(23,27,32,.06); border-color: transparent; border-radius: 12px; }
+.abas button { border-radius: 9px; padding: 8px 15px; font-weight: 600; color: var(--suave); background: none; border: 0; box-shadow: none; }
+.abas button:hover { background: rgba(255,255,255,.7); color: var(--texto); filter: none; }
+.abas button.ativo { color: #fff; background: var(--asfalto); box-shadow: 0 -2px 0 var(--ambar) inset, 0 6px 14px -8px rgba(0,0,0,.7); }
+
+/* janelas */
+.modal { border-radius: 16px; border-color: rgba(0,0,0,.5); box-shadow: 0 40px 90px -30px rgba(0,0,0,.7); }
+.modal-topo { padding: 16px 22px 14px; margin: 0 -20px; border-bottom-width: 2px; } .modal-topo h3 { font-size: 19px; letter-spacing: .02em; }
+.modal-topo button.link:hover { background: rgba(255,255,255,.12); }
+.aviso-flutuante { border-radius: 11px; }
+
+/* entrada */
+.login { background-image: var(--brita), radial-gradient(70% 55% at 50% 8%, rgba(242,169,0,.16), transparent 70%), linear-gradient(180deg, #232a32, #0f1215); }
+.cartao { border-radius: 18px; width: min(420px, 100%); gap: 14px; padding-bottom: 28px; }
+.cartao .marca { padding: 26px 26px 20px; } .cartao > button:not(.link) { padding: 11px; font-size: 16px; }
+
+@media (max-width: 860px) { .app { grid-template-columns: 1fr; } header { padding: 10px 14px; } .conteudo { padding: 16px 12px 60px; } nav a.ativo::before { left: -12px; } .kpi b { font-size: 24px; } }
+@media print { .conteudo { animation: none; } }

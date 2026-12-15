@@ -85,7 +85,8 @@ const ICONES = {
   auditoria: 'M12 22a10 10 0 100-20 10 10 0 000 20zM12 6v6l4 2',
 }
 const Icone = ({ id }) => <svg className="icone" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONES[id]} /></svg>
-const Marca = () => <div className="marca"><span className="marca-selo">DAS</span><div><b>ERP DAS</b><small>Engenharia</small></div></div>
+// marca do sistema: uma pista em perspectiva, com a faixa central
+export const Marca = ({ sub = 'DAS Engenharia' }) => <div className="marca"><span className="marca-selo" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M11.5 4h9l7 24h-23z" fill="currentColor" opacity=".92" /><path d="M16 6.5v3.2M16 13v4M16 20.5v5" stroke="#f2a900" strokeWidth="2.2" strokeLinecap="round" /></svg></span><div><b>EAR</b><small>{sub}</small></div></div>
 
 function useOnline() {
   const [on, setOn] = useState(navigator.onLine)

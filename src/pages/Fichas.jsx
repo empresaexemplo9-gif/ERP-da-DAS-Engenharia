@@ -81,7 +81,7 @@ function imprimirEmBranco(tipo, f, obra) {
     .cab{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 14px;margin-bottom:10px} .cab div{border-bottom:1px solid #000;padding:3px 0;min-height:18px} .cab b{font-weight:600}
     table{width:100%;border-collapse:collapse} th,td{border:1px solid #000;padding:4px;height:22px} th{background:#eee;font-size:11px} td.n{width:26px;text-align:center}
     .ass{display:grid;grid-template-columns:repeat(3,1fr);gap:30px;margin-top:38px;text-align:center} .ass div{border-top:1px solid #000;padding-top:4px} @media print{button{display:none}}
-  </style></head><body><h1>DAS Engenharia · ${esc(T.nome)}</h1><p class="sub">Ficha do apontador. Entregar ao controller no fim do expediente.</p>
+  </style></head><body><h1>EAR · DAS Engenharia · ${esc(T.nome)}</h1><p class="sub">Ficha do apontador. Entregar ao controller no fim do expediente.</p>
   <div class="cab">${cab.map(([l, v]) => `<div><b>${esc(l)}:</b> ${esc(v)}</div>`).join('')}</div>
   <table><thead><tr><th>Nº</th>${T.lin.map((c) => `<th>${esc(c.l)}</th>`).join('')}<th>Visto</th></tr></thead><tbody>
   ${Array.from({ length: T.linhasPapel }, (_, i) => `<tr><td class="n">${i + 1}</td>${T.lin.map(() => '<td></td>').join('')}<td></td></tr>`).join('')}</tbody></table>
