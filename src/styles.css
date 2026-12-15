@@ -231,7 +231,7 @@ table.ficha td { padding: 3px 4px; } table.ficha td input, table.ficha td select
 .form label.botao, label.botao { display: inline-flex; flex-direction: row; align-items: center; width: auto; font-weight: 600; padding: 8px 15px; border-radius: 7px; border: 1px solid var(--borda2); background: linear-gradient(#fff, #f3eee4); color: var(--texto); box-shadow: 0 1px 0 #fff inset, 0 1px 2px rgba(60,45,15,.12); white-space: nowrap; }
 label.botao:hover { filter: brightness(1.04); }
 header button.excel { padding: 7px 12px; font-size: 13px; }
-@media (max-width: 860px) { header button.excel { display: none; } }
+@media (max-width: 860px) { header button.excel { padding: 6px 9px; } }
 
 /* =====================================================================================================
    EAR · acabamento (2ª geração do visual): mesma identidade de pista e papel de projeto, com tipografia

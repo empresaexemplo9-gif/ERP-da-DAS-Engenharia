@@ -7,7 +7,7 @@ import { useApp } from '../App'
 const TIPO = { entrada: 'Entrada na obra', saida: 'Saída da obra', diario: 'Diário' }
 const TANQUE = ['vazio', '1/4', '1/2', '3/4', 'cheio']
 const FOTOS = [['frente', 'Frente'], ['traseira', 'Traseira'], ['lateral_esq', 'Lateral esquerda'], ['lateral_dir', 'Lateral direita'], ['painel', 'Painel com horímetro'], ['pneus', 'Pneus'], ['tanque', 'Marcador do tanque'], ['avaria', 'Avaria (uma por avaria)']]
-const OBRIG = ['frente', 'traseira', 'lateral_esq', 'lateral_dir', 'painel', 'pneus']
+const OBRIG = ['frente', 'traseira', 'lateral_esq', 'lateral_dir', 'painel', 'pneus', 'tanque']
 const VAL = { pendente: ['Aguardando validação do dono', 'alerta'], validado: ['Validado pelo dono', 'ok'], contestado: ['Contestado pelo dono', 'ruim'], sem_resposta: ['Validado por falta de resposta', ''] }
 export const situacaoVal = (c, prazo) => (c.validacao === 'pendente' && c.enviado_em && (Date.now() - new Date(c.enviado_em)) / 864e5 > prazo ? 'sem_resposta' : c.validacao)
 export const linkValidacao = (c) => `${location.origin}${location.pathname}#validar/${c.token}`

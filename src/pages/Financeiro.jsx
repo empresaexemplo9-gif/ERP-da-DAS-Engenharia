@@ -6,7 +6,7 @@ import { useDados, Erro, Carregando, Selo, Modal, brl, num, dataBR, hojeISO, som
 import { useApp } from '../App'
 
 const SIT = { aberto: ['Em aberto', ''], programado: ['Programado', 'azul'], pago: ['Pago', 'ok'], pendente_aprovacao: ['Pendente de aprovação', 'alerta'], previsto: ['Previsão (prévia)', 'alerta'], projetado: ['Projetado', ''] }
-const ORIGEM = { compra: 'Compra', folha: 'Folha', evento: 'Férias / 13º / rescisão', dgp: 'DGP', guia_folha: 'Guia da folha', avulso: 'Guia / avulso', medicao: 'Medição', projetado: 'Planejamento / projeção', custo_proj: 'Planejamento / projeção' }
+const ORIGEM = { compra: 'Compra', folha: 'Folha', evento: 'Férias / 13º / rescisão', dgp: 'DGP', guia_folha: 'Guia da folha', avulso: 'Guia / avulso', medicao: 'Medição', terceiro: 'Medição de terceiro', locacao: 'Locação de equipamento', projetado: 'Planejamento / projeção', custo_proj: 'Planejamento / projeção' }
 const FORMAS = ['PIX', 'Boleto', 'TED', 'Débito em conta', 'Dinheiro'].map((v) => ({ v, l: v }))
 const dias = (a, b) => Math.round((new Date(a + 'T12:00') - new Date(b + 'T12:00')) / 864e5)
 const mais = (d, n) => { const x = new Date(d + 'T12:00'); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10) }
@@ -98,9 +98,9 @@ export default function Financeiro() {
   const retencoes = async (t) => { const n = dados.meds.find((m) => m.id === t.origem_id)?.medicao_nf; const a = Array.isArray(n) ? n[0] : n
     const sug = a ? null : await q(sb.rpc('imp_retencoes_sugeridas', { p_medicao: t.origem_id })).catch(() => null)
     const ini = (k) => String(a?.[k] ?? sug?.[k.replace('_ret', '')] ?? 0)
-    const r = await perguntar('Retenções e vencimento da NF', [['iss_ret', 'ISS retido'], ['inss_ret', 'INSS retido'], ['ir_ret', 'IR retido'], ['pcc_ret', 'PIS/COFINS/CSLL retidos'], ['glosa', 'Glosas']].map(([k, l]) => ({ k, label: l + ' (R$)', type: 'number', def: k === 'glosa' ? String(a?.glosa ?? 0) : ini(k) }))
+    const r = await perguntar('Retenções e vencimento da NF', [['iss_ret', 'ISS retido'], ['inss_ret', 'INSS retido'], ['ir_ret', 'IR retido'], ['pcc_ret', 'PIS/COFINS/CSLL retidos'], ['glosa', 'Glosas'], ['material_aplicado', 'Material aplicado destacado na NF']].map(([k, l]) => ({ k, label: l + ' (R$)', type: 'number', def: k === 'glosa' || k === 'material_aplicado' ? String(a?.[k] ?? 0) : ini(k) }))
       .concat([{ k: 'vencimento', label: 'Vencimento (em branco = data da NF + prazo da obra)', type: 'date', def: a?.vencimento || '' }]), { msg: 'O título a receber fica pelo valor líquido das retenções e glosas.' + (sug && Object.values(sug).some(Number) ? ' Os valores abaixo são a sugestão pelas alíquotas cadastradas em Impostos; confira com a NF.' : ''), ok: 'Salvar' })
-    r && tentar(() => q(sb.from('medicao_nf').upsert({ medicao_id: t.origem_id, iss_ret: Number(r.iss_ret) || 0, inss_ret: Number(r.inss_ret) || 0, ir_ret: Number(r.ir_ret) || 0, pcc_ret: Number(r.pcc_ret) || 0, glosa: Number(r.glosa) || 0, vencimento: r.vencimento || null })), recarregar) }
+    r && tentar(() => q(sb.from('medicao_nf').upsert({ medicao_id: t.origem_id, iss_ret: Number(r.iss_ret) || 0, inss_ret: Number(r.inss_ret) || 0, ir_ret: Number(r.ir_ret) || 0, pcc_ret: Number(r.pcc_ret) || 0, glosa: Number(r.glosa) || 0, material_aplicado: Number(r.material_aplicado) || 0, vencimento: r.vencimento || null })), recarregar) }
 
   // ---------- saldos por conta
   const saldo = (c) => Number(c.saldo_inicial) + soma(dados.tit.filter((t) => t.situacao === 'pago' && t.conta_id === c.id && t.pago_em >= c.data_saldo), (t) => (t.tipo === 'receber' ? 1 : -1) * t.valor_pago)

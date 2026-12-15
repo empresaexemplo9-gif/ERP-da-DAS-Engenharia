@@ -32,7 +32,7 @@ update chk_respostas set foto_path = 'x/y/pneu.jpg' where chk_id = (select id fr
 select pg_temp.deve_falhar('select chk_finalizar((select id from c))', 'finalizar sem horímetro');
 update chk set medidor = 4512, tanque = '1/4', origem_destino = 'Pátio do locador' where id = (select id from c);
 select pg_temp.deve_falhar('select chk_finalizar((select id from c))', 'finalizar sem as fotos obrigatórias');
-insert into chk_fotos (chk_id, tipo, path) select (select id from c), t, 'x/y/' || t || '.jpg' from unnest(array['frente','traseira','lateral_esq','lateral_dir','painel','pneus']) t;
+insert into chk_fotos (chk_id, tipo, path) select (select id from c), t, 'x/y/' || t || '.jpg' from unnest(array['frente','traseira','lateral_esq','lateral_dir','painel','pneus','tanque']) t;
 select chk_finalizar((select id from c));
 select pg_temp.confere((select status = 'finalizado' and validacao = 'pendente' from chk where id = (select id from c)), 'checklist de entrada finalizado fica aguardando a validação do dono');
 select pg_temp.confere((select count(*) = 1 and min(descricao) like 'Pneus: Verificar conservação dos pneus · desgaste irregular' from ocorrencias where chk_id = (select id from c)), 'item NÃO OK abre ocorrência mecânica automaticamente');
@@ -57,7 +57,7 @@ select pg_temp.confere((select validacao = 'contestado' and validacao_comentario
 create temp table s as select chk_novo('55555555-5555-5555-5555-555555555555', (select id from obras), 'saida') id; grant select on s to authenticated;
 update chk_respostas set resposta = 'ok' where chk_id = (select id from s);
 update chk set medidor = 5180, tanque = 'cheio', origem_destino = 'Devolução ao locador' where id = (select id from s);
-insert into chk_fotos (chk_id, tipo, path) select (select id from s), t, 'x/y/' || t || '.jpg' from unnest(array['frente','traseira','lateral_esq','lateral_dir','painel','pneus']) t;
+insert into chk_fotos (chk_id, tipo, path) select (select id from s), t, 'x/y/' || t || '.jpg' from unnest(array['frente','traseira','lateral_esq','lateral_dir','painel','pneus','tanque']) t;
 select chk_finalizar((select id from s));
 select pg_temp.deve_falhar('insert into equip_apontamentos (obra_id, equipamento_id, data, servico, horas_trab) select obra_id, id, current_date + 1, ''SER.PAV'', 8 from equipamentos where codigo = ''RP-01''', 'apontar depois do checklist de saída');
 select pg_temp.confere((select s.medidor - e.medidor = 668 from chk e, chk s where e.id = (select id from c) and s.id = (select id from s)), 'entrada × saída: 668 horas no horímetro');

@@ -27,7 +27,7 @@ function Ficha({ col, cad, onClose }) {
     setErr(null); setOcupado(true)
     try {
       const f = cad.funcoes.find((x) => x.id === c.funcao_id)
-      const reg = { nome: c.nome.trim(), funcao_id: c.funcao_id || null, equipe_id: c.equipe_id || null, servico: c.servico, tipo: f?.tipo || c.tipo, inicio_previsto: c.inicio_previsto || null, alojado: !!c.alojado }
+      const reg = { nome: c.nome.trim(), funcao_id: c.funcao_id || null, equipe_id: c.equipe_id || null, servico: c.servico, tipo: f?.tipo || c.tipo, inicio_previsto: c.inicio_previsto || null, empresa: c.empresa || null, alojado: !!c.alojado }
       let id = c.id
       if (id) await q(sb.from('colaboradores').update(reg).eq('id', id))
       else id = (await q(sb.from('colaboradores').insert({ ...reg, obra_id: obra.id }).select().single())).id
@@ -65,6 +65,7 @@ function Ficha({ col, cad, onClose }) {
         <label><span>Equipe</span><select disabled={!vePriv} value={c.equipe_id || ''} onChange={(e) => setC({ ...c, equipe_id: e.target.value })}><option value="">—</option>{cad.equipes.map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}</select></label>
         <label><span>Serviço de custo *</span><select required disabled={!vePriv} value={c.servico} onChange={(e) => setC({ ...c, servico: e.target.value })}><option value="">—</option>{servicos.map((s) => <option key={s.codigo} value={s.codigo}>{s.codigo} · {s.nome}</option>)}</select></label>
         <label><span>Data prevista de início</span><input type="date" disabled={!editavel} value={c.inicio_previsto || ''} onChange={(e) => setC({ ...c, inicio_previsto: e.target.value })} /></label>
+        <label><span>Empresa do registro</span><input disabled={!vePriv} value={c.empresa || ''} onChange={(e) => setC({ ...c, empresa: e.target.value })} placeholder="Em branco = a própria empresa" /></label>
         <label style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><input type="checkbox" disabled={!vePriv} checked={!!c.alojado} onChange={(e) => setC({ ...c, alojado: e.target.checked })} /> Alojado</label>
         {vePriv && <>
           <label><span>CPF</span><input disabled={!editavel} value={pv.cpf || ''} onChange={(e) => setPv({ ...pv, cpf: e.target.value })} /></label>
