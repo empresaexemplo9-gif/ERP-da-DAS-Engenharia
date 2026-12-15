@@ -6,7 +6,7 @@ import { useDados, Erro, Carregando, Selo, Modal, brl, num, dataBR, hojeISO, som
 import { useApp } from '../App'
 
 const SIT = { aberto: ['Em aberto', ''], programado: ['Programado', 'azul'], pago: ['Pago', 'ok'], pendente_aprovacao: ['Pendente de aprovação', 'alerta'], previsto: ['Previsão (prévia)', 'alerta'], projetado: ['Projetado', ''] }
-const ORIGEM = { compra: 'Compra', folha: 'Folha', evento: 'Férias / 13º / rescisão', dgp: 'DGP', guia_folha: 'Guia da folha', avulso: 'Guia / avulso', medicao: 'Medição', projetado: 'Planejamento / projeção' }
+const ORIGEM = { compra: 'Compra', folha: 'Folha', evento: 'Férias / 13º / rescisão', dgp: 'DGP', guia_folha: 'Guia da folha', avulso: 'Guia / avulso', medicao: 'Medição', projetado: 'Planejamento / projeção', custo_proj: 'Planejamento / projeção' }
 const FORMAS = ['PIX', 'Boleto', 'TED', 'Débito em conta', 'Dinheiro'].map((v) => ({ v, l: v }))
 const dias = (a, b) => Math.round((new Date(a + 'T12:00') - new Date(b + 'T12:00')) / 864e5)
 const mais = (d, n) => { const x = new Date(d + 'T12:00'); x.setDate(x.getDate() + n); return x.toISOString().slice(0, 10) }
@@ -134,9 +134,9 @@ export default function Financeiro() {
   const noBalde = (b, d) => d >= b.ini && d <= b.fim
   let acum = saldoTotal, acumPend = saldoTotal
   const fluxo = baldes.map((b) => { const ent = soma(receber.filter((t) => t.situacao === 'aberto' && noBalde(b, dataPrev(t))), (t) => t.valor), prev = soma(receber.filter((t) => t.situacao === 'previsto' && noBalde(b, dataPrev(t))), (t) => t.valor), proj = soma(receber.filter((t) => t.situacao === 'projetado' && noBalde(b, dataPrev(t))), (t) => t.valor)
-    const sai = soma(pagar.filter((t) => emAberto(t) && noBalde(b, dataPrev(t))), (t) => t.valor), pend = soma(pagar.filter((t) => t.situacao === 'pendente_aprovacao' && noBalde(b, dataPrev(t))), (t) => t.valor)
-    const p = comProj ? proj : 0; acum += ent + prev + p - sai; acumPend += ent + prev + p - sai - pend
-    return { ...b, ent, prev, proj, sai, pend, acum, acumPend } })
+    const sai = soma(pagar.filter((t) => emAberto(t) && noBalde(b, dataPrev(t))), (t) => t.valor), pend = soma(pagar.filter((t) => t.situacao === 'pendente_aprovacao' && noBalde(b, dataPrev(t))), (t) => t.valor), cproj = soma(pagar.filter((t) => t.situacao === 'projetado' && noBalde(b, dataPrev(t))), (t) => t.valor)
+    const p = comProj ? proj - cproj : 0; acum += ent + prev + p - sai; acumPend += ent + prev + p - sai - pend
+    return { ...b, ent, prev, proj, cproj, sai, pend, acum, acumPend } })
   const rot = (b) => (gran === 'dia' ? dataBR(b.ini).slice(0, 5) : gran === 'semana' ? dataBR(b.ini).slice(0, 5) + ' a ' + dataBR(b.fim).slice(0, 5) : b.ini.slice(5, 7) + '/' + b.ini.slice(0, 4))
   const mesAtual = hoje.slice(0, 7); const pagosMes = soma(pagar.filter((t) => t.situacao === 'pago' && t.pago_em?.startsWith(mesAtual)), (t) => t.valor_pago); const recMes = soma(receber.filter((t) => t.situacao === 'pago' && t.pago_em?.startsWith(mesAtual)), (t) => t.valor_pago)
 
@@ -168,7 +168,7 @@ export default function Financeiro() {
 
       {aba === 'pagar' && <section className="bloco">
         <div className="bloco-topo"><h3>Contas a pagar {todas ? '· todas as obras' : '· ' + obra.codigo}</h3>
-          <SelFiltro opcoes={[['abertos', 'Em aberto e programados'], ['programado', 'Só programados'], ['pendente_aprovacao', 'Pendentes de aprovação'], ['pago', 'Pagos'], ['todos', 'Todos']]} />
+          <SelFiltro opcoes={[['abertos', 'Em aberto e programados'], ['programado', 'Só programados'], ['pendente_aprovacao', 'Pendentes de aprovação'], ['projetado', 'Custo projetado'], ['pago', 'Pagos'], ['todos', 'Todos']]} />
           <button className="sec" onClick={novoAvulso}>+ Guia / título avulso</button><button className="sec" onClick={remessa}>Arquivo para o banco</button><label className="botao sec" style={{ cursor: 'pointer' }}>Ler retorno do banco<input type="file" accept=".ret,.rem,.txt" hidden onChange={abrirRetorno} aria-label="Arquivo de retorno do banco" /></label><button disabled={!selecionados.length} onClick={programar}>Programar {selecionados.length || ''} selecionado(s)</button></div>
         <div className="cartoes">
           <div className={'kpi' + (pagar.some((t) => emAberto(t) && t.vencimento < hoje) ? ' destaque' : '')}><span>Vencidos</span><b>{brl(soma(pagar.filter((t) => emAberto(t) && t.vencimento < hoje), (t) => t.valor))}</b></div>
@@ -194,7 +194,7 @@ export default function Financeiro() {
 
       {aba === 'fluxo' && <section className="bloco">
         <div className="bloco-topo"><h3>Fluxo de caixa previsto {todas ? '· consolidado' : '· ' + obra.codigo}</h3>
-          <label className="linha"><input type="checkbox" checked={comProj} onChange={(e) => setComProj(e.target.checked)} aria-label="Incluir faturamento projetado no saldo" /> Contar o faturamento projetado no saldo</label>
+          <label className="linha"><input type="checkbox" checked={comProj} onChange={(e) => setComProj(e.target.checked)} aria-label="Incluir o projetado no saldo" /> Contar o projetado (faturamento e custo) no saldo</label>
           <select value={gran} onChange={(e) => setGran(e.target.value)} aria-label="Visão">{[['dia', 'Diário'], ['semana', 'Semanal'], ['mes', 'Mensal']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
           <button className="sec" onClick={() => window.print()}>Imprimir</button></div>
         <div className="cartoes">
@@ -203,11 +203,11 @@ export default function Financeiro() {
           <div className="kpi"><span>Menor saldo projetado</span><b className={Math.min(...fluxo.map((f) => f.acumPend)) < 0 ? 'neg' : ''}>{brl(Math.min(...fluxo.map((f) => f.acumPend)))}</b><small>contando as compras pendentes</small></div>
         </div>
         <div className="rolagem"><table>
-          <thead><tr><th>Período</th><th className="dir">A receber (NF emitidas)</th><th className="dir">Previsto (prévias)</th><th className="dir">Faturamento projetado</th><th className="dir">A pagar (aprovado)</th><th className="dir">Saldo projetado</th><th className="dir">Compras pendentes de aprovação</th><th className="dir">Saldo se forem aprovadas</th></tr></thead>
-          <tbody>{fluxo.map((f) => <tr key={f.ini}><td>{rot(f)}</td><td className="dir pos">{f.ent ? brl(f.ent) : ''}</td><td className="dir">{f.prev ? brl(f.prev) : ''}</td><td className="dir" style={comProj ? null : { opacity: .5 }}>{f.proj ? brl(f.proj) : ''}</td><td className="dir neg">{f.sai ? brl(f.sai) : ''}</td>
+          <thead><tr><th>Período</th><th className="dir">A receber (NF emitidas)</th><th className="dir">Previsto (prévias)</th><th className="dir">Faturamento projetado</th><th className="dir">A pagar (aprovado)</th><th className="dir">Custo projetado</th><th className="dir">Saldo projetado</th><th className="dir">Compras pendentes de aprovação</th><th className="dir">Saldo se forem aprovadas</th></tr></thead>
+          <tbody>{fluxo.map((f) => <tr key={f.ini}><td>{rot(f)}</td><td className="dir pos">{f.ent ? brl(f.ent) : ''}</td><td className="dir">{f.prev ? brl(f.prev) : ''}</td><td className="dir" style={comProj ? null : { opacity: .5 }}>{f.proj ? brl(f.proj) : ''}</td><td className="dir neg">{f.sai ? brl(f.sai) : ''}</td><td className="dir neg" style={comProj ? null : { opacity: .5 }}>{f.cproj ? brl(f.cproj) : ''}</td>
             <td className={'dir ' + (f.acum < 0 ? 'neg' : '')}><b>{brl(f.acum)}</b></td><td className="dir">{f.pend ? brl(f.pend) : ''}</td><td className={'dir ' + (f.acumPend < 0 ? 'neg' : '')}>{brl(f.acumPend)}</td></tr>)}</tbody>
         </table></div>
-        <p className="nota">Parte do saldo atual das contas. O faturamento projetado é o dos meses que ainda não têm medição lançada, tirado da última projeção salva do ano ou, na falta dela, do planejamento aprovado; entra pelo valor bruto, sem retenções nem reajuste, na data em que a medição do mês seria recebida. Desmarque a opção para ver o saldo só com o que já está medido. Títulos vencidos e ainda em aberto entram no período atual. O saldo do banco é sempre o consolidado, mesmo filtrando uma obra.</p>
+        <p className="nota">Parte do saldo atual das contas. O faturamento projetado é o dos meses que ainda não têm medição lançada, tirado da última projeção salva do ano ou, na falta dela, do planejamento aprovado; entra pelo valor bruto, sem retenções nem reajuste, na data em que a medição do mês seria recebida. O custo projetado é o custo previsto para o mês (mesma fonte) menos o que já foi lançado nele, porque o lançado já está no fluxo como título; sai no dia 15 do mês seguinte. Desmarque a opção para ver o saldo só com o que já está medido e lançado. Títulos vencidos e ainda em aberto entram no período atual. O saldo do banco é sempre o consolidado, mesmo filtrando uma obra.</p>
       </section>}
 
       {aba === 'bancos' && <>
