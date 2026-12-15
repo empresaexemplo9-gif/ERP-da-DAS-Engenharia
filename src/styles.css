@@ -346,3 +346,10 @@ tbody tr.acima > td { background: #fdf3e6 !important; } tbody tr.acima > td:firs
 .folha-ponto { margin-bottom: 22px; } .folha-ponto table { width: 100%; border-collapse: collapse; margin-bottom: 8px; } .folha-ponto th, .folha-ponto td { border: 1px solid #b9b2a4; padding: 4px 7px; font-size: 13px; }
 .folha-ponto .assinaturas { display: flex; gap: 40px; margin-top: 34px; } .folha-ponto .assinaturas span { flex: 1; border-top: 1px solid #333; text-align: center; padding-top: 4px; font-size: 12.5px; }
 @media print { .folha-ponto { page-break-after: always; } }
+
+/* painel executivo: barras de faturamento × custo por mês */
+.grafico-res { display: grid; grid-template-columns: repeat(12, 1fr); gap: 8px; height: 150px; padding: 6px 4px 0; border-bottom: 1px solid #e3dccd; }
+.grafico-res > div { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; min-width: 0; height: 100%; }
+.grafico-res span { flex: 1; display: flex; align-items: flex-end; gap: 3px; width: 100%; justify-content: center; }
+.grafico-res i { width: 38%; max-width: 22px; min-height: 1px; border-radius: 4px 4px 0 0; } .grafico-res i.fat, .leg.fat { background: var(--asfalto, #2b3036); } .grafico-res i.custo, .leg.custo { background: var(--ambar); }
+.grafico-res small { font-size: 11.5px; color: var(--suave); padding: 3px 0 4px; white-space: nowrap; } .leg { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin: 0 4px 0 8px; }

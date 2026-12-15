@@ -66,7 +66,7 @@ As referências (A1, B2…) agrupam os requisitos por seção do documento; "spe
 - ✅ ("em registro" = situação Em registro no DP) D24 transferência entre obras com data (lotações); D25 demissão pedida pela obra; D26 situação "em registro"; D27 aviso à obra (notificação)
 - ◐ (feito: desconto com detalhe vale/pensão/adiantamento; adiantamento salarial como pagamento, estimativa de encargos D29 e alojamento D30 NÃO) D28 descontos vale/pensão/adiantamento + adiantamento salarial; D29 estimativa de encargos enquanto não há folha; D30 alojamento: contratos de imóveis → custo CC0016
 - ◐ (feitos: resumo por equipe e função com 100% dentro do limite D31, destaque da linha D32, subtipo de reembolso, gratificação e desconto D33/D34; passagens como relatório próprio NÃO) D31 resumo do ponto por equipe, função, HE100 dentro do limite, passagens; D32 destaque da linha acima do limite na digitação; D33 reembolso passagem × alimentação separados; D34 ajuste de HE e subtipo de gratificação
-- ◐ (feitos: material aplicado, RPFO e saldo na medição, selo de atraso; D37 e D38 NÃO) D35 medicao_nf.material_aplicado; D36 medição mostra Qtd RPFO e saldo; D37 mês previsto dos não medidos; D38 resumo executivo medido/faturado/recebido/prazo médio; D39 selo de prévia atrasada (dia 15)
+- ◐ (feitos: material aplicado, RPFO e saldo na medição, selo de atraso, resumo medido/faturado/recebido e prazo médio D38; D37 NÃO) D35 medicao_nf.material_aplicado; D36 medição mostra Qtd RPFO e saldo; D37 mês previsto dos não medidos; D38 resumo executivo medido/faturado/recebido/prazo médio; D39 selo de prévia atrasada (dia 15)
 - ◐ (feitos: empresa D43, CNH obrigatória por função D40, CPF obrigatório e CTPS D42; D41 a confirmar) D40 CNH obrigatória p/ motorista/operador (flag em funções); D41 "não se aplica" só DP (confirmar); D42 CPF obrigatório no envio + CTPS nº/série; D43 campo empresa do colaborador
 
 ## E. RD, projeção, impostos, financeiro, contábil, transversais (600-790)
@@ -76,13 +76,13 @@ As referências (A1, B2…) agrupam os requisitos por seção do documento; "spe
 - ✅ E5 BUG: projeção nova — custo dos meses futuros sem adm central e impostos (0002:496)
 - ☐ E6 fechar_mes deve validar justificativas no banco; E7 mês fechado congelado de fato (snapshot por linha, impostos com vigência retroativa barrados)
 - ◐ (feitos: efeito produção e Realizado − PI por linha; Δ quantidade/indefinido separados NÃO) E8 decomposição Δ (= F20); E9 acumulado do ano P1/P2 + árvore GCC→CC; E10 filtros várias obras/serviço/GCC no RD
-- ☐ E11 "Resultado da obra" planejado × realizado mensal e acumulado + painel executivo (= F22)
+- ✅ (no Painel da obra) E11 "Resultado da obra" planejado × realizado mensal e acumulado + painel executivo (= F22)
 - ☐ E12 comparativos de mão de obra (indireta quadro previsto × pago; direta por funcionário); E13 equipamentos: efeito produção; E14 consumo de materiais + relatório terraplenagem/pavimentação por grupo
 - ✅ E15 auditoria nas tabelas que faltam (plan_*, compra_parcelas, projecao_meses, justificativas, cadastros, folha_itens, ficha_linhas, chk_respostas, fin_remessas/retornos, comb_cartao insert)
 - ☐ E16 exclusão lógica com motivo fora de compras (produção, apontamentos, medição, contrato, movimentos, colaboradores, chk; lancamentos_custo e fin_avulsos pedem motivo)
 - ☐ E17 2FA para diretor e financeiro; política de senha
 - ☐ E18 anexos em lançamentos de terceiros/caixa, NF da medição e comprovante de pagamento; E19 caixa da obra: responsável, comprovante, prestação de contas
-- ☐ E20 fluxo realizado por banco e saldo projetado por banco; E21 prazo médio de recebimento por cliente/obra
+- ◐ (feito: prazo médio de recebimento por obra e cliente E21; fluxo por banco E20 NÃO) E20 fluxo realizado por banco e saldo projetado por banco; E21 prazo médio de recebimento por cliente/obra
 - ☐ E22 INSS retido na NF compensado na guia; E23 regime tributário por obra usado no cálculo; E24 retenções por tipo de cliente; E25 sem faturamento: média ISS 3 meses ou 4%; E26 imposto do planejado por vigência mensal
 - ☐ E27 contábil: aba Apoio (pagar/receber em aberto no fim do mês, folha, impostos); E28 de-para por tipo de documento; E29 depreciação de equipamento próprio
 - ☐ E30 carga inicial de cadastros por planilha (importar no Crud); E31 parâmetros com vigência (adm central, lubrificante, densidade CBUQ)
@@ -97,7 +97,7 @@ As referências (A1, B2…) agrupam os requisitos por seção do documento; "spe
 - ☐ F15 equipamento: situação (parado/rodando/à disposição) e movimentos entre obras com medidor
 - ◐ (feitos: lubrificante no apontamento e diesel real em R$; ideal × planejado por equipamento NÃO) F17 diesel ideal × planejado × real por equipamento, lubrificante no apontamento
 - ◐ (feitos: efeito produção e Realizado − PI; acumulado do ano com P1/P2 e filtros NÃO) F20 RD: decomposição Δpreço / Δprodutividade / Δquantidade-indefinido; F21 acumulado do ano com P1/P2, filtros serviço/GCC/várias obras
-- ☐ F22 painel custo × medição × resultado por mês; medido × faturado × recebido + prazo médio
+- ✅ (no Painel da obra) F22 painel custo × medição × resultado por mês; medido × faturado × recebido + prazo médio
 - ◐ (feito: consumo de materiais em R$; quadro de indireta e equipamentos por serviço NÃO) F23 quadro de mão de obra indireta previsto × pago; F24 equipamentos por serviço planejado × praticado × medido; F25 consumo de materiais taxa planejada × real em R$
 - ☐ F26 imóveis/alojamento (= D30)
 - ☐ F27 projeção por item/serviço/CC (projecao_itens), saldo a executar, indireto por setor; F28 comparação de versões detalhada

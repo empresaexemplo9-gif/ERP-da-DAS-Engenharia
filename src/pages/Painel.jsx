@@ -1,6 +1,7 @@
 import { sb, q } from '../lib/sb'
 import { useDados, Erro, brl, num, mesBR, Selo, STATUS_COMPRA, Carregando } from '../lib/util'
 import { useApp } from '../App'
+import ResultadoObra from './ResultadoObra'
 
 export default function Painel() {
   const { obra, eh } = useApp()
@@ -29,6 +30,8 @@ export default function Painel() {
         </>}
         <div className="kpi"><span>Último mês fechado</span><b>{mesBR(dados.fech.find((f) => f.status === 'fechado')?.competencia)}</b></div>
       </div>
+
+      {veContrato && <ResultadoObra />}
 
       {veContrato && (
         <section className="bloco">
