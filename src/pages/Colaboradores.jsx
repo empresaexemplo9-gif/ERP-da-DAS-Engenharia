@@ -158,7 +158,9 @@ export default function Colaboradores() {
         { k: 'nome', label: 'Equipe', req: true },
         { k: 'tipo', label: 'Tipo', type: 'select', options: ['Administração', 'Apoio obra', 'Central de equipamentos', 'Laboratório', 'Manutenção', 'Produção', 'Topografia', 'Vigilância', 'Zeladoria'].map((v) => ({ v, l: v })) },
         { k: 'servico', label: 'Serviço principal', type: 'select', options: servicos.map((s) => ({ v: s.codigo, l: `${s.codigo} · ${s.nome}` })), dica: 'A equipe é a frente de serviço escolhida na produção.' },
-        { k: 'encarregado', label: 'Encarregado' }, { k: 'tem_he', label: 'Equipe tem hora extra', type: 'bool', def: true }, { k: 'ativo', label: 'Ativa', type: 'bool', def: true }]} />}
+        { k: 'encarregado', label: 'Encarregado' }, { k: 'tem_he', label: 'Equipe tem hora extra', type: 'bool', def: true },
+        { k: 'escala', label: 'Escala', type: 'select', req: true, def: 'normal', options: [{ v: 'normal', l: 'Normal (carga da obra)' }, { v: '12x36', l: '12 × 36 (vigilância)' }], dica: '12 × 36: jornada de 12 h em qualquer dia, descanso em qualquer dia, sem hora extra em domingo e feriado.' },
+        { k: 'prod_ini', label: 'Produtividade · início', type: 'time', hide: true }, { k: 'prod_fim', label: 'Produtividade · fim', type: 'time', hide: true, dica: 'Horário em que a equipe produz; sai na folha de ponto impressa.' }, { k: 'ativo', label: 'Ativa', type: 'bool', def: true }]} />}
       {aba === 'fer' && <><p className="nota">Em feriado a carga é zero e toda hora trabalhada é extra a 100%. Feriados nacionais (sem obra) são cadastrados pelo DP ou pelo diretor.</p>
         <Crud table="feriados" titulo="Feriados" order="data" podeEditar={vePriv} consulta={(c) => c.or(`obra_id.is.null,obra_id.eq.${obra.id}`)} defaults={eh('adm') ? { obra_id: obra.id } : {}} cols={[
           { k: 'data', label: 'Data', type: 'date', req: true }, { k: 'nome', label: 'Feriado', req: true },
@@ -168,6 +170,11 @@ export default function Colaboradores() {
         <div className="form">
           {cfgCampo('dia_inicio', 'Dia de início do período', 'number', '26 = período de 26 a 25. Use 1 para mês civil.')}
           {cfgCampo('carga_util', 'Carga em dia útil (h)')}{cfgCampo('carga_sabado', 'Carga no sábado (h)')}
+          <label><span>Carga por dia da semana (h)</span><span className="linha">{['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'].map((d, i) => <input key={d + (dados.cfg?.carga_dias?.[i] ?? '')} type="number" step="any" min="0" style={{ width: 62 }} placeholder={d} title={d} aria-label={'Carga de ' + d} disabled={!eh('diretor', 'dp')}
+            defaultValue={dados.cfg?.carga_dias?.[i] ?? ''} onBlur={(e) => { const atual = dados.cfg?.carga_dias || [0, dados.cfg.carga_util, dados.cfg.carga_util, dados.cfg.carga_util, dados.cfg.carga_util, dados.cfg.carga_util, dados.cfg.carga_sabado]
+              if (e.target.value === '' || Number(e.target.value) === Number(atual[i]) && dados.cfg?.carga_dias) return; const n = atual.map(Number); n[i] = Number(e.target.value)
+              tentar(() => q(sb.from('ponto_config').update({ carga_dias: n }).eq('obra_id', obra.id)), recarregar, 'Carga por dia salva.') }} />)}</span>
+            <small>Em branco = usa as cargas de dia útil e sábado acima. Ex.: 9 h de segunda a quinta e 8 h na sexta.</small></label>
           {cfgCampo('limite_he', 'Limite diário de hora extra (h)', 'number', 'Padrão de 2 h (CLT, art. 59).')}
           {cfgCampo('limite_he_sabado', 'Limite de hora extra no sábado (h)', 'number', 'Em branco = o mesmo do dia útil.')}
           {cfgCampo('limite_he_folga', 'Limite em domingo, feriado e folga trabalhada (h)', 'number', 'Em branco = sem limite.')}

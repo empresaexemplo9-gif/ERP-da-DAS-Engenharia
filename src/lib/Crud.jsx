@@ -101,7 +101,7 @@ export function Crud({ table, cols, filter = {}, defaults = {}, order = 'id', as
                 ) : c.type === 'textarea' ? (
                   <textarea value={edit[c.k] ?? ''} required={c.req} onChange={(e) => setEdit({ ...edit, [c.k]: e.target.value })} />
                 ) : (
-                  <input type={c.type === 'money' || c.type === 'number' ? 'number' : c.type === 'date' ? 'date' : 'text'} step="any"
+                  <input type={c.type === 'money' || c.type === 'number' ? 'number' : c.type === 'date' ? 'date' : c.type === 'time' ? 'time' : 'text'} step="any"
                     value={edit[c.k] ?? ''} required={c.req} list={c.lista ? 'lista-' + c.k : undefined} onChange={(e) => setEdit({ ...edit, [c.k]: e.target.value })} />
                 )}
                 {c.lista && <datalist id={'lista-' + c.k}>{c.lista.map((v) => <option key={v} value={v} />)}</datalist>}

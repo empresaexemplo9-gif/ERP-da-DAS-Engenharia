@@ -341,3 +341,8 @@ button.sino-item span { color: var(--suave); font-size: 13.5px; } button.sino-it
 
 /* linha com hora extra acima do limite */
 tbody tr.acima > td { background: #fdf3e6 !important; } tbody tr.acima > td:first-child { box-shadow: inset 4px 0 0 var(--ruim); }
+
+/* folha de ponto em branco para o apontador */
+.folha-ponto { margin-bottom: 22px; } .folha-ponto table { width: 100%; border-collapse: collapse; margin-bottom: 8px; } .folha-ponto th, .folha-ponto td { border: 1px solid #b9b2a4; padding: 4px 7px; font-size: 13px; }
+.folha-ponto .assinaturas { display: flex; gap: 40px; margin-top: 34px; } .folha-ponto .assinaturas span { flex: 1; border-top: 1px solid #333; text-align: center; padding-top: 4px; font-size: 12.5px; }
+@media print { .folha-ponto { page-break-after: always; } }
