@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { sb, q } from '../lib/sb'
 import { Crud } from '../lib/Crud'
-import { useDados, Erro, Carregando, Selo, Modal, brl, dataBR, mesBR, hojeISO, soma, tentar, perguntar, confirmar } from '../lib/util'
+import { useDados, Erro, Carregando, Selo, Modal, brl, num, pct, dataBR, mesBR, hojeISO, soma, tentar, perguntar, confirmar } from '../lib/util'
 import { baixarExcel } from '../lib/xlsx'
 import { useApp } from '../App'
 
@@ -18,10 +18,12 @@ export default function Alimentacao() {
     catch { setIni(hojeISO().slice(0, 8) + '01'); setFim(hojeISO()) } })() }, [obra.id])
   const { dados, erro, recarregar } = useDados(async () => {
     if (!ini || !fim || fim < ini) return null
-    const [mapa, nfs, forn, equipes] = await Promise.all([
+    const [mapa, nfs, forn, equipes, just, rateio, cfg] = await Promise.all([
       q(sb.rpc('alim_mapa', { p_obra: obra.id, p_ini: ini, p_fim: fim })), q(sb.rpc('alim_nfs', { p_obra: obra.id })),
-      q(sb.from('fornecedores').select('id, razao').order('razao')), q(sb.from('equipes').select('id, nome').eq('obra_id', obra.id).order('nome'))])
-    return { mapa, nfs, forn, equipes }
+      q(sb.from('fornecedores').select('id, razao').order('razao')), q(sb.from('equipes').select('id, nome').eq('obra_id', obra.id).order('nome')),
+      q(sb.from('alim_nf').select('compra_id, justificativa').eq('obra_id', obra.id)), q(sb.rpc('alim_rateio', { p_obra: obra.id, p_ini: ini, p_fim: fim })),
+      q(sb.from('ponto_config').select('alim_tolerancia_pct').eq('obra_id', obra.id).maybeSingle())])
+    return { mapa, nfs: nfs.map((n) => ({ ...n, justificativa: just.find((j) => j.compra_id === n.compra_id)?.justificativa })), forn, equipes, rateio, tol: Number(cfg?.alim_tolerancia_pct ?? 5) }
   }, [obra.id, ini, fim])
   if (erro) return <Erro msg={erro} />
   if (!dados) return <Carregando />
@@ -43,6 +45,9 @@ export default function Alimentacao() {
     if (!r) return
     tentar(() => q(sb.from('alim_nf').upsert({ compra_id: n.compra_id, obra_id: obra.id, ini: r.ini, fim: r.fim, obs: r.obs || null })), recarregar, 'Nota vinculada ao período.')
   }
+  const justificar = async (n) => { const r = await perguntar(`Justificar a ${n.documento}`, [{ k: 'j', label: 'Por que a nota está acima do apurado no ponto', type: 'textarea', req: true, def: n.justificativa || '' }],
+    { msg: 'Sem justificativa, a nota acima do apurado (mais a tolerância da obra) não passa na aprovação da compra.', ok: 'Registrar' }); if (!r) return
+    tentar(() => q(sb.from('alim_nf').update({ justificativa: r.j }).eq('compra_id', n.compra_id)), recarregar, 'Justificativa registrada.') }
   const desvincular = async (n) => (await confirmar(`A ${n.documento} deixa de ser comparada com as refeições de ${dataBR(n.ini)} a ${dataBR(n.fim)}.`, { titulo: 'Desfazer vínculo', ok: 'Desfazer' })) &&
     tentar(() => q(sb.from('alim_nf').delete().eq('compra_id', n.compra_id)), recarregar, 'Vínculo desfeito.')
   const exportar = () => baixarExcel(`alimentacao_${obra.codigo}_${ini}_a_${fim}`, ['Fornecedor', 'Data', 'Equipe', 'Refeição', 'Quantidade', 'Preço', 'Valor'],
@@ -51,7 +56,7 @@ export default function Alimentacao() {
 
   return (
     <>
-      <div className="abas">{[['conf', 'Conferência do período'], ['regras', 'Fornecedores e preços']].map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{l}</button>)}</div>
+      <div className="abas">{[['conf', 'Conferência do período'], ['pedido', 'Pedido do dia'], ['regras', 'Fornecedores e preços']].map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{l}</button>)}</div>
       {aba === 'conf' && <>
         <section className="bloco">
           <div className="bloco-topo"><h3>Refeições marcadas no ponto × nota do fornecedor · {obra.codigo}</h3>
@@ -70,13 +75,20 @@ export default function Alimentacao() {
             <tbody>{linhas.map((l) => <tr key={l.id || 'sem'}>
               <td>{l.nome || <Selo tom="alerta">Sem fornecedor definido</Selo>}</td>{ORD.map((r) => <td key={r} className="dir">{l.qtd[r] || ''}</td>)}
               <td className="dir">{l.id ? brl(l.esperado) : '—'}</td>
-              <td>{l.nfs.length ? l.nfs.map((n) => <div key={n.compra_id}>{n.documento} <small className="nota">({dataBR(n.ini).slice(0, 5)} a {dataBR(n.fim).slice(0, 5)})</small>{edita && <> <button className="link" onClick={() => desvincular(n)}>desfazer</button></>}</div>) : l.id ? <small className="nota">nenhuma nota vinculada</small> : ''}</td>
+              <td>{l.nfs.length ? l.nfs.map((n) => <div key={n.compra_id}>{n.documento} <small className="nota">({dataBR(n.ini).slice(0, 5)} a {dataBR(n.fim).slice(0, 5)})</small>{edita && <> <button className="link" onClick={() => desvincular(n)}>desfazer</button> <button className="link" onClick={() => justificar(n)}>{n.justificativa ? 'justificada' : 'justificar'}</button></>}{n.justificativa && <><br /><small className="nota">{n.justificativa}</small></>}</div>) : l.id ? <small className="nota">nenhuma nota vinculada</small> : ''}</td>
               <td className="dir">{l.nfs.length ? brl(l.nf) : '—'}</td>
               <td className="dir">{l.nfs.length ? (Math.abs(l.dif) < 0.005 ? <Selo tom="ok">confere</Selo> : <Selo tom={l.dif > 0 ? 'ruim' : 'alerta'}>{l.dif > 0 ? '+' : '−'}{brl(Math.abs(l.dif))}</Selo>) : '—'}</td>
               <td className="acoes"><button className="link" onClick={() => setDet(l)}>Dia a dia</button></td></tr>)}
               {!linhas.length && <tr><td colSpan="10" className="vazio">Nenhuma refeição marcada no ponto neste período.</td></tr>}</tbody>
           </table></div>
-          <p className="nota">Diferença positiva = o fornecedor cobrou mais do que o ponto registra. A quantidade vem das marcações de refeição do ponto diário; o preço e o fornecedor, da regra vigente na data para a equipe do colaborador.</p>
+          <p className="nota">Diferença positiva = o fornecedor cobrou mais do que o ponto registra. A quantidade vem das marcações de refeição do ponto diário; o preço e o fornecedor, da regra vigente na data para a equipe do colaborador.
+            Nota vinculada que passe do apurado em mais de {num(dados.tol)}% só é aprovada em “Compras e NF” com justificativa registrada aqui.</p>
+        </section>
+        <section className="bloco"><div className="bloco-topo"><h3>Rateio das refeições do período por serviço</h3></div>
+          <div className="rolagem"><table><thead><tr><th>Serviço</th><th className="dir">Refeições</th><th className="dir">Valor</th><th className="dir">% do período</th></tr></thead>
+            <tbody>{dados.rateio.map((r) => <tr key={r.servico}><td>{r.servico}</td><td className="dir">{r.qtd}</td><td className="dir">{brl(r.valor)}</td><td className="dir">{pct(r.pct)}</td></tr>)}
+              {!dados.rateio.length && <tr><td colSpan="4" className="vazio">Nenhuma refeição marcada no período.</td></tr>}</tbody></table></div>
+          <p className="nota">Use estes percentuais para dividir a nota do fornecedor entre os serviços ao lançar a compra (o serviço é aquele em que cada colaborador trabalhou no dia).</p>
         </section>
         <section className="bloco"><div className="bloco-topo"><h3>Notas de alimentação ainda sem período</h3></div>
           <div className="rolagem"><table>
@@ -88,6 +100,7 @@ export default function Alimentacao() {
           <p className="nota">Entram aqui as notas com itens nos centros de custo de alimentação. A nota continua seguindo a aprovação normal de compras; o vínculo serve só para a conferência.</p>
         </section>
       </>}
+      {aba === 'pedido' && <Pedido obra={obra} />}
       {aba === 'regras' && <>
         <p className="aviso">Diga quem fornece cada refeição, a partir de quando e a que preço. Uma regra com equipe vale só para ela e prevalece sobre a regra geral; ao trocar de fornecedor ou de preço, encerre a regra antiga com a data final e crie outra.</p>
         <Crud table="alim_contratos" titulo={'Fornecedores de refeição de ' + obra.codigo} filter={{ obra_id: obra.id }} order="inicio" asc={false} podeEditar={edita} podeExcluir={edita} aoMudar={recarregar} cols={[
@@ -95,7 +108,14 @@ export default function Alimentacao() {
           { k: 'refeicao', label: 'Refeição', type: 'select', req: true, def: 'almoco', options: ORD.map((v) => ({ v, l: REF[v] })) },
           { k: 'equipe_id', label: 'Equipe', type: 'select', options: optEq, fmt: (v) => optEq.find((e) => e.v === v)?.l || 'Todas', dica: 'Em branco = todas as equipes.' },
           { k: 'preco', label: 'Preço unitário (R$)', type: 'money', req: true },
+          { k: 'modalidade', label: 'Modalidade', type: 'select', req: true, def: 'marmitex', options: [{ v: 'marmitex', l: 'Marmitex' }, { v: 'mesa', l: 'Mesa (no restaurante)' }] },
+          { k: 'sigla', label: 'Sigla', dica: 'Aparece no pedido do dia e na folha de ponto.' },
           { k: 'inicio', label: 'Vale a partir de', type: 'date', req: true }, { k: 'fim', label: 'Até', type: 'date', dica: 'Em branco = em vigor.', fmt: (v) => (v ? dataBR(v) : 'em vigor') }]} />
+        <Crud table="alim_excecoes" titulo="Exceções de um dia" filter={{ obra_id: obra.id }} order="data" asc={false} podeEditar={edita} podeExcluir={edita} aoMudar={recarregar} vazio="Nenhuma exceção: vale sempre a regra acima." cols={[
+          { k: 'data', label: 'Dia', type: 'date', req: true, def: hojeISO }, { k: 'refeicao', label: 'Refeição', type: 'select', req: true, def: 'almoco', options: ORD.map((v) => ({ v, l: REF[v] })) },
+          { k: 'equipe_id', label: 'Equipe', type: 'select', options: optEq, fmt: (v) => optEq.find((e) => e.v === v)?.l || 'Todas', dica: 'Em branco = todas as equipes.' },
+          { k: 'fornecedor_id', label: 'Quem fornece neste dia', type: 'select', req: true, options: optForn }, { k: 'preco', label: 'Preço unitário (R$)', type: 'money', req: true },
+          { k: 'motivo', label: 'Motivo', req: true }, { k: 'criado_por', label: 'Lançado por', ro: true }]} />
       </>}
       {det && <Modal titulo={`Dia a dia · ${det.nome || 'Sem fornecedor definido'}`} onClose={() => setDet(null)}>
         <p className="nota">{obra.codigo} · {dataBR(ini)} a {dataBR(fim)}</p>
@@ -106,4 +126,22 @@ export default function Alimentacao() {
       </Modal>}
     </>
   )
+}
+
+// pedido do dia: quantas refeições pedir a cada fornecedor, por equipe, pronto para imprimir ou mandar
+function Pedido({ obra }) {
+  const [dia, setDia] = useState(hojeISO())
+  const { dados, erro } = useDados(() => q(sb.rpc('alim_pedido', { p_obra: obra.id, p_data: dia })), [obra.id, dia])
+  const forn = dados ? [...new Set(dados.map((p) => p.fornecedor_id))] : []
+  return (<section className="bloco"><div className="bloco-topo"><h3>Pedido de refeições de {dataBR(dia)} · {obra.codigo}</h3>
+    <label className="linha">Dia <input type="date" value={dia} onChange={(e) => e.target.value && setDia(e.target.value)} aria-label="Dia do pedido" /></label><button className="sec" onClick={() => window.print()}>Imprimir</button></div>
+    <p className="nota">Quantidade pelo efetivo ativo de cada equipe na data; quem tem férias, afastamento, falta ou folga já lançada no ponto do dia fica fora. Vale a exceção do dia quando houver.</p>
+    <Erro msg={erro} />{!dados && !erro && <Carregando />}
+    {dados && !dados.length && <p className="vazio">Nenhum fornecedor de refeição definido para este dia. Cadastre em “Fornecedores e preços”.</p>}
+    {forn.map((id) => { const ps = dados.filter((p) => p.fornecedor_id === id); const eqs = [...new Set(ps.map((p) => p.equipe || 'Sem equipe'))].sort()
+      return <div key={id}><h4 style={{ margin: '10px 0 6px' }}>{ps[0].fornecedor}{ps[0].sigla ? ` (${ps[0].sigla})` : ''} · {ps[0].modalidade === 'mesa' ? 'mesa' : 'marmitex'}</h4>
+        <div className="rolagem"><table><thead><tr><th>Equipe</th>{ORD.map((r) => <th key={r} className="dir">{REF[r]}</th>)}</tr></thead>
+          <tbody>{eqs.map((e) => <tr key={e}><td>{e}</td>{ORD.map((r) => <td key={r} className="dir">{soma(ps.filter((p) => (p.equipe || 'Sem equipe') === e && p.refeicao === r), (p) => p.qtd) || ''}</td>)}</tr>)}
+            <tr className="total"><td>Total</td>{ORD.map((r) => <td key={r} className="dir">{soma(ps.filter((p) => p.refeicao === r), (p) => p.qtd) || ''}</td>)}</tr></tbody></table></div></div> })}
+  </section>)
 }

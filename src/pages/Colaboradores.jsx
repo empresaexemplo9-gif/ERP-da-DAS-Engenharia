@@ -173,6 +173,7 @@ export default function Colaboradores() {
           {cfgCampo('limite_he_folga', 'Limite em domingo, feriado e folga trabalhada (h)', 'number', 'Em branco = sem limite.')}
           {cfgCampo('entrada_padrao', 'Entrada padrão', 'time')}{cfgCampo('saida_padrao', 'Saída padrão', 'time')}{cfgCampo('intervalo_padrao', 'Intervalo padrão (min)')}
           {cfgCampo('noturno_ini', 'Início do horário noturno', 'time', 'Padrão urbano: 22h (CLT, art. 73).')}{cfgCampo('noturno_fim', 'Fim do horário noturno', 'time', 'Padrão urbano: 5h.')}
+          {cfgCampo('alim_tolerancia_pct', 'Tolerância da nota de alimentação (%)', 'number', 'Nota vinculada acima do apurado no ponto além desta margem exige justificativa para ser aprovada.')}
           {cfgCampo('noturno_pct', 'Adicional noturno (%)', 'number', 'Mínimo legal de 20%; confira a convenção coletiva.')}
           <label><span>Hora noturna reduzida</span><select disabled={!eh('diretor', 'dp')} value={dados.cfg?.noturno_hora_reduzida ? 's' : 'n'} aria-label="Hora noturna reduzida"
             onChange={(e) => tentar(() => q(sb.from('ponto_config').update({ noturno_hora_reduzida: e.target.value === 's' }).eq('obra_id', obra.id)), recarregar, 'Configuração salva.')}>
