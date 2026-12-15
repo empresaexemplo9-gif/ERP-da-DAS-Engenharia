@@ -11,6 +11,7 @@ import Equipamentos from './pages/Equipamentos'
 import Compras from './pages/Compras'
 import Medicoes from './pages/Medicoes'
 import OutrosCustos from './pages/OutrosCustos'
+import Terceiros from './pages/Terceiros'
 import Fechamento from './pages/Fechamento'
 import Projecao from './pages/Projecao'
 import Colaboradores from './pages/Colaboradores'
@@ -40,6 +41,7 @@ const TELAS = [
   { id: 'equipamentos', grupo: 'Campo', nome: 'Equipamentos e diesel', C: Equipamentos, perfis: ['diretor', 'engenheiro', 'controller', 'adm_equip'] },
   { id: 'compras', grupo: 'Campo', nome: 'Compras e NF', C: Compras, perfis: ['diretor', 'engenheiro', 'controller', 'adm', 'adm_equip', 'financeiro'] },
   { id: 'estoque', grupo: 'Campo', nome: 'Materiais e estoque', C: Estoque, perfis: ['diretor', 'engenheiro', 'controller', 'adm', 'adm_equip'] },
+  { id: 'terceiros', grupo: 'Campo', nome: 'Contratos de terceiros', C: Terceiros, perfis: ['diretor', 'engenheiro', 'controller', 'financeiro'] },
   { id: 'outros', grupo: 'Campo', nome: 'Terceiros, caixa e ajustes', C: OutrosCustos, perfis: ['diretor', 'engenheiro', 'controller', 'adm'] },
   { id: 'colaboradores', grupo: 'Pessoal', nome: 'Colaboradores e admissão', C: Colaboradores, perfis: ['diretor', 'dp', 'adm', 'engenheiro'] },
   { id: 'ponto', grupo: 'Pessoal', nome: 'Ponto diário', C: Ponto, perfis: ['diretor', 'dp', 'adm', 'engenheiro'] },
@@ -66,6 +68,7 @@ const ICONES = {
   alimentacao: 'M7 2v8M4 2v5a3 3 0 0 0 6 0V2M7 10v12M17 2c-2 2-3 5-3 8h3zM17 10v12',
   equipamentos: 'M2 7h11v9H2zM13 10h4l4 3v3h-8zM6 19a2 2 0 100-4 2 2 0 000 4zM17 19a2 2 0 100-4 2 2 0 000 4z',
   compras: 'M5 2h14v20l-3-2-2 2-2-2-2 2-2-2-3 2zM9 8h6M9 12h6',
+  terceiros: 'M4 4h11l5 5v11H4zM15 4v5h5M8 13h8M8 17h5',
   outros: 'M9 11a4 4 0 100-8 4 4 0 000 8zM2 21v-1a6 6 0 0114 0v1M17 4a4 4 0 010 7M22 21v-1a6 6 0 00-4-5.6',
   medicoes: 'M3 17L17 3l4 4L7 21zM7 13l2 2M10 10l2 2M13 7l2 2',
   fechamento: 'M4 20V10M10 20V4M16 20v-7M22 20H2',

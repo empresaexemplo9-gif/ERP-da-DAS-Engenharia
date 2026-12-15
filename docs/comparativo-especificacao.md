@@ -42,7 +42,7 @@ As referências (A1, B2…) agrupam os requisitos por seção do documento; "spe
 ## C. Equipamentos e compras (spec 283-405)
 
 - ◐ C1 (título a pagar ao locador feito; documento de medição com aprovação NÃO) medição de equipamento alugado vira documento de cobrança (compra 'Fatura de locação') com aprovação e conta a pagar; C3 equip_medicoes como documento (período, descontos por parada, valor final, status), dia de corte por obra
-- ◐ C2 (título do terceiro feito; contrato/aprovação = D1 NÃO) medição de terceiro vira compra com anexo/aprovação (ver D1)
+- ✅ C2 (contrato, anexo obrigatório e aprovação engenheiro → diretor) medição de terceiro vira compra com anexo/aprovação (ver D1)
 - ◐ (feitos: tanque como estoque com baixa pelo apontamento, origem do abastecimento, medidor, mínimo com aviso; inclusão manual no cartão NÃO) C4 tanque de diesel como estoque (saída = litros apontados; régua = inventário); C5 abastecimentos (origem tanque/comboio/cartão, medidor); C20 mínimo do tanque + sugestão de pedido de carga; C21 cartão: inclusão manual e serviço
 - ✅ C6 custo de diesel/lubrificante por equipamento (litros × preço médio) exibido; C7 compra_itens.equipamento_id/ocorrencia_id e custo de manutenção por equipamento; C32 destino físico "equipamento"
 - ◐ (feitos: avisos no sino para compra, checklist contestado e admissão; e-mail automático ao dono NÃO, continua por link) C8 notificações (tabela + contador no menu) em compra_transicao; C10 checklist contestado avisa; C9 e-mail automático ao dono (Edge Function) — hoje mailto
@@ -56,7 +56,7 @@ As referências (A1, B2…) agrupam os requisitos por seção do documento; "spe
 
 ## D. Pessoal e medições (spec 406-599)
 
-- ☐ D1 contratos e medição de subempreiteiros/carreteiros (itens, vigência, retenções, aprovação, conta a pagar, saldo)
+- ✅ D1 (tela Contratos de terceiros) contratos e medição de subempreiteiros/carreteiros (itens, vigência, retenções, aprovação, conta a pagar, saldo)
 - ☐ D2 conta a pagar ao locador (= C1)
 - ☐ D3 eSocial (S-2200/S-1200/S-2299) — só geração de arquivo é possível
 - ☐ D4 rubricas da folha + classificação das horas acima do limite por obra/período; D5 painel de alertas de horas acima do limite (semana/mês/reincidência); D6 relatórios de pessoal (quadro indireto previsto×pago, por colaborador, produção×HE, HE realizada×prevista)
