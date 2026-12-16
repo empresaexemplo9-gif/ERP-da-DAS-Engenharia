@@ -11,14 +11,14 @@ export default function Folha() {
   const comp = mes ? mes + '-01' : null
   const { dados, erro, recarregar } = useDados(async () => {
     if (!comp) return null
-    const [itens, periodo, cols, par, guias] = await Promise.all([
+    const [itens, periodo, cols, par, guias, ret] = await Promise.all([
       q(sb.from('folha_itens').select('*').eq('obra_id', obra.id).eq('competencia', comp)),
       q(sb.from('ponto_periodos').select('*').eq('obra_id', obra.id).eq('competencia', comp).maybeSingle()),
       q(sb.from('colaboradores').select('id, nome, chapa, tipo, servico').eq('obra_id', obra.id)),
       q(sb.from('folha_parametros').select('*').eq('ano', Number(mes.slice(0, 4))).maybeSingle()),
-      q(sb.rpc('folha_guias', { p_obra: obra.id })),
+      q(sb.rpc('folha_guias', { p_obra: obra.id })), sb.rpc('inss_retido_saldo', { p_obra: obra.id }).then((x) => x.data || []),
     ])
-    return { itens: itens.map((i) => ({ ...i, c: cols.find((c) => c.id === i.colaborador_id) || {} })).sort((a, b) => (a.c.nome || '').localeCompare(b.c.nome || '')), periodo, par, guias: guias.filter((g) => g.competencia === comp) }
+    return { itens: itens.map((i) => ({ ...i, c: cols.find((c) => c.id === i.colaborador_id) || {} })).sort((a, b) => (a.c.nome || '').localeCompare(b.c.nome || '')), periodo, par, guias: guias.filter((g) => g.competencia === comp), ret: ret.find((x) => x.competencia === comp) }
   }, [obra.id, comp])
   if (erro) return <Erro msg={erro} />
   if (!dados) return <Carregando />
@@ -67,6 +67,7 @@ export default function Folha() {
               {!dados.guias.length && <tr><td colSpan="5" className="vazio">{st === 'folha_fechada' ? 'Nenhum valor a recolher neste mês.' : 'As guias aparecem quando a folha do mês é fechada.'}</td></tr>}
               {dados.guias.length > 0 && <tr className="total"><td colSpan="4">Total a recolher</td><td className="dir">{brl(soma(dados.guias, (g) => g.valor))}</td></tr>}</tbody>
           </table></div>
+          {dados.ret && <p className="aviso">INSS retido pelo cliente nas notas emitidas neste mês: {brl(dados.ret.retido)}. Compensado na guia: {brl(dados.ret.compensado)}.{Number(dados.ret.sobra) > 0 ? ` Sobra de ${brl(dados.ret.sobra)} que não coube na guia: fica como crédito a compensar nos meses seguintes ou a pedir restituição (o sistema não transporta o crédito sozinho).` : ''}</p>}
           <p className="nota">Ao fechar a folha, as guias entram sozinhas em contas a pagar (tela “Financeiro”), com vencimento no dia 20 do mês seguinte, antecipado quando cai em fim de semana. INSS = retido dos colaboradores + parte da empresa, RAT e terceiros; os recibos aprovados de férias, 13º e rescisão do mês entram com o INSS retido, a parte da empresa e o FGTS (o FGTS de cada rescisão vai em guia rescisória própria, com a multa sobre o saldo, vencendo 10 dias depois do desligamento). O INSS da 2ª parcela do 13º sai em guia separada, com vencimento em 20 de dezembro. O valor serve para programar o pagamento: a guia oficial é a emitida pela DCTFWeb e pelo FGTS Digital, e a diferença, se houver, deve ser conferida com a contabilidade.</p></section>
       </>}
       {aba === 'tab' && <>
