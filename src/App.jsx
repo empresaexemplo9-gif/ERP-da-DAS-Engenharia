@@ -11,6 +11,7 @@ import Equipamentos from './pages/Equipamentos'
 import Compras from './pages/Compras'
 import Medicoes from './pages/Medicoes'
 import OutrosCustos from './pages/OutrosCustos'
+import { PortaDuasEtapas, DuasEtapas } from './lib/DuasEtapas'
 import Terceiros from './pages/Terceiros'
 import Fechamento from './pages/Fechamento'
 import Projecao from './pages/Projecao'
@@ -129,6 +130,7 @@ function Login() {
         if (error) throw new Error(error.message === 'Invalid login credentials' ? 'E-mail ou senha incorretos.'
           : error.message === 'Email not confirmed' ? 'Confirme o seu e-mail pelo link enviado antes de entrar.' : error.message)
       } else {
+        if (senha.length < 10 || !/[A-Za-zÀ-ÿ]/.test(senha) || !/\d/.test(senha)) throw new Error('A senha precisa ter ao menos 10 caracteres, com letras e números.')
         const { data, error } = await sb.auth.signUp({ email, password: senha, options: { data: { nome }, emailRedirectTo: window.location.origin } })
         if (error) throw new Error(error.message)
         if (!data.session) { setAviso('Conta criada. Confirme pelo link enviado ao seu e-mail e depois entre.'); setModo('entrar') }
@@ -157,14 +159,16 @@ function Login() {
   )
 }
 
+function Liberar({ ok }) { useEffect(() => { ok() }, []); return <div className="login"><Carregando /></div> }
+
 export default function App() {
   const [sessao, setSessao] = useState(undefined)
   const [app, setApp] = useState(null)
   const [erro, setErro] = useState(null)
   const [tela, setTela] = useState(() => location.hash.slice(1) || 'painel')
   const [obraId, setObraId] = useState(() => localStorage.getItem('obra') || '')
-  const [menu, setMenu] = useState(false)
-  const online = useOnline()
+  const [menu, setMenu] = useState(false); const [seg, setSeg] = useState(false)
+  const online = useOnline(); const [passou2, setPassou2] = useState(false)
 
   useEffect(() => {
     if (!configurado) return
@@ -187,13 +191,14 @@ export default function App() {
       setApp({ eu, obras, servicos, ccs })
     } catch (e) { setErro(e.message) }
   }
-  useEffect(() => { if (sessao) carregar(); else setApp(null) /* eslint-disable-next-line */ }, [sessao?.user?.id, sessao?.teste])
+  useEffect(() => { if (sessao) carregar(); else { setApp(null); setPassou2(false) } /* eslint-disable-next-line */ }, [sessao?.user?.id, sessao?.teste])
 
   // página pública do dono do equipamento: abre pelo link, sem login
   if (configurado && tela.startsWith('validar/')) return <Validar token={tela.slice(8)} />
   if (!configurado) return <div className="login"><div className="cartao"><Marca /><Erro msg="Aplicação sem conexão configurada com o banco de dados (variáveis VITE_SUPABASE_URL e VITE_SUPABASE_KEY)." /></div></div>
   if (sessao === undefined) return <div className="login"><Carregando /></div>
   if (!sessao) return <Login />
+  if (!modoTeste && !passou2) return <PortaDuasEtapas key={sessao.user.id} marca={<Marca />}><Liberar ok={() => setPassou2(true)} /></PortaDuasEtapas>
   if (erro) return <div className="login"><div className="cartao"><Marca /><Erro msg={/Failed to fetch|NetworkError|Load failed/i.test(erro) ? 'Sem conexão com o servidor. Verifique a internet.' : erro} />
     <button onClick={() => { setErro(null); carregar() }}>Tentar de novo</button><button className="link" onClick={() => sb.auth.signOut()}>Sair</button></div></div>
   if (!app) return <div className="login"><Carregando /></div>
@@ -231,7 +236,8 @@ export default function App() {
           </nav>
           <div className="quem"><span className="avatar">{(app.eu.nome || app.eu.email || '?').slice(0, 1).toUpperCase()}</span>
             <div><b>{app.eu.nome || app.eu.email}</b><span>{PERFIS[p]}</span></div>
-            {!modoTeste && <button className="link" onClick={sair}>Sair</button>}</div>
+            {!modoTeste && <><button className="link" onClick={() => setSeg(true)} title="Verificação em duas etapas">Segurança</button><button className="link" onClick={sair}>Sair</button></>}</div>
+          {seg && <DuasEtapas onClose={() => setSeg(false)} />}
         </aside>
         <main>
           <header>
