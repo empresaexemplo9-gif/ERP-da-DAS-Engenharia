@@ -203,6 +203,7 @@ function Acima({ obra, ini, fim, cfg, comp, define }) {
         <td className="dir">{num(r.maior_dia)} h</td><td className="dir">{r.semanas}</td><td>{r.reincidente ? <Selo tom="ruim">Reincidente</Selo> : <Selo tom="alerta">Pontual</Selo>}</td></tr>)}
         {!dados.length && <tr><td colSpan="8" className="vazio">Ninguém passou do limite neste período.</td></tr>}</tbody>
       {dados.length > 0 && <tfoot><tr><td colSpan="3">Total</td><td className="dir">{soma(dados, (r) => r.dias)}</td><td className="dir">{num(soma(dados, (r) => r.horas))} h</td><td colSpan="3" /></tr></tfoot>}</table></div>}
+    <BancoHoras obra={obra} chave={trat?.tratamento} />
   </section>)
 }
 
@@ -224,4 +225,17 @@ function FolhasPapel({ obra, dia, equipe, equipes, envia, confere }) {
         <td className="acoes"><button className="link" onClick={() => abrir(f)}>Abrir</button>{confere && <button className="link" onClick={() => conferir(f)}>{f.conferido_em ? 'Conferir de novo' : 'Conferir'}</button>}</td></tr>)}
         {dados && !dados.length && <tr><td colSpan="4" className="vazio">Nenhuma folha em papel anexada neste dia.</td></tr>}</tbody></table>
   </section>)
+}
+
+// saldo acumulado do banco de horas de cada colaborador da obra
+function BancoHoras({ obra, chave }) {
+  const { dados, erro } = useDados(() => q(sb.rpc('banco_horas', { p_obra: obra.id })), [obra.id, chave])
+  if (erro) return <Erro msg={erro} />
+  if (!dados || !dados.length) return null
+  return (<><h4 style={{ marginTop: 18 }}>Banco de horas: saldo acumulado</h4>
+    <div className="rolagem"><table><thead><tr><th>Chapa</th><th>Colaborador</th><th>Equipe</th><th className="dir">Crédito</th><th className="dir">Folgas compensadas</th><th className="dir">Saldo</th><th>Último crédito</th><th>Última folga</th></tr></thead>
+      <tbody>{dados.map((r) => <tr key={r.colaborador_id}><td>{r.chapa}</td><td>{r.nome}</td><td>{r.equipe || '—'}</td><td className="dir">{num(r.credito)} h</td><td className="dir">{Number(r.debito) ? num(r.debito) + ' h' : ''}</td>
+        <td className={'dir ' + (r.saldo < 0 ? 'neg' : '')}><b>{num(r.saldo)} h</b></td><td>{dataBR(r.ultimo_credito)}</td><td>{dataBR(r.ultima_folga)}</td></tr>)}
+        <tr className="total"><td colSpan="3">Total</td><td className="dir">{num(soma(dados, (r) => r.credito))} h</td><td className="dir">{num(soma(dados, (r) => r.debito))} h</td><td className="dir">{num(soma(dados, (r) => r.saldo))} h</td><td colSpan="2" /></tr></tbody></table></div>
+    <p className="nota">Crédito: horas acima do limite dos períodos definidos como banco de horas. Débito: folgas lançadas no ponto como “B · Banco de folga”, pela carga do dia. Saldo negativo significa folga tirada sem horas no banco. O sistema mostra o saldo, mas não controla o prazo de compensação do acordo nem paga o saldo na rescisão.</p></>)
 }
