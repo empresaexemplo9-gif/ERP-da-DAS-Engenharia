@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { sb, q } from '../lib/sb'
 import { Crud } from '../lib/Crud'
-import { useDados, Erro, Carregando, Selo, num, dataBR, hojeISO, fimDoMes, soma, tentar, perguntar } from '../lib/util'
+import { useDados, Erro, Carregando, Selo, num, brl, pct, dataBR, hojeISO, fimDoMes, soma, tentar, perguntar } from '../lib/util'
 import { baixarExcel } from '../lib/xlsx'
 import { useApp } from '../App'
 
@@ -74,6 +74,7 @@ export default function Estoque() {
             <td style={{ maxWidth: 320 }}>{justDe(x.i.id) ? <>{justDe(x.i.id).texto}<br /><small className="nota">{justDe(x.i.id).por}</small> </> : Math.abs(x.comp - x.apl) > 0.00005 ? <Selo tom="alerta">sem justificativa</Selo> : ''}
               {eh('diretor', 'engenheiro', 'controller') && Math.abs(x.comp - x.apl) > 0.00005 && <> <button className="link" onClick={() => justificar(x)}>{justDe(x.i.id) ? 'Alterar' : 'Justificar'}</button></>}</td></tr>)}
           {!cxa.length && <tr><td colSpan="8" className="vazio">Sem movimento de material até este mês.</td></tr>}</tbody></table></section>}
+      {aba === 'cxa' && eh('diretor', 'engenheiro', 'controller') && <CustoPosto obra={obra} ini={ini} fim={fim} />}
 
       {aba === 'dep' && <Crud table="depositos" titulo={'Depósitos de ' + obra.codigo} filter={{ obra_id: obra.id }} order="nome" podeEditar={pode} podeExcluir={false} aoMudar={() => setN(n + 1)} cols={[
         { k: 'nome', label: 'Depósito', req: true }, { k: 'tipo', label: 'Tipo', type: 'select', options: ['Usina', 'Pátio', 'Jazida', 'Almoxarifado', 'Tanque'].map((v) => ({ v, l: v })) },
@@ -82,4 +83,17 @@ export default function Estoque() {
         { k: 'minimo', label: 'Saldo mínimo (aviso de pedido de carga)', type: 'number', hide: true }, { k: 'ativo', label: 'Ativo', type: 'bool', def: true }]} />}
     </>
   )
+}
+
+// custo do material posto na obra no mês: preço de compra mais o frete lançado como item “frete de” do material
+function CustoPosto({ obra, ini, fim }) {
+  const { dados, erro } = useDados(() => q(sb.rpc('insumo_custo_posto', { p_obra: obra.id, p_ini: ini, p_fim: fim })), [obra.id, ini])
+  return (<section className="bloco"><div className="bloco-topo"><h3>Custo do material posto na obra</h3></div>
+    <p className="nota">Compras do mês pela data do documento. O frete entra quando o item da compra (da mesma nota ou do conhecimento de transporte) é marcado como “Frete de” um material em “Compras e NF”.</p>
+    <Erro msg={erro} />{!dados && !erro && <Carregando />}
+    {dados && <table><thead><tr><th>Material</th><th>Un</th><th className="dir">Quantidade comprada</th><th className="dir">Material</th><th className="dir">Frete</th><th className="dir">Preço por unidade</th><th className="dir">Frete por unidade</th><th className="dir">Custo posto na obra</th><th className="dir">Frete sobre o material</th></tr></thead>
+      <tbody>{dados.map((x) => <tr key={x.insumo_id}><td>{x.insumo}</td><td>{x.unidade}</td><td className="dir">{num(x.quantidade, 4)}</td><td className="dir">{brl(x.valor_material)}</td><td className="dir">{Number(x.valor_frete) ? brl(x.valor_frete) : '—'}</td>
+        <td className="dir">{x.preco_unit == null ? '—' : brl(x.preco_unit)}</td><td className="dir">{Number(x.frete_unit) ? brl(x.frete_unit) : '—'}</td><td className="dir"><b>{x.custo_posto == null ? '—' : brl(x.custo_posto)}</b></td><td className="dir">{x.frete_pct == null ? '—' : pct(x.frete_pct)}</td></tr>)}
+        {!dados.length && <tr><td colSpan="9" className="vazio">Nenhuma compra de material neste mês.</td></tr>}</tbody></table>}
+  </section>)
 }

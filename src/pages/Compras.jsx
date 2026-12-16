@@ -5,7 +5,7 @@ import { useApp } from '../App'
 import { lerNFe } from '../lib/importar'
 
 const TOM = { rascunho: '', aguardando_engenheiro: 'alerta', aguardando_diretor: 'alerta', devolvida: 'ruim', aprovada: 'ok', programada: 'azul', paga: 'ok', cancelada: 'ruim' }
-const itemVazio = () => ({ descricao: '', insumo_id: '', quantidade: 1, unidade: 'un', valor_unit: 0, servico: '', cc: '', deposito_id: '', equipamento_id: '' })
+const itemVazio = () => ({ descricao: '', insumo_id: '', quantidade: 1, unidade: 'un', valor_unit: 0, servico: '', cc: '', deposito_id: '', equipamento_id: '', frete_insumo_id: '' })
 
 function Form({ compra, onClose, cad }) {
   const { obra, servicos, ccs } = useApp()
@@ -63,7 +63,7 @@ function Form({ compra, onClose, cad }) {
       if (!c.id && !c.anexo_path && !arq && !(await confirmar('Sem o arquivo da NF anexado, a compra não poderá ser enviada para aprovação. Você pode anexar depois, editando o rascunho.', { titulo: 'Salvar sem anexo?', ok: 'Salvar mesmo assim' }))) return
       // cabeçalho, itens e parcelas são gravados numa única transação no banco
       const id = await q(sb.rpc('compra_gravar', { p_id: c.id || null, p_obra: obra.id, p_cab: cab,
-        p_itens: itens.map((i) => ({ insumo_id: i.insumo_id || '', descricao: i.descricao, quantidade: Number(i.quantidade), unidade: i.unidade, valor_unit: Number(i.valor_unit), servico: i.servico, cc: i.cc, deposito_id: i.deposito_id || '', equipamento_id: i.equipamento_id || '' })),
+        p_itens: itens.map((i) => ({ insumo_id: i.insumo_id || '', descricao: i.descricao, quantidade: Number(i.quantidade), unidade: i.unidade, valor_unit: Number(i.valor_unit), servico: i.servico, cc: i.cc, deposito_id: i.deposito_id || '', equipamento_id: i.equipamento_id || '', frete_insumo_id: i.frete_insumo_id || '' })),
         p_parcelas: parc.map((p) => ({ vencimento: p.vencimento, valor: Number(p.valor) })) }))
       if (arq) {
         if (arq.size > 15 * 1024 * 1024) throw new Error('Compra salva, mas o anexo passa de 15 MB e não foi enviado. Edite a compra e anexe um arquivo menor.')
@@ -90,7 +90,7 @@ function Form({ compra, onClose, cad }) {
         <label><span>Arquivo da NF (PDF ou XML) {c.anexo_path ? '· já anexado' : arq && nfe ? '· ' + arq.name : '*'}</span><input type="file" accept=".pdf,.xml,image/*" onChange={(e) => setArq(e.target.files[0] || null)} /></label>
         <label className="cheio"><span>Justificativa da compra *</span><textarea required value={c.obs} onChange={(e) => setC({ ...c, obs: e.target.value })} /></label>
         <div className="cheio rolagem"><h4>Itens</h4><table>
-          <thead><tr><th>Insumo</th><th>Descrição *</th><th>Qtd *</th><th>Un</th><th>Valor unit. *</th><th className="dir">Total</th><th>Serviço *</th><th>CC *</th><th>Depósito</th><th>Equipamento</th><th /></tr></thead>
+          <thead><tr><th>Insumo</th><th>Descrição *</th><th>Qtd *</th><th>Un</th><th>Valor unit. *</th><th className="dir">Total</th><th>Serviço *</th><th>CC *</th><th>Depósito</th><th>Equipamento</th><th>Frete de</th><th /></tr></thead>
           <tbody>{itens.map((i, k) => <tr key={k}>
             <td><select value={i.insumo_id} onChange={(e) => setItem(k, 'insumo_id', e.target.value)} aria-label="Insumo"><option value="">(livre)</option>{cad.insumos.map((x) => <option key={x.id} value={x.id}>{x.codigo}</option>)}</select></td>
             <td><input type="text" style={{ textAlign: 'left', minWidth: 160 }} required value={i.descricao} onChange={(e) => setItem(k, 'descricao', e.target.value)} aria-label="Descrição" /></td>
@@ -102,6 +102,7 @@ function Form({ compra, onClose, cad }) {
             <td><select required value={i.cc} onChange={(e) => setItem(k, 'cc', e.target.value)} style={{ maxWidth: 190 }} aria-label="CC"><option value="">—</option>{ccs.map((x) => <option key={x.codigo} value={x.codigo}>{x.codigo} · {x.nome}</option>)}</select></td>
             <td>{cad.insumos.find((x) => x.id === i.insumo_id)?.estoque ? <select value={i.deposito_id} onChange={(e) => setItem(k, 'deposito_id', e.target.value)} aria-label="Depósito de destino" style={{ maxWidth: 140 }}><option value="">(sem entrada)</option>{cad.depositos.map((d) => <option key={d.id} value={d.id}>{d.nome}</option>)}</select> : <small className="nota">—</small>}</td>
             <td><select value={i.equipamento_id || ''} onChange={(e) => setItem(k, 'equipamento_id', e.target.value)} aria-label="Equipamento de destino" style={{ maxWidth: 130 }} title="Peça, serviço ou diesel destinado a um equipamento"><option value="">—</option>{cad.equips.map((e) => <option key={e.id} value={e.id}>{e.codigo}</option>)}</select></td>
+            <td><select value={i.frete_insumo_id || ''} onChange={(e) => setItem(k, 'frete_insumo_id', e.target.value)} aria-label="Frete do material" style={{ maxWidth: 130 }} title="Marque quando este item é o frete de um material: entra no custo do material posto na obra"><option value="">—</option>{cad.insumos.map((x) => <option key={x.id} value={x.id}>{x.descricao}</option>)}</select></td>
             <td style={{ whiteSpace: 'nowrap' }}><button type="button" className="link" title="Ratear este item entre dois serviços" onClick={() => dividir(k)}>dividir</button>{itens.length > 1 && <button type="button" className="link perigo" onClick={() => setItens(itens.filter((_, j) => j !== k))}>✕</button>}</td>
           </tr>)}
             <tr className="total"><td colSpan="5"><button type="button" className="sec" onClick={() => setItens([...itens, itemVazio()])}>+ Item</button></td><td className="dir">{brl(total)}</td>
