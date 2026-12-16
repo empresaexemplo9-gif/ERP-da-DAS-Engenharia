@@ -200,7 +200,8 @@ export default function Planejamento() {
           {outro && <><h4>Custo por serviço: v{pl.versao} × v{outro.versao}</h4>
             <table><thead><tr><th>Serviço</th><th className="dir">v{pl.versao}</th><th className="dir">v{outro.versao}</th><th className="dir">Diferença</th></tr></thead><tbody>
               {[...new Set([...Object.keys(res.linhas), ...Object.keys(resOutro.linhas)].map((k) => k.split('|')[0]))].sort().map((sv) => { const de = (r) => soma(Object.entries(r.linhas).filter(([k]) => k.split('|')[0] === sv), ([, v]) => v); const a = de(res), b = de(resOutro)
-                return <tr key={sv}><td>{sv}</td><td className="dir">{brl(a)}</td><td className="dir">{brl(b)}</td><td className={'dir ' + (a - b > 0 ? 'neg' : a - b < 0 ? 'pos' : '')}>{brl(a - b)}</td></tr> })}</tbody></table></>}
+                return <tr key={sv}><td>{sv}</td><td className="dir">{brl(a)}</td><td className="dir">{brl(b)}</td><td className={'dir ' + (a - b > 0 ? 'neg' : a - b < 0 ? 'pos' : '')}>{brl(a - b)}</td></tr> })}</tbody></table>
+            <CompDetalhe pl={pl} outro={outro} servs={servs} recs={recs} servsO={dados.servs.filter((x) => x.plan_id === outro.id)} recsO={dados.recs.filter((x) => x.plan_id === outro.id)} /></>}
         </section>
 
         <section className="bloco">
@@ -237,4 +238,29 @@ function ItensCusto({ obra, servs, indPct }) {
         <td className="dir">{brl(direto)}</td><td className="dir">{brl(completo)}</td><td className="dir">{brl(i.preco_unit)}</td><td className={'dir ' + (margem >= 0 ? 'pos' : 'neg')}><b>{brl(margem)}</b></td><td className="dir">{Number(i.preco_unit) ? pct(margem / i.preco_unit * 100) : '—'}</td></tr>)}
         {!linhas.length && <tr><td colSpan="9" className="vazio">Nenhum item do contrato com saldo a medir nos serviços deste planejamento.</td></tr>}</tbody></table></div>
     <p className="nota">Custo direto do item = custo do serviço no planejamento dividido pela quantidade planejada do serviço. Quando um serviço tem mais de um item do contrato, o custo do serviço é rateado entre eles pelo valor do saldo a medir (“rateado”), supondo que o planejamento cobre esse saldo. O preço é o do contrato, sem reajuste nem deságio; a adm. central e os impostos sobre o faturamento não entram nesta conta.</p></>)
+}
+
+// comparação detalhada de duas versões: o que mudou em cada serviço (quantidade, produção, faturamento) e em cada recurso (incluído, removido, quantidade, preço)
+function CompDetalhe({ pl, outro, servs, recs, servsO, recsO }) {
+  const [soMud, setSoMud] = useState(true)
+  const d = (a, b) => Math.abs(Number(a || 0) - Number(b || 0)) > 0.005
+  const sv = [...new Set([...servs, ...servsO].map((x) => x.servico))].sort().map((k) => ({ k, a: servs.find((x) => x.servico === k), b: servsO.find((x) => x.servico === k) }))
+  const ch = (r) => [r.servico, r.cc, (r.descricao || '').trim().toLowerCase()].join('|')
+  const rs = [...new Set([...recs, ...recsO].map(ch))].sort().map((k) => { const a = recs.filter((r) => ch(r) === k), b = recsO.filter((r) => ch(r) === k); const x = a[0] || b[0]
+    const q = (l) => soma(l, (r) => r.quantidade * r.coef), c = (l) => soma(l, (r) => r.custo_total), pr = (l) => (l[0] ? Number(l[0].preco) : null)
+    const oque = !b.length ? `só na v${pl.versao}` : !a.length ? `só na v${outro.versao}` : [d(q(a), q(b)) && 'quantidade', d(pr(a), pr(b)) && 'preço', a[0].base !== b[0].base && 'base', d(soma(a, (r) => r.meses), soma(b, (r) => r.meses)) && 'meses'].filter(Boolean).join(', ') || (d(c(a), c(b)) ? 'produção do serviço' : '')
+    return { k, x, qa: q(a), qb: q(b), pa: pr(a), pb: pr(b), ca: c(a), cb: c(b), oque } })
+  const lista = soMud ? rs.filter((r) => r.oque) : rs
+  const T = ({ a, b, f = (v) => num(v) }) => <><td className="dir">{a == null ? '—' : f(a)}</td><td className="dir">{b == null ? '—' : f(b)}</td></>
+  return (<><h4>O que mudou nos serviços: v{pl.versao} × v{outro.versao}</h4>
+    <div className="rolagem"><table><thead><tr><th>Serviço</th><th className="dir">Quantidade v{pl.versao}</th><th className="dir">v{outro.versao}</th><th className="dir">Produção/dia v{pl.versao}</th><th className="dir">v{outro.versao}</th><th className="dir">Faturamento v{pl.versao}</th><th className="dir">v{outro.versao}</th><th className="dir">Custo v{pl.versao}</th><th className="dir">v{outro.versao}</th></tr></thead>
+      <tbody>{sv.map(({ k, a, b }) => <tr key={k} className={!a || !b || d(a.quantidade, b.quantidade) || d(a.producao_dia, b.producao_dia) || d(a.faturamento, b.faturamento) || d(a.custo_total, b.custo_total) ? 'acima' : ''}><td>{k}{!b && <> <Selo tom="azul">só na v{pl.versao}</Selo></>}{!a && <> <Selo tom="alerta">só na v{outro.versao}</Selo></>}</td>
+        <T a={a?.quantidade} b={b?.quantidade} /><T a={a?.producao_dia} b={b?.producao_dia} /><T a={a?.faturamento} b={b?.faturamento} f={brl} /><T a={a?.custo_total} b={b?.custo_total} f={brl} /></tr>)}</tbody></table></div>
+    <div className="linha" style={{ marginTop: 14 }}><h4 style={{ margin: 0 }}>O que mudou nos recursos</h4><label className="linha"><input type="checkbox" checked={soMud} onChange={(e) => setSoMud(e.target.checked)} aria-label="Mostrar só o que mudou" /> Só o que mudou ({rs.filter((r) => r.oque).length} de {rs.length})</label></div>
+    <div className="rolagem" style={{ maxHeight: 520 }}><table><thead><tr><th>Serviço</th><th>CC</th><th>Recurso</th><th className="dir">Qtd × coef. v{pl.versao}</th><th className="dir">v{outro.versao}</th><th className="dir">Preço v{pl.versao}</th><th className="dir">v{outro.versao}</th><th className="dir">Custo v{pl.versao}</th><th className="dir">v{outro.versao}</th><th className="dir">Diferença</th><th>Mudou</th></tr></thead>
+      <tbody>{lista.map((r) => <tr key={r.k}><td>{r.x.servico}</td><td>{r.x.cc}</td><td>{r.x.descricao}</td><T a={r.ca || r.qa ? r.qa : null} b={r.cb || r.qb ? r.qb : null} /><T a={r.pa} b={r.pb} f={brl} /><T a={r.ca} b={r.cb} f={brl} />
+        <td className={'dir ' + (r.ca - r.cb > 0.005 ? 'neg' : r.ca - r.cb < -0.005 ? 'pos' : '')}>{brl(r.ca - r.cb)}</td><td>{r.oque ? <Selo tom={r.oque === `só na v${pl.versao}` ? 'azul' : r.oque === `só na v${outro.versao}` ? 'alerta' : ''}>{r.oque}</Selo> : ''}</td></tr>)}
+        {!lista.length && <tr><td colSpan="11" className="vazio">Nenhum recurso mudou entre as duas versões.</td></tr>}
+        {lista.length > 0 && <tr className="total"><td colSpan="7">Diferença de custo direto {soMud ? 'das linhas que mudaram' : ''}</td><td className="dir">{brl(soma(lista, (r) => r.ca))}</td><td className="dir">{brl(soma(lista, (r) => r.cb))}</td><td className="dir">{brl(soma(lista, (r) => r.ca - r.cb))}</td><td /></tr>}</tbody></table></div>
+    <p className="nota">Os recursos são casados pelo serviço, centro de custo e descrição. Um recurso renomeado aparece como “só” numa versão e “só” na outra. “Produção do serviço” = o recurso é igual, mas o custo mudou porque a quantidade ou a produção diária do serviço mudou.</p></>)
 }
