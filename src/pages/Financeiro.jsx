@@ -24,13 +24,14 @@ export default function Financeiro() {
   const [aba, setAba] = useState('pagar'); const [todas, setTodas] = useState(true); const [filtro, setFiltro] = useState('abertos'); const [sel, setSel] = useState({})
   const [gran, setGran] = useState('semana'); const [mesBanco, setMesBanco] = useState(hojeISO().slice(0, 7)); const [contaExt, setContaExt] = useState(''); const [comProj, setComProj] = useState(true); const [rem, setRem] = useState(null); const [ret, setRet] = useState(null)
   const { dados, erro, recarregar } = useDados(async () => {
-    const [tit, contas, movs, meds, extrato, caixa, repor] = await Promise.all([
+    const [comps, tit, contas, movs, meds, extrato, caixa, repor] = await Promise.all([
+      sb.from('fin_comprovantes').select('origem, origem_id, path').then((r) => r.data || []),
       q(sb.rpc('fin_titulos', { p_obra: todas ? null : obra.id })), q(sb.from('fin_contas').select('*').order('nome')), q(sb.from('fin_movimentos').select('*').order('data', { ascending: false }).limit(2000)),
       q(sb.from('medicoes').select('id, nf_data, medicao_nf(*)')), q(sb.from('fin_extrato').select('*').order('data', { ascending: false }).limit(2000)),
       q(sb.from('lancamentos_custo').select('*').eq('obra_id', obra.id).eq('origem', 'caixa').eq('cancelado', false).order('data', { ascending: false })),
       q(sb.rpc('caixa_a_repor', { p_obra: obra.id })),
     ])
-    return { tit, contas, movs, meds, extrato, caixa, repor: Number(repor) || 0 }
+    return { tit, contas, movs, meds, extrato, caixa, repor: Number(repor) || 0, comps }
   }, [obra.id, todas])
   if (erro) return <Erro msg={erro} />
   if (!dados) return <Carregando />
@@ -102,6 +103,11 @@ export default function Financeiro() {
       .concat([{ k: 'vencimento', label: 'Vencimento (em branco = data da NF + prazo da obra)', type: 'date', def: a?.vencimento || '' }]), { msg: 'O título a receber fica pelo valor líquido das retenções e glosas.' + (sug && Object.values(sug).some(Number) ? ' Os valores abaixo são a sugestão pelas alíquotas cadastradas em Impostos; confira com a NF.' : ''), ok: 'Salvar' })
     r && tentar(() => q(sb.from('medicao_nf').upsert({ medicao_id: t.origem_id, iss_ret: Number(r.iss_ret) || 0, inss_ret: Number(r.inss_ret) || 0, ir_ret: Number(r.ir_ret) || 0, pcc_ret: Number(r.pcc_ret) || 0, glosa: Number(r.glosa) || 0, material_aplicado: Number(r.material_aplicado) || 0, vencimento: r.vencimento || null })), recarregar) }
 
+  const compDe = (t) => dados.comps.find((c) => c.origem === t.origem && c.origem_id === t.origem_id)?.path
+  const anexarComp = (t, arq) => arq && tentar(async () => { const p = `${t.obra_id}/financeiro/${Date.now()}-${arq.name.replace(/[^\w.\-]/g, '_')}`
+    const { error } = await sb.storage.from('anexos').upload(p, arq); if (error) throw new Error(error.message)
+    await q(sb.rpc('fin_comprovante', { p_origem: t.origem, p_id: t.origem_id, p_path: p })) }, recarregar, 'Comprovante anexado.')
+  const abrirComp = (t) => tentar(async () => { const { data, error } = await sb.storage.from('anexos').createSignedUrl(compDe(t), 300); if (error) throw new Error(error.message); window.open(data.signedUrl, '_blank', 'noopener') })
   // ---------- saldos por conta
   const saldo = (c) => Number(c.saldo_inicial) + soma(dados.tit.filter((t) => t.situacao === 'pago' && t.conta_id === c.id && t.pago_em >= c.data_saldo), (t) => (t.tipo === 'receber' ? 1 : -1) * t.valor_pago)
     + soma(dados.movs.filter((m) => m.conta_id === c.id && m.data >= c.data_saldo), (m) => m.valor)
@@ -129,6 +135,8 @@ export default function Financeiro() {
           {t.situacao === 'programado' && <><br /><small className="nota">{dataBR(t.programado_para)} · {nomeConta(t.conta_id)}{t.forma ? ' · ' + t.forma : ''}</small></>}
           {t.situacao === 'pago' && <><br /><small className="nota">{dataBR(t.pago_em)}{t.conta_id ? ' · ' + nomeConta(t.conta_id) : ''}</small></>}</td>
         <td className="acoes">{emAberto(t) && <button className="link" onClick={() => baixar(t)}>{rec ? 'Receber' : 'Pagar'}</button>}
+          {t.situacao === 'pago' && !t.origem_id.includes('#') && t.obra_id && (compDe(t) ? <button className="link" onClick={() => abrirComp(t)}>Comprovante</button>
+            : <label className="link" style={{ cursor: 'pointer' }}>Anexar comprovante<input type="file" accept=".pdf,image/*" hidden onChange={(e) => { anexarComp(t, e.target.files[0]); e.target.value = '' }} aria-label={'Comprovante de ' + (t.documento || t.descricao)} /></label>)}
           {emAberto(t) && <button className="link" onClick={() => parcial(t)}>Parcial</button>}
           {rec && t.origem === 'medicao' && t.situacao === 'aberto' && <button className="link" onClick={() => retencoes(t)}>Retenções</button>}
           {t.situacao === 'pago' && <button className="link perigo" onClick={() => estornar(t)}>Estornar</button>}

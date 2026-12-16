@@ -18,12 +18,13 @@ export default function Alimentacao() {
     catch { setIni(hojeISO().slice(0, 8) + '01'); setFim(hojeISO()) } })() }, [obra.id])
   const { dados, erro, recarregar } = useDados(async () => {
     if (!ini || !fim || fim < ini) return null
-    const [mapa, nfs, forn, equipes, just, rateio, cfg] = await Promise.all([
+    const [taxas, mapa, nfs, forn, equipes, just, rateio, cfg] = await Promise.all([
+      sb.from('alim_taxas').select('*').eq('obra_id', obra.id).gte('data', ini).lte('data', fim).order('data').then((r) => r.data || []),
       q(sb.rpc('alim_mapa', { p_obra: obra.id, p_ini: ini, p_fim: fim })), q(sb.rpc('alim_nfs', { p_obra: obra.id })),
       q(sb.from('fornecedores').select('id, razao').order('razao')), q(sb.from('equipes').select('id, nome').eq('obra_id', obra.id).order('nome')),
       q(sb.from('alim_nf').select('compra_id, justificativa').eq('obra_id', obra.id)), q(sb.rpc('alim_rateio', { p_obra: obra.id, p_ini: ini, p_fim: fim })),
       q(sb.from('ponto_config').select('alim_tolerancia_pct').eq('obra_id', obra.id).maybeSingle())])
-    return { mapa, nfs: nfs.map((n) => ({ ...n, justificativa: just.find((j) => j.compra_id === n.compra_id)?.justificativa })), forn, equipes, rateio, tol: Number(cfg?.alim_tolerancia_pct ?? 5) }
+    return { mapa, nfs: nfs.map((n) => ({ ...n, justificativa: just.find((j) => j.compra_id === n.compra_id)?.justificativa })), forn, equipes, rateio, taxas, tol: Number(cfg?.alim_tolerancia_pct ?? 5) }
   }, [obra.id, ini, fim])
   if (erro) return <Erro msg={erro} />
   if (!dados) return <Carregando />
@@ -33,7 +34,8 @@ export default function Alimentacao() {
   const linhas = chaves.map((id) => {
     const ms = dados.mapa.filter((m) => (m.fornecedor_id || '') === id); const nfs = dados.nfs.filter((n) => n.fornecedor_id === id && n.ini && n.ini <= fim && n.fim >= ini)
     const nome = id ? (ms[0]?.fornecedor || dados.forn.find((f) => f.id === id)?.razao) : null
-    const esperado = soma(ms, (m) => m.valor); const nf = soma(nfs, (n) => n.valor)
+    const taxa = soma(dados.taxas.filter((t) => t.fornecedor_id === id && t.autorizado_em), (t) => t.valor)
+    const esperado = soma(ms, (m) => m.valor) + taxa; const nf = soma(nfs, (n) => n.valor)
     return { id, nome, ms, nfs, qtd: Object.fromEntries(ORD.map((r) => [r, soma(ms.filter((m) => m.refeicao === r), (m) => m.qtd)])), esperado, nf, dif: nf - esperado }
   }).sort((a, b) => (a.id ? 0 : 1) - (b.id ? 0 : 1) || (a.nome || '').localeCompare(b.nome || ''))
   const semForn = linhas.find((l) => !l.id)
@@ -48,6 +50,9 @@ export default function Alimentacao() {
   const justificar = async (n) => { const r = await perguntar(`Justificar a ${n.documento}`, [{ k: 'j', label: 'Por que a nota está acima do apurado no ponto', type: 'textarea', req: true, def: n.justificativa || '' }],
     { msg: 'Sem justificativa, a nota acima do apurado (mais a tolerância da obra) não passa na aprovação da compra.', ok: 'Registrar' }); if (!r) return
     tentar(() => q(sb.from('alim_nf').update({ justificativa: r.j }).eq('compra_id', n.compra_id)), recarregar, 'Justificativa registrada.') }
+  const novaTaxa = async () => { const r = await perguntar('Taxa de entrega de refeições', [{ k: 'fornecedor_id', label: 'Fornecedor', req: true, options: dados.forn.map((f) => ({ v: f.id, l: f.razao })) }, { k: 'data', label: 'Dia da entrega', type: 'date', req: true, def: fim < hojeISO() ? fim : hojeISO() },
+    { k: 'valor', label: 'Valor da taxa (R$)', type: 'number', req: true }, { k: 'motivo', label: 'Motivo', type: 'textarea', req: true }], { msg: 'A taxa só entra no valor esperado da nota depois de autorizada pelo engenheiro ou pelo diretor.', ok: 'Registrar' }); if (!r) return
+    tentar(() => q(sb.from('alim_taxas').insert({ obra_id: obra.id, fornecedor_id: r.fornecedor_id, data: r.data, valor: Number(r.valor), motivo: r.motivo })), recarregar, 'Taxa registrada: aguardando autorização.') }
   const desvincular = async (n) => (await confirmar(`A ${n.documento} deixa de ser comparada com as refeições de ${dataBR(n.ini)} a ${dataBR(n.fim)}.`, { titulo: 'Desfazer vínculo', ok: 'Desfazer' })) &&
     tentar(() => q(sb.from('alim_nf').delete().eq('compra_id', n.compra_id)), recarregar, 'Vínculo desfeito.')
   const exportar = () => baixarExcel(`alimentacao_${obra.codigo}_${ini}_a_${fim}`, ['Fornecedor', 'Data', 'Equipe', 'Refeição', 'Quantidade', 'Preço', 'Valor'],
@@ -83,6 +88,15 @@ export default function Alimentacao() {
           </table></div>
           <p className="nota">Diferença positiva = o fornecedor cobrou mais do que o ponto registra. A quantidade vem das marcações de refeição do ponto diário; o preço e o fornecedor, da regra vigente na data para a equipe do colaborador.
             Nota vinculada que passe do apurado em mais de {num(dados.tol)}% só é aprovada em “Compras e NF” com justificativa registrada aqui.</p>
+        </section>
+        <section className="bloco"><div className="bloco-topo"><h3>Taxas de entrega no período</h3>{edita && <button className="sec" onClick={novaTaxa}>+ Taxa de entrega</button>}</div>
+          <table><thead><tr><th>Dia</th><th>Fornecedor</th><th>Motivo</th><th className="dir">Valor</th><th>Autorização</th><th /></tr></thead>
+            <tbody>{dados.taxas.map((t) => <tr key={t.id}><td>{dataBR(t.data)}</td><td>{dados.forn.find((f) => f.id === t.fornecedor_id)?.razao || '—'}</td><td>{t.motivo}<br /><small className="nota">{t.criado_por}</small></td><td className="dir">{brl(t.valor)}</td>
+              <td>{t.autorizado_em ? <Selo tom="ok">autorizada por {t.autorizado_por}</Selo> : <Selo tom="alerta">aguardando autorização</Selo>}</td>
+              <td className="acoes">{!t.autorizado_em && eh('engenheiro', 'diretor') && <button className="link" onClick={() => tentar(() => q(sb.rpc('alim_taxa_autorizar', { p_id: t.id })), recarregar, 'Taxa autorizada.')}>Autorizar</button>}
+                {!t.autorizado_em && edita && <button className="link perigo" onClick={() => tentar(() => q(sb.from('alim_taxas').delete().eq('id', t.id)), recarregar)}>Excluir</button>}</td></tr>)}
+              {!dados.taxas.length && <tr><td colSpan="6" className="vazio">Nenhuma taxa de entrega neste período.</td></tr>}</tbody></table>
+          <p className="nota">A taxa autorizada soma ao “valor pelo ponto” do fornecedor e à conta da trava de aprovação da nota.</p>
         </section>
         <section className="bloco"><div className="bloco-topo"><h3>Rateio das refeições do período por serviço</h3></div>
           <div className="rolagem"><table><thead><tr><th>Serviço</th><th className="dir">Refeições</th><th className="dir">Valor</th><th className="dir">% do período</th></tr></thead>

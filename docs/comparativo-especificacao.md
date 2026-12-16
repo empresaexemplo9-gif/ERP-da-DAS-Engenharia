@@ -20,7 +20,7 @@ As referências (A1, B2…) agrupam os requisitos por seção do documento; "spe
 - ✅ A18 aba GCC (diretor) e opções do CC vindas da tabela
 - ◐ A19 (A20 RD p/ ADM não feito) ADM lança caixa da obra; A20 ADM consulta RD (leitura); A22 adm_equip lança compra de peças; A24 controller lê projeção
 - ✅ A25 imprimir checklist diário em branco
-- ◐ (feito: alojamento como contrato de imóvel com aluguel mensal no CC0016 A21; A23 e A27 NÃO) A21 alojamento (definir: compra no CC0016); A23 chamada de mecânico / pedido de carga de diesel (ver seção 6); A27 "negociações" (indefinido)
+- ◐ (feitos: alojamento como contrato de imóvel A21, chamado de mecânico com aviso e urgência A23; pedido de carga de diesel segue pelo aviso de tanque no mínimo; A27 aguarda definição) A21 alojamento (definir: compra no CC0016); A23 chamada de mecânico / pedido de carga de diesel (ver seção 6); A27 "negociações" (indefinido)
 
 ## B. Planejamento e produção (spec 174-282)
 
@@ -81,7 +81,7 @@ As referências (A1, B2…) agrupam os requisitos por seção do documento; "spe
 - ✅ E15 auditoria nas tabelas que faltam (plan_*, compra_parcelas, projecao_meses, justificativas, cadastros, folha_itens, ficha_linhas, chk_respostas, fin_remessas/retornos, comb_cartao insert)
 - ◐ (feito: cancelamento de lançamento de custo com motivo, autor e data, sem volta; demais tabelas seguem com a trilha de auditoria) E16 exclusão lógica com motivo fora de compras (produção, apontamentos, medição, contrato, movimentos, colaboradores, chk; lancamentos_custo e fin_avulsos pedem motivo)
 - ☐ E17 2FA para diretor e financeiro; política de senha
-- ◐ (feitos: comprovante obrigatório no caixa e anexo nos lançamentos de terceiros, responsável, entregas de dinheiro e saldo em mãos E19; comprovante de pagamento e NF da medição NÃO) E18 anexos em lançamentos de terceiros/caixa, NF da medição e comprovante de pagamento; E19 caixa da obra: responsável, comprovante, prestação de contas
+- ◐ (feitos: comprovante obrigatório no caixa e anexo nos lançamentos de terceiros, responsável, entregas de dinheiro e saldo em mãos E19, comprovante de pagamento ou recebimento anexado à baixa; anexo da NF da medição NÃO) E18 anexos em lançamentos de terceiros/caixa, NF da medição e comprovante de pagamento; E19 caixa da obra: responsável, comprovante, prestação de contas
 - ✅ E20 fluxo realizado por banco e saldo projetado por banco; E21 prazo médio de recebimento por cliente/obra
 - ◐ (feitos: INSS retido na nota compensado na guia da folha E22, tributo federal por regime tributário da obra E23, retenções por cliente já existiam E24; E25 e E26 NÃO, precisam de definição) E22 INSS retido na NF compensado na guia; E23 regime tributário por obra usado no cálculo; E24 retenções por tipo de cliente; E25 sem faturamento: média ISS 3 meses ou 4%; E26 imposto do planejado por vigência mensal
 - ✅ (feitos: depreciação mensal de equipamento próprio na contabilidade, com quadro anual E29, de-para por tipo de documento da compra E28, aba de apoio com pagar e receber em aberto no fim do mês E27; folha e impostos do mês ficam nas telas próprias) E27 contábil: aba Apoio (pagar/receber em aberto no fim do mês, folha, impostos); E28 de-para por tipo de documento; E29 depreciação de equipamento próprio
@@ -93,7 +93,7 @@ As referências (A1, B2…) agrupam os requisitos por seção do documento; "spe
 
 - ◐ (feitos: imprimação, campos da terraplenagem, observação e foto do papel; TICKET separado NÃO) F2 ficha IMPRIMAÇÃO (e decidir TICKET separado); F3 terraplenagem: lado, equipamento de carga, estacas do corte; F4 fichas.obs e anexo (foto do papel)
 - ✅ F8 ponto: foto da folha, conferência e divergências (ponto_folhas)
-- ☐ F10 alimentação: taxa de entrega com autorização
+- ✅ F10 alimentação: taxa de entrega com autorização
 - ✅ F15 equipamento: situação (parado/rodando/à disposição) e movimentos entre obras com medidor
 - ◐ (feitos: lubrificante no apontamento e diesel real em R$; ideal × planejado por equipamento NÃO) F17 diesel ideal × planejado × real por equipamento, lubrificante no apontamento
 - ◐ (feitos: efeito produção e Realizado − PI; acumulado do ano com P1/P2 e filtros NÃO) F20 RD: decomposição Δpreço / Δprodutividade / Δquantidade-indefinido; F21 acumulado do ano com P1/P2, filtros serviço/GCC/várias obras
