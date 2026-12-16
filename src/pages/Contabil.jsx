@@ -44,7 +44,7 @@ export default function Contabil() {
 
   return (
     <>
-      <div className="linha"><div className="abas">{[['bal', 'Balancete'], ['raz', 'Razão'], ['lan', 'Lançamentos'], ['conc', 'Gerencial × contábil'], ['dep', 'Depreciação'], ['plano', 'Plano de contas e de-para']].map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{l}</button>)}</div>
+      <div className="linha"><div className="abas">{[['bal', 'Balancete'], ['raz', 'Razão'], ['lan', 'Lançamentos'], ['conc', 'Gerencial × contábil'], ['apoio', 'Apoio ao fechamento'], ['dep', 'Depreciação'], ['plano', 'Plano de contas e de-para']].map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{l}</button>)}</div>
         {aba !== 'plano' && <label className="linha">Mês <input type="month" value={mes} onChange={(e) => e.target.value && setMes(e.target.value)} /></label>}
         {['bal', 'raz', 'lan'].includes(aba) && <label className="linha"><input type="checkbox" checked={todas} onChange={(e) => setTodas(e.target.checked)} /> Todas as obras (consolidado)</label>}</div>
       {!dados.cfg.validado && <p className="erro"><b>Plano de contas de exemplo.</b> As contas, o de-para dos centros de custo e as contas dos lançamentos automáticos ainda não foram conferidos pelo contador. Os relatórios servem para conferência; não envie para a contabilidade como definitivos. Ajuste e marque como validado na aba “Plano de contas e de-para”.</p>}
@@ -101,6 +101,7 @@ export default function Contabil() {
         <p className="nota">Projetado I, Projetado II e a projeção anual são análises e nunca geram lançamento contábil.</p>
       </section>}
 
+      {aba === 'apoio' && <Apoio fim={fim} mes={mes} pObra={pObra} obras={obras} />}
       {aba === 'dep' && <Depreciacao />}
       {aba === 'plano' && <>
         <section className="bloco"><div className="bloco-topo"><h3>Validação pelo contador {dados.cfg.validado ? <Selo tom="ok">validado por {dados.cfg.validado_por} em {dataHora(dados.cfg.validado_em)}</Selo> : <Selo tom="ruim">não validado</Selo>}</h3>
@@ -137,4 +138,23 @@ function Depreciacao() {
         {!eqs.length && <tr><td colSpan="6" className="vazio">Nenhum equipamento próprio com valor de aquisição, data e vida útil cadastrados.</td></tr>}
         {eqs.length > 1 && <tr className="total"><td colSpan="3">Total</td><td className="dir">{brl(soma(dados, (d) => d.quota))}</td><td className="dir">{brl(soma(eqs, (e) => e.u.acumulada))}</td><td className="dir">{brl(soma(eqs, (e) => e.u.saldo))}</td></tr>}</tbody></table></div>}
   </section>)
+}
+
+const ORIG = { compra: 'Compras (fornecedores)', terceiro: 'Terceiros', terc_med: 'Medições de terceiros', locacao: 'Locação de equipamentos', folha: 'Folha (salários líquidos)', evento: 'Férias, 13º e rescisão', dgp: 'DGP', guia_folha: 'Guias da folha', avulso: 'Guias e avulsos', medicao: 'Notas de medição (clientes)' }
+// posição de contas a pagar e a receber no último dia do mês, para conferir com o razão de fornecedores, clientes e obrigações
+function Apoio({ fim, mes, pObra, obras }) {
+  const { dados, erro } = useDados(() => q(sb.rpc('ctb_apoio', { p_data: fim, p_obra: pObra })), [fim, pObra])
+  const exportar = () => baixarCSV(`apoio_${mes}.csv`, ['Tipo', 'Origem', 'Obra', 'Descrição', 'Favorecido / cliente', 'Documento', 'Data de origem', 'Vencimento', 'Valor em aberto', 'Vencido na data'],
+    dados.map((t) => [t.tipo === 'pagar' ? 'A pagar' : 'A receber', ORIG[t.origem] || t.origem, obras.find((o) => o.id === t.obra_id)?.codigo || '', t.descricao, t.favorecido || '', t.documento || '', dataBR(t.emissao), dataBR(t.vencimento), Number(t.valor), t.vencido ? 'sim' : '']))
+  if (erro) return <Erro msg={erro} />
+  if (!dados) return <Carregando />
+  const bloco = (tipo, titulo) => { const ts = dados.filter((t) => t.tipo === tipo); const grupos = [...new Set(ts.map((t) => t.origem))]
+    return <section className="bloco" key={tipo}><div className="bloco-topo"><h3>{titulo} em aberto em {dataBR(fim)}</h3><b>{brl(soma(ts, (t) => t.valor))}</b></div>
+      <div className="rolagem" style={{ maxHeight: 460 }}><table><thead><tr><th>Origem</th><th>Favorecido / cliente</th><th>Documento</th><th>Descrição</th><th>Data de origem</th><th>Vencimento</th><th className="dir">Em aberto</th></tr></thead>
+        <tbody>{grupos.flatMap((g) => { const gs = ts.filter((t) => t.origem === g); return [<tr key={g} className="nivel1"><td colSpan="6">{ORIG[g] || g} · {gs.length} título(s)</td><td className="dir">{brl(soma(gs, (t) => t.valor))}</td></tr>,
+          ...gs.map((t, i) => <tr key={g + i}><td /><td>{t.favorecido || '—'}</td><td>{t.documento || '—'}</td><td>{t.descricao}</td><td>{dataBR(t.emissao)}</td><td>{dataBR(t.vencimento)}{t.vencido && <> <Selo tom="ruim">vencido</Selo></>}</td><td className="dir">{brl(t.valor)}</td></tr>)] })}
+          {!ts.length && <tr><td colSpan="7" className="vazio">Nada em aberto nesta data.</td></tr>}</tbody></table></div></section> }
+  return (<><p className="nota">Posição no último dia do mês escolhido: entra o título cuja origem (emissão do documento, competência da folha, data da nota) é até essa data e que ainda não estava pago nela, mesmo que tenha sido pago depois. Serve para conferir com o saldo de fornecedores, clientes, salários e impostos a recolher no balancete. Projeções não entram.
+      {' '}<button className="link" onClick={exportar} disabled={!dados.length}>Exportar para Excel (CSV)</button></p>
+    {bloco('pagar', 'Contas a pagar')}{bloco('receber', 'Contas a receber')}</>)
 }
