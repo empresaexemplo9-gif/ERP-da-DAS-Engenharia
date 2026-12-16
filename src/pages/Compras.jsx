@@ -59,7 +59,7 @@ function Form({ compra, onClose, cad }) {
   const salvar = async (e) => {
     e.preventDefault(); setErr(null); setOcupado(true)
     try {
-      const cab = { fornecedor_id: c.fornecedor_id, tipo_doc: c.tipo_doc, numero: c.numero.trim(), serie: (c.serie || '').trim(), data_emissao: c.data_emissao, obs: c.obs }
+      const cab = { fornecedor_id: c.fornecedor_id, tipo_doc: c.tipo_doc, numero: c.numero.trim(), serie: (c.serie || '').trim(), data_emissao: c.data_emissao, obs: c.obs, competencia: c.competencia ? String(c.competencia).slice(0, 7) + '-01' : '' }
       if (!c.id && !c.anexo_path && !arq && !(await confirmar('Sem o arquivo da NF anexado, a compra não poderá ser enviada para aprovação. Você pode anexar depois, editando o rascunho.', { titulo: 'Salvar sem anexo?', ok: 'Salvar mesmo assim' }))) return
       // cabeçalho, itens e parcelas são gravados numa única transação no banco
       const id = await q(sb.rpc('compra_gravar', { p_id: c.id || null, p_obra: obra.id, p_cab: cab,
@@ -85,7 +85,8 @@ function Form({ compra, onClose, cad }) {
         <label><span>Tipo de documento *</span><select value={c.tipo_doc} onChange={(e) => setC({ ...c, tipo_doc: e.target.value })}>{['NF-e', 'NFS-e', 'Recibo', 'RPA', 'Fatura de locação', 'Guia de imposto'].map((t) => <option key={t}>{t}</option>)}</select></label>
         <label><span>Número *</span><input required value={c.numero} onChange={(e) => setC({ ...c, numero: e.target.value })} /></label>
         <label><span>Série {['NF-e', 'NFS-e'].includes(c.tipo_doc) ? '*' : ''}</span><input required={['NF-e', 'NFS-e'].includes(c.tipo_doc)} value={c.serie || ''} onChange={(e) => setC({ ...c, serie: e.target.value })} /></label>
-        <label><span>Data de emissão * (define a competência)</span><input type="date" required value={c.data_emissao} onChange={(e) => setC({ ...c, data_emissao: e.target.value })} /></label>
+        <label><span>Data de emissão * (define a competência, salvo se informar o mês de custo)</span><input type="date" required value={c.data_emissao} onChange={(e) => setC({ ...c, data_emissao: e.target.value })} /></label>
+        <label><span>Mês de custo</span><input type="month" value={c.competencia ? String(c.competencia).slice(0, 7) : ''} onChange={(e) => setC({ ...c, competencia: e.target.value })} aria-label="Mês de custo" /><small>Em branco = mês da emissão. Informe quando a nota chegou depois do fechamento do mês ou pertence a outro mês.</small></label>
         <label><span>Arquivo da NF (PDF ou XML) {c.anexo_path ? '· já anexado' : arq && nfe ? '· ' + arq.name : '*'}</span><input type="file" accept=".pdf,.xml,image/*" onChange={(e) => setArq(e.target.files[0] || null)} /></label>
         <label className="cheio"><span>Justificativa da compra *</span><textarea required value={c.obs} onChange={(e) => setC({ ...c, obs: e.target.value })} /></label>
         <div className="cheio rolagem"><h4>Itens</h4><table>

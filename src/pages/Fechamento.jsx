@@ -78,6 +78,9 @@ export default function Fechamento() {
   const reabrir = async () => { const r = await perguntar('Reabrir ' + mesBR(comp), [{ k: 'motivo', label: 'Justificativa da reabertura', type: 'textarea', req: true }], { msg: 'A reabertura fica registrada com o seu nome, a data e esta justificativa.', ok: 'Reabrir o mês' })
     r && tentar(() => q(sb.rpc('reabrir_mes', { p_obra: obra.id, p_comp: comp, p_motivo: r.motivo })), recarregar) }
   const justificar = () => tentar(() => q(sb.from('justificativas').insert({ obra_id: obra.id, competencia: comp, servico: det.servico, cc: det.cc, texto: txt })), () => { setTxt(''); recarregar() })
+  const mudarMes = async (c) => { const r = await perguntar('Mudar o mês de custo da compra', [{ k: 'mes', label: 'Novo mês de custo', type: 'month', req: true, def: mes }, { k: 'motivo', label: 'Justificativa', type: 'textarea', req: true }],
+    { msg: `${c.fornecedor || ''} · ${c.documento || ''}. A compra inteira (todos os itens) passa a contar no mês escolhido no resultado gerencial. A contabilidade continua pela data do documento. Com mês fechado na origem ou no destino, só o diretor.`, ok: 'Mudar de mês' }); if (!r) return
+    tentar(() => q(sb.rpc('compra_competencia', { p_id: c.compra_id, p_comp: r.mes + '-01', p_motivo: r.motivo })), () => { setDet(null); recarregar() }, 'Mês de custo alterado.') }
   const reclassificar = (e) => { e.preventDefault(); tentar(() => q(sb.rpc('reclassificar_item', { p_item: rec.id, p_servico: rec.servico, p_cc: rec.cc, p_motivo: rec.motivo })), () => { setRec(null); setDet(null); recarregar() }) }
   // vínculo do recurso do plano com o cadastro que dá o preço praticado (pode ser feito com o plano já congelado)
   const vincular = async (r) => { const campo = { material: 'insumo_id', equipamento: 'equipamento_id', mao_de_obra: 'funcao_id' }[r.tipo]
@@ -200,7 +203,8 @@ export default function Fechamento() {
           <tbody>{lancs.map((c) => <tr key={c.id}><td>{dataBR(c.data)}</td><td>{c.origem}{c.pendente && <> <Selo tom="alerta">pendente</Selo></>}{String(c.documento || '').startsWith('DGP ') && <> <Selo tom="azul">DGP{fechado ? ' · pós-fechamento' : ''}</Selo></>}</td><td>{[c.fornecedor, c.documento].filter(Boolean).join(' · ') || '—'}</td>
             <td>{c.descricao}</td><td className="dir">{num(c.quantidade, 4)}</td><td className="dir">{brl(c.valor_unit)}</td><td className="dir">{brl(c.valor)}</td><td>{c.lancado_por || '—'}</td>
             <td className="acoes">{c.anexo_path && <button className="link" onClick={() => abrirAnexo(c)}>NF</button>}
-              {c.origem === 'compra' && eh('diretor', 'engenheiro', 'controller') && <button className="link" onClick={() => setRec({ id: c.id, servico: c.servico, cc: c.cc, motivo: '' })}>Reclassificar</button>}</td></tr>)}
+              {c.origem === 'compra' && eh('diretor', 'engenheiro', 'controller') && <button className="link" onClick={() => setRec({ id: c.id, servico: c.servico, cc: c.cc, motivo: '' })}>Reclassificar</button>}
+              {c.origem === 'compra' && eh('diretor', 'engenheiro', 'controller') && <button className="link" onClick={() => mudarMes(c)}>Mudar de mês</button>}</td></tr>)}
             {!lancs.length && <tr><td colSpan="9" className="vazio">{det.auto ? 'Linha calculada automaticamente sobre o faturamento do mês: a taxa de administração central pelo planejamento e os impostos pelo módulo de impostos.' : 'Nenhum lançamento nesta linha.'}</td></tr>}</tbody>
         </table></div>
         {rec && <form className="form" onSubmit={reclassificar}>
