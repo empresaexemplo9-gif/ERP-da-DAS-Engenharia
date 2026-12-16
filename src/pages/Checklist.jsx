@@ -26,7 +26,7 @@ function Ficha({ id, equips, onClose }) {
   const { obra, eh } = useApp()
   const pode = eh('adm_equip', 'engenheiro', 'diretor')
   const [c, setC] = useState(null); const [resp, setResp] = useState([]); const [fotos, setFotos] = useState([]); const [ent, setEnt] = useState(null); const [pend, setPend] = useState([]); const [err, setErr] = useState(null); const [ocupado, setOcupado] = useState(false)
-  const assin = useRef(null)
+  const assin = useRef(null); const assinOp = useRef(null)
   const carregar = async () => {
     const [ck, rs, fs] = await Promise.all([q(sb.from('chk').select('*').eq('id', id).single()), q(sb.from('chk_respostas').select('*').eq('chk_id', id).order('ordem')), q(sb.from('chk_fotos').select('*').eq('chk_id', id))])
     setC(ck); setResp(rs); setFotos(fs)
@@ -51,8 +51,12 @@ function Ficha({ id, equips, onClose }) {
     try {
       await salvar()
       if (finalizar) {
-        if (assin.current) { const blob = await new Promise((r) => assin.current.toBlob(r, 'image/png')); const p = `${obra.id}/${id}/assinatura.png`
-          const { error } = await sb.storage.from('equip').upload(p, blob, { upsert: false }); if (!error) await q(sb.from('chk').update({ assinatura_path: p }).eq('id', id)) }
+        if (c.tipo !== 'diario' && ((!assin.current && !c.assinatura_path) || (!assinOp.current && !c.assinatura_operador_path))) throw new Error('Checklist de entrada e de saída exige as duas assinaturas na tela: de quem fez o checklist e do operador ou motorista.')
+        for (const [cv, col, nome] of [[assin.current, 'assinatura_path', 'assinatura'], [assinOp.current, 'assinatura_operador_path', 'assinatura_operador']]) {
+          if (!cv) continue
+          const blob = await new Promise((r) => cv.toBlob(r, 'image/png')); const p = `${obra.id}/${id}/${nome}-${Date.now()}.png`
+          const { error } = await sb.storage.from('equip').upload(p, blob, { upsert: false }); if (error) throw new Error(error.message)
+          await q(sb.from('chk').update({ [col]: p }).eq('id', id)) }
         await q(sb.rpc('chk_finalizar', { p_id: id })); avisar('Checklist finalizado.' + (c.tipo !== 'diario' ? ' Envie o link de validação ao dono do equipamento.' : ''), 'ok'); await carregar()
       } else avisar('Rascunho salvo.', 'ok')
     } catch (x) { setErr(x.message) } finally { setOcupado(false) }
@@ -104,8 +108,12 @@ function Ficha({ id, equips, onClose }) {
             {r.resposta === 'nao_ok' && !r.foto_path && <Selo tom="ruim">exige foto</Selo>}</td></tr>)])}
       </tbody></table></div>
       <label className="form"><span className="nota">Outras observações</span><textarea className="cheio" disabled={!edita} value={c.obs || ''} onChange={(e) => setC({ ...c, obs: e.target.value })} /></label>
-      {edita && <div><h4>Assinatura de quem fez o checklist (opcional na tela; o sistema registra usuário, data e hora)</h4><Assinatura onPronto={(cv) => (assin.current = cv)} /></div>}
-      {c.assinatura_path && <button className="link" onClick={() => abrirFoto(c.assinatura_path)}>Ver assinatura</button>}
+      {edita && <div className="linha" style={{ alignItems: 'flex-start', gap: 24 }}>
+        <div><h4>Assinatura de quem fez o checklist{c.tipo !== 'diario' ? ' *' : ''}</h4><Assinatura onPronto={(cv) => (assin.current = cv)} /></div>
+        <div><h4>Assinatura do operador ou motorista{c.tipo !== 'diario' ? ' *' : ''}</h4><Assinatura onPronto={(cv) => (assinOp.current = cv)} /></div></div>}
+      {edita && <p className="nota">{c.tipo !== 'diario' ? 'Na entrada e na saída as duas assinaturas são obrigatórias. ' : 'No checklist diário a assinatura é opcional. '}O sistema registra também o usuário, a data e a hora.{c.tipo === 'saida' ? ' Ao finalizar a saída, o que mudou em relação à entrada (item que estava OK, tanque mais baixo, acessório faltando) vira ocorrência.' : ''}</p>}
+      <div className="linha">{c.assinatura_path && <button className="link" onClick={() => abrirFoto(c.assinatura_path)}>Ver assinatura de quem fez</button>}
+        {c.assinatura_operador_path && <button className="link" onClick={() => abrirFoto(c.assinatura_operador_path)}>Ver assinatura do operador</button>}</div>
       <Erro msg={err} />
       {edita && <div className="form-acoes"><button className="link perigo" onClick={excluir}>Excluir rascunho</button><button className="sec" disabled={ocupado} onClick={() => acao(false)}>Salvar rascunho</button><button disabled={ocupado} onClick={() => acao(true)}>{ocupado ? 'Gravando…' : 'Finalizar checklist'}</button></div>}
     </Modal>

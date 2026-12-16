@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { sb, q } from '../lib/sb'
 import { Crud } from '../lib/Crud'
-import { useDados, Erro, num, brl, hojeISO, fimDoMes, soma, tentar, Selo, Carregando, avisar, confirmar } from '../lib/util'
+import { useDados, Erro, num, brl, hojeISO, fimDoMes, soma, tentar, Selo, Carregando, avisar, confirmar, perguntar } from '../lib/util'
 import { useApp } from '../App'
 import { Checklists, Ocorrencias, Modelos } from './Checklist'
 import Cartao from './Cartao'
@@ -82,7 +82,13 @@ export default function Equipamentos() {
             {porMotivo.map(([m, h]) => <tr key={m}><td>{m}</td><td className="dir">{num(h)}</td></tr>)}{!porMotivo.length && <tr><td colSpan="2" className="vazio">Nenhuma parada no mês.</td></tr>}</tbody></table></div>
         </div>
       </section>}
-      {aba === 'frota' && <Crud table="equipamentos" titulo="Frota" order="codigo" podeEditar={edita} podeExcluir={false} aoMudar={() => setN(n + 1)} defaults={{}} cols={[
+      {aba === 'frota' && <Crud table="equipamentos" titulo="Frota" order="codigo" podeEditar={edita} podeExcluir={false} aoMudar={() => setN(n + 1)} defaults={{}}
+        acoes={(e) => edita && <button className="link" onClick={async () => { const r = await perguntar(`Movimentar ${e.codigo}`, [
+          { k: 'obra', label: 'Destino', req: true, options: [{ v: 'patio', l: 'Sair da obra (pátio / devolução)' }, ...obras.filter((o) => o.id !== e.obra_id).map((o) => ({ v: o.id, l: `${o.codigo} · ${o.nome}` }))] },
+          { k: 'data', label: 'Data da movimentação', type: 'date', req: true, def: hojeISO() }, { k: 'medidor', label: 'Horímetro ou odômetro na saída', type: 'number', req: true }, { k: 'obs', label: 'Observação' }],
+          { msg: 'A obra, a data e o medidor ficam no histórico do equipamento.', ok: 'Movimentar' }); if (!r) return
+          tentar(() => q(sb.rpc('equip_mover', { p_equip: e.id, p_obra: r.obra === 'patio' ? null : r.obra, p_servico: null, p_medidor: Number(r.medidor), p_data: r.data, p_obs: r.obs || null })), () => setN((x) => x + 1), 'Equipamento movimentado.') }}>Movimentar</button>} cols={[
+        { k: 'situacao', label: 'Situação', type: 'select', req: true, def: 'rodando', options: [{ v: 'rodando', l: 'Rodando' }, { v: 'a_disposicao', l: 'À disposição' }, { v: 'parado', l: 'Parado' }, { v: 'manutencao', l: 'Em manutenção' }] },
         { k: 'codigo', label: 'Código de frota', req: true }, { k: 'placa', label: 'Placa', hide: true }, { k: 'descricao', label: 'Descrição', req: true }, { k: 'tipo', label: 'Tipo', hide: true }, { k: 'modelo', label: 'Fabricante e modelo', hide: true },
         { k: 'operador_id', label: 'Operador habitual', type: 'select', hide: true, options: dados.ops.map((c) => ({ v: c.id, l: `${c.chapa || ''} ${c.nome}`.trim() })) },
         { k: 'modelo_id', label: 'Modelo de checklist', type: 'select', req: true, options: dados.modelos.map((m) => ({ v: m.id, l: m.nome })), fmt: (v) => dados.modelos.find((m) => m.id === v)?.nome || <Selo tom="ruim">definir</Selo> },
@@ -100,10 +106,10 @@ export default function Equipamentos() {
         { k: 'ativo', label: 'Ativo', type: 'bool', def: true },
       ]} />}
       {aba === 'frota' && <section className="bloco"><div className="bloco-topo"><h3>Histórico de obra e serviço dos equipamentos</h3></div>
-        <div className="rolagem" style={{ maxHeight: 360 }}><table><thead><tr><th>Equipamento</th><th>Obra</th><th>Serviço</th><th>De</th><th>Até</th><th>Registrado por</th></tr></thead>
+        <div className="rolagem" style={{ maxHeight: 360 }}><table><thead><tr><th>Equipamento</th><th>Obra</th><th>Serviço</th><th>De</th><th>Até</th><th className="dir">Medidor</th><th>Observação</th><th>Registrado por</th></tr></thead>
           <tbody>{dados.aloc.map((a) => { const e = dados.eqs.find((x) => x.id === a.equipamento_id); if (!e) return null
-            return <tr key={a.id}><td>{e.codigo} · {e.descricao}</td><td>{obras.find((o) => o.id === a.obra_id)?.codigo || '—'}</td><td>{a.servico || '—'}</td><td>{a.de.split('-').reverse().join('/')}</td><td>{a.ate ? a.ate.split('-').reverse().join('/') : <Selo tom="ok">atual</Selo>}</td><td>{a.por || '—'}</td></tr> })}
-            {!dados.aloc.length && <tr><td colSpan="6" className="vazio">Sem movimentações registradas.</td></tr>}</tbody></table></div>
+            return <tr key={a.id}><td>{e.codigo} · {e.descricao}</td><td>{obras.find((o) => o.id === a.obra_id)?.codigo || '—'}</td><td>{a.servico || '—'}</td><td>{a.de.split('-').reverse().join('/')}</td><td>{a.ate ? a.ate.split('-').reverse().join('/') : <Selo tom="ok">atual</Selo>}</td><td className="dir">{a.medidor != null ? num(a.medidor) : '—'}</td><td>{a.obs || '—'}</td><td>{a.por || '—'}</td></tr> })}
+            {!dados.aloc.length && <tr><td colSpan="8" className="vazio">Sem movimentações registradas.</td></tr>}</tbody></table></div>
         <p className="nota">Gerado sozinho quando a obra ou o serviço do equipamento muda no cadastro.</p></section>}
     </>
   )
