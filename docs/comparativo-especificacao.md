@@ -20,7 +20,7 @@ As referências (A1, B2…) agrupam os requisitos por seção do documento; "spe
 - ✅ A18 aba GCC (diretor) e opções do CC vindas da tabela
 - ◐ A19 (A20 RD p/ ADM não feito) ADM lança caixa da obra; A20 ADM consulta RD (leitura); A22 adm_equip lança compra de peças; A24 controller lê projeção
 - ✅ A25 imprimir checklist diário em branco
-- ☐ A21 alojamento (definir: compra no CC0016); A23 chamada de mecânico / pedido de carga de diesel (ver seção 6); A27 "negociações" (indefinido)
+- ◐ (feito: alojamento como contrato de imóvel com aluguel mensal no CC0016 A21; A23 e A27 NÃO) A21 alojamento (definir: compra no CC0016); A23 chamada de mecânico / pedido de carga de diesel (ver seção 6); A27 "negociações" (indefinido)
 
 ## B. Planejamento e produção (spec 174-282)
 
@@ -64,7 +64,7 @@ As referências (A1, B2…) agrupam os requisitos por seção do documento; "spe
 - ◐ (feitos: trava da nota acima do apurado com tolerância e justificativa D11, rateio do período por serviço para dividir a nota D12, pedido do dia por fornecedor e equipe D13/D16, exceção de um dia D14, modalidade e sigla D15; o rateio é mostrado, não lançado sozinho na compra) D11 alimentação bloqueia aprovação da compra acima do limite; D12 rateio da NF de alimentação por serviço; D13 marmitas por equipe; D14 exceção de fornecedor de um dia; D15 modalidade marmitex/mesa + sigla; D16 lista diária impressa por fornecedor
 - ✅ (matriz tipo de dia × dia = Mapa do mês) D17 folha de ponto impressa própria (cabeçalho, manhã/tarde, assinatura, produtividade); D18 entrada2/saida2; D19 horário de produtividade da equipe; D20 carga por dia da semana (ponto_config_dia); D21 limite HE sábado e DT separados; D22 vigilância regra própria; D23 matriz tipo de dia × dia
 - ✅ ("em registro" = situação Em registro no DP) D24 transferência entre obras com data (lotações); D25 demissão pedida pela obra; D26 situação "em registro"; D27 aviso à obra (notificação)
-- ◐ (feito: desconto com detalhe vale/pensão/adiantamento; adiantamento salarial como pagamento, estimativa de encargos D29 e alojamento D30 NÃO) D28 descontos vale/pensão/adiantamento + adiantamento salarial; D29 estimativa de encargos enquanto não há folha; D30 alojamento: contratos de imóveis → custo CC0016
+- ◐ (feitos: desconto com detalhe, adiantamento salarial com título a pagar e desconto na folha, alojamento com aluguel mensal D30; estimativa de encargos D29 NÃO) D28 descontos vale/pensão/adiantamento + adiantamento salarial; D29 estimativa de encargos enquanto não há folha; D30 alojamento: contratos de imóveis → custo CC0016
 - ◐ (feitos: resumo por equipe e função com 100% dentro do limite D31, destaque da linha D32, subtipo de reembolso, gratificação e desconto D33/D34; passagens como relatório próprio NÃO) D31 resumo do ponto por equipe, função, HE100 dentro do limite, passagens; D32 destaque da linha acima do limite na digitação; D33 reembolso passagem × alimentação separados; D34 ajuste de HE e subtipo de gratificação
 - ◐ (feitos: material aplicado, RPFO e saldo na medição, selo de atraso, resumo medido/faturado/recebido e prazo médio D38; D37 NÃO) D35 medicao_nf.material_aplicado; D36 medição mostra Qtd RPFO e saldo; D37 mês previsto dos não medidos; D38 resumo executivo medido/faturado/recebido/prazo médio; D39 selo de prévia atrasada (dia 15)
 - ◐ (feitos: empresa D43, CNH obrigatória por função D40, CPF obrigatório e CTPS D42; D41 a confirmar) D40 CNH obrigatória p/ motorista/operador (flag em funções); D41 "não se aplica" só DP (confirmar); D42 CPF obrigatório no envio + CTPS nº/série; D43 campo empresa do colaborador
@@ -99,7 +99,7 @@ As referências (A1, B2…) agrupam os requisitos por seção do documento; "spe
 - ◐ (feitos: efeito produção e Realizado − PI; acumulado do ano com P1/P2 e filtros NÃO) F20 RD: decomposição Δpreço / Δprodutividade / Δquantidade-indefinido; F21 acumulado do ano com P1/P2, filtros serviço/GCC/várias obras
 - ✅ (no Painel da obra) F22 painel custo × medição × resultado por mês; medido × faturado × recebido + prazo médio
 - ◐ (feito: consumo de materiais em R$; quadro de indireta e equipamentos por serviço NÃO) F23 quadro de mão de obra indireta previsto × pago; F24 equipamentos por serviço planejado × praticado × medido; F25 consumo de materiais taxa planejada × real em R$
-- ☐ F26 imóveis/alojamento (= D30)
+- ✅ F26 imóveis/alojamento (= D30)
 - ☐ F27 projeção por item/serviço/CC (projecao_itens), saldo a executar, indireto por setor; F28 comparação de versões detalhada
 - ◐ (feitos: previsão física mensal e custo unitário por serviço; % físico no painel e levantamentos NÃO) F29 cronograma e previsão física mensal; F30 custo unitário por serviço e visões por tipo; F31 % físico no painel, levantamentos/cubação
 - ◐ (feitos: equipamento na produção, média diária e saldo; produção por equipamento de carga NÃO) F32 producao.equipamento_id e resumo serviço × mês; F33 produção por equipamento de carga; F34 comparativo de produção: média diária, saldo

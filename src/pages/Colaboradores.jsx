@@ -56,6 +56,9 @@ function Ficha({ col, cad, onClose }) {
   const transferir = async () => { const r = await perguntar('Transferir para outra obra', [{ k: 'obra_id', label: 'Obra de destino', req: true, options: obras.filter((o) => o.id !== c.obra_id).map((o) => ({ v: o.id, l: `${o.codigo} · ${o.nome}` })) },
     { k: 'data', label: 'A partir de', type: 'date', req: true, def: hojeISO() }], { msg: 'O ponto da obra atual precisa estar lançado só até a véspera. As duas obras são avisadas e a transferência fica no histórico.', ok: 'Transferir' })
     r && fluxo('transferir', r, 'Colaborador transferido.') }
+  const adiantar = async () => { const r = await perguntar('Adiantamento salarial', [{ k: 'mes', label: 'Folha em que será descontado', type: 'month', req: true, def: hojeISO().slice(0, 7) }, { k: 'valor', label: 'Valor (R$)', type: 'number', req: true }, { k: 'data', label: 'Data do pagamento', type: 'date', req: true, def: hojeISO() }],
+    { msg: 'Gera um título a pagar ao colaborador no financeiro e o desconto na folha do mês. Limite de 40% do salário por mês.', ok: 'Lançar adiantamento' }); if (!r) return
+    tentar(() => q(sb.rpc('adiantamento_lancar', { p_colab: c.id, p_comp: r.mes + '-01', p_valor: Number(r.valor), p_data: r.data })), null, 'Adiantamento lançado: título no financeiro e desconto na folha.') }
   const excluir = async () => (await confirmar('Esta admissão em levantamento será excluída.', { titulo: 'Excluir admissão', ok: 'Excluir', perigo: true })) && tentar(() => q(sb.from('colaboradores').delete().eq('id', c.id)), () => onClose(true))
 
   return (
@@ -110,6 +113,7 @@ function Ficha({ col, cad, onClose }) {
           <button onClick={() => fluxo('enviar', {}, 'Admissão enviada ao DP.')}>Enviar ao DP</button></>}
         {c.situacao === 'enviada_dp' && eh('dp', 'diretor') && <><button className="sec" onClick={devolver}>Devolver à obra</button><button onClick={finalizar}>Finalizar admissão</button></>}
         {c.situacao === 'ativo' && eh('adm', 'engenheiro', 'diretor') && <button className="sec" onClick={pedirDemissao}>Pedir demissão ao DP</button>}
+        {c.situacao === 'ativo' && eh('dp', 'diretor') && <button className="sec" onClick={adiantar}>Adiantamento salarial</button>}
         {c.situacao === 'ativo' && eh('dp', 'diretor') && obras.length > 1 && <button className="sec" onClick={transferir}>Transferir de obra</button>}
         {c.situacao === 'ativo' && eh('dp', 'diretor') && <button className="perigo" onClick={desligar}>Desligar</button>}
       </div>}

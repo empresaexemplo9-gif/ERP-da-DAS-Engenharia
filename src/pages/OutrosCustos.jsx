@@ -1,12 +1,15 @@
 import { Crud } from '../lib/Crud'
 import { sb, q } from '../lib/sb'
-import { hojeISO, useDados, dataBR, brl } from '../lib/util'
+import { useState } from 'react'
+import { hojeISO, useDados, dataBR, brl, tentar, avisar } from '../lib/util'
 import { useApp } from '../App'
 
 export default function OutrosCustos() {
   const { obra, servicos, ccs, eh } = useApp()
   const { dados: forn } = useDados(() => q(sb.from('fornecedores').select('id, razao').order('razao')), [])
   const { dados: cx, recarregar: recx } = useDados(() => q(sb.rpc('caixa_saldo', { p_obra: obra.id })).then((r) => (Array.isArray(r) ? r[0] : r)), [obra.id])
+  const [mesAloj, setMesAloj] = useState(hojeISO().slice(0, 7)); const [v, setV] = useState(0)
+  const gerarAloj = () => tentar(async () => { const n = await q(sb.rpc('alojamento_gerar', { p_obra: obra.id, p_comp: mesAloj + '-01' })); avisar(n ? `${n} aluguel(éis) lançado(s) no custo e nas contas a pagar.` : 'Nenhum aluguel novo: os imóveis vigentes já foram lançados neste mês.', 'ok') }, () => setV((x) => x + 1))
   const soCaixa = eh('adm')   // o ADM da obra lança só o caixa da obra
   return (
     <>
@@ -20,7 +23,18 @@ export default function OutrosCustos() {
       <Crud table="caixa_reposicoes" titulo="Caixa da obra: dinheiro entregue ao responsável" filter={{ obra_id: obra.id }} order="data" asc={false} podeEditar={eh('diretor', 'controller')} aoMudar={recx} vazio="Nenhuma entrega de dinheiro registrada." cols={[
         { k: 'data', label: 'Data', type: 'date', req: true, def: hojeISO }, { k: 'valor', label: 'Valor entregue', type: 'money', req: true }, { k: 'responsavel', label: 'Responsável pelo caixa', req: true },
         { k: 'documento', label: 'Documento (PIX, cheque, recibo)' }, { k: 'obs', label: 'Observação', hide: true }, { k: 'criado_por', label: 'Registrado por', ro: true }]} />
-      <Crud table="lancamentos_custo" titulo="Lançamentos de custo" filter={{ obra_id: obra.id }} order="data" asc={false} podeExcluir={false} aoMudar={recx} cols={[
+      {!soCaixa && <Crud table="alojamentos" titulo="Alojamentos e imóveis alugados" filter={{ obra_id: obra.id }} order="inicio" asc={false} podeEditar={eh('diretor', 'engenheiro', 'controller')} vazio="Nenhum imóvel alugado nesta obra."
+        cols={[
+        { k: 'descricao', label: 'Imóvel', req: true }, { k: 'endereco', label: 'Endereço', hide: true },
+        { k: 'fornecedor_id', label: 'Locador (fornecedor)', type: 'select', req: true, options: (forn || []).map((f) => ({ v: f.id, l: f.razao })) },
+        { k: 'valor_mensal', label: 'Aluguel mensal', type: 'money', req: true }, { k: 'dia_vencimento', label: 'Dia do vencimento', type: 'number', req: true, def: 10, dica: 'Do mês seguinte ao de competência.' },
+        { k: 'capacidade', label: 'Vagas', type: 'number' }, { k: 'inicio', label: 'Início', type: 'date', req: true, def: hojeISO }, { k: 'fim', label: 'Fim', type: 'date', fmt: (x) => (x ? dataBR(x) : 'em vigor') },
+        { k: 'servico', label: 'Serviço', type: 'select', req: true, def: 'C.INDIRETO', hide: true, options: servicos.map((s) => ({ v: s.codigo, l: s.codigo })) },
+        { k: 'cc', label: 'CC', type: 'select', req: true, def: 'CC0016', hide: true, options: ccs.map((c) => ({ v: c.codigo, l: `${c.codigo} · ${c.nome}` })) },
+        { k: 'contrato_path', label: 'Contrato', type: 'file', bucket: 'anexos', pasta: `${obra.id}/alojamentos` }, { k: 'obs', label: 'Observação', hide: true }]} />}
+      {eh('diretor', 'engenheiro', 'controller') && <p className="linha"><span className="nota">Aluguel dos imóveis vigentes em</span> <input type="month" value={mesAloj} onChange={(e) => e.target.value && setMesAloj(e.target.value)} aria-label="Mês do aluguel" />
+        <button className="sec" onClick={gerarAloj}>Lançar aluguel do mês</button><span className="nota">Vai para o custo (centro de custo de aluguéis) e vira conta a pagar ao locador; contrato que começa ou termina no mês entra proporcional.</span></p>}
+      <Crud key={v} table="lancamentos_custo" titulo="Lançamentos de custo" filter={{ obra_id: obra.id }} order="data" asc={false} podeExcluir={false} aoMudar={recx} cols={[
         { k: 'data', label: 'Data', type: 'date', req: true, def: hojeISO },
         { k: 'origem', label: 'Origem', type: 'select', req: true, def: soCaixa ? 'caixa' : undefined, options: soCaixa ? [{ v: 'caixa', l: 'Caixa da obra' }] : [{ v: 'folha', l: 'Folha' }, { v: 'terceiro', l: 'Terceiro / subempreiteiro' }, { v: 'caixa', l: 'Caixa da obra' }, { v: 'ajuste', l: 'Ajuste' }],
           fmt: (v) => v },
