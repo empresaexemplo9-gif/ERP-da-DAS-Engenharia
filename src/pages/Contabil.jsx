@@ -44,7 +44,7 @@ export default function Contabil() {
 
   return (
     <>
-      <div className="linha"><div className="abas">{[['bal', 'Balancete'], ['raz', 'Razão'], ['lan', 'Lançamentos'], ['conc', 'Gerencial × contábil'], ['plano', 'Plano de contas e de-para']].map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{l}</button>)}</div>
+      <div className="linha"><div className="abas">{[['bal', 'Balancete'], ['raz', 'Razão'], ['lan', 'Lançamentos'], ['conc', 'Gerencial × contábil'], ['dep', 'Depreciação'], ['plano', 'Plano de contas e de-para']].map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{l}</button>)}</div>
         {aba !== 'plano' && <label className="linha">Mês <input type="month" value={mes} onChange={(e) => e.target.value && setMes(e.target.value)} /></label>}
         {['bal', 'raz', 'lan'].includes(aba) && <label className="linha"><input type="checkbox" checked={todas} onChange={(e) => setTodas(e.target.checked)} /> Todas as obras (consolidado)</label>}</div>
       {!dados.cfg.validado && <p className="erro"><b>Plano de contas de exemplo.</b> As contas, o de-para dos centros de custo e as contas dos lançamentos automáticos ainda não foram conferidos pelo contador. Os relatórios servem para conferência; não envie para a contabilidade como definitivos. Ajuste e marque como validado na aba “Plano de contas e de-para”.</p>}
@@ -101,6 +101,7 @@ export default function Contabil() {
         <p className="nota">Projetado I, Projetado II e a projeção anual são análises e nunca geram lançamento contábil.</p>
       </section>}
 
+      {aba === 'dep' && <Depreciacao />}
       {aba === 'plano' && <>
         <section className="bloco"><div className="bloco-topo"><h3>Validação pelo contador {dados.cfg.validado ? <Selo tom="ok">validado por {dados.cfg.validado_por} em {dataHora(dados.cfg.validado_em)}</Selo> : <Selo tom="ruim">não validado</Selo>}</h3>
           <button className={dados.cfg.validado ? 'sec' : ''} onClick={() => validar(!dados.cfg.validado)}>{dados.cfg.validado ? 'Desmarcar validação' : 'Marcar como validado'}</button></div>
@@ -116,4 +117,20 @@ export default function Contabil() {
       </>}
     </>
   )
+}
+
+// quadro da depreciação dos equipamentos próprios no ano: quota de cada mês, acumulada e saldo a depreciar
+function Depreciacao() {
+  const [ano, setAno] = useState(new Date().getFullYear())
+  const { dados, erro } = useDados(() => q(sb.rpc('equip_depreciacao', { p_ini: `${ano}-01-01`, p_fim: `${ano}-12-31` })), [ano])
+  const eqs = dados ? [...new Set(dados.map((d) => d.equipamento_id))].map((id) => { const ds = dados.filter((d) => d.equipamento_id === id).sort((a, b) => a.data.localeCompare(b.data)); return { id, ds, u: ds[ds.length - 1] } }) : []
+  return (<section className="bloco"><div className="bloco-topo"><h3>Depreciação de equipamentos próprios</h3>
+    <label className="linha">Ano <input type="number" style={{ width: 92 }} value={ano} onChange={(e) => e.target.value && setAno(Number(e.target.value))} aria-label="Ano da depreciação" /></label></div>
+    <p className="nota">Quota linear mensal = (valor de aquisição − valor residual) ÷ vida útil, a partir do mês da aquisição. Os dados vêm do cadastro de frota. Cada quota já aparece em “Lançamentos” (custo de depreciação a depreciação acumulada) no último dia do mês. O resultado gerencial da obra não muda: lá o equipamento próprio entra pelo aluguel interno.</p>
+    <Erro msg={erro} />{!dados && !erro && <Carregando />}
+    {dados && <div className="rolagem"><table><thead><tr><th>Equipamento</th><th className="dir">Meses no ano</th><th className="dir">Quota mensal</th><th className="dir">Depreciado no ano</th><th className="dir">Acumulada</th><th className="dir">Saldo a depreciar</th></tr></thead>
+      <tbody>{eqs.map((e) => <tr key={e.id}><td>{e.u.codigo} · {e.u.descricao}</td><td className="dir">{e.ds.length}</td><td className="dir">{brl(e.ds[0].quota)}</td><td className="dir">{brl(soma(e.ds, (d) => d.quota))}</td><td className="dir">{brl(e.u.acumulada)}</td><td className="dir"><b>{brl(e.u.saldo)}</b></td></tr>)}
+        {!eqs.length && <tr><td colSpan="6" className="vazio">Nenhum equipamento próprio com valor de aquisição, data e vida útil cadastrados.</td></tr>}
+        {eqs.length > 1 && <tr className="total"><td colSpan="3">Total</td><td className="dir">{brl(soma(dados, (d) => d.quota))}</td><td className="dir">{brl(soma(eqs, (e) => e.u.acumulada))}</td><td className="dir">{brl(soma(eqs, (e) => e.u.saldo))}</td></tr>}</tbody></table></div>}
+  </section>)
 }

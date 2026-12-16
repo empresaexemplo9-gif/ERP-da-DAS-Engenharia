@@ -98,6 +98,8 @@ export default function Equipamentos() {
         { k: 'email_dono', label: 'E-mail(s) do dono / locador', hide: true, dica: 'Recebe o link de validação dos checklists de entrada e de saída. Vários e-mails: separe por vírgula.' },
         { k: 'valor', label: 'Valor de aluguel', type: 'money', req: true, def: 0 },
         { k: 'valor_unidade', label: 'Por', type: 'select', req: true, def: 'hora', options: ['hora', 'dia', 'mes'].map((v) => ({ v, l: v })) },
+        { k: 'valor_aquisicao', label: 'Valor de aquisição (próprio)', type: 'money', hide: true, dica: 'Com a data e a vida útil, gera a depreciação mensal na contabilidade.' }, { k: 'data_aquisicao', label: 'Data de aquisição', type: 'date', hide: true },
+        { k: 'vida_util_meses', label: 'Vida útil (meses)', type: 'number', hide: true }, { k: 'valor_residual', label: 'Valor residual', type: 'money', hide: true, def: 0 },
         { k: 'garantia_horas', label: 'Garantia mínima (h/mês)', type: 'number', def: 0 }, { k: 'consumo_padrao', label: 'Consumo padrão (L/h ou km/L)', type: 'number', dica: 'L/h para horímetro; km/L para odômetro.' },
         { k: 'medidor', label: 'Medidor', type: 'select', def: 'horimetro', req: true, hide: true, options: [{ v: 'horimetro', l: 'Horímetro' }, { v: 'odometro', l: 'Odômetro' }] },
         { k: 'obra_id', label: 'Obra atual', type: 'select', def: obra.id, options: obras.map((o) => ({ v: o.id, l: o.codigo })), fmt: (v) => obras.find((o) => o.id === v)?.codigo || 'Sem obra', dica: 'A troca de obra ou de serviço fica no histórico do equipamento.' },
