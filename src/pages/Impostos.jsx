@@ -62,6 +62,7 @@ export default function Impostos() {
       {aba === 'fed' && <><p className="nota">Valem para todas as obras do mesmo tipo. Em obra há materiais descontados da base e o imposto efetivo é menor; em projeto o imposto incide sobre todo o serviço. Você pode abrir a referência em PIS, COFINS, IRPJ e CSLL, uma linha por tributo.</p>
         <Crud table="imp_federais" titulo="Tributos federais sobre o faturamento" order="tipo_obra" aoMudar={mudou} cols={[
           { k: 'tipo_obra', label: 'Tipo', type: 'select', req: true, def: obra.tipo, options: [{ v: 'obra', l: 'Obra' }, { v: 'projeto', l: 'Projeto' }] }, { k: 'descricao', label: 'Tributo', req: true },
+          { k: 'regime', label: 'Regime tributário', type: 'select', options: ['Lucro presumido', 'Lucro real', 'Simples Nacional', 'Consórcio / SCP'].map((v) => ({ v, l: v })), fmt: (v) => v || 'Todos', dica: 'Em branco = vale para qualquer regime. Havendo linha do regime da obra, só ela é usada.' },
           { k: 'aliquota', label: 'Alíquota (%)', type: 'number', req: true }, { k: 'dia_vencimento', label: 'Dia de vencimento da guia', type: 'number', def: 25 }, ...vig]} /></>}
       {aba === 'ret' && <><p className="nota">Alíquotas que o cliente retém na NF de serviço. Servem para sugerir os valores em Financeiro → Contas a receber → Retenções; o financeiro confere e pode alterar. Com o cliente em branco, a regra vale para todos; uma regra com o nome do cliente tem prioridade.</p>
         <Crud table="imp_retencoes" titulo="Retenções na fonte" order="tributo" aoMudar={mudou} cols={[
