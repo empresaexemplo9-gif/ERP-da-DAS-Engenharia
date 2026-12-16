@@ -37,7 +37,7 @@ As referências (A1, B2…) agrupam os requisitos por seção do documento; "spe
 - ✅ B22 avanço físico por trecho/estaca; B23 produção × HE por equipe
 - ◐ (feitos: usina com CAP, óleo, rejeito e teor; escavadeira e m³/h; reparo profundo; TSD com diferença para o projeto; reciclagem; destino/cascalheira como campo) B24 CBUQ usina: CAP, óleo, agregados, rejeito, teor, L/t; B25 terraplenagem: escavadeira, destino, m³/h; B26 ficha reparo profundo/remendos; B27 cascalheira; B28 TSD diferença p/ projeto; B29 reciclagem cimento/m³, brita/m²
 - ◐ (feitos: Diário EH → equipamentos, km, comprimento, assinaturas na viagem, acumulado na usina; topografia liberando frente, status medido e tolerância cadastrada NÃO) B30 Diário EH grava em equip_apontamentos; B31 topografia libera frente; B32 km_ini/km_fim; B33 status medido/não medido; B34 comprimento; B35-37 colunas das fichas (assinaturas, acumulado); B38 tolerância cadastrada
-- ☐ desejável: anexo de cubação no planejamento
+- ✅ desejável: anexo de cubação no planejamento
 
 ## C. Equipamentos e compras (spec 283-405)
 
@@ -81,7 +81,7 @@ As referências (A1, B2…) agrupam os requisitos por seção do documento; "spe
 - ✅ E15 auditoria nas tabelas que faltam (plan_*, compra_parcelas, projecao_meses, justificativas, cadastros, folha_itens, ficha_linhas, chk_respostas, fin_remessas/retornos, comb_cartao insert)
 - ◐ (feito: cancelamento de lançamento de custo com motivo, autor e data, sem volta; demais tabelas seguem com a trilha de auditoria) E16 exclusão lógica com motivo fora de compras (produção, apontamentos, medição, contrato, movimentos, colaboradores, chk; lancamentos_custo e fin_avulsos pedem motivo)
 - ☐ E17 2FA para diretor e financeiro; política de senha
-- ◐ (feitos: comprovante obrigatório no caixa e anexo nos lançamentos de terceiros, responsável, entregas de dinheiro e saldo em mãos E19, comprovante de pagamento ou recebimento anexado à baixa; anexo da NF da medição NÃO) E18 anexos em lançamentos de terceiros/caixa, NF da medição e comprovante de pagamento; E19 caixa da obra: responsável, comprovante, prestação de contas
+- ✅ (feitos: comprovante obrigatório no caixa e anexo nos lançamentos de terceiros, responsável, entregas de dinheiro e saldo em mãos E19, comprovante de pagamento ou recebimento anexado à baixa, anexos da medição do cliente) E18 anexos em lançamentos de terceiros/caixa, NF da medição e comprovante de pagamento; E19 caixa da obra: responsável, comprovante, prestação de contas
 - ✅ E20 fluxo realizado por banco e saldo projetado por banco; E21 prazo médio de recebimento por cliente/obra
 - ◐ (feitos: INSS retido na nota compensado na guia da folha E22, tributo federal por regime tributário da obra E23, retenções por cliente já existiam E24; E25 e E26 NÃO, precisam de definição) E22 INSS retido na NF compensado na guia; E23 regime tributário por obra usado no cálculo; E24 retenções por tipo de cliente; E25 sem faturamento: média ISS 3 meses ou 4%; E26 imposto do planejado por vigência mensal
 - ✅ (feitos: depreciação mensal de equipamento próprio na contabilidade, com quadro anual E29, de-para por tipo de documento da compra E28, aba de apoio com pagar e receber em aberto no fim do mês E27; folha e impostos do mês ficam nas telas próprias) E27 contábil: aba Apoio (pagar/receber em aberto no fim do mês, folha, impostos); E28 de-para por tipo de documento; E29 depreciação de equipamento próprio

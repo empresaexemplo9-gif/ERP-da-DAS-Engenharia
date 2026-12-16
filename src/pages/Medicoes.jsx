@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { sb, q } from '../lib/sb'
 import { useDados, Erro, brl, num, mesBR, dataBR, hojeISO, soma, Selo, tentar, Carregando, confirmar, perguntar } from '../lib/util'
 import { useApp } from '../App'
+import { Anexos } from '../lib/Anexos'
 
 export default function Medicoes() {
   const { obra, eh } = useApp()
@@ -58,6 +59,7 @@ export default function Medicoes() {
           {!dados.meds.length && <tr><td colSpan="5" className="vazio">Nenhuma medição.</td></tr>}
         </tbody></table>
       </section>
+      {m && <Anexos key={m.id} tipo="medicao" refId={m.id} obraId={obra.id} titulo={'Anexos da medição de ' + mesBR(m.competencia) + ' (NF, boletim, protocolo)'} podeAnexar={eh('diretor', 'engenheiro', 'controller', 'financeiro')} podeRemover={eh('diretor')} sugestao="NF de serviço" />}
       {m && <section className="bloco">
         <div className="bloco-topo"><h3>Medição de {mesBR(m.competencia)}</h3>
           {m.status === 'previa' && edita && <button className="sec" onClick={sugerir}>Sugerir pelo executado e não medido</button>}

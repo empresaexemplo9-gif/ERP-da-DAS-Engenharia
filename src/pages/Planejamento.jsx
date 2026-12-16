@@ -3,6 +3,7 @@ import { sb, q } from '../lib/sb'
 import { Crud } from '../lib/Crud'
 import { useDados, Erro, brl, num, pct, soma, Selo, MESES, tentar, dataHora, Carregando, confirmar, perguntar, avisar } from '../lib/util'
 import { useApp } from '../App'
+import { Anexos } from '../lib/Anexos'
 
 const TOM = { rascunho: 'alerta', enviado: 'azul', aprovado: 'ok' }
 const ROT = { rascunho: 'Rascunho', enviado: 'Aguardando diretor', aprovado: 'Aprovado e congelado' }
@@ -185,6 +186,8 @@ export default function Planejamento() {
             </tbody>
           </table></div>
         </section>
+
+        <Anexos key={pl.id} tipo="planejamento" refId={pl.id} obraId={obra.id} titulo={`Anexos do planejamento v${pl.versao} (cubação, levantamentos, cotações)`} podeAnexar={eh('diretor', 'engenheiro', 'controller')} podeRemover={eh('diretor')} sugestao="Memória de cubação" />
 
         <section className="bloco">
           <div className="bloco-topo"><h3>Resumo de custos por serviço e CC</h3>
