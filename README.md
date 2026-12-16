@@ -35,6 +35,8 @@ obra + mês de competência + serviço + centro de custo.
 
 A lista completa do que a especificação pede e ainda está pendente ou parcial, seção por seção, está em
 [`docs/comparativo-especificacao.md`](docs/comparativo-especificacao.md).
+Roteiro para apresentar o sistema ao cliente: [docs/roteiro-demonstracao.md](docs/roteiro-demonstracao.md).
+
 
 Integrações que já existem: leitura do **XML da NF-e** na compra (fornecedor pelo CNPJ, número, data, itens com frete, IPI,
 ST e desconto, e duplicatas como parcelas; o XML fica anexado), importação do **extrato do cartão combustível** em CSV

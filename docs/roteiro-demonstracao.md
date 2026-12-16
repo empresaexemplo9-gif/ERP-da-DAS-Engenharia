@@ -1,0 +1,188 @@
+# Roteiro de demonstração · EAR (DAS Engenharia)
+
+Roteiro para apresentar o sistema ao cliente em cerca de **60 minutos**, usando só a obra fictícia `DEMO-001`.
+Endereço: https://erp-das-engenharia.onrender.com
+
+O fio condutor são os quatro cenários que a própria especificação pede para demonstrar:
+
+| # | Cenário da especificação | Onde aparece no roteiro |
+|---|---|---|
+| 1 | Contrato de 100 unidades, 80 executadas, 60 medidas: os dois saldos não se misturam | Parte 2 |
+| 2 | Custo acima do plano: o relatório aponta a origem e guarda a justificativa | Parte 5 |
+| 3 | Correção depois do fechamento: só pela alçada certa, com quem, quando e por quê | Parte 6 |
+| 4 | Usuário de campo não enxerga dados pessoais nem financeiros fora da sua função | Parte 7 |
+
+---
+
+## Antes da reunião (30 minutos, na véspera)
+
+1. **Contas de acesso.** A primeira conta criada no sistema é o diretor. Para mostrar as alçadas, crie mais três contas e libere o perfil de cada uma em **Usuários e acessos**, ligando todas à obra `DEMO-001`:
+   - engenheiro
+   - controller
+   - ADM de equipamentos (é o perfil de campo usado no cenário 4)
+
+   Cada conta nova precisa confirmar o e-mail pelo link recebido, então use caixas de e-mail a que você tenha acesso.
+2. **Dois navegadores abertos** (ou uma janela normal e uma anônima): um com o diretor, outro para trocar entre os demais perfis. Evita sair e entrar na frente do cliente.
+3. **Confira os dados de demonstração.** Entre como diretor, abra o **Painel da obra**, ano 2026, e veja se aparecem: faturamento de R$ 60.000,00 em novembro, e no quadro de saldos do contrato o item 1.1 com 100 / 80 / 60. Se alguém já mexeu nos dados, os números das falas abaixo mudam.
+4. **Novembro de 2026 precisa estar aberto** (sem fechamento). A parte 5 fecha o mês ao vivo.
+5. **Um arquivo PDF qualquer à mão** (fictício), para os pontos em que o sistema exige anexo.
+6. Não use nomes, salários ou planilhas reais em nenhum momento. Tudo o que for digitado ao vivo deve ser fictício.
+
+---
+
+## Parte 1 · Abertura e visão geral (5 min) — perfil: diretor
+
+**Tela: Painel da obra**
+
+- Mostre o menu lateral: os grupos **Obra, Campo, Pessoal, Gestão e Sistema** seguem o caminho do dinheiro, do contrato ao fechamento.
+- No quadro **Resultado da obra · planejado × realizado** (ano 2026), aponte novembro:
+  - faturamento realizado R$ 60.000,00 contra R$ 60.000,00 planejados;
+  - custo realizado R$ 67.000,00 contra R$ 61.000,00 planejados;
+  - resultado de −R$ 7.000,00.
+- Fala sugerida: "Tudo o que vamos ver daqui em diante explica de onde vem cada um destes números."
+
+---
+
+## Parte 2 · Contrato: executado não é medido (7 min) — cenário 1
+
+**Tela: Painel da obra**, quadro **Saldos do contrato: executado × medido**
+
+- Item 1.1, contrato de 100 unidades:
+  - **Executado 80**, **Medido 60**;
+  - **Aguardando medição 20** (já feito, o cliente ainda não mediu), valendo R$ 20.000,00;
+  - **A executar 20** (ainda falta produzir).
+- Fala sugerida: "São dois saldos diferentes e o sistema nunca soma um no outro. O primeiro é dinheiro a receber; o segundo é trabalho a fazer."
+
+**Tela: Contrato e RPFO**
+
+- Mostre o item do contrato, o preço e a revisão vigente (RPFO). O saldo sempre parte da quantidade vigente.
+
+**Tela: Medição do cliente**
+
+- Abra a medição de novembro: quantidade medida, a nota fiscal e o bloco de **anexos** (NF, boletim), que aceita arquivo mesmo com a medição já aprovada.
+
+---
+
+## Parte 3 · Planejamento congelado (6 min) — perfil: diretor
+
+**Tela: Planejamento** (ano 2026)
+
+- O planejamento aprovado está **congelado**: tente editar um recurso e mostre que não há botão de edição.
+- Clique no serviço de pavimentação e mostre os recursos em **abas por tipo** (equipamentos, mão de obra, materiais), cada uma com o seu total.
+- Mostre o quadro **Custo unitário × preço por item do contrato**: custo direto, custo com indireto, preço e margem por unidade.
+- Se sobrar tempo: **Duplicar versão** cria uma nova versão em rascunho, e a comparação detalhada mostra o que mudou em cada serviço e em cada recurso.
+
+---
+
+## Parte 4 · Campo: apontar uma vez (10 min) — perfil: diretor ou engenheiro
+
+Escolha **dois** dos blocos abaixo, conforme o interesse de quem estiver na sala.
+
+**Produção diária**
+- Lançamentos de novembro por serviço e frente. É a produção daqui que alimenta o "executado" do contrato e o ajuste do custo planejado.
+
+**Equipamentos e diesel**
+- Aba **Checklists**: entrada e saída com fotos obrigatórias, duas assinaturas e link de validação para o dono do equipamento.
+- Aba **Medição e consumo do mês** (novembro): o quadro **Equipamentos por serviço** separa o efeito da produção do desvio de custo. Em novembro: planejado R$ 28.800,00, ajustado pela produção R$ 19.200,00, realizado R$ 19.200,00.
+
+**Compras e NF**
+- Abra a compra de novembro: itens com serviço e centro de custo, parcelas e anexo.
+- Clique em **+ Nova compra** só para mostrar o formulário: importação do XML da NF-e, o campo **Mês de custo** (para nota que chega depois do fechamento) e o campo **Frete de** em cada item.
+- Explique a alçada: quem lança envia, o engenheiro aprova, o diretor aprova, o financeiro paga.
+
+**Contratos de terceiros**
+- Contrato do subempreiteiro com itens e retenções; medição mensal com documento anexado; aprovação do engenheiro e do diretor; saldo do contrato travando medição acima do contratado.
+
+---
+
+## Parte 5 · Fechamento do mês: desvio com justificativa (10 min) — cenário 2
+
+**Tela: Fechamento mensal (RD)**, mês **novembro de 2026** — perfil: engenheiro
+
+1. Mostre o quadro **Realizado × Projetado I × Projetado II** e explique em uma frase:
+   - Projetado I = o plano para um mês cheio;
+   - Projetado II = o plano na proporção do que foi produzido;
+   - Diferença = realizado − Projetado II.
+2. Mostre o quadro **Por grupo de custo**. Em novembro, materiais: Projetado II R$ 24.000,00, realizado R$ 27.200,00, diferença de R$ 3.200,00 (13,3%).
+3. Clique em **Fechar o mês**. O sistema **recusa** e diz qual linha está sem justificativa (pavimentação, centro de custo de materiais).
+   - Fala sugerida: "Não é a tela que impede: é o banco. Não há como fechar o mês por fora."
+4. Clique na linha de materiais. O detalhe mostra **de onde vem o custo**: a nota, o fornecedor, quem lançou.
+5. Escreva uma justificativa fictícia (por exemplo, "Compra antecipada para o recesso") e registre.
+6. Feche o mês. Agora passa.
+
+**Opcional, 2 min — Tela: Materiais e estoque**, aba **Comprado × aplicado**: a diferença entre o comprado e o aplicado também é justificada, material por material.
+
+---
+
+## Parte 6 · Correção depois do fechamento (7 min) — cenário 3
+
+Continue em **Fechamento mensal (RD)**, novembro já fechado.
+
+1. **Com o controller** (segundo navegador): abra **Compras e NF** e tente lançar uma compra com data de emissão em novembro. O sistema recusa: mês fechado.
+   - Mostre a saída prevista: informar um **Mês de custo** em aberto. A nota mantém a data do documento e entra no custo de dezembro.
+2. **Com o engenheiro**: mostre que ele não tem como reabrir o mês.
+3. **Com o diretor**: clique em **Reabrir**, informe a justificativa. O cabeçalho do RD passa a mostrar quem reabriu e por quê.
+4. **Tela: Auditoria**: filtre pela obra e mostre o registro: quem, quando, o que mudou e o motivo.
+   - Fala sugerida: "A versão fechada original fica guardada. Se o custo mudar depois, o RD mostra a diferença entre o que foi fechado e o que está valendo."
+5. Feche o mês de novo para deixar o ambiente arrumado.
+
+---
+
+## Parte 7 · Cada um vê o que é da sua função (5 min) — cenário 4
+
+**Perfil: ADM de equipamentos** (segundo navegador)
+
+1. Mostre o menu: aparecem **Equipamentos e diesel, Compras e NF, Materiais e estoque**. Não aparecem pessoal, folha, medição, fechamento nem financeiro.
+2. Em **Compras e NF**, ele vê só as compras que ele mesmo lançou.
+3. Tente abrir pelo endereço uma tela que não é dele (troque o final do endereço para `#folha`). O sistema volta para uma tela permitida.
+   - Fala sugerida: "E mesmo que alguém tentasse por fora da tela, o banco não entrega: a regra de acesso está em cada tabela."
+
+**Perfil: diretor**
+
+4. Abra **Usuários e acessos** e mostre que o perfil e as obras de cada pessoa são definidos ali, e que conta nova entra sem acesso nenhum até ser liberada.
+5. Mostre o botão **Segurança**, ao lado de "Sair": verificação em duas etapas por aplicativo autenticador, ativada por cada usuário.
+
+---
+
+## Parte 8 · Pessoal e financeiro, em sobrevoo (7 min) — perfil: diretor
+
+Mostre só as telas; não é preciso lançar nada.
+
+- **Colaboradores e admissão**: checklist de 14 documentos, envio ao DP, e a aba **Previsto × pago**, que compara a mão de obra do plano com a folha sem expor valor individual.
+- **Ponto diário**: lançamento do dia por equipe, mapa do mês e a aba **Horas acima do limite**, com reincidência e a opção de pagar ou levar ao banco de horas.
+- **Folha de pagamento**: a folha é calculada dentro do sistema a partir do ponto aprovado. Mostre o aviso de **tabelas de exemplo**: enquanto o DP não conferir INSS, IRRF e encargos do ano, a folha não fecha.
+- **Financeiro**: contas a pagar e a receber saem sozinhas das compras, da folha, das guias e das medições. Mostre o **Fluxo de caixa** e, em **Bancos e conciliação**, o quadro realizado e projetado por banco.
+- **Projeção anual**: versões numeradas que não se apagam; saldo do contrato distribuído pelos meses e custo recalculado pelos recursos do plano.
+
+---
+
+## Encerramento (3 min)
+
+Volte ao **Painel da obra** e feche o raciocínio: o resultado de novembro que abriu a reunião agora tem origem, justificativa e responsável.
+
+### O que dizer com franqueza sobre os limites
+
+- **Guias de imposto e de folha são estimativas** para o fluxo de caixa. O valor oficial é o da DCTFWeb e do FGTS Digital.
+- **eSocial**: o sistema gera rascunhos de admissão, remuneração e desligamento para conferência. Não transmite.
+- **Arquivo de pagamento ao banco** (remessa e retorno): está pronto, mas precisa de homologação com o banco antes do uso real.
+- **Avisos** são pelo sino dentro do sistema. E-mail automático depende de contratar um serviço de envio.
+- **Tabelas da folha, rubricas e plano de contas** vêm como exemplo e precisam ser conferidas pelo DP e pelo contador.
+
+### Definições que precisamos do cliente
+
+1. **"Negociações" de preço**: como é o fluxo hoje (quem propõe, quem aprova, o que fica registrado).
+2. **"Média do ISS de 3 meses ou 4%"**: em que cálculo essa regra entra.
+3. **"Imposto do planejado"**: o que deve ser calculado e onde aparece.
+4. **Checklist admissional**: se "não se aplica" pode ser marcado só pelo DP ou também pela obra.
+5. **E-mail automático**: se querem contratar um serviço de envio.
+
+---
+
+## Se algo der errado na hora
+
+- **Tela demora a abrir na primeira vez**: o serviço de hospedagem pode estar "acordando". Abra o sistema alguns minutos antes da reunião.
+- **Números diferentes dos deste roteiro**: alguém alterou os dados de demonstração. Siga o roteiro pelos conceitos e leia os valores da tela.
+- **O mês não fecha mesmo com a justificativa**: há outra linha com desvio. A mensagem do sistema diz qual; justifique-a também.
+- **Conta nova não entra**: falta confirmar o e-mail ou falta o diretor liberar o perfil em **Usuários e acessos**.
+
+O estado de cada requisito da especificação, item por item, está em [`comparativo-especificacao.md`](comparativo-especificacao.md).
