@@ -25,7 +25,7 @@ As referências (A1, B2…) agrupam os requisitos por seção do documento; "spe
 ## B. Planejamento e produção (spec 174-282)
 
 - ◐ (feitos: relatório no painel com mês previsto e entrada no fluxo de caixa; entrada na projeção NÃO) B1 executado e não medido: relatório (qtd, valor, mês previsto) e entrada na projeção/fluxo no mês informado
-- ◐ (feitos: custo unitário e resultado por serviço, % indireto/direto; por ITEM do contrato NÃO) B2 tela custo unitário × preço por item (abre por tipo de recurso) + B3 % indireto = indireto/direto + B16 rentabilidade por serviço/item
+- ◐ (feitos: custo unitário e resultado por serviço, % indireto/direto, custo unitário × preço por item do contrato; abrir por tipo de recurso NÃO) B2 tela custo unitário × preço por item (abre por tipo de recurso) + B3 % indireto = indireto/direto + B16 rentabilidade por serviço/item
 - ✅ B4 faturamento do plano com reajuste e arredondamentos, qtd do plano
 - ✅ B5 plano do ano seguinte a partir do saldo (plan_do_saldo)
 - ✅ B6 plan_dist.dias_trab/qtd física; B7 plan_servicos.mes_inicio, ordem + distribuição automática

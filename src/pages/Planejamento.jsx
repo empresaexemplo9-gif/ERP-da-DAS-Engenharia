@@ -213,9 +213,28 @@ export default function Planejamento() {
               <tr className="total"><td colSpan="3">Custo total</td><td className="dir">{brl(res.custo)}</td><td className="dir">100%</td></tr>
               <tr className="total"><td colSpan="3">Faturamento</td><td className="dir">{brl(res.fat)}</td><td /></tr>
               <tr className="total"><td colSpan="3">Rentabilidade</td><td className={'dir ' + (res.resultado >= 0 ? 'pos' : 'neg')}>{brl(res.resultado)}</td><td className="dir">{pct(res.margem)}</td></tr></tbody></table></div>
-              <p className="nota">Percentual de indireto sobre o direto: <b>{dir ? pct(ind / dir * 100) : '—'}</b>. É esse percentual que se aplica igualmente sobre o custo direto de cada item para chegar ao custo unitário completo: custo unitário direto × (1 + {dir ? num(ind / dir * 100) : '0'}%).</p></> })()}
+              <p className="nota">Percentual de indireto sobre o direto: <b>{dir ? pct(ind / dir * 100) : '—'}</b>. É esse percentual que se aplica igualmente sobre o custo direto de cada item para chegar ao custo unitário completo: custo unitário direto × (1 + {dir ? num(ind / dir * 100) : '0'}%).</p>
+              <ItensCusto obra={obra} servs={servs} indPct={dir ? ind / dir * 100 : 0} /></> })()}
         </section>
       </>}
     </>
   )
+}
+
+// custo unitário completo × preço de cada item do contrato (o custo do serviço é dividido entre os seus itens pelo valor do saldo)
+function ItensCusto({ obra, servs, indPct }) {
+  const { dados, erro } = useDados(() => q(sb.from('v_saldo_itens').select('*').eq('obra_id', obra.id).order('codigo')), [obra.id])
+  if (erro) return <Erro msg={erro} />
+  if (!dados) return null
+  const itens = dados.filter((i) => Number(i.saldo_a_medir) > 0 && servs.some((s) => s.servico === i.servico && s.servico !== 'C.INDIRETO'))
+  const linhas = itens.map((i) => { const s = servs.find((x) => x.servico === i.servico); const irmaos = itens.filter((x) => x.servico === i.servico)
+    const valor = i.saldo_a_medir * i.preco_unit; const totServ = soma(irmaos, (x) => x.saldo_a_medir * x.preco_unit)
+    const direto = irmaos.length === 1 && Number(s.quantidade) ? Number(s.custo_total) / s.quantidade : totServ ? Number(s.custo_total) * valor / totServ / i.saldo_a_medir : 0; const completo = direto * (1 + indPct / 100)
+    return { i, direto, completo, margem: i.preco_unit - completo, varios: irmaos.length > 1 } })
+  return (<><h4 style={{ marginTop: 18 }}>Custo unitário × preço por item do contrato</h4>
+    <div className="rolagem"><table><thead><tr><th>Item</th><th>Serviço</th><th>Un.</th><th className="dir">Saldo a medir</th><th className="dir">Custo unitário direto</th><th className="dir">Com indireto</th><th className="dir">Preço do contrato</th><th className="dir">Margem por unidade</th><th className="dir">%</th></tr></thead>
+      <tbody>{linhas.map(({ i, direto, completo, margem, varios }) => <tr key={i.item_id}><td>{i.codigo} · {i.descricao}{varios && <small className="nota"> · rateado</small>}</td><td>{i.servico}</td><td>{i.unidade}</td><td className="dir">{num(i.saldo_a_medir)}</td>
+        <td className="dir">{brl(direto)}</td><td className="dir">{brl(completo)}</td><td className="dir">{brl(i.preco_unit)}</td><td className={'dir ' + (margem >= 0 ? 'pos' : 'neg')}><b>{brl(margem)}</b></td><td className="dir">{Number(i.preco_unit) ? pct(margem / i.preco_unit * 100) : '—'}</td></tr>)}
+        {!linhas.length && <tr><td colSpan="9" className="vazio">Nenhum item do contrato com saldo a medir nos serviços deste planejamento.</td></tr>}</tbody></table></div>
+    <p className="nota">Custo direto do item = custo do serviço no planejamento dividido pela quantidade planejada do serviço. Quando um serviço tem mais de um item do contrato, o custo do serviço é rateado entre eles pelo valor do saldo a medir (“rateado”), supondo que o planejamento cobre esse saldo. O preço é o do contrato, sem reajuste nem deságio; a adm. central e os impostos sobre o faturamento não entram nesta conta.</p></>)
 }
