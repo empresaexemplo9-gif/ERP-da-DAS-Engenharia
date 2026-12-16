@@ -27,7 +27,7 @@ export default function Dgp() {
       const hora = ['he50', 'he100'].includes(novo.tipo)
       if (!novo.arq) throw new Error('Anexe o documento que comprova o ajuste.')
       const caminho = `${obra.id}/dgp/${Date.now()}-${novo.arq.name.replace(/[^\w.\-]/g, '_')}`; const up = await sb.storage.from('pessoal').upload(caminho, novo.arq); if (up.error) throw new Error(up.error.message)
-      const reg = { obra_id: obra.id, colaborador_id: novo.colaborador_id, competencia_ref: novo.mes + '-01', tipo: novo.tipo, quantidade: hora ? Number(novo.qtd) : null, valor: hora ? null : Number(novo.qtd), motivo: novo.motivo, anexo_path: caminho }
+      const reg = { obra_id: obra.id, colaborador_id: novo.colaborador_id, competencia_ref: novo.mes + '-01', tipo: novo.tipo, quantidade: hora ? Number(novo.qtd) : null, valor: hora ? null : Number(novo.qtd), motivo: novo.motivo, anexo_path: caminho, forma: novo.forma || 'avulso' }
       await q(sb.from('dgp').insert(reg))
       setNovo(null); recarregar()
     } catch (x) { setErr(x.message) }
@@ -49,7 +49,7 @@ export default function Dgp() {
         <tbody>{dados.lista.map((d) => <tr key={d.id}><td>{dataHora(d.aberto_em)}<br /><small className="nota">{d.aberto_por}</small></td><td>{d.colaboradores?.chapa} · {d.colaboradores?.nome}</td><td>{mesBR(d.competencia_ref)}</td>
           <td>{TIPO[d.tipo]}</td><td className="dir">{d.quantidade != null ? num(d.quantidade) + ' h' : brl(d.valor)}</td>
           <td style={{ maxWidth: 280 }}>{d.motivo}{d.anexo_path && <><br /><button className="link" onClick={() => verAnexo(d)}>Abrir documento</button></>}{d.motivo_devolucao && <><br /><Selo tom="ruim">{d.motivo_devolucao}</Selo></>}</td>
-          <td className="dir">{brl(d.valor_calculado)}{Number(d.encargos_calculado) > 0 && <><br /><small className="nota">+ {brl(d.encargos_calculado)} de encargos</small></>}{d.pago_em && <><br /><small className="nota">pago em {dataBR(d.pago_em)}</small></>}</td>
+          <td className="dir">{brl(d.valor_calculado)}{Number(d.encargos_calculado) > 0 && <><br /><small className="nota">+ {brl(d.encargos_calculado)} de encargos</small></>}{d.pago_em && <><br /><small className="nota">pago em {dataBR(d.pago_em)}</small></>}{d.forma === 'proxima_folha' && <><br /><small className="nota">{d.folha_competencia ? 'na folha de ' + mesBR(d.folha_competencia) : 'pagar na próxima folha'}</small></>}</td>
           <td><Selo tom={ST[d.status][1]}>{ST[d.status][0]}</Selo></td>
           <td className="acoes">{botoes(d).map(([l, f]) => <button key={l} className="link" onClick={f}>{l}</button>)}</td></tr>)}
           {!dados.lista.length && <tr><td colSpan="9" className="vazio">Nenhum DGP aberto.</td></tr>}</tbody>
@@ -60,6 +60,8 @@ export default function Dgp() {
           <label><span>Mês de referência do erro *</span><input type="month" required value={novo.mes} onChange={(e) => setNovo({ ...novo, mes: e.target.value })} /></label>
           <label><span>Tipo *</span><select value={novo.tipo} onChange={(e) => setNovo({ ...novo, tipo: e.target.value })}>{Object.entries(TIPO).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
           <label><span>{['he50', 'he100'].includes(novo.tipo) ? 'Quantidade de horas *' : 'Valor (R$) *'}</span><input type="number" step="any" min="0.01" required value={novo.qtd} onChange={(e) => setNovo({ ...novo, qtd: e.target.value })} /></label>
+          <label><span>Como pagar *</span><select value={novo.forma || 'avulso'} onChange={(e) => setNovo({ ...novo, forma: e.target.value })}><option value="avulso">Pagamento avulso (título no financeiro)</option><option value="proxima_folha">Na próxima folha</option></select>
+            <small>Na próxima folha, o valor entra como lançamento complementar do período de ponto em aberto e o custo segue com essa folha.</small></label>
           <label className="cheio"><span>Motivo *</span><textarea required value={novo.motivo} onChange={(e) => setNovo({ ...novo, motivo: e.target.value })} placeholder="Ex.: 2 h trabalhadas em 03/09 que não foram digitadas" /></label>
           <label className="cheio"><span>Documento que comprova o ajuste * (folha de ponto, recibo ou autorização)</span><input type="file" required accept=".pdf,image/*" onChange={(e) => setNovo({ ...novo, arq: e.target.files[0] })} aria-label="Documento do DGP" /></label>
           <Erro msg={err} />

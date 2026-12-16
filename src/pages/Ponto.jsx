@@ -140,6 +140,8 @@ export default function Ponto() {
       </Modal>}
       {aba === 'acima' && <Acima obra={obra} ini={dados.ini} fim={dados.fim} cfg={dados.cfg} />}
 
+      {aba === 'dia' && <FolhasPapel obra={obra} dia={dia} equipe={equipe} equipes={dados.equipes} envia={eh('adm', 'dp', 'diretor')} confere={eh('dp', 'engenheiro', 'diretor')} />}
+
       {aba === 'mapa' && <section className="bloco"><div className="bloco-topo"><h3>Mapa de apontamentos</h3></div>
         <p className="nota">Uma coluna por dia do período, com o tipo de dia. Em vermelho, dia já passado sem lançamento. Clique numa célula para abrir o dia.</p>
         <div className="rolagem"><table className="mapa">
@@ -195,5 +197,25 @@ function Acima({ obra, ini, fim, cfg }) {
         <td className="dir">{num(r.maior_dia)} h</td><td className="dir">{r.semanas}</td><td>{r.reincidente ? <Selo tom="ruim">Reincidente</Selo> : <Selo tom="alerta">Pontual</Selo>}</td></tr>)}
         {!dados.length && <tr><td colSpan="8" className="vazio">Ninguém passou do limite neste período.</td></tr>}</tbody>
       {dados.length > 0 && <tfoot><tr><td colSpan="3">Total</td><td className="dir">{soma(dados, (r) => r.dias)}</td><td className="dir">{num(soma(dados, (r) => r.horas))} h</td><td colSpan="3" /></tr></tfoot>}</table></div>}
+  </section>)
+}
+
+// foto da folha de ponto em papel do dia, guardada junto do lançamento e conferida pelo DP ou pelo engenheiro
+function FolhasPapel({ obra, dia, equipe, equipes, envia, confere }) {
+  const { dados, erro, recarregar } = useDados(() => q(sb.from('ponto_folhas').select('*').eq('obra_id', obra.id).eq('data', dia).order('enviado_em')), [obra.id, dia])
+  const subir = (arq) => arq && tentar(async () => { const p = `${obra.id}/ponto/${dia}/${Date.now()}-${arq.name.replace(/[^\w.\-]/g, '_')}`
+    const { error } = await sb.storage.from('pessoal').upload(p, arq); if (error) throw new Error(error.message)
+    await q(sb.from('ponto_folhas').insert({ obra_id: obra.id, data: dia, equipe_id: equipe || null, path: p })) }, recarregar, 'Folha em papel anexada.')
+  const abrir = (f) => tentar(async () => { const { data, error } = await sb.storage.from('pessoal').createSignedUrl(f.path, 300); if (error) throw new Error(error.message); window.open(data.signedUrl, '_blank', 'noopener') })
+  const conferir = async (f) => { const r = await perguntar('Conferir a folha em papel', [{ k: 'div', label: 'Divergência encontrada (em branco = confere com o digitado)', type: 'textarea' }], { msg: 'Compare a foto com o que foi digitado no dia. Havendo divergência, a obra é avisada.', ok: 'Registrar conferência' })
+    if (r) tentar(() => q(sb.rpc('ponto_folha_conferir', { p_id: f.id, p_divergencia: r.div || null })), recarregar, 'Conferência registrada.') }
+  return (<section className="bloco"><div className="bloco-topo"><h3>Folha em papel de {dataBR(dia)}</h3>
+    {envia && <label className="botao sec">Anexar foto da folha<input type="file" accept=".pdf,image/*" hidden onChange={(e) => { subir(e.target.files[0]); e.target.value = '' }} aria-label="Foto da folha de ponto" /></label>}</div>
+    <Erro msg={erro} />
+    <table><thead><tr><th>Equipe</th><th>Enviada por</th><th>Conferência</th><th /></tr></thead>
+      <tbody>{(dados || []).map((f) => <tr key={f.id}><td>{equipes.find((e) => e.id === f.equipe_id)?.nome || 'Todas'}</td><td>{f.enviado_por}</td>
+        <td>{f.conferido_em ? <>{f.divergencia ? <Selo tom="ruim">divergência</Selo> : <Selo tom="ok">confere</Selo>} <small className="nota">{f.conferido_por}</small>{f.divergencia && <><br /><small className="nota">{f.divergencia}</small></>}</> : <Selo tom="alerta">aguardando conferência</Selo>}</td>
+        <td className="acoes"><button className="link" onClick={() => abrir(f)}>Abrir</button>{confere && <button className="link" onClick={() => conferir(f)}>{f.conferido_em ? 'Conferir de novo' : 'Conferir'}</button>}</td></tr>)}
+        {dados && !dados.length && <tr><td colSpan="4" className="vazio">Nenhuma folha em papel anexada neste dia.</td></tr>}</tbody></table>
   </section>)
 }

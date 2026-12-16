@@ -60,7 +60,7 @@ As referências (A1, B2…) agrupam os requisitos por seção do documento; "spe
 - ✅ D2 conta a pagar ao locador (= C1)
 - ☐ D3 eSocial (S-2200/S-1200/S-2299) — só geração de arquivo é possível
 - ◐ (feito: painel de horas acima do limite com semanas e reincidência D5; rubricas D4 e relatórios D6 NÃO) D4 rubricas da folha + classificação das horas acima do limite por obra/período; D5 painel de alertas de horas acima do limite (semana/mês/reincidência); D6 relatórios de pessoal (quadro indireto previsto×pago, por colaborador, produção×HE, HE realizada×prevista)
-- ◐ (feitos: documento obrigatório com upload D7 e encargos no custo D9; D8 e D10 NÃO) D7 DGP anexo obrigatório + upload; D8 DGP avulso ou próxima folha; D9 DGP com encargos e rateio; D10 DGP em mês fechado no drill-down + justificativa
+- ◐ (feitos: documento obrigatório com upload D7, pagamento avulso ou na próxima folha D8, encargos no custo D9; D10 NÃO) D7 DGP anexo obrigatório + upload; D8 DGP avulso ou próxima folha; D9 DGP com encargos e rateio; D10 DGP em mês fechado no drill-down + justificativa
 - ◐ (feitos: trava da nota acima do apurado com tolerância e justificativa D11, rateio do período por serviço para dividir a nota D12, pedido do dia por fornecedor e equipe D13/D16, exceção de um dia D14, modalidade e sigla D15; o rateio é mostrado, não lançado sozinho na compra) D11 alimentação bloqueia aprovação da compra acima do limite; D12 rateio da NF de alimentação por serviço; D13 marmitas por equipe; D14 exceção de fornecedor de um dia; D15 modalidade marmitex/mesa + sigla; D16 lista diária impressa por fornecedor
 - ✅ (matriz tipo de dia × dia = Mapa do mês) D17 folha de ponto impressa própria (cabeçalho, manhã/tarde, assinatura, produtividade); D18 entrada2/saida2; D19 horário de produtividade da equipe; D20 carga por dia da semana (ponto_config_dia); D21 limite HE sábado e DT separados; D22 vigilância regra própria; D23 matriz tipo de dia × dia
 - ✅ ("em registro" = situação Em registro no DP) D24 transferência entre obras com data (lotações); D25 demissão pedida pela obra; D26 situação "em registro"; D27 aviso à obra (notificação)
@@ -92,7 +92,7 @@ As referências (A1, B2…) agrupam os requisitos por seção do documento; "spe
 ## F. Anexos (791-1084) — o que é novo em relação a A–D
 
 - ◐ (feitos: imprimação, campos da terraplenagem, observação e foto do papel; TICKET separado NÃO) F2 ficha IMPRIMAÇÃO (e decidir TICKET separado); F3 terraplenagem: lado, equipamento de carga, estacas do corte; F4 fichas.obs e anexo (foto do papel)
-- ☐ F8 ponto: foto da folha, conferência e divergências (ponto_folhas)
+- ✅ F8 ponto: foto da folha, conferência e divergências (ponto_folhas)
 - ☐ F10 alimentação: taxa de entrega com autorização
 - ✅ F15 equipamento: situação (parado/rodando/à disposição) e movimentos entre obras com medidor
 - ◐ (feitos: lubrificante no apontamento e diesel real em R$; ideal × planejado por equipamento NÃO) F17 diesel ideal × planejado × real por equipamento, lubrificante no apontamento
