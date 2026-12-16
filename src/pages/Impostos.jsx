@@ -31,7 +31,7 @@ export default function Impostos() {
 
   return (
     <>
-      <div className="abas">{[['apur', 'Apuração do mês'], ['mun', 'ISS por município'], ['fed', 'Tributos federais'], ['ret', 'Retenções na NF']].map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{l}</button>)}</div>
+      <div className="abas">{[['apur', 'Apuração do mês'], ['mun', 'ISS por município'], ['fed', 'Tributos federais'], ['ret', 'Retenções na NF'], ['adm', 'Administração central']].map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{l}</button>)}</div>
       <p className="aviso">As alíquotas e as regras de base de cálculo devem ser validadas com a contabilidade. Os tributos federais vêm com a referência gerencial informada pelo diretor (6,73% em obras e 14,53% em projetos); a reforma tributária (CBS e IBS) entra por vigência, sem alterar os meses anteriores.</p>
       {!ativo && <p className="erro"><b>{obra.codigo} ainda usa o percentual do planejamento.</b> A obra passa a usar este módulo quando tiver ao menos um município configurado em “ISS por município”. A partir daí o RD, a projeção e o contábil usam a alíquota calculada aqui.</p>}
 
@@ -64,6 +64,10 @@ export default function Impostos() {
           { k: 'tipo_obra', label: 'Tipo', type: 'select', req: true, def: obra.tipo, options: [{ v: 'obra', l: 'Obra' }, { v: 'projeto', l: 'Projeto' }] }, { k: 'descricao', label: 'Tributo', req: true },
           { k: 'regime', label: 'Regime tributário', type: 'select', options: ['Lucro presumido', 'Lucro real', 'Simples Nacional', 'Consórcio / SCP'].map((v) => ({ v, l: v })), fmt: (v) => v || 'Todos', dica: 'Em branco = vale para qualquer regime. Havendo linha do regime da obra, só ela é usada.' },
           { k: 'aliquota', label: 'Alíquota (%)', type: 'number', req: true }, { k: 'dia_vencimento', label: 'Dia de vencimento da guia', type: 'number', def: 25 }, ...vig]} /></>}
+      {aba === 'adm' && <><p className="nota">Taxa de administração central aplicada sobre o faturamento no resultado do mês. Sem nenhuma linha aqui, vale a taxa do planejamento aprovado do ano. Uma linha com obra vale só para ela e prevalece sobre a geral. Para mudar a taxa, crie uma linha nova a partir do primeiro mês em aberto: meses já fechados não podem ser alcançados.</p>
+        <Crud table="adm_central_taxas" titulo="Taxa de administração central por vigência" order="vigencia_ini" asc={false} aoMudar={mudou} cols={[
+          { k: 'obra_id', label: 'Abrangência', type: 'select', options: [{ v: obra.id, l: 'Só ' + obra.codigo }], fmt: (v) => (v ? (v === obra.id ? 'Só ' + obra.codigo : 'Outra obra') : 'Todas as obras'), dica: 'Em branco = todas as obras.' },
+          { k: 'pct', label: 'Taxa (%)', type: 'number', req: true }, { k: 'vigencia_ini', label: 'Vigência a partir de', type: 'date', req: true, def: () => new Date().toISOString().slice(0, 8) + '01' }, vig[1], { k: 'obs', label: 'Observação' }, { k: 'criado_por', label: 'Registrado por', ro: true }]} /></>}
       {aba === 'ret' && <><p className="nota">Alíquotas que o cliente retém na NF de serviço. Servem para sugerir os valores em Financeiro → Contas a receber → Retenções; o financeiro confere e pode alterar. Com o cliente em branco, a regra vale para todos; uma regra com o nome do cliente tem prioridade.</p>
         <Crud table="imp_retencoes" titulo="Retenções na fonte" order="tributo" aoMudar={mudou} cols={[
           { k: 'cliente', label: 'Cliente', dica: `Exatamente como no cadastro da obra (ex.: ${obra.cliente || 'GOINFRA'}). Em branco = todos.`, fmt: (v) => v || 'Todos' },

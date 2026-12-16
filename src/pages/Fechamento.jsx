@@ -10,7 +10,8 @@ export default function Fechamento() {
   const comp = mes + '-01'; const ano = Number(mes.slice(0, 4))
   const { dados, erro, recarregar } = useDados(async () => {
     const plano = (await q(sb.from('planejamentos').select('*').eq('obra_id', obra.id).eq('ano', ano).eq('status', 'aprovado')))[0]
-    const [servs, recs, custos, prod, fat, fech, just, impPct, precos, anoRd, insumos, equips, funcoes] = await Promise.all([
+    const [admPct, servs, recs, custos, prod, fat, fech, just, impPct, precos, anoRd, insumos, equips, funcoes] = await Promise.all([
+      sb.rpc('adm_central_pct', { p_obra: obra.id, p_data: comp }).then((r) => (r.error ? null : r.data)),
       plano ? q(sb.from('v_plan_servicos').select('*').eq('plan_id', plano.id)) : [],
       plano ? q(sb.from('v_plan_recursos').select('*').eq('plan_id', plano.id)) : [],
       q(sb.from('v_custos').select('*').eq('obra_id', obra.id).eq('competencia', comp).order('data')),
@@ -23,7 +24,7 @@ export default function Fechamento() {
       q(sb.from('insumos').select('id, codigo, descricao').order('descricao')), q(sb.from('equipamentos').select('id, codigo, descricao').or(`obra_id.eq.${obra.id},obra_id.is.null`).order('codigo')),
       eh('diretor', 'engenheiro') ? q(sb.from('funcoes').select('id, nome').order('nome')) : [],
     ])
-    return { plano, servs, recs, custos, prod, fat: fat[0], fech: fech[0], just, impPct: Number(impPct) || 0, precos: precos || [], anoRd, insumos, equips, funcoes }
+    return { plano, servs, recs, custos, prod, fat: fat[0], fech: fech[0], just, impPct: Number(impPct) || 0, admPct: admPct == null ? null : Number(admPct), precos: precos || [], anoRd, insumos, equips, funcoes }
   }, [obra.id, mes])
   if (erro) return <Erro msg={erro} />
   if (!dados) return <Carregando />
@@ -48,7 +49,7 @@ export default function Fechamento() {
     l.p2 += Number(s.producao_dia) > 0 ? Number(r.custo_30d) * prodReal(s) / s.producao_30d : Number(r.custo_30d)
   }
   // taxa de adm. central vem do planejamento; impostos sobre o faturamento vêm do módulo de impostos (no realizado)
-  for (const [cc, p, pPlan] of [['CC0028', plano?.adm_central_pct, plano?.adm_central_pct], ['CC0030', dados.impPct, plano?.imposto_pct]]) {
+  for (const [cc, p, pPlan] of [['CC0028', dados.admPct ?? plano?.adm_central_pct, plano?.adm_central_pct], ['CC0030', dados.impPct, plano?.imposto_pct]]) {
     if (!Number(p) && !Number(pPlan)) continue
     const l = linha('C.INDIRETO', cc); l.real += fatReal * (Number(p) || 0) / 100; l.p1 += fatP1 * (Number(pPlan) || 0) / 100; l.p2 += fatP2 * (Number(pPlan) || 0) / 100; l.auto = true
   }
