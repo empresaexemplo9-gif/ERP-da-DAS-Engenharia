@@ -54,18 +54,18 @@ export default function Cadastros() {
         { k: 'caixa_fundo', label: 'Fundo fixo do caixa da obra (R$)', type: 'money', def: 0, hide: true },
         { k: 'situacao', label: 'Situação', type: 'select', def: 'ativa', req: true, options: ['ativa', 'paralisada', 'encerrada'].map((v) => ({ v, l: v })) },
       ]} />}
-      {aba === 'servicos' && <Crud table="servicos" pk="codigo" titulo="Serviços (composições de custo)" order="ordem" podeEditar={dir} podeExcluir={false} aoMudar={recarregarApp} cols={[
+      {aba === 'servicos' && <Crud table="servicos" importavel pk="codigo" titulo="Serviços (composições de custo)" order="ordem" podeEditar={dir} podeExcluir={false} aoMudar={recarregarApp} cols={[
         { k: 'codigo', label: 'Código', req: true }, { k: 'nome', label: 'Serviço', req: true }, { k: 'ordem', label: 'Ordem', type: 'number', def: 99 },
         { k: 'ativo', label: 'Ativo', type: 'bool', def: true },
       ]} />}
       {aba === 'ccs' && <>
         <p className="nota">Numeração CC0001 a CC0048 na ordem do planejamento. O grupo (GCC) de cada linha é uma sugestão inicial e deve ser confirmado pelo diretor.</p>
-        <Crud table="centros_custo" pk="codigo" titulo="Centros de custo" order="ordem" podeEditar={dir} podeExcluir={false} aoMudar={recarregarApp} cols={[
+        <Crud table="centros_custo" importavel pk="codigo" titulo="Centros de custo" order="ordem" podeEditar={dir} podeExcluir={false} aoMudar={recarregarApp} cols={[
           { k: 'codigo', label: 'Código', req: true }, { k: 'ordem', label: 'Ordem', type: 'number', req: true }, { k: 'nome', label: 'Linha de custo', req: true },
           { k: 'tipo', label: 'Tipo', type: 'select', req: true, options: [{ v: 'indireto', l: 'Indireto' }, { v: 'direto', l: 'Direto' }] },
           { k: 'gcc', label: 'Grupo (GCC)', type: 'select', options: (ap?.gcc || []).map((g) => ({ v: g.nome, l: g.nome })) },
         ]} /></>}
-      {aba === 'insumos' && <Crud table="insumos" titulo="Insumos" order="codigo" podeEditar={eh('diretor', 'engenheiro', 'controller', 'adm', 'adm_equip')} cols={[
+      {aba === 'insumos' && <Crud table="insumos" importavel titulo="Insumos" order="codigo" podeEditar={eh('diretor', 'engenheiro', 'controller', 'adm', 'adm_equip')} cols={[
         { k: 'codigo', label: 'Código', req: true }, { k: 'descricao', label: 'Descrição', req: true }, { k: 'unidade', label: 'Unidade', req: true },
         { k: 'cc', label: 'CC padrão', type: 'select', options: optCC }, { k: 'grupo_reajuste', label: 'Grupo de reajuste', type: 'select', options: optGrupo, hide: true }, { k: 'estoque', label: 'Controla estoque físico', type: 'bool' }, { k: 'combustivel', label: 'É combustível (diesel)', type: 'bool', hide: true, dica: 'As compras deste insumo dão o preço médio do litro usado no custo de diesel por equipamento.' },
         { k: 'unidade_consumo', label: 'Unidade de consumo', hide: true, dica: 'Se diferente da unidade de compra (ex.: compra em m³, consome em t).' }, { k: 'fator_conversao', label: 'Fator de conversão (compra → consumo)', type: 'number', def: 1, hide: true, dica: 'Ex.: densidade para converter m³ em tonelada.' },
@@ -78,7 +78,7 @@ export default function Cadastros() {
             {hist && !hist.length && <tr><td colSpan="6" className="vazio">Nenhuma compra aprovada deste insumo ainda.</td></tr>}
             {hist && hist.length > 0 && <tr className="total"><td colSpan="5">Preço médio ponderado · última compra</td><td className="dir">{brl(hist.reduce((a, h) => a + h.quantidade * h.valor_unit, 0) / hist.reduce((a, h) => a + Number(h.quantidade), 0))} · {brl(hist[0].valor_unit)}</td></tr>}</tbody></table></div>}
       </section>}
-      {aba === 'fornecedores' && <Crud table="fornecedores" titulo="Fornecedores e terceiros" order="razao" podeEditar={!eh('dp')} cols={[
+      {aba === 'fornecedores' && <Crud table="fornecedores" importavel titulo="Fornecedores e terceiros" order="razao" podeEditar={!eh('dp')} cols={[
         { k: 'razao', label: 'Razão social', req: true }, { k: 'cnpj', label: 'CNPJ / CPF' },
         { k: 'tipo', label: 'Tipo', type: 'select', options: ['Fornecedor de material', 'Locador de equipamento', 'Transportador / carreteiro', 'Subempreiteiro', 'Prestador de serviço'].map((v) => ({ v, l: v })) },
         { k: 'prazo_dias', label: 'Prazo padrão (dias)', type: 'number' },
@@ -89,7 +89,7 @@ export default function Cadastros() {
         { k: 'pix_chave', label: 'Chave PIX', hide: true, dica: 'Deixe em branco quando a chave é o próprio CPF/CNPJ.' },
       ]} />}
       {aba === 'indices' && <Indices />}
-      {aba === 'funcoes' && <Crud table="funcoes" titulo="Funções e salário de referência" order="nome" podeEditar={eh('diretor', 'dp')} cols={[
+      {aba === 'funcoes' && <Crud table="funcoes" importavel titulo="Funções e salário de referência" order="nome" podeEditar={eh('diretor', 'dp')} cols={[
         { k: 'nome', label: 'Função', req: true }, { k: 'salario_ref', label: 'Salário base de referência', type: 'money' },
         { k: 'tipo', label: 'Tipo', type: 'select', def: 'direto', req: true, options: [{ v: 'direto', l: 'Direto' }, { v: 'indireto', l: 'Indireto' }] },
         { k: 'exige_cnh', label: 'Exige CNH', type: 'bool', dica: 'Motorista e operador: a CNH do checklist admissional não pode ser "não se aplica".' },

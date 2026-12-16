@@ -1,10 +1,13 @@
 import { useState } from 'react'
 import { sb, q } from './sb'
-import { useDados, Erro, Modal, Carregando, avisar, brl, num, dataBR, confirmar } from './util'
+import { useDados, Erro, Modal, Carregando, avisar, brl, num, dataBR, confirmar, baixarCSV } from './util'
+import { lerCSV, numBR, dataISO } from './importar'
+
+const chaveTxt = (x) => String(x ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
 
 // Tabela + formulário genéricos. cols: {k, label, type, options, req, hide, fmt, ro, def}
 export function Crud({ table, cols, filter = {}, defaults = {}, order = 'id', asc = true, podeEditar = true, podeExcluir = true, podeCriar = true,
-  titulo, pk = 'id', aoMudar, acoes, vazio = 'Nenhum registro.', antesSalvar, limite = 500, consulta, chave = '' }) {
+  titulo, pk = 'id', aoMudar, acoes, vazio = 'Nenhum registro.', antesSalvar, limite = 500, consulta, chave = '', importavel = false }) {
   const { dados, erro, recarregar } = useDados(
     () => { let c = sb.from(table).select('*').match(filter); if (consulta) c = consulta(c); return q(c.order(order, { ascending: asc }).limit(limite)) },
     [table, JSON.stringify(filter), chave])
@@ -13,6 +16,31 @@ export function Crud({ table, cols, filter = {}, defaults = {}, order = 'id', as
   const [busca, setBusca] = useState('')
   const [ocupado, setOcupado] = useState(false)
   const visiveis = cols.filter((c) => !c.hide)
+  // carga por planilha (CSV do Excel): a primeira linha traz os nomes das colunas, iguais aos do modelo
+  const colsImp = cols.filter((c) => !c.ro && c.type !== 'file')
+  const modelo = () => baixarCSV(`modelo_${table}.csv`, colsImp.map((c) => c.label), [])
+  const importarArq = async (arq) => {
+    if (!arq) return
+    setErr(null); setOcupado(true)
+    try {
+      const linhas = lerCSV(await arq.text()); if (linhas.length < 2) throw new Error('A planilha precisa da linha de títulos e de ao menos uma linha de dados.')
+      const cab = linhas[0].map(chaveTxt); const mapa = colsImp.map((c) => [c, cab.findIndex((h) => h === chaveTxt(c.label) || h === chaveTxt(c.k))])
+      const falt = mapa.filter(([c, i]) => c.req && i < 0 && c.def === undefined && filter[c.k] === undefined && defaults[c.k] === undefined).map(([c]) => c.label)
+      if (falt.length) throw new Error('Faltam na planilha as colunas obrigatórias: ' + falt.join(', ') + '. Baixe o modelo para ver os títulos.')
+      const regs = linhas.slice(1).map((l, n) => { const r = { ...defaults, ...filter }
+        for (const [c, i] of mapa) { let v = i < 0 ? '' : l[i] ?? ''
+          if (v === '') { if (c.def !== undefined && r[c.k] === undefined) r[c.k] = typeof c.def === 'function' ? c.def() : c.def; continue }
+          if (c.type === 'money' || c.type === 'number') { v = numBR(v); if (v == null || isNaN(v)) throw new Error(`Linha ${n + 2}: "${c.label}" não é um número.`) }
+          else if (c.type === 'date') { v = dataISO(v); if (!v) throw new Error(`Linha ${n + 2}: "${c.label}" não é uma data.`) }
+          else if (c.type === 'bool') v = ['sim', 's', '1', 'true', 'x'].includes(chaveTxt(v))
+          else if (c.type === 'select') { const o = c.options?.find((x) => chaveTxt(x.v) === chaveTxt(v) || chaveTxt(x.l) === chaveTxt(v)); if (!o) throw new Error(`Linha ${n + 2}: "${v}" não é uma opção de "${c.label}".`); v = o.v }
+          r[c.k] = v }
+        const falta = colsImp.find((c) => c.req && (r[c.k] === undefined || r[c.k] === '')); if (falta) throw new Error(`Linha ${n + 2}: falta "${falta.label}".`)
+        return antesSalvar ? antesSalvar(r) : r })
+      if (!(await confirmar(`${regs.length} registro(s) serão incluídos em “${titulo || table}”. Se algum já existir ou estiver errado, nada é gravado.`, { titulo: 'Importar planilha', ok: 'Importar' }))) return
+      await q(sb.from(table).insert(regs)); avisar(`${regs.length} registro(s) importado(s).`, 'ok'); recarregar(); aoMudar && aoMudar()
+    } catch (x) { avisar(x.message) } finally { setOcupado(false) }
+  }
 
   const mostrar = (c, r) => {
     const v = r[c.k]
@@ -63,6 +91,7 @@ export function Crud({ table, cols, filter = {}, defaults = {}, order = 'id', as
       <div className="bloco-topo">
         {titulo ? <h3>{titulo}</h3> : <span style={{ flex: 1 }} />}
         {dados && dados.length > 8 && <input type="search" className="busca" placeholder="Buscar…" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label={'Buscar em ' + (titulo || table)} />}
+        {importavel && podeEditar && podeCriar && <><button className="link" onClick={modelo}>Baixar modelo</button><label className="botao sec">Importar planilha<input type="file" accept=".csv,.txt" hidden disabled={ocupado} onChange={(e) => { importarArq(e.target.files[0]); e.target.value = '' }} aria-label={'Importar planilha em ' + (titulo || table)} /></label></>}
         {podeEditar && podeCriar && <button onClick={novo}>+ Novo</button>}
       </div>
       <Erro msg={erro} />

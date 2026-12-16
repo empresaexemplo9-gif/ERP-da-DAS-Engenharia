@@ -82,10 +82,10 @@ As referências (A1, B2…) agrupam os requisitos por seção do documento; "spe
 - ◐ (feito: cancelamento de lançamento de custo com motivo, autor e data, sem volta; demais tabelas seguem com a trilha de auditoria) E16 exclusão lógica com motivo fora de compras (produção, apontamentos, medição, contrato, movimentos, colaboradores, chk; lancamentos_custo e fin_avulsos pedem motivo)
 - ☐ E17 2FA para diretor e financeiro; política de senha
 - ◐ (feitos: comprovante obrigatório no caixa e anexo nos lançamentos de terceiros, responsável, entregas de dinheiro e saldo em mãos E19; comprovante de pagamento e NF da medição NÃO) E18 anexos em lançamentos de terceiros/caixa, NF da medição e comprovante de pagamento; E19 caixa da obra: responsável, comprovante, prestação de contas
-- ◐ (feito: prazo médio de recebimento por obra e cliente E21; fluxo por banco E20 NÃO) E20 fluxo realizado por banco e saldo projetado por banco; E21 prazo médio de recebimento por cliente/obra
+- ✅ E20 fluxo realizado por banco e saldo projetado por banco; E21 prazo médio de recebimento por cliente/obra
 - ☐ E22 INSS retido na NF compensado na guia; E23 regime tributário por obra usado no cálculo; E24 retenções por tipo de cliente; E25 sem faturamento: média ISS 3 meses ou 4%; E26 imposto do planejado por vigência mensal
 - ☐ E27 contábil: aba Apoio (pagar/receber em aberto no fim do mês, folha, impostos); E28 de-para por tipo de documento; E29 depreciação de equipamento próprio
-- ☐ E30 carga inicial de cadastros por planilha (importar no Crud); E31 parâmetros com vigência (adm central, lubrificante, densidade CBUQ)
+- ◐ (feito: importar planilha CSV em serviços, centros de custo, insumos, fornecedores e funções E30; parâmetros com vigência E31 NÃO) E30 carga inicial de cadastros por planilha (importar no Crud); E31 parâmetros com vigência (adm central, lubrificante, densidade CBUQ)
 - ◐ (feitos: ranking separado E33 e diferença contra PI E34; demais NÃO) E32 diretor lança em mês fechado com motivo sem reabrir; E33 ranking: estouros e economias separados; E34 diferença também contra Projetado I; E35 medicoes.nf_valor; E36 ganhos/perdas com valor; E37 quadro da projeção com custo/fat planejados e cor; E38 avulso do financeiro limitado; E39 auditoria: filtro de período, todas as tabelas, financeiro lê as suas; E40 Excel no celular; E41 arredondamentos; E42 backup (plano do Supabase); E43 medições de equipamento/terceiros no RD
 - ☐ desejável: apoio para restauração; anexo na projeção
 

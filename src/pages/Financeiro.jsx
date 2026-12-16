@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { sb, q } from '../lib/sb'
 import { Crud } from '../lib/Crud'
 import { montarCnab240, lerRetorno240, formaDe } from '../lib/cnab'
-import { useDados, Erro, Carregando, Selo, Modal, brl, num, dataBR, hojeISO, soma, tentar, avisar, confirmar, perguntar } from '../lib/util'
+import { useDados, Erro, Carregando, Selo, Modal, brl, num, dataBR, hojeISO, fimDoMes, soma, tentar, avisar, confirmar, perguntar } from '../lib/util'
 import { useApp } from '../App'
 
 const SIT = { aberto: ['Em aberto', ''], programado: ['Programado', 'azul'], pago: ['Pago', 'ok'], pendente_aprovacao: ['Pendente de aprovação', 'alerta'], previsto: ['Previsão (prévia)', 'alerta'], projetado: ['Projetado', ''] }
@@ -22,7 +22,7 @@ export const lerOFX = (txt) => [...txt.matchAll(/<STMTTRN>([\s\S]*?)(?=<STMTTRN>
 export default function Financeiro() {
   const { obra, obras } = useApp()
   const [aba, setAba] = useState('pagar'); const [todas, setTodas] = useState(true); const [filtro, setFiltro] = useState('abertos'); const [sel, setSel] = useState({})
-  const [gran, setGran] = useState('semana'); const [contaExt, setContaExt] = useState(''); const [comProj, setComProj] = useState(true); const [rem, setRem] = useState(null); const [ret, setRet] = useState(null)
+  const [gran, setGran] = useState('semana'); const [mesBanco, setMesBanco] = useState(hojeISO().slice(0, 7)); const [contaExt, setContaExt] = useState(''); const [comProj, setComProj] = useState(true); const [rem, setRem] = useState(null); const [ret, setRet] = useState(null)
   const { dados, erro, recarregar } = useDados(async () => {
     const [tit, contas, movs, meds, extrato, caixa, repor] = await Promise.all([
       q(sb.rpc('fin_titulos', { p_obra: todas ? null : obra.id })), q(sb.from('fin_contas').select('*').order('nome')), q(sb.from('fin_movimentos').select('*').order('data', { ascending: false }).limit(2000)),
@@ -106,6 +106,17 @@ export default function Financeiro() {
   const saldo = (c) => Number(c.saldo_inicial) + soma(dados.tit.filter((t) => t.situacao === 'pago' && t.conta_id === c.id && t.pago_em >= c.data_saldo), (t) => (t.tipo === 'receber' ? 1 : -1) * t.valor_pago)
     + soma(dados.movs.filter((m) => m.conta_id === c.id && m.data >= c.data_saldo), (m) => m.valor)
   const saldoTotal = soma(dados.contas.filter((c) => c.ativo), saldo)
+  // ---------- realizado e projetado por banco no mês escolhido
+  const porBanco = dados.contas.filter((c) => c.ativo).map((c) => { const ini = mesBanco + '-01', fim = fimDoMes(mesBanco + '-01')
+    const pg = dados.tit.filter((t) => t.situacao === 'pago' && t.conta_id === c.id && t.pago_em >= c.data_saldo); const mv = dados.movs.filter((m) => m.conta_id === c.id && m.data >= c.data_saldo)
+    const sinal = (t) => (t.tipo === 'receber' ? 1 : -1) * t.valor_pago
+    const abre = Number(c.saldo_inicial) + soma(pg.filter((t) => t.pago_em < ini), sinal) + soma(mv.filter((m) => m.data < ini), (m) => m.valor)
+    const noMes = pg.filter((t) => t.pago_em >= ini && t.pago_em <= fim); const mvMes = soma(mv.filter((m) => m.data >= ini && m.data <= fim), (m) => m.valor)
+    const ent = soma(noMes.filter((t) => t.tipo === 'receber'), (t) => t.valor_pago), sai = soma(noMes.filter((t) => t.tipo === 'pagar'), (t) => t.valor_pago)
+    const prog = dados.tit.filter((t) => t.situacao === 'programado' && t.conta_id === c.id && t.programado_para <= fim)
+    const progSai = soma(prog.filter((t) => t.tipo === 'pagar'), (t) => t.valor), progEnt = soma(prog.filter((t) => t.tipo === 'receber'), (t) => t.valor)
+    const fecha = abre + ent - sai + mvMes
+    return { c, abre, ent, sai, mvMes, fecha, progSai, progEnt, proj: fecha - progSai + progEnt } })
 
   const Linhas = ({ lista, rec }) => (<div className="rolagem"><table>
     <thead><tr>{!rec && <th />}<th>Vencimento</th><th>Obra</th><th>{rec ? 'Cliente' : 'Favorecido'}</th><th>Descrição</th><th>Origem</th><th className="dir">Valor</th><th>Situação</th><th /></tr></thead>
@@ -216,6 +227,15 @@ export default function Financeiro() {
             {dados.contas.map((c) => <tr key={c.id}><td>{c.nome}{!c.ativo && <> <Selo>inativa</Selo></>}</td><td>{[c.banco, c.agencia, c.conta].filter(Boolean).join(' · ') || '—'}</td><td className="dir">{brl(c.saldo_inicial)}</td><td>{dataBR(c.data_saldo)}</td><td className={'dir ' + (saldo(c) < 0 ? 'neg' : '')}><b>{brl(saldo(c))}</b></td></tr>)}
             {!dados.contas.length && <tr><td colSpan="5" className="vazio">Nenhuma conta cadastrada.</td></tr>}
             {dados.contas.length > 1 && <tr className="total"><td colSpan="4">Total das contas ativas</td><td className="dir">{brl(saldoTotal)}</td></tr>}</tbody></table></section>
+        <section className="bloco"><div className="bloco-topo"><h3>Realizado e projetado por banco</h3>
+          <label className="linha">Mês <input type="month" value={mesBanco} onChange={(e) => e.target.value && setMesBanco(e.target.value)} aria-label="Mês do fluxo por banco" /></label></div>
+          <div className="rolagem"><table><thead><tr><th>Conta</th><th className="dir">Saldo no início do mês</th><th className="dir">Recebido</th><th className="dir">Pago</th><th className="dir">Outros movimentos</th><th className="dir">Saldo no fim do mês</th><th className="dir">Programado a pagar</th><th className="dir">Programado a receber</th><th className="dir">Saldo projetado</th></tr></thead>
+            <tbody>{porBanco.map((b) => <tr key={b.c.id}><td>{b.c.nome}</td><td className="dir">{brl(b.abre)}</td><td className="dir pos">{b.ent ? brl(b.ent) : ''}</td><td className="dir neg">{b.sai ? brl(b.sai) : ''}</td><td className="dir">{b.mvMes ? brl(b.mvMes) : ''}</td>
+              <td className={'dir ' + (b.fecha < 0 ? 'neg' : '')}><b>{brl(b.fecha)}</b></td><td className="dir neg">{b.progSai ? brl(b.progSai) : ''}</td><td className="dir pos">{b.progEnt ? brl(b.progEnt) : ''}</td><td className={'dir ' + (b.proj < 0 ? 'neg' : '')}><b>{brl(b.proj)}</b></td></tr>)}
+              {porBanco.length > 1 && <tr className="total"><td>Total</td>{['abre', 'ent', 'sai', 'mvMes', 'fecha', 'progSai', 'progEnt', 'proj'].map((k) => <td key={k} className="dir">{brl(soma(porBanco, (b) => b[k]))}</td>)}</tr>}
+              {!porBanco.length && <tr><td colSpan="9" className="vazio">Nenhuma conta ativa.</td></tr>}</tbody></table></div>
+          <p className="nota">Realizado: pagamentos e recebimentos baixados em cada conta no mês, mais tarifas e transferências. Projetado: o saldo do fim do mês menos o que está programado para pagar (e mais o programado para receber) naquela conta até o fim do mês. Título em aberto sem conta programada não entra aqui; aparece no fluxo de caixa.{todas ? '' : ' Mostrando só os títulos de ' + obra.codigo + '; marque “todas as obras” para o saldo completo do banco.'}</p>
+        </section>
         <Crud table="fin_contas" titulo="Contas bancárias" order="nome" podeExcluir={false} aoMudar={recarregar} cols={[{ k: 'nome', label: 'Nome da conta', req: true }, { k: 'banco', label: 'Banco' }, { k: 'banco_codigo', label: 'Código do banco (3 dígitos)', hide: true, dica: 'Ex.: 001, 237, 341. Necessário para o arquivo de pagamento.' }, { k: 'agencia', label: 'Agência (sem dígito)', hide: true }, { k: 'agencia_dv', label: 'Dígito da agência', hide: true }, { k: 'conta', label: 'Conta (sem dígito)', hide: true }, { k: 'conta_dv', label: 'Dígito da conta', hide: true },
           { k: 'convenio', label: 'Convênio de pagamentos', hide: true, dica: 'Código informado pelo banco na contratação do serviço de pagamentos.' }, { k: 'titular_nome', label: 'Titular (razão social)', hide: true }, { k: 'titular_cnpj', label: 'CNPJ do titular', hide: true },
           { k: 'saldo_inicial', label: 'Saldo inicial', type: 'money', req: true, def: 0 }, { k: 'data_saldo', label: 'Data do saldo inicial', type: 'date', req: true, def: hojeISO, dica: 'O sistema soma pagamentos e recebimentos a partir desta data.' }, { k: 'ativo', label: 'Ativa', type: 'bool', def: true }]} />
