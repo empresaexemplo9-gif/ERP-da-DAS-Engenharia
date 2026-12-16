@@ -1,0 +1,33 @@
+\set ON_ERROR_STOP 1
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-00000000000d','diretor@teste'),('00000000-0000-0000-0000-00000000000e','eng@teste'),('00000000-0000-0000-0000-00000000000c','controller@teste'),('00000000-0000-0000-0000-000000000003','fin@teste');
+grant usage on schema public, auth to authenticated;
+create or replace function pg_temp.como(u text) returns void language sql as $$
+  select set_config('role','authenticated',false), set_config('request.jwt.claim.sub','00000000-0000-0000-0000-00000000000'||u,false) $$;
+create or replace function pg_temp.deve_falhar(q text, rotulo text) returns void language plpgsql as $$
+begin
+  begin execute q; exception when others then raise notice 'OK  bloqueado: % → %', rotulo, sqlerrm; return; end;
+  raise exception 'FALHA: "%" deveria ter sido bloqueado', rotulo;
+end $$;
+create or replace function pg_temp.confere(cond boolean, rotulo text) returns void language plpgsql as $$
+begin if cond is not true then raise exception 'FALHA: %', rotulo; end if; raise notice 'OK  %', rotulo; end $$;
+select pg_temp.como('d'); select usuario_definir('00000000-0000-0000-0000-00000000000e','engenheiro','Eng Teste', array(select id from obras));
+select usuario_definir('00000000-0000-0000-0000-00000000000c','controller','Controller Teste', array(select id from obras));
+reset role; select set_config('request.jwt.claim.sub','',false);
+create temp table o as select id from obras where codigo = 'DEMO-001'; grant select on o to authenticated;
+select pg_temp.como('e');
+create temp table pj as select projecao_nova((select id from o), 2026) id; grant select on pj to authenticated;
+select projecao_item_dist((select id from pj), (select item_id from projecao_itens), '{0,0,0,0,0,0,0,0,0,0,25,50}');
+create temp table c as select * from projecao_custo_cc((select id from pj)); grant select on c to authenticated;
+create temp table ip as select imposto_pct((select id from o), '2026-12-01') p; grant select on ip to authenticated;
+select pg_temp.confere((select sum(custo) filter (where cc = 'CC0033') = 4800 and sum(custo) filter (where cc = 'CC0031') = 3200 and sum(custo) filter (where cc = 'CC0045') = 6000 from c where mes = 12 and servico = 'SER.PAV'),
+  'dezembro: custo direto pelos recursos do plano na proporção do faturamento projetado (R$ 20.000 de R$ 100.000 = 20% de cada recurso)');
+select pg_temp.confere((select custo = 5000 from c where mes = 12 and cc = 'CC0001') and (select custo = 700 from c where mes = 12 and cc = 'CC0028')
+  and (select coalesce(sum(custo), 0) = round(20000 * (select p from ip) / 100, 2) from c where mes = 12 and cc = 'CC0030'), 'indireto mensal do plano (R$ 5.000), adm. central de 3,5% (R$ 700) e impostos pela taxa vigente');
+select pg_temp.confere(projecao_aplicar_custo((select id from pj)) = (select sum(custo) from c), 'aplicar o custo devolve o total dos meses em aberto');
+select pg_temp.confere((select custo = (select sum(custo) from c where mes = 12) from projecao_meses where projecao_id = (select id from pj) and mes = 12)
+  and (select custo = 0 from projecao_meses where projecao_id = (select id from pj) and mes = 10), 'o custo de cada mês em aberto passa a ser o calculado; mês sem faturamento projetado fica zerado');
+select pg_temp.como('c'); select pg_temp.deve_falhar('select projecao_aplicar_custo((select id from pj))', 'controller aplicar o custo na projeção');
+select pg_temp.confere((select count(*) > 0 from projecao_custo_cc((select id from pj))), 'controller consulta o custo por centro de custo');
+select pg_temp.como('e'); select projecao_salvar((select id from pj));
+select pg_temp.deve_falhar('select projecao_aplicar_custo((select id from pj))', 'recalcular o custo de projeção salva');
+\echo ACEITE PROJEÇÃO CUSTO POR CC: TODOS OS TESTES PASSARAM

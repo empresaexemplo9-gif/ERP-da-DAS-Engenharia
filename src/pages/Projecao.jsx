@@ -79,6 +79,7 @@ export default function Projecao() {
         </div>
       </section>}
       {pj && <ItensSaldo pj={pj} meses={meses} edita={edita} aoMudar={recarregar} />}
+      {pj && <CustoCC pj={pj} meses={meses} edita={edita} aoMudar={recarregar} />}
     </>
   )
 }
@@ -106,5 +107,25 @@ function ItensSaldo({ pj, meses, edita, aoMudar }) {
           <td className={'dir ' + (tot > 100.005 ? 'neg' : '')}><b>{pct(tot)}</b></td></tr> })}
         {!itens.length && <tr><td colSpan="17" className="vazio">Esta projeção não tem itens de saldo{edita ? ': use “Atualizar com o saldo de hoje”.' : ' (foi criada antes deste recurso).'}</td></tr>}
         {itens.length > 0 && <tr className="total"><td colSpan="3">Faturamento pelo saldo</td><td className="dir">{brl(soma(itens, (i) => i.valor))}</td>{MESES.map((m, i) => <td key={m} className="dir">{brl(soma(itens, (it) => it.valor * it.pct[i] / 100))}</td>)}<td /></tr>}</tbody></table></div>
+  </section>)
+}
+
+// custo dos meses em aberto montado pelos recursos do planejamento, aberto por serviço e centro de custo
+function CustoCC({ pj, meses, edita, aoMudar }) {
+  const { ccs } = useApp()
+  const { dados, erro } = useDados(() => q(sb.rpc('projecao_custo_cc', { p_proj: pj.id })), [pj.id, JSON.stringify(meses.map((m) => m.faturamento))])
+  const aplicar = async () => (await confirmar('O custo dos meses ainda não realizados será substituído pelo calculado abaixo. O faturamento não muda.', { titulo: 'Recalcular o custo pelos recursos do plano', ok: 'Recalcular' }))
+    && tentar(() => q(sb.rpc('projecao_aplicar_custo', { p_proj: pj.id })), aoMudar, 'Custo dos meses em aberto recalculado.')
+  if (erro) return <Erro msg={erro} />
+  if (!dados) return null
+  const ms = [...new Set(dados.map((d) => d.mes))].sort((a, b) => a - b); const linhas = [...new Set(dados.map((d) => d.servico + '|' + d.cc))].sort()
+  const v = (k, m) => soma(dados.filter((d) => d.servico + '|' + d.cc === k && d.mes === m), (d) => d.custo)
+  return (<section className="bloco"><div className="bloco-topo"><h3>Custo projetado por serviço e centro de custo</h3>{edita && dados.length > 0 && <button onClick={aplicar}>Recalcular o custo pelos recursos do plano</button>}</div>
+    <p className="nota">Calculado pela distribuição do saldo acima. Custo direto: cada recurso do planejamento aprovado na mesma proporção entre custo e faturamento do plano, aplicada ao faturamento projetado do serviço no mês. Indireto: o custo mensal do plano, nos meses com faturamento projetado. Administração central e impostos: taxas vigentes sobre o faturamento projetado. O custo da projeção só muda quando você pede o recálculo.</p>
+    <div className="rolagem"><table><thead><tr><th>Serviço</th><th>Centro de custo</th>{ms.map((m) => <th key={m} className="dir">{MESES[m - 1]}</th>)}<th className="dir">Total</th></tr></thead>
+      <tbody>{linhas.map((k) => { const [sv, cc] = k.split('|'); return <tr key={k}><td>{sv}</td><td>{cc} · {ccs.find((c) => c.codigo === cc)?.nome || ''}</td>{ms.map((m) => <td key={m} className="dir">{v(k, m) ? brl(v(k, m)) : ''}</td>)}<td className="dir"><b>{brl(soma(ms, (m) => v(k, m)))}</b></td></tr> })}
+        {!linhas.length && <tr><td colSpan={ms.length + 3} className="vazio">Sem custo a calcular: distribua o saldo dos itens nos meses em aberto.</td></tr>}
+        {linhas.length > 0 && <tr className="total"><td colSpan="2">Custo calculado</td>{ms.map((m) => <td key={m} className="dir">{brl(soma(dados.filter((d) => d.mes === m), (d) => d.custo))}</td>)}<td className="dir">{brl(soma(dados, (d) => d.custo))}</td></tr>}
+        {linhas.length > 0 && <tr><td colSpan="2">Custo que está na projeção</td>{ms.map((m) => <td key={m} className="dir nota">{brl(meses.find((x) => x.mes === m)?.custo)}</td>)}<td /></tr>}</tbody></table></div>
   </section>)
 }
