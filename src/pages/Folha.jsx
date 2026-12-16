@@ -3,9 +3,10 @@ import { sb, q } from '../lib/sb'
 import { Crud } from '../lib/Crud'
 import { useDados, Erro, Modal, Carregando, Selo, brl, num, mesBR, dataBR, hojeISO, soma, tentar, confirmar } from '../lib/util'
 import { useApp } from '../App'
+import { baixarExcel } from '../lib/xlsx'
 
 export default function Folha() {
-  const { obra } = useApp()
+  const { obra, eh } = useApp()
   const [mes, setMes] = useState(null); const [aba, setAba] = useState('folha'); const [hol, setHol] = useState(null); const [ano, setAno] = useState(new Date().getFullYear())
   useEffect(() => { q(sb.rpc('ponto_competencia', { p_obra: obra.id, p_data: hojeISO() })).then((c) => setMes(String(c).slice(0, 7))).catch(() => setMes(hojeISO().slice(0, 7))) }, [obra.id])
   const comp = mes ? mes + '-01' : null
@@ -27,18 +28,31 @@ export default function Folha() {
   const calcular = () => tentar(async () => { await q(sb.rpc('folha_calcular', { p_obra: obra.id, p_comp: comp })) }, recarregar, 'Folha calculada.')
   const fechar = async () => (await confirmar(`A folha de ${mesBR(comp)} será fechada: o ponto do período fica bloqueado e o custo de pessoal (${brl(T('custo_total'))}) é lançado na obra por serviço e centro de custo.`, { titulo: 'Fechar a folha', ok: 'Fechar folha' })) &&
     tentar(() => q(sb.rpc('folha_fechar', { p_obra: obra.id, p_comp: comp })), recarregar, 'Folha fechada e custo de pessoal gerado.')
+  const porRubrica = () => tentar(async () => { const rs = await q(sb.rpc('folha_por_rubrica', { p_obra: obra.id, p_comp: comp }))
+    baixarExcel(`folha_por_rubrica_${obra.codigo}_${mes}`, ['Chapa', 'Colaborador', 'Código', 'Rubrica', 'Tipo', 'Natureza eSocial', 'Referência', 'Valor'], rs.map((x) => [x.chapa, x.nome, x.codigo, x.descricao, x.tipo === 'provento' ? 'Provento' : 'Desconto', x.nat_esocial || '', x.referencia == null ? '' : Number(x.referencia), Number(x.valor)])) })
+  // rascunho do evento de remuneração (S-1200) para conferência com o sistema de folha que transmite ao eSocial; não é transmitido daqui
+  const esocial = () => tentar(async () => { const [rs, emp] = await Promise.all([q(sb.rpc('folha_por_rubrica', { p_obra: obra.id, p_comp: comp })), q(sb.from('empresa').select('cnpj').limit(1))])
+    const x = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); const dig = (v) => String(v || '').replace(/\D/g, '')
+    const cols = [...new Set(rs.map((r) => r.colaborador_id))].map((id) => rs.filter((r) => r.colaborador_id === id))
+    const sem = cols.filter((c) => dig(c[0].cpf).length !== 11).map((c) => c[0].nome); if (sem.length) throw new Error('Colaborador(es) sem CPF válido: ' + sem.join(', '))
+    const xml = '<?xml version="1.0" encoding="UTF-8"?>\n<!-- RASCUNHO para conferência: gerado pelo EAR, não transmitido. O envio ao eSocial é feito pelo sistema de folha homologado. -->\n<eSocial>\n' + cols.map((c) =>
+      `  <evtRemun>\n    <ideEvento><indRetif>1</indRetif><perApur>${mes}</perApur></ideEvento>\n    <ideEmpregador><tpInsc>1</tpInsc><nrInsc>${dig(emp[0]?.cnpj).slice(0, 8)}</nrInsc></ideEmpregador>\n    <ideTrabalhador><cpfTrab>${dig(c[0].cpf)}</cpfTrab></ideTrabalhador>\n    <dmDev><ideDmDev>${x(obra.codigo)}-${mes}</ideDmDev><codCateg>101</codCateg>\n      <infoPerApur><ideEstabLot><remunPerApur><matricula>${x(c[0].chapa)}</matricula>\n` +
+      c.map((r) => `        <itensRemun><codRubr>${x(r.codigo)}</codRubr><ideTabRubr>EAR</ideTabRubr>${r.referencia != null && Number(r.referencia) ? `<qtdRubr>${Number(r.referencia).toFixed(2)}</qtdRubr>` : ''}<vrRubr>${Number(r.valor).toFixed(2)}</vrRubr></itensRemun>`).join('\n') +
+      '\n      </remunPerApur></ideEstabLot></infoPerApur>\n    </dmDev>\n  </evtRemun>').join('\n') + '\n</eSocial>\n'
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([xml], { type: 'application/xml' })); a.download = `esocial_S1200_rascunho_${obra.codigo}_${mes}.xml`; document.body.appendChild(a); a.click(); a.remove() }, null, 'Arquivo de conferência gerado. Ele não é transmitido ao eSocial por aqui.')
   const exemplo = dados.itens.some((i) => i.exemplo) || dados.par?.exemplo
   const L = ({ r, v, neg }) => (Number(v) ? <tr><td>{r}</td><td className={'dir ' + (neg ? 'neg' : '')}>{neg ? '−' : ''}{brl(v)}</td></tr> : null)
 
   return (
     <>
-      <div className="abas">{[['folha', 'Folha do mês'], ['tab', 'Tabelas e encargos']].map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{l}</button>)}</div>
+      <div className="abas">{[['folha', 'Folha do mês'], ['rub', 'Rubricas'], ['tab', 'Tabelas e encargos']].map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{l}</button>)}</div>
       {aba === 'folha' && <>
         <section className="bloco">
           <div className="bloco-topo"><h3>Folha de {mesBR(comp)} · {obra.codigo} {st === 'folha_fechada' ? <Selo tom="ok">Fechada por {dados.periodo.fechado_por}</Selo> : st === 'aprovado' ? <Selo tom="azul">Ponto aprovado</Selo> : <Selo tom="alerta">Ponto ainda não aprovado</Selo>}</h3>
             <input type="month" value={mes} onChange={(e) => e.target.value && setMes(e.target.value)} aria-label="Mês da folha" />
             {st === 'aprovado' && <button className={dados.itens.length ? 'sec' : ''} onClick={calcular}>{dados.itens.length ? 'Recalcular' : 'Calcular folha'}</button>}
             {st === 'aprovado' && dados.itens.length > 0 && <button onClick={fechar}>Fechar folha → custo</button>}
+            {dados.itens.length > 0 && <><button className="sec" onClick={porRubrica}>Folha por rubrica (Excel)</button><button className="sec" onClick={esocial}>Remuneração para o eSocial (rascunho)</button></>}
             <button className="sec" onClick={() => window.print()}>Imprimir</button></div>
           {st !== 'aprovado' && st !== 'folha_fechada' && <p className="aviso">A folha só é calculada depois que o ADM envia o ponto e o engenheiro aprova (tela “Ponto diário”).</p>}
           {exemplo && <p className="erro"><b>Tabelas de exemplo.</b> Os valores de INSS, IRRF e encargos deste ano ainda são de referência (2024) e não foram conferidos pelo DP. A folha pode ser calculada para conferência, mas não pode ser fechada nem usada para pagamento. Ajuste em “Tabelas e encargos” e desmarque “exemplo”.</p>}
@@ -70,6 +84,11 @@ export default function Folha() {
           {dados.ret && <p className="aviso">INSS retido pelo cliente nas notas emitidas neste mês: {brl(dados.ret.retido)}. Compensado na guia: {brl(dados.ret.compensado)}.{Number(dados.ret.sobra) > 0 ? ` Sobra de ${brl(dados.ret.sobra)} que não coube na guia: fica como crédito a compensar nos meses seguintes ou a pedir restituição (o sistema não transporta o crédito sozinho).` : ''}</p>}
           <p className="nota">Ao fechar a folha, as guias entram sozinhas em contas a pagar (tela “Financeiro”), com vencimento no dia 20 do mês seguinte, antecipado quando cai em fim de semana. INSS = retido dos colaboradores + parte da empresa, RAT e terceiros; os recibos aprovados de férias, 13º e rescisão do mês entram com o INSS retido, a parte da empresa e o FGTS (o FGTS de cada rescisão vai em guia rescisória própria, com a multa sobre o saldo, vencendo 10 dias depois do desligamento). O INSS da 2ª parcela do 13º sai em guia separada, com vencimento em 20 de dezembro. O valor serve para programar o pagamento: a guia oficial é a emitida pela DCTFWeb e pelo FGTS Digital, e a diferença, se houver, deve ser conferida com a contabilidade.</p></section>
       </>}
+      {aba === 'rub' && <><p className="aviso">Cada verba que o sistema calcula tem aqui o código, a descrição, a natureza do eSocial e as incidências. Os códigos e naturezas iniciais são de referência: confira com a tabela de rubricas do sistema de folha da empresa e desmarque “exemplo”. As incidências são informativas; o cálculo de INSS, IRRF e FGTS segue as regras da folha.</p>
+        <Crud table="folha_rubricas" pk="chave" titulo="Rubricas da folha" order="codigo" podeCriar={false} podeExcluir={false} podeEditar={eh('diretor', 'dp')} cols={[
+          { k: 'codigo', label: 'Código', req: true }, { k: 'descricao', label: 'Rubrica', req: true }, { k: 'tipo', label: 'Tipo', ro: true, fmt: (v) => (v === 'provento' ? 'Provento' : 'Desconto') },
+          { k: 'nat_esocial', label: 'Natureza eSocial' }, { k: 'inc_inss', label: 'Incide INSS', type: 'bool' }, { k: 'inc_irrf', label: 'Incide IRRF', type: 'bool' }, { k: 'inc_fgts', label: 'Incide FGTS', type: 'bool' },
+          { k: 'exemplo', label: 'Exemplo (não conferida)', type: 'bool' }]} /></>}
       {aba === 'tab' && <>
         <label className="linha">Ano <input type="number" value={ano} onChange={(e) => setAno(Number(e.target.value))} style={{ width: 100 }} /></label>
         <p className="aviso">Tabelas cadastráveis, atualizadas todo ano pelo DP com orientação da contabilidade. Enquanto “exemplo” estiver marcado, a folha do ano não pode ser fechada.</p>
