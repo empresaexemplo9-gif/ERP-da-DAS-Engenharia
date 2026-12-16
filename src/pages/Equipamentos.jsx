@@ -63,6 +63,7 @@ export default function Equipamentos() {
           { k: 'medidor_abast', label: 'Medidor no abastecimento', type: 'number', hide: true }, { k: 'obs', label: 'Observação', type: 'textarea', hide: true },
         ]} />}
       {aba === 'med' && <MedLocacao key={comp + n} comp={comp} mes={mes} />}
+      {aba === 'med' && eh('diretor', 'engenheiro', 'controller') && <EquipPlano key={'ep' + comp + n} obra={obra} comp={comp} mes={mes} />}
       {aba === 'med' && <section className="bloco">
         <div className="bloco-topo"><h3>Medição de {mes}: próprio e alugado geram custo</h3>{edita && <button onClick={fechar}>Fechar medição do mês → custo</button>}</div>
         <p className="nota">Locação por hora paga o maior entre horas trabalhadas e garantia. Equipamento próprio é cobrado pelo aluguel interno. O custo vai para o CC do equipamento, no serviço apontado.</p>
@@ -115,4 +116,22 @@ export default function Equipamentos() {
         <p className="nota">Gerado sozinho quando a obra ou o serviço do equipamento muda no cadastro.</p></section>}
     </>
   )
+}
+
+// custo de equipamentos por serviço: planejado × ajustado pela produção × realizado, separando o efeito da produção do desvio de custo
+function EquipPlano({ obra, comp, mes }) {
+  const { dados, erro } = useDados(() => q(sb.rpc('equip_plan_real', { p_obra: obra.id, p_comp: comp })), [obra.id, comp])
+  if (erro) return <Erro msg={erro} />
+  if (!dados) return null
+  const cor = (v) => 'dir ' + (v > 0.005 ? 'neg' : v < -0.005 ? 'pos' : '')
+  return (<section className="bloco"><div className="bloco-topo"><h3>Equipamentos por serviço em {mes}: planejado × realizado</h3></div>
+    <div className="rolagem"><table><thead><tr><th>Serviço</th><th className="dir">Planejado (30 dias)</th><th className="dir">Ajustado pela produção</th><th className="dir">Realizado</th><th className="dir">Efeito da produção</th><th className="dir">Desvio de custo</th>
+      <th className="dir">Horas previstas</th><th className="dir">Horas apontadas</th><th className="dir">R$/h previsto</th><th className="dir">R$/h realizado</th></tr></thead>
+      <tbody>{dados.map((r) => <tr key={r.servico}><td>{r.servico}</td><td className="dir">{brl(r.planejado)}</td><td className="dir">{brl(r.ajustado)}</td><td className="dir"><b>{brl(r.realizado)}</b></td>
+        <td className={cor(r.efeito_producao)}>{brl(r.efeito_producao)}</td><td className={cor(r.desvio)}><b>{brl(r.desvio)}</b></td><td className="dir">{num(r.horas_plan, 1)}</td><td className="dir">{num(r.horas_real, 1)}</td>
+        <td className="dir">{r.custo_hora_plan == null ? '—' : brl(r.custo_hora_plan)}</td><td className="dir">{r.custo_hora_real == null ? '—' : brl(r.custo_hora_real)}</td></tr>)}
+        {!dados.length && <tr><td colSpan="10" className="vazio">Sem equipamento planejado nem custo de equipamento neste mês.</td></tr>}
+        {dados.length > 1 && <tr className="total"><td>Total</td>{['planejado', 'ajustado', 'realizado', 'efeito_producao', 'desvio'].map((k) => <td key={k} className="dir">{brl(soma(dados, (r) => r[k]))}</td>)}<td className="dir">{num(soma(dados, (r) => r.horas_plan), 1)}</td><td className="dir">{num(soma(dados, (r) => r.horas_real), 1)}</td><td colSpan="2" /></tr>}</tbody></table></div>
+    <p className="nota">Planejado: custo de equipamentos do planejamento aprovado para um mês cheio. Ajustado: o mesmo custo na proporção da produção feita no mês. Efeito da produção = ajustado − planejado (produziu menos ou mais que o previsto). Desvio de custo = realizado − ajustado: é o que sobra depois de tirar o efeito da produção (preço, horas a mais, equipamento parado). O realizado é o custo gerado em “Fechar medição do mês”.</p>
+  </section>)
 }
