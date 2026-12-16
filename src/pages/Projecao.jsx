@@ -78,6 +78,33 @@ export default function Projecao() {
             <textarea disabled={!edita} defaultValue={pj[k] || ''} key={pj.id + k} onBlur={(e) => e.target.value !== (pj[k] || '') && gravarTxt(k, e.target.value)} /></label>)}
         </div>
       </section>}
+      {pj && <ItensSaldo pj={pj} meses={meses} edita={edita} aoMudar={recarregar} />}
     </>
   )
+}
+
+// saldo do contrato por item e sua distribuição pelos meses em aberto; daqui sai o faturamento futuro da projeção
+function ItensSaldo({ pj, meses, edita, aoMudar }) {
+  const { dados, erro, recarregar } = useDados(() => q(sb.from('projecao_itens').select('*, contrato_itens(codigo, descricao, unidade, servico)').eq('projecao_id', pj.id)), [pj.id])
+  const gravar = (it, i, v) => { const p = it.pct.map(Number); p[i] = Number(String(v).replace(',', '.')) || 0
+    tentar(() => q(sb.rpc('projecao_item_dist', { p_proj: pj.id, p_item: it.item_id, p_pct: p })), recarregar) }
+  const aplicar = async () => (await confirmar('O faturamento dos meses ainda não realizados será substituído pelo saldo de cada item vezes o percentual do mês. O custo não muda.', { titulo: 'Recalcular o faturamento pelo saldo', ok: 'Recalcular' }))
+    && tentar(() => q(sb.rpc('projecao_aplicar_saldo', { p_proj: pj.id })), aoMudar, 'Faturamento dos meses em aberto recalculado pelo saldo do contrato.')
+  const gerar = () => tentar(() => q(sb.rpc('projecao_itens_gerar', { p_proj: pj.id })), recarregar, 'Itens atualizados com o saldo de hoje.')
+  if (erro) return <Erro msg={erro} />
+  if (!dados) return null
+  const itens = [...dados].sort((a, b) => (a.contrato_itens?.codigo || '').localeCompare(b.contrato_itens?.codigo || '', 'pt', { numeric: true }))
+  return (<section className="bloco"><div className="bloco-topo"><h3>Saldo do contrato por item e distribuição</h3>
+    {edita && <><button className="sec" onClick={gerar}>Atualizar com o saldo de hoje</button>{itens.length > 0 && <button onClick={aplicar}>Recalcular o faturamento pelo saldo</button>}</>}</div>
+    <p className="nota">Saldo a medir = quantidade vigente do contrato menos o que já foi medido, ao preço reajustado e com o deságio. Informe em cada mês em aberto o percentual do saldo que será medido; a soma pode ficar abaixo de 100% (o resto fica para o ano seguinte). O faturamento da projeção só muda quando você pede o recálculo.</p>
+    <div className="rolagem"><table><thead><tr><th>Item</th><th>Serviço</th><th className="dir">Saldo</th><th className="dir">Valor do saldo</th>{MESES.map((m, i) => <th key={m} className="dir">{m}{meses[i]?.realizado ? ' ●' : ''}</th>)}<th className="dir">Distribuído</th></tr></thead>
+      <tbody>{itens.map((it) => { const tot = soma(it.pct, (x) => x)
+        return <tr key={it.item_id}><td>{it.contrato_itens?.codigo} · {it.contrato_itens?.descricao}</td><td>{it.contrato_itens?.servico}</td><td className="dir">{Number(it.saldo_qtd).toLocaleString('pt-BR')} {it.contrato_itens?.unidade}</td><td className="dir">{brl(it.valor)}</td>
+          {it.pct.map((v, i) => <td key={i} className="dir">{edita && !meses[i]?.realizado
+            ? <input type="number" min="0" max="100" step="any" style={{ width: 62 }} defaultValue={Number(v) || ''} key={it.item_id + i + v} aria-label={`% de ${it.contrato_itens?.codigo} em ${MESES[i]}`} onBlur={(e) => Number(e.target.value || 0) !== Number(v) && gravar(it, i, e.target.value)} />
+            : Number(v) ? pct(v) : ''}</td>)}
+          <td className={'dir ' + (tot > 100.005 ? 'neg' : '')}><b>{pct(tot)}</b></td></tr> })}
+        {!itens.length && <tr><td colSpan="17" className="vazio">Esta projeção não tem itens de saldo{edita ? ': use “Atualizar com o saldo de hoje”.' : ' (foi criada antes deste recurso).'}</td></tr>}
+        {itens.length > 0 && <tr className="total"><td colSpan="3">Faturamento pelo saldo</td><td className="dir">{brl(soma(itens, (i) => i.valor))}</td>{MESES.map((m, i) => <td key={m} className="dir">{brl(soma(itens, (it) => it.valor * it.pct[i] / 100))}</td>)}<td /></tr>}</tbody></table></div>
+  </section>)
 }

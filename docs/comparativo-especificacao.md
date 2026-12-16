@@ -72,7 +72,7 @@ As referências (A1, B2…) agrupam os requisitos por seção do documento; "spe
 ## E. RD, projeção, impostos, financeiro, contábil, transversais (600-790)
 
 - ✅ E1 contas a pagar recebe medição de equipamento alugado e de terceiros (= C1/D1)
-- ☐ E2 projeção montada pelo saldo (RPFO − medido), serviços/recursos clonados do plano, preços com histórico, executado não medido como faturamento; E3 distribuição do saldo por item (% custo/fat por mês, soma ≤ 100) + indireto residual; E4 registro automático de alterações entre projeções
+- ◐ (feitos: saldo a medir por item com preço reajustado e deságio E2, distribuição por mês com soma até 100% e recálculo do faturamento E3, mudança em relação à projeção anterior E4; custo pelos recursos do plano e indireto residual NÃO) E2 projeção montada pelo saldo (RPFO − medido), serviços/recursos clonados do plano, preços com histórico, executado não medido como faturamento; E3 distribuição do saldo por item (% custo/fat por mês, soma ≤ 100) + indireto residual; E4 registro automático de alterações entre projeções
 - ✅ E5 BUG: projeção nova — custo dos meses futuros sem adm central e impostos (0002:496)
 - ◐ (feito: o banco exige as justificativas de desvio para fechar E6; congelamento por linha E7 NÃO, guarda o total do mês) E6 fechar_mes deve validar justificativas no banco; E7 mês fechado congelado de fato (snapshot por linha, impostos com vigência retroativa barrados)
 - ◐ (feitos: efeito produção e Realizado − PI por linha; Δ quantidade/indefinido separados NÃO) E8 decomposição Δ (= F20); E9 acumulado do ano P1/P2 + árvore GCC→CC; E10 filtros várias obras/serviço/GCC no RD
@@ -100,7 +100,7 @@ As referências (A1, B2…) agrupam os requisitos por seção do documento; "spe
 - ✅ (no Painel da obra) F22 painel custo × medição × resultado por mês; medido × faturado × recebido + prazo médio
 - ◐ (feitos: consumo de materiais em R$ e quadro de mão de obra prevista × paga F23; equipamentos por serviço NÃO) F23 quadro de mão de obra indireta previsto × pago; F24 equipamentos por serviço planejado × praticado × medido; F25 consumo de materiais taxa planejada × real em R$
 - ✅ F26 imóveis/alojamento (= D30)
-- ☐ F27 projeção por item/serviço/CC (projecao_itens), saldo a executar, indireto por setor; F28 comparação de versões detalhada
+- ◐ (feito: projeção por item do contrato com saldo a executar F27; por CC, indireto por setor e comparação detalhada F28 NÃO) F27 projeção por item/serviço/CC (projecao_itens), saldo a executar, indireto por setor; F28 comparação de versões detalhada
 - ◐ (feitos: previsão física mensal e custo unitário por serviço; % físico no painel e levantamentos NÃO) F29 cronograma e previsão física mensal; F30 custo unitário por serviço e visões por tipo; F31 % físico no painel, levantamentos/cubação
 - ◐ (feitos: equipamento na produção, média diária e saldo; produção por equipamento de carga NÃO) F32 producao.equipamento_id e resumo serviço × mês; F33 produção por equipamento de carga; F34 comparativo de produção: média diária, saldo
 - ◐ (feito: espessura por linha na aplicação; estoque valorizado, vigência de equipe, setor e serviço na folha NÃO) F35 estoque valorizado e planejado × realizado diário; F36 espessura por linha na aplicação, teor % em taxas; F42 vigência da equipe do colaborador e setor; F44 serviço na tabela da folha; F45 chk.medidor_fim no diário
