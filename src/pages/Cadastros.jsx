@@ -92,6 +92,7 @@ export default function Cadastros() {
       {aba === 'funcoes' && <Crud table="funcoes" importavel titulo="Funções e salário de referência" order="nome" podeEditar={eh('diretor', 'dp')} cols={[
         { k: 'nome', label: 'Função', req: true }, { k: 'salario_ref', label: 'Salário base de referência', type: 'money' },
         { k: 'tipo', label: 'Tipo', type: 'select', def: 'direto', req: true, options: [{ v: 'direto', l: 'Direto' }, { v: 'indireto', l: 'Indireto' }] },
+        { k: 'cbo', label: 'CBO', hide: true, dica: 'Código da ocupação (6 dígitos), usado no rascunho de admissão para o eSocial.' },
         { k: 'exige_cnh', label: 'Exige CNH', type: 'bool', dica: 'Motorista e operador: a CNH do checklist admissional não pode ser "não se aplica".' },
       ]} />}
     </>

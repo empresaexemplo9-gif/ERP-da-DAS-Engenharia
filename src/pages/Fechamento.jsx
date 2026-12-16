@@ -108,6 +108,9 @@ export default function Fechamento() {
         {!plano && <p className="aviso">Não há planejamento aprovado para {ano}: o relatório mostra só o realizado.</p>}
         {fech?.motivo_reabertura && <p className="aviso">Reabertura em {dataHora(fech.reaberto_em)}: {fech.motivo_reabertura}</p>}
         {snap && Math.abs(Number(snap.custo) - custoAtual) > 0.005 && <p className="aviso">Versão fechada original: custo de {brl(snap.custo)}. Versão atual: {brl(custoAtual)} (ajuste pós-fechamento de {brl(custoAtual - snap.custo)}). O detalhe está na auditoria.</p>}
+        {(() => { const dg = dados.custos.filter((c) => String(c.documento || '').startsWith('DGP ')); return dg.length > 0 && <div className="aviso"><b>Ajustes de folha (DGP) lançados neste mês: {brl(soma(dg, (c) => c.valor))}</b>
+          <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>{dg.map((c) => <li key={c.id}>{c.servico} / {c.cc} · {brl(c.valor)} · {c.descricao}{c.lancado_por ? ' · ' + c.lancado_por : ''}</li>)}</ul>
+          <small>O DGP entra no mês em que ocorreu o erro, mesmo já fechado; a justificativa é o motivo escrito em cada linha. Clique na linha do serviço e centro de custo para ver junto dos demais lançamentos.</small></div> })()}
         <div className="cartoes">
           <div className="kpi"><span>Faturamento ({dados.fat ? (dados.fat.status === 'aprovada' ? 'NF ' + dados.fat.nf_numero : 'prévia') : 'sem medição'})</span><b>{brl(fatReal)}</b></div>
           <div className="kpi"><span>Custo realizado</span><b>{brl(T.real)}</b>{T.pend > 0 && <small> {brl(T.pend)} pendente de aprovação</small>}</div>
@@ -194,7 +197,7 @@ export default function Fechamento() {
         <div className="linha"><span>Realizado <b>{brl(det.real)}</b></span><span>Projetado I <b>{brl(det.p1)}</b></span><span>Projetado II <b>{brl(det.p2)}</b></span><span>Diferença <b>{brl(det.real - det.p2)}</b></span></div>
         <div className="rolagem"><table>
           <thead><tr><th>Data</th><th>Origem</th><th>Fornecedor / documento</th><th>Descrição</th><th className="dir">Qtd</th><th className="dir">Preço</th><th className="dir">Valor</th><th>Lançado por</th><th /></tr></thead>
-          <tbody>{lancs.map((c) => <tr key={c.id}><td>{dataBR(c.data)}</td><td>{c.origem}{c.pendente && <> <Selo tom="alerta">pendente</Selo></>}</td><td>{[c.fornecedor, c.documento].filter(Boolean).join(' · ') || '—'}</td>
+          <tbody>{lancs.map((c) => <tr key={c.id}><td>{dataBR(c.data)}</td><td>{c.origem}{c.pendente && <> <Selo tom="alerta">pendente</Selo></>}{String(c.documento || '').startsWith('DGP ') && <> <Selo tom="azul">DGP{fechado ? ' · pós-fechamento' : ''}</Selo></>}</td><td>{[c.fornecedor, c.documento].filter(Boolean).join(' · ') || '—'}</td>
             <td>{c.descricao}</td><td className="dir">{num(c.quantidade, 4)}</td><td className="dir">{brl(c.valor_unit)}</td><td className="dir">{brl(c.valor)}</td><td>{c.lancado_por || '—'}</td>
             <td className="acoes">{c.anexo_path && <button className="link" onClick={() => abrirAnexo(c)}>NF</button>}
               {c.origem === 'compra' && eh('diretor', 'engenheiro', 'controller') && <button className="link" onClick={() => setRec({ id: c.id, servico: c.servico, cc: c.cc, motivo: '' })}>Reclassificar</button>}</td></tr>)}
