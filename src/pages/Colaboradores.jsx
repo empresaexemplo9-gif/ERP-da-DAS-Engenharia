@@ -142,7 +142,7 @@ export default function Colaboradores() {
 
   return (
     <>
-      <div className="abas">{[['col', 'Colaboradores e admissão'], ['eq', 'Equipes'], ['fer', 'Feriados'], ['cfg', 'Configuração do ponto']].map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{l}</button>)}</div>
+      <div className="abas">{[['col', 'Colaboradores e admissão'], ['eq', 'Equipes'], ['fer', 'Feriados'], ['cfg', 'Configuração do ponto'], ...(eh('diretor', 'dp', 'engenheiro') ? [['rel', 'Previsto × pago']] : [])].map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{l}</button>)}</div>
       {aba === 'col' && <section className="bloco">
         <div className="bloco-topo"><h3>Colaboradores de {obra.codigo}</h3>
           <select value={filtro} onChange={(e) => setFiltro(e.target.value)} aria-label="Situação"><option value="">Todas as situações</option>{Object.entries(SIT).map(([v, [l]]) => <option key={v} value={v}>{l}</option>)}</select>
@@ -158,6 +158,7 @@ export default function Colaboradores() {
             {!lista.length && <tr><td colSpan="10" className="vazio">Nenhum colaborador.</td></tr>}</tbody>
         </table></div>
       </section>}
+      {aba === 'rel' && <PrevistoPago obra={obra} />}
       {aba === 'eq' && <Crud table="equipes" titulo="Equipes da obra" filter={{ obra_id: obra.id }} order="nome" podeEditar={vePriv} aoMudar={recarregar} cols={[
         { k: 'nome', label: 'Equipe', req: true },
         { k: 'tipo', label: 'Tipo', type: 'select', options: ['Administração', 'Apoio obra', 'Central de equipamentos', 'Laboratório', 'Manutenção', 'Produção', 'Topografia', 'Vigilância', 'Zeladoria'].map((v) => ({ v, l: v })) },
@@ -200,4 +201,22 @@ export default function Colaboradores() {
       {ficha && <Ficha col={ficha.id ? ficha : null} cad={dados} onClose={async (mudou, id) => { setFicha(null); if (mudou) { recarregar(); if (id && !ficha.id) { const c = await q(sb.from('colaboradores').select('*').eq('id', id).single()); const p = await q(sb.from('colaborador_privado').select('*').eq('colaborador_id', id).maybeSingle()); setFicha({ ...c, priv: p, docs: [] }) } } }} />}
     </>
   )
+}
+
+// mão de obra prevista no planejamento × paga na folha fechada, por serviço e tipo (sem valores individuais)
+function PrevistoPago({ obra }) {
+  const [mes, setMes] = useState(() => { const d = new Date(); d.setDate(0); return d.toISOString().slice(0, 7) })
+  const { dados, erro } = useDados(() => q(sb.rpc('pessoal_previsto_pago', { p_obra: obra.id, p_comp: mes + '-01' })), [obra.id, mes])
+  const tot = (k) => (dados || []).reduce((a, x) => a + Number(x[k] || 0), 0)
+  return (<section className="bloco"><div className="bloco-topo"><h3>Mão de obra prevista × paga · {obra.codigo}</h3>
+    <label className="linha">Folha de <input type="month" value={mes} onChange={(e) => e.target.value && setMes(e.target.value)} aria-label="Mês da folha" /></label></div>
+    <p className="nota">Previsto: custo de pessoal de um mês no planejamento aprovado (salários, horas extras e leis sociais). Pago: custo total da folha do mês (bruto mais encargos), pelo serviço e tipo de cada colaborador. Mostra totais por serviço, nunca valores de uma pessoa.</p>
+    <Erro msg={erro} />{!dados && !erro && <Carregando />}
+    {dados && <div className="rolagem"><table><thead><tr><th>Tipo</th><th>Serviço</th><th className="dir">Pessoas</th><th className="dir">Previsto</th><th className="dir">Pago</th><th className="dir">Diferença</th><th className="dir">Horas extras</th><th className="dir">Valor das extras (com DSR)</th><th className="dir">Acima do limite</th></tr></thead>
+      <tbody>{dados.map((x) => <tr key={x.tipo + x.servico}><td>{x.tipo === 'indireto' ? 'Indireta' : 'Direta'}</td><td>{x.servico}</td><td className="dir">{x.pessoas || ''}</td><td className="dir">{brl(x.previsto)}</td><td className="dir">{brl(x.pago)}</td>
+        <td className={'dir ' + (x.diferenca > 0.005 ? 'neg' : x.diferenca < -0.005 ? 'pos' : '')}>{brl(x.diferenca)}</td><td className="dir">{Number(x.he_horas) ? Number(x.he_horas).toLocaleString('pt-BR') + ' h' : ''}</td><td className="dir">{Number(x.he_valor) ? brl(x.he_valor) : ''}</td>
+        <td className="dir">{Number(x.acima_h) ? <Selo tom="ruim">{Number(x.acima_h).toLocaleString('pt-BR')} h</Selo> : ''}</td></tr>)}
+        {!dados.length && <tr><td colSpan="9" className="vazio">Sem planejamento aprovado nem folha calculada para este mês.</td></tr>}
+        {dados.length > 1 && <tr className="total"><td colSpan="2">Total</td><td className="dir">{tot('pessoas')}</td><td className="dir">{brl(tot('previsto'))}</td><td className="dir">{brl(tot('pago'))}</td><td className="dir">{brl(tot('diferenca'))}</td><td className="dir">{tot('he_horas').toLocaleString('pt-BR')} h</td><td className="dir">{brl(tot('he_valor'))}</td><td className="dir">{tot('acima_h') ? tot('acima_h').toLocaleString('pt-BR') + ' h' : ''}</td></tr>}</tbody></table></div>}
+  </section>)
 }
