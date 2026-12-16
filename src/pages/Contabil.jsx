@@ -110,6 +110,10 @@ export default function Contabil() {
           { k: 'tipo', label: 'Tipo', type: 'select', req: true, options: Object.entries(TIPO).map(([v, l]) => ({ v, l })) }, { k: 'ativo', label: 'Ativa', type: 'bool', def: true }]} />
         <Crud table="ctb_de_para" pk="cc" titulo="De-para: centro de custo → conta de custo" order="cc" podeExcluir={false} aoMudar={recarregar} key={'dp' + dados.contas.length} cols={[
           { k: 'cc', label: 'Centro de custo', type: 'select', req: true, options: ccs.map((c) => ({ v: c.codigo, l: `${c.codigo} · ${c.nome}` })) }, { k: 'conta', label: 'Conta contábil', type: 'select', req: true, options: optContas }]} />
+        <Crud table="ctb_de_para_doc" titulo="De-para: tipo de documento da compra → conta" order="tipo_doc" aoMudar={recarregar} key={'dd' + dados.contas.length} vazio="Nenhuma regra por tipo de documento: vale o de-para do centro de custo." cols={[
+          { k: 'tipo_doc', label: 'Tipo de documento', type: 'select', req: true, options: ['NF-e', 'NFS-e', 'Recibo', 'RPA', 'Fatura de locação', 'Guia de imposto'].map((v) => ({ v, l: v })) },
+          { k: 'cc', label: 'Centro de custo', type: 'select', options: ccs.map((c) => ({ v: c.codigo, l: `${c.codigo} · ${c.nome}` })), fmt: (v) => v || 'Qualquer', dica: 'Em branco = qualquer centro de custo. Com centro de custo, a regra é mais específica e prevalece.' },
+          { k: 'conta', label: 'Conta contábil', type: 'select', req: true, options: optContas }]} />
         <Crud table="ctb_param" pk="chave" titulo="Contas dos lançamentos automáticos" order="descricao" podeExcluir={false} aoMudar={recarregar} key={'pm' + dados.contas.length} cols={[
           { k: 'descricao', label: 'Usada em', ro: true }, { k: 'conta', label: 'Conta contábil', type: 'select', req: true, options: optContas }]} />
         <Crud table="fin_contas" titulo="Conta contábil de cada banco" order="nome" podeExcluir={false} aoMudar={recarregar} key={'bc' + dados.contas.length} cols={[
