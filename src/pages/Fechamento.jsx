@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { sb, q } from '../lib/sb'
 import { useDados, Erro, Modal, brl, num, pct, dataBR, dataHora, mesBR, fimDoMes, soma, Selo, tentar, Carregando, avisar, confirmar, perguntar, MESES } from '../lib/util'
 import { useApp } from '../App'
+import RdGrupos from './RdGrupos'
 
 export default function Fechamento() {
   const { obra, eh, servicos, ccs } = useApp()
@@ -149,6 +150,7 @@ export default function Fechamento() {
         </table></div>
       </section>
 
+      <RdGrupos comp={comp} />
       <div className="cartoes" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))' }}>
         <section className="bloco"><div className="bloco-topo"><h3>Produção do mês e dias equivalentes</h3></div>
           <table><thead><tr><th>Serviço</th><th className="dir">Plano/dia</th><th className="dir">Plano em 30 dias</th><th className="dir">Produzido</th><th className="dir">Dias equivalentes</th><th className="dir">Dias com produção</th><th className="dir">Média por dia</th><th className="dir">Eficiência</th><th className="dir">Saldo do plano</th></tr></thead><tbody>
