@@ -115,7 +115,7 @@ export default function Folha() {
           <L r="INSS" v={hol.inss} neg /><L r="IRRF" v={hol.irrf} neg /><L r="Outros descontos" v={hol.v_desconto} neg />
           <tr className="total"><td>Líquido a receber</td><td className="dir">{brl(hol.liquido)}</td></tr></tbody></table>
         {hol.dsr_perdidos > 0 && <p className="aviso">Falta sem justificativa na semana: além do(s) {hol.faltas} dia(s) de falta, {hol.dsr_perdidos} dia(s) de descanso remunerado (domingo ou feriado da mesma semana) deixaram de ser pagos (Lei 605/49, art. 6º). Desconto de {brl(hol.salario_base / 30 * hol.dsr_perdidos)} no salário.</p>}
-        {Number(hol.acima_h) > 0 && <p className="aviso">{num(hol.acima_h)} h acima do limite diário neste período, pagas como hora extra.</p>}
+        {Number(hol.acima_h) > 0 && <p className="aviso">{num(hol.acima_h)} h acima do limite diário neste período, {Number(hol.acima_banco_h) > 0 ? 'levadas ao banco de horas (não pagas nesta folha)' : 'pagas como hora extra'}.</p>}
         <p className="nota">FGTS do mês: {brl(hol.fgts)} · Encargos e provisões da empresa: {brl(hol.encargos)} · Custo total para a obra: {brl(hol.custo_total)}</p>
         <div className="form-acoes"><button className="sec" onClick={() => window.print()}>Imprimir</button></div>
       </Modal>}

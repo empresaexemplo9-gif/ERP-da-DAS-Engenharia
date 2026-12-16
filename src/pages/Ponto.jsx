@@ -138,7 +138,7 @@ export default function Ponto() {
           <div className="assinaturas"><span>Apontador</span><span>Encarregado</span><span>Engenheiro</span></div></div>)}
         <div className="form-acoes"><button className="sec" onClick={() => setBranco(false)}>Fechar</button><button onClick={() => window.print()}>Imprimir</button></div>
       </Modal>}
-      {aba === 'acima' && <Acima obra={obra} ini={dados.ini} fim={dados.fim} cfg={dados.cfg} />}
+      {aba === 'acima' && <Acima obra={obra} ini={dados.ini} fim={dados.fim} cfg={dados.cfg} comp={comp} define={eh('dp', 'diretor')} />}
 
       {aba === 'dia' && <FolhasPapel obra={obra} dia={dia} equipe={equipe} equipes={dados.equipes} envia={eh('adm', 'dp', 'diretor')} confere={eh('dp', 'engenheiro', 'diretor')} />}
 
@@ -182,7 +182,11 @@ export default function Ponto() {
 }
 
 // painel de alertas: quem passou do limite diário de hora extra no período, em quantas semanas, e quem reincidiu
-function Acima({ obra, ini, fim, cfg }) {
+function Acima({ obra, ini, fim, cfg, comp, define }) {
+  const { dados: trat, recarregar: recTrat } = useDados(() => q(sb.from('ponto_acima').select('*').eq('obra_id', obra.id).eq('competencia', comp).maybeSingle()), [obra.id, comp])
+  const definir = async () => { const r = await perguntar('Horas acima do limite em ' + mesBR(comp), [{ k: 't', label: 'Tratamento na folha deste período', req: true, def: trat?.tratamento || 'pagar', options: [{ v: 'pagar', l: 'Pagar como hora extra (padrão)' }, { v: 'banco', l: 'Levar ao banco de horas (não pagar neste mês)' }] },
+    { k: 'm', label: 'Motivo (acordo, convenção, decisão)', type: 'textarea', req: true, def: trat?.motivo || '' }], { msg: 'Vale para todos os colaboradores da obra neste período. Depois de mudar, recalcule a folha.', ok: 'Definir' }); if (!r) return
+    tentar(() => q(sb.rpc('ponto_acima_definir', { p_obra: obra.id, p_comp: comp, p_tratamento: r.t, p_motivo: r.m })), recTrat, 'Tratamento definido. Recalcule a folha do período.') }
   const [de, setDe] = useState(ini); const [ate, setAte] = useState(fim)
   useEffect(() => { setDe(ini); setAte(fim) }, [ini, fim])
   const { dados, erro } = useDados(() => q(sb.rpc('he_acima_painel', { p_obra: obra.id, p_ini: de, p_fim: ate })), [obra.id, de, ate])
@@ -191,6 +195,8 @@ function Acima({ obra, ini, fim, cfg }) {
     <label className="linha">até <input type="date" value={ate} onChange={(e) => e.target.value && setAte(e.target.value)} aria-label="Fim do período" /></label></div>
     <p className="nota">Limites da obra: {num(cfg.limite_he)} h por dia útil, {num(cfg.limite_he_sabado ?? cfg.limite_he)} h no sábado{cfg.limite_he_folga != null ? ` e ${num(cfg.limite_he_folga)} h em domingo, feriado e folga trabalhada` : ''}.
       As horas acima do limite continuam registradas e pagas; o painel mostra onde está o excesso para a obra agir. “Reincidente” = excesso em duas ou mais semanas do período.</p>
+    <p className={trat?.tratamento === 'banco' ? 'aviso' : 'nota'}>Na folha de {mesBR(comp)}: <b>{trat?.tratamento === 'banco' ? 'horas acima do limite vão para o banco de horas (não são pagas neste mês)' : 'horas acima do limite são pagas como hora extra'}</b>{trat ? ` · ${trat.motivo} · ${trat.por}` : ' (padrão)'}.
+      {define && <> <button className="link" onClick={definir}>Mudar o tratamento</button></>}</p>
     <Erro msg={erro} />{!dados && !erro && <Carregando />}
     {dados && <div className="rolagem"><table><thead><tr><th>Chapa</th><th>Colaborador</th><th>Equipe</th><th className="dir">Dias acima</th><th className="dir">Horas acima</th><th className="dir">Maior excesso num dia</th><th className="dir">Semanas</th><th>Alerta</th></tr></thead>
       <tbody>{dados.map((r) => <tr key={r.colaborador_id} className={r.reincidente ? 'acima' : ''}><td>{r.chapa}</td><td>{r.nome}</td><td>{r.equipe || '—'}</td><td className="dir">{r.dias}</td><td className="dir"><b>{num(r.horas)} h</b></td>
