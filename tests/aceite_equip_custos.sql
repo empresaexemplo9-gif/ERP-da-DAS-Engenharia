@@ -19,19 +19,19 @@ create temp table o as select id from obras where codigo = 'DEMO-001'; grant sel
 create temp table e as select id from equipamentos where codigo = 'EQ-DEMO'; grant select on e to authenticated;
 delete from equip_apontamentos where data >= '2026-12-01';
 insert into equip_apontamentos (obra_id, equipamento_id, data, servico, medidor_ini, medidor_fim, horas_trab, horas_paradas, horas_disposicao, litros, lubrificante_l, frente)
-  values ((select id from o), (select id from e), '2026-12-01', 'SER.PAV', 1000, 1008, 8, 2, 0, 100, 2, 'Frente 1');
+  values ((select id from o), (select id from e), '2026-12-01', 'SER.PAV', 5000, 5008, 8, 2, 0, 100, 2, 'Frente 1');
 insert into insumos (id, codigo, descricao, unidade, combustivel) values ('99999999-9999-9999-9999-999999999991', 'DIESEL-EX', 'Diesel S10 de exemplo', 'L', true);
 insert into compras (id, obra_id, fornecedor_id, numero, data_emissao, status, obs) values ('77777777-7777-7777-7777-777777777771', (select id from o), (select id from fornecedores limit 1), 'D-1', '2026-12-01', 'aprovada', 'Diesel'),
   ('77777777-7777-7777-7777-777777777772', (select id from o), (select id from fornecedores limit 1), 'P-1', '2026-12-02', 'aprovada', 'Peça');
-insert into compra_itens (compra_id, insumo_id, descricao, quantidade, valor_unit, servico, cc) values ('77777777-7777-7777-7777-777777777771', '99999999-9999-9999-9999-999999999991', 'Diesel', 1000, 6, 'SER.PAV', 'CC0026');
+insert into compra_itens (compra_id, insumo_id, descricao, quantidade, valor_unit, servico, cc) values ('77777777-7777-7777-7777-777777777771', '99999999-9999-9999-9999-999999999991', 'Diesel', 5000, 6, 'SER.PAV', 'CC0026');
 insert into compra_itens (compra_id, descricao, quantidade, valor_unit, servico, cc, equipamento_id) values ('77777777-7777-7777-7777-777777777772', 'Mangueira hidráulica', 1, 350, 'SER.PAV', 'CC0034', (select id from e));
 
 select pg_temp.como('a');
 -- medidor
 insert into equip_apontamentos (obra_id, equipamento_id, data, servico, medidor_ini, medidor_fim, horas_trab, horas_paradas, horas_disposicao, litros)
-  values ((select id from o), (select id from e), '2026-12-02', 'SER.PAV', 1008, 1014, 6, 0, 2, 80);
-select pg_temp.deve_falhar('insert into equip_apontamentos (obra_id, equipamento_id, data, servico, medidor_ini, medidor_fim, horas_trab) values ((select id from o), (select id from e), ''2026-12-03'', ''SER.PAV'', 1010, 1016, 6)', 'leitura inicial menor que a última do equipamento');
-select pg_temp.deve_falhar('insert into equip_apontamentos (obra_id, equipamento_id, data, servico, medidor_ini, medidor_fim, horas_trab) values ((select id from o), (select id from e), ''2026-12-03'', ''SER.PAV'', 1014, 1050, 8)', 'horímetro avançando 36 h num dia');
+  values ((select id from o), (select id from e), '2026-12-02', 'SER.PAV', 5008, 5014, 6, 0, 2, 80);
+select pg_temp.deve_falhar('insert into equip_apontamentos (obra_id, equipamento_id, data, servico, medidor_ini, medidor_fim, horas_trab) values ((select id from o), (select id from e), ''2026-12-03'', ''SER.PAV'', 5010, 5016, 6)', 'leitura inicial menor que a última do equipamento');
+select pg_temp.deve_falhar('insert into equip_apontamentos (obra_id, equipamento_id, data, servico, medidor_ini, medidor_fim, horas_trab) values ((select id from o), (select id from e), ''2026-12-03'', ''SER.PAV'', 5014, 5050, 8)', 'horímetro avançando 36 h num dia');
 insert into equip_apontamentos (obra_id, equipamento_id, data, servico, medidor_ini, medidor_fim, horas_trab, medidor_obs) values ((select id from o), (select id from e), '2026-12-03', 'SER.PAV', 0, 4, 4, 'Horímetro trocado em 03/12');
 select pg_temp.confere((select count(*) = 3 from equip_apontamentos where data >= '2026-12-01'), 'com justificativa, a leitura fora do normal é aceita (medidor trocado)');
 -- custos e disponibilidade

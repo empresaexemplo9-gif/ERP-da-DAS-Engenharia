@@ -43,7 +43,7 @@ export default function Cadastros() {
         { k: 'engenheiro_id', label: 'Engenheiro responsável', type: 'select', hide: true, options: (ap?.perfis || []).map((p) => ({ v: p.user_id, l: p.nome || p.user_id })) },
         { k: 'data_inicio', label: 'Início', type: 'date' }, { k: 'prazo_dias', label: 'Prazo (dias)', type: 'number', hide: true },
         { k: 'tipo', label: 'Tipo', type: 'select', def: 'obra', req: true, options: [{ v: 'obra', l: 'Obra' }, { v: 'projeto', l: 'Projeto' }] },
-        { k: 'regime', label: 'Regime tributário', type: 'select', hide: true, options: REGIMES }, { k: 'iss_pct', label: 'ISSQN (%)', type: 'number', def: 0, hide: true },
+        { k: 'regime', label: 'Regime tributário', type: 'select', hide: true, options: REGIMES }, { k: 'iss_pct', label: 'ISSQN (%)', type: 'number', def: 0, hide: true }, { k: 'equip_dia_corte', label: 'Dia de corte da medição de equipamentos', type: 'number', def: 1, hide: true, dica: '1 = mês civil. Ex.: 21 = de 21 do mês anterior a 20 do mês.' },
         { k: 'desagio_pct', label: 'Deságio (%)', type: 'number', def: 0 },
         { k: 'desvio_pct', label: 'Desvio que exige justificativa (%)', type: 'number', def: 5, hide: true },
         { k: 'desvio_valor', label: 'Desvio que exige justificativa (R$)', type: 'money', def: 1000, hide: true },
