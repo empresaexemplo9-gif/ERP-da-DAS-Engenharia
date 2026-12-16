@@ -12,10 +12,11 @@ export default function Estoque() {
   const pode = eh('diretor', 'engenheiro', 'controller', 'adm', 'adm_equip')
   const [aba, setAba] = useState('saldo'); const [ate, setAte] = useState(''); const [mes, setMes] = useState(hojeISO().slice(0, 7)); const [n, setN] = useState(0)
   const { dados, erro, recarregar } = useDados(async () => {
-    const [movs, deps, ins] = await Promise.all([
+    const [just, movs, deps, ins] = await Promise.all([
+      sb.from('est_justificativas').select('*').eq('obra_id', obra.id).then((x) => x.data || []),
       q(sb.from('v_estoque_mov').select('*').eq('obra_id', obra.id).order('data', { ascending: false }).limit(5000)), q(sb.from('depositos').select('*').eq('obra_id', obra.id).order('nome')),
       q(sb.from('insumos').select('*').eq('estoque', true).order('descricao'))])
-    return { movs, deps, ins }
+    return { movs, deps, ins, just }
   }, [obra.id, n])
   if (erro) return <Erro msg={erro} />
   if (!dados) return <Carregando />
@@ -41,6 +42,11 @@ export default function Estoque() {
   const cxa = dados.ins.map((i) => { const ms = doMes.filter((m) => m.insumo_id === i.id); const comp = soma(ms.filter((m) => m.origem === 'compra'), (m) => m.quantidade), apl = -soma(ms.filter((m) => m.origem === 'producao'), (m) => m.quantidade), out = soma(ms.filter((m) => !['compra', 'producao', 'transferencia'].includes(m.origem)), (m) => m.quantidade)
     return { i, comp, apl, out, saldo: soma(dados.movs.filter((m) => m.insumo_id === i.id && m.data <= fim), (m) => m.quantidade) } }).filter((x) => x.comp || x.apl || x.out || x.saldo)
 
+  const justDe = (id) => dados.just.find((j) => j.insumo_id === id && j.competencia === ini)
+  const justificar = async (x) => { const j = justDe(x.i.id); const r = await perguntar(`Justificar ${x.i.descricao} em ${mes.split('-').reverse().join('/')}`, [{ k: 't', label: 'Por que o comprado e o aplicado diferem neste mês', type: 'textarea', req: true, def: j?.texto || '' }],
+    { msg: `Comprado ${num(x.comp, 4)} · aplicado ${num(x.apl, 4)} · diferença ${num(x.comp - x.apl, 4)} ${x.i.unidade_consumo || x.i.unidade}`, ok: 'Registrar' }); if (!r) return
+    tentar(() => q(sb.from('est_justificativas').upsert({ obra_id: obra.id, competencia: ini, insumo_id: x.i.id, texto: r.t })), recarregar, 'Justificativa registrada.') }
+
   return (
     <>
       <div className="abas">{[['saldo', 'Saldo por depósito'], ['mov', 'Movimentos'], ['cxa', 'Comprado × aplicado'], ['dep', 'Depósitos']].map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{l}</button>)}</div>
@@ -62,10 +68,12 @@ export default function Estoque() {
           {!dados.movs.length && <tr><td colSpan="7" className="vazio">Nenhum movimento.</td></tr>}</tbody></table></div></section>}
 
       {aba === 'cxa' && <section className="bloco"><div className="bloco-topo"><h3>Comprado × aplicado</h3><input type="month" value={mes} onChange={(e) => e.target.value && setMes(e.target.value)} aria-label="Mês" /></div>
-        <p className="nota">Base para o engenheiro justificar no fechamento a diferença entre o que comprou e o que aplicou no mês (por exemplo, estoque de segurança de brita).</p>
-        <table><thead><tr><th>Material</th><th>Un</th><th className="dir">Comprado no mês</th><th className="dir">Aplicado no mês</th><th className="dir">Diferença</th><th className="dir">Requisições e ajustes</th><th className="dir">Saldo no fim do mês</th></tr></thead><tbody>
-          {cxa.map((x) => <tr key={x.i.id}><td>{x.i.descricao}</td><td>{x.i.unidade_consumo || x.i.unidade}</td><td className="dir">{num(x.comp, 4)}</td><td className="dir">{num(x.apl, 4)}</td><td className={'dir ' + (x.comp - x.apl < 0 ? 'neg' : '')}><b>{num(x.comp - x.apl, 4)}</b></td><td className="dir">{num(x.out, 4)}</td><td className="dir">{num(x.saldo, 4)}</td></tr>)}
-          {!cxa.length && <tr><td colSpan="7" className="vazio">Sem movimento de material até este mês.</td></tr>}</tbody></table></section>}
+        <p className="nota">A diferença entre o que comprou e o que aplicou no mês é justificada aqui, material por material (por exemplo, estoque de segurança de brita). A justificativa fica com quem escreveu; depois do mês fechado, só o diretor altera.</p>
+        <table><thead><tr><th>Material</th><th>Un</th><th className="dir">Comprado no mês</th><th className="dir">Aplicado no mês</th><th className="dir">Diferença</th><th className="dir">Requisições e ajustes</th><th className="dir">Saldo no fim do mês</th><th>Justificativa</th></tr></thead><tbody>
+          {cxa.map((x) => <tr key={x.i.id}><td>{x.i.descricao}</td><td>{x.i.unidade_consumo || x.i.unidade}</td><td className="dir">{num(x.comp, 4)}</td><td className="dir">{num(x.apl, 4)}</td><td className={'dir ' + (x.comp - x.apl < 0 ? 'neg' : '')}><b>{num(x.comp - x.apl, 4)}</b></td><td className="dir">{num(x.out, 4)}</td><td className="dir">{num(x.saldo, 4)}</td>
+            <td style={{ maxWidth: 320 }}>{justDe(x.i.id) ? <>{justDe(x.i.id).texto}<br /><small className="nota">{justDe(x.i.id).por}</small> </> : Math.abs(x.comp - x.apl) > 0.00005 ? <Selo tom="alerta">sem justificativa</Selo> : ''}
+              {eh('diretor', 'engenheiro', 'controller') && Math.abs(x.comp - x.apl) > 0.00005 && <> <button className="link" onClick={() => justificar(x)}>{justDe(x.i.id) ? 'Alterar' : 'Justificar'}</button></>}</td></tr>)}
+          {!cxa.length && <tr><td colSpan="8" className="vazio">Sem movimento de material até este mês.</td></tr>}</tbody></table></section>}
 
       {aba === 'dep' && <Crud table="depositos" titulo={'Depósitos de ' + obra.codigo} filter={{ obra_id: obra.id }} order="nome" podeEditar={pode} podeExcluir={false} aoMudar={() => setN(n + 1)} cols={[
         { k: 'nome', label: 'Depósito', req: true }, { k: 'tipo', label: 'Tipo', type: 'select', options: ['Usina', 'Pátio', 'Jazida', 'Almoxarifado', 'Tanque'].map((v) => ({ v, l: v })) },
