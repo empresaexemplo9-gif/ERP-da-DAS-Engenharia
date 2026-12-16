@@ -24,7 +24,7 @@ export function resumir(pl, servs, recs) {
 export default function Planejamento() {
   const { obra, eh, servicos, ccs } = useApp()
   const [ano, setAno] = useState(new Date().getFullYear())
-  const [sel, setSel] = useState(null); const [comp, setComp] = useState(''); const [servSel, setServSel] = useState(null)
+  const [sel, setSel] = useState(null); const [comp, setComp] = useState(''); const [servSel, setServSel] = useState(null); const [tipoRec, setTipoRec] = useState('')
   const { dados, erro, recarregar } = useDados(async () => {
     const planos = await q(sb.from('planejamentos').select('*').eq('obra_id', obra.id).eq('ano', ano).order('versao'))
     const ids = planos.map((p) => p.id)
@@ -45,6 +45,7 @@ export default function Planejamento() {
   const outro = dados.planos.find((p) => p.id === comp)
   const resOutro = outro ? resumir(outro, dados.servs.filter((s) => s.plan_id === outro.id), dados.recs.filter((r) => r.plan_id === outro.id)) : null
   const serv = servs.find((s) => s.id === servSel)
+  const servDireto = serv && serv.servico !== 'C.INDIRETO'
 
   const novo = () => tentar(async () => {
     const versao = Math.max(0, ...dados.planos.map((p) => p.versao)) + 1
@@ -152,16 +153,24 @@ export default function Planejamento() {
           {edita && <div className="linha"><b>Gerar linhas com a regra de cálculo:</b><button className="sec" onClick={() => gerar('diesel')}>Diesel e lubrificante</button><button className="sec" onClick={() => gerar('he')}>Salário, horas extras e leis sociais</button><button className="sec" onClick={() => gerar('loc')}>Locação com garantia de horas</button></div>}
           <p className="nota">Cada recurso guarda o custo de <b>um dia</b> de serviço, de <b>uma unidade</b> produzida ou de <b>um mês</b> (indiretos). Custo-base = quantidade × coeficiente × preço.
             É esse detalhe que permite calcular o Projetado I e II no fechamento.</p>
-          <Crud table="plan_recursos" titulo={'Recursos de ' + serv.servico} filter={{ plan_servico_id: serv.id }} order="cc" podeEditar={edita} aoMudar={recarregar} key={serv.id + pl.status} cols={[
-            { k: 'tipo', label: 'Tipo', type: 'select', req: true, def: 'equipamento', options: [['equipamento', 'Equipamento'], ['mao_de_obra', 'Mão de obra'], ['material', 'Material'], ['terceiro', 'Terceiro / frete'], ['indireto', 'Indireto'], ['outro', 'Outro']].map(([v, l]) => ({ v, l })) },
-            { k: 'descricao', label: 'Recurso', req: true },
-            { k: 'cc', label: 'CC', type: 'select', req: true, options: ccs.map((c) => ({ v: c.codigo, l: `${c.codigo} · ${c.nome}` })), fmt: (v) => v },
-            { k: 'base', label: 'Base', type: 'select', req: true, def: 'dia', options: [['dia', 'Por dia trabalhado'], ['unidade', 'Por unidade de serviço'], ['mes', 'Por mês']].map(([v, l]) => ({ v, l })) },
-            { k: 'quantidade', label: 'Quantidade', type: 'number', def: 1, dica: 'Nº de equipamentos / pessoas' },
-            { k: 'coef', label: 'Coeficiente', type: 'number', def: 1, dica: 'h/dia, L/dia ou taxa de consumo por unidade' },
-            { k: 'preco', label: 'Preço unitário', type: 'money', def: 0 }, { k: 'meses', label: 'Meses (base mês)', type: 'number', def: 1, hide: true },
-            { k: 'custo', label: 'Custo total', ro: true, type: 'money', fmt: (_v, r) => brl(recs.find((x) => x.id === r.id)?.custo_total) },
-          ]} />
+          {(() => { const TR = { equipamento: ['Equipamentos', 'dia', 'Nº de equipamentos', 'Horas por dia', 'Valor da hora (R$)', 'CC0033'], mao_de_obra: ['Mão de obra', 'dia', 'Nº de pessoas', 'Dias pagos por dia trabalhado (1 = diária)', 'Custo por pessoa (R$)', servDireto ? 'CC0031' : 'CC0001'],
+              material: ['Materiais', 'unidade', 'Quantidade (1 = uma aplicação)', 'Consumo por unidade de serviço', 'Preço do material (R$)', 'CC0045'], terceiro: ['Terceiros e fretes', 'unidade', 'Quantidade', 'Quantidade por unidade de serviço (ex.: t·km)', 'Preço unitário (R$)', 'CC0047'],
+              indireto: ['Indiretos', 'mes', 'Quantidade', 'Coeficiente', 'Custo mensal (R$)', 'CC0001'], outro: ['Outros', 'dia', 'Quantidade', 'Coeficiente', 'Preço unitário (R$)', ccs[0]?.codigo] }
+            const doServ = recs.filter((r) => r.plan_servico_id === serv.id); const t = TR[tipoRec]
+            return <>
+              <div className="abas" style={{ marginBottom: 10 }}>{[['', 'Todos'], ...Object.entries(TR).map(([k, v]) => [k, v[0]])].map(([k, l]) => { const rs = k ? doServ.filter((r) => r.tipo === k) : doServ
+                return <button key={k || 'todos'} className={tipoRec === k ? 'ativo' : ''} onClick={() => setTipoRec(k)}>{l}{rs.length ? ` · ${brl(soma(rs, (r) => r.custo_total))}` : ''}</button> })}</div>
+              <Crud table="plan_recursos" titulo={(t ? t[0] : 'Recursos') + ' de ' + serv.servico} filter={tipoRec ? { plan_servico_id: serv.id, tipo: tipoRec } : { plan_servico_id: serv.id }} order="cc" podeEditar={edita} aoMudar={recarregar} key={serv.id + pl.status + tipoRec}
+                vazio={t ? `Nenhum recurso do tipo “${t[0].toLowerCase()}” neste serviço.` : 'Nenhum recurso neste serviço.'} cols={[
+                ...(tipoRec ? [] : [{ k: 'tipo', label: 'Tipo', type: 'select', req: true, def: 'equipamento', options: Object.entries(TR).map(([v, x]) => ({ v, l: x[0] })) }]),
+                { k: 'descricao', label: 'Recurso', req: true },
+                { k: 'cc', label: 'CC', type: 'select', req: true, def: t ? (ccs.some((c) => c.codigo === t[5]) ? t[5] : undefined) : undefined, options: ccs.map((c) => ({ v: c.codigo, l: `${c.codigo} · ${c.nome}` })), fmt: (v) => v },
+                { k: 'base', label: 'Base', type: 'select', req: true, def: t ? t[1] : 'dia', options: [['dia', 'Por dia trabalhado'], ['unidade', 'Por unidade de serviço'], ['mes', 'Por mês']].map(([v, l]) => ({ v, l })) },
+                { k: 'quantidade', label: t ? t[2] : 'Quantidade', type: 'number', def: 1, dica: t ? undefined : 'Nº de equipamentos / pessoas' },
+                { k: 'coef', label: t ? t[3] : 'Coeficiente', type: 'number', def: 1, dica: t ? undefined : 'h/dia, L/dia ou taxa de consumo por unidade' },
+                { k: 'preco', label: t ? t[4] : 'Preço unitário', type: 'money', def: 0 }, { k: 'meses', label: 'Meses (base mês)', type: 'number', def: 1, hide: !(t && t[1] === 'mes') },
+                { k: 'custo', label: 'Custo total', ro: true, type: 'money', fmt: (_v, r) => brl(recs.find((x) => x.id === r.id)?.custo_total) },
+              ]} /></> })()}
         </section>}
 
         <section className="bloco">

@@ -30,7 +30,7 @@ As referências (A1, B2…) agrupam os requisitos por seção do documento; "spe
 - ✅ B5 plano do ano seguinte a partir do saldo (plan_do_saldo)
 - ✅ B6 plan_dist.dias_trab/qtd física; B7 plan_servicos.mes_inicio, ordem + distribuição automática
 - ◐ (feito por geradores de linhas com a regra: diesel + lubrificante %, salário + HE com DSR + leis sociais %, locação com garantia) B8 diesel e lubrificante (5% parametrizável) no plano; B9 garantia de horas na locação do plano; B10 HE + DSR + leis sociais % no plano
-- ◐ (feitos: parâmetros do plano; abas por tipo de recurso NÃO) B11 abas por tipo de recurso com campos próprios; B12 parâmetros técnicos (jsonb) no plano
+- ✅ (feitos: parâmetros do plano e abas por tipo de recurso com rótulos e padrões próprios de cada tipo) B11 abas por tipo de recurso com campos próprios; B12 parâmetros técnicos (jsonb) no plano
 - ◐ (feitos: resumo nas linhas de CC, comparação por serviço, resultado e acumulado mensal) B13 resumo de custos nas 48 linhas de CC c/ subtotais; B14 comparação de versões por serviço; B15 distribuição mensal com resultado e acumulado
 - ◐ (feitos: consumo de materiais, eficiência e produção por dia e frente × meta) B17 consumo de materiais taxa projeto × campo; B18 eficiência (prod real/dia ÷ planejada); B19 produção por dia e frente × meta
 - ✅ B20 resumo de carreteiros p/ pagamento (viagens); B21 momento de transporte como produção
