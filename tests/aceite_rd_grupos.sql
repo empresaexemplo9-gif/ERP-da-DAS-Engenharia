@@ -19,4 +19,14 @@ select pg_temp.confere((select projetado1 = 28800 and projetado2 = 19200 and rea
   'pavimentação · equipamentos: Projetado I R$ 28.800, Projetado II R$ 19.200 (80 de 120 unidades), realizado R$ 19.200');
 select pg_temp.confere((select count(distinct grupo) >= 3 and bool_and(diferenca = realizado - projetado2) from rd_grupos((select id from o), '2026-11-01') where servico = 'SER.PAV'), 'pavimentação aberta em pessoal, equipamentos e materiais; diferença = realizado − Projetado II');
 select pg_temp.como('3'); select pg_temp.confere((select count(*) = 0 from rd_grupos((select id from o), '2026-11-01')), 'financeiro não vê o RD por grupo');
+-- RD no servidor: mês, ano e consolidado
+select pg_temp.como('c');
+select pg_temp.confere((select sum(realizado) filter (where cc not in ('CC0028','CC0030')) = (select sum(valor) from v_custos where obra_id = (select id from o) and competencia = '2026-11-01') from rd_mes((select id from o), '2026-11-01')), 'RD do mês: realizado igual ao custo lançado (fora adm. central e impostos calculados)');
+select pg_temp.confere((select (select sum(projetado1) from rd_mes((select id from o), '2026-11-01') where cc not in ('CC0028','CC0030')) = (select sum(projetado1) from rd_grupos((select id from o), '2026-11-01'))
+  and (select sum(projetado2) from rd_mes((select id from o), '2026-11-01') where cc not in ('CC0028','CC0030')) = (select sum(projetado2) from rd_grupos((select id from o), '2026-11-01'))
+  and (select sum(realizado) from rd_mes((select id from o), '2026-11-01') where cc not in ('CC0028','CC0030')) = (select sum(realizado) from rd_grupos((select id from o), '2026-11-01'))), 'RD por serviço e CC fecha com o RD por grupo em realizado, Projetado I e II (fora adm. central e impostos)');
+select pg_temp.confere((select realizado = 2100 and projetado1 = 4200 and projetado2 = 2800 from rd_mes((select id from o), '2026-11-01') where cc = 'CC0028'), 'adm. central: 3,5% sobre o faturamento real, o planejado em 30 dias e o planejado pela produção real');
+select pg_temp.confere((select sum(realizado) filter (where mes = 11) = (select sum(realizado) from rd_mes((select id from o), '2026-11-01')) and count(distinct mes) filter (where servico is not null) = 12
+  and sum(faturamento) = (select sum(valor) from v_faturamento where obra_id = (select id from o)) from rd_linhas(array[(select id from o)], 2026)), 'RD do ano: 12 meses, novembro igual ao RD mensal e faturamento das medições');
+select pg_temp.como('3'); select pg_temp.confere((select count(*) = 0 from rd_linhas(array[(select id from o)], 2026)), 'financeiro não vê o RD do ano');
 \echo ACEITE RD POR GRUPO: TODOS OS TESTES PASSARAM

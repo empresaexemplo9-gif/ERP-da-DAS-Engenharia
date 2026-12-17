@@ -3,6 +3,7 @@ import { sb, q } from '../lib/sb'
 import { useDados, Erro, Modal, brl, num, pct, dataBR, dataHora, mesBR, fimDoMes, soma, Selo, tentar, Carregando, avisar, confirmar, perguntar, MESES } from '../lib/util'
 import { useApp } from '../App'
 import RdGrupos from './RdGrupos'
+import RdAno, { MedicoesDoMes } from './RdAno'
 
 export default function Fechamento() {
   const { obra, eh, servicos, ccs } = useApp()
@@ -180,6 +181,9 @@ export default function Fechamento() {
         </table></div>
         <p className="nota">A mão de obra compara o custo mensal por pessoa da função com o equivalente mensal do plano, e só aparece para o diretor e o engenheiro.</p>
       </section>
+
+      <MedicoesDoMes comp={comp} />
+      <RdAno ano={ano} mesAte={Number(mes.slice(5, 7))} />
 
       {A && <section className="bloco">
         <div className="bloco-topo"><h3>{ano} mês a mês</h3></div>
