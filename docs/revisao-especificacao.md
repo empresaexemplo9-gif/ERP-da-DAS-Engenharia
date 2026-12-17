@@ -159,6 +159,19 @@ A terceira auditoria releu as 1.084 linhas com cinco leitores independentes e ap
 - Não feito neste lote: no DGP avulso de hora extra, a base ainda não inclui insalubridade/periculosidade nem DSR (a forma "na próxima folha" calcula como a folha); o serviço do DGP é o do cadastro atual.
 - Conferência: 69 roteiros de banco passando e funções de produção iguais às testadas. As telas deste lote foram só compiladas, não abertas no navegador.
 
+**Terceira auditoria, lote 24 (migração 0099): planejamento, produção, gestão e anexos**
+
+- Planejamento: diesel e lubrificante gerados nos centros de custo próprios (CC0035 e CC0037; no indireto, CC0005); linha de equipamento com garantia de horas custa o maior entre as horas previstas e a garantia; quadro por item com o preço reajustado e com deságio (o mesmo do faturamento do plano) e o custo unitário aberto por natureza.
+- Produção: a conferência e o mês previsto de medição são do engenheiro ou do diretor, com nome e hora; a produção criada pela conferência da ficha pelo controller nasce sem a conferência do engenheiro; resumo do mês por serviço e frente com a eficiência; levantamentos e cubações anexados com fonte e versão.
+- Fichas: reparo com a área da revisão de projeto e o reflexo em reais; reciclagem com a taxa de cimento de projeto e alerta; usina com a distância para o momento de transporte da massa.
+- Carreteiros: composição do preço (locação, operador, diesel) no cadastro; tickets da usina com caminhão de terceiro entram no resumo em t·km.
+- Fechamento: o mês só fecha depois da folha fechada e da medição aprovada, ou com ressalva justificada, que fica gravada; preço planejado × praticado também para terceiros, pelo item do contrato.
+- Projeção: produção média dos últimos 3 meses ao lado da do ano; última referência e média recente de preço ao lado de cada recurso; lucratividade % acumulada mês a mês e a do planejado.
+- Resultado da obra: margem planejada e realizada por mês e os acumulados de faturamento, custo, resultado e margem.
+- Correção: a aba "Medição e consumo do mês" de Equipamentos quebrou ao abrir entre o lote 23 e este (faltava uma importação); encontrada no teste de navegador e corrigida.
+- Conferência: 69 roteiros de banco passando; funções de produção iguais às testadas; todas as telas alteradas nos lotes 23 e 24 abertas no navegador local sem erro (20 telas e abas). Não foram exercitados cliques de gravação nas telas novas, e o site publicado não foi aberto.
+- Ficou de fora, de propósito: lista de alimentação separada por fornecedor (hoje sai por equipe, com assinatura por refeição); viagens de massa no relatório detalhado de viagens (entram só no resumo); base do DGP avulso com insalubridade e DSR.
+
 ## O que segue em aberto
 
 A lista atual do que falta e do que depende de definição da DAS, por módulo, está em `comparativo-especificacao.md`.

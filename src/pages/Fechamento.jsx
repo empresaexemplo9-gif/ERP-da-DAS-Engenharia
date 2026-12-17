@@ -32,7 +32,7 @@ export default function Fechamento() {
   const comp = mes + '-01'; const ano = Number(mes.slice(0, 4))
   const { dados, erro, recarregar } = useDados(async () => {
     const plano = (await q(sb.from('planejamentos').select('*').eq('obra_id', obra.id).eq('ano', ano).eq('status', 'aprovado')))[0]
-    const [admPct, servs, recs, custos, prod, fat, fech, just, impPct, precos, anoRd, insumos, equips, funcoes] = await Promise.all([
+    const [admPct, servs, recs, custos, prod, fat, fech, just, impPct, precos, anoRd, insumos, equips, funcoes, tercItens] = await Promise.all([
       sb.rpc('adm_central_pct', { p_obra: obra.id, p_data: comp }).then((r) => (r.error ? null : r.data)),
       plano ? q(sb.from('v_plan_servicos').select('*').eq('plan_id', plano.id)) : [],
       plano ? q(sb.from('v_plan_recursos').select('*').eq('plan_id', plano.id)) : [],
@@ -45,8 +45,9 @@ export default function Fechamento() {
       q(sb.rpc('rd_precos', { p_obra: obra.id, p_comp: comp })), q(sb.rpc('rd_ano', { p_obra: obra.id, p_ano: ano })),
       q(sb.from('insumos').select('id, codigo, descricao').order('descricao')), q(sb.from('equipamentos').select('id, codigo, descricao').or(`obra_id.eq.${obra.id},obra_id.is.null`).order('codigo')),
       eh('diretor', 'engenheiro') ? q(sb.from('funcoes').select('id, nome').order('nome')) : [],
+      sb.from('terc_itens').select('id, descricao, unidade, terc_contratos!inner(obra_id, fornecedores(razao))').eq('terc_contratos.obra_id', obra.id).then((r) => r.data || []),
     ])
-    return { plano, servs, recs, custos, prod, fat: fat[0], fech: fech[0], just, impPct: Number(impPct) || 0, admPct: admPct == null ? null : Number(admPct), precos: precos || [], anoRd, insumos, equips, funcoes }
+    return { plano, servs, recs, custos, prod, fat: fat[0], fech: fech[0], just, impPct: Number(impPct) || 0, admPct: admPct == null ? null : Number(admPct), precos: precos || [], anoRd, insumos, equips, funcoes, tercItens }
   }, [obra.id, mes])
   if (erro) return <Erro msg={erro} />
   if (!dados) return <Carregando />
@@ -94,6 +95,10 @@ export default function Fechamento() {
     let pend = faltam
     try { pend = await q(sb.rpc('rd_pendencias', { p_obra: obra.id, p_comp: comp })) } catch { /* usa a conta da tela */ }
     if (pend.length) return avisar('Faltam justificativas para: ' + pend.map((l) => `${l.servico} / ${l.cc}`).join('; '))
+    // o fechamento vem depois da folha e da medição do cliente: sem elas, só fecha com ressalva justificada
+    const falta = await sb.rpc('fechar_pendencias', { p_obra: obra.id, p_comp: comp }).then((r) => r.data || [])
+    if (falta.length) { const r = await perguntar('Fechar ' + mesBR(comp) + ' com ressalva', [{ k: 'j', label: 'Por que fechar antes da folha ou da medição', type: 'textarea', req: true }], { msg: falta.join(' ') + ' Depois de fechado, a folha deste mês não fecha sem o diretor reabrir o RD.', ok: 'Fechar com ressalva', perigo: true })
+      return r && tentar(() => q(sb.rpc('fechar_mes_ciente', { p_obra: obra.id, p_comp: comp, p_justificativa: r.j })), recarregar) }
     ;(await confirmar(`Depois de fechado, nenhum lançamento com data em ${mesBR(comp)} é aceito, exceto pelo diretor com justificativa.`, { titulo: 'Fechar ' + mesBR(comp), ok: 'Fechar o mês' })) &&
       tentar(() => q(sb.rpc('fechar_mes', { p_obra: obra.id, p_comp: comp })), recarregar)
   }
@@ -105,11 +110,11 @@ export default function Fechamento() {
     tentar(() => q(sb.rpc('compra_competencia', { p_id: c.compra_id, p_comp: r.mes + '-01', p_motivo: r.motivo })), () => { setDet(null); recarregar() }, 'Mês de custo alterado.') }
   const reclassificar = (e) => { e.preventDefault(); tentar(() => q(sb.rpc('reclassificar_item', { p_item: rec.id, p_servico: rec.servico, p_cc: rec.cc, p_motivo: rec.motivo })), () => { setRec(null); setDet(null); recarregar() }) }
   // vínculo do recurso do plano com o cadastro que dá o preço praticado (pode ser feito com o plano já congelado)
-  const vincular = async (r) => { const campo = { material: 'insumo_id', equipamento: 'equipamento_id', mao_de_obra: 'funcao_id' }[r.tipo]
-    const ops = r.tipo === 'material' ? dados.insumos.map((i) => ({ v: i.id, l: `${i.codigo} · ${i.descricao}` })) : r.tipo === 'equipamento' ? dados.equips.map((e) => ({ v: e.id, l: `${e.codigo} · ${e.descricao}` })) : dados.funcoes.map((f) => ({ v: f.id, l: f.nome }))
-    if (!ops.length) return avisar(r.tipo === 'mao_de_obra' ? 'Só o diretor e o engenheiro vinculam funções.' : 'Não há cadastro para vincular.')
-    const x = await perguntar('Vincular recurso do planejamento', [{ k: 'id', label: { material: 'Insumo', equipamento: 'Equipamento', mao_de_obra: 'Função' }[r.tipo], req: true, options: ops }], { msg: `“${r.descricao}” (${r.servico}). O vínculo só serve para achar o preço praticado; o planejamento aprovado não é alterado.`, ok: 'Vincular' })
-    x && tentar(() => q(sb.from('plan_recurso_vinculo').upsert({ plan_recurso_id: r.plan_recurso_id, insumo_id: null, equipamento_id: null, funcao_id: null, [campo]: x.id })), recarregar) }
+  const vincular = async (r) => { const campo = { material: 'insumo_id', equipamento: 'equipamento_id', mao_de_obra: 'funcao_id', terceiro: 'terc_item_id' }[r.tipo]
+    const ops = r.tipo === 'material' ? dados.insumos.map((i) => ({ v: i.id, l: `${i.codigo} · ${i.descricao}` })) : r.tipo === 'equipamento' ? dados.equips.map((e) => ({ v: e.id, l: `${e.codigo} · ${e.descricao}` })) : r.tipo === 'terceiro' ? dados.tercItens.map((t) => ({ v: t.id, l: `${t.terc_contratos?.fornecedores?.razao || 'Terceiro'} · ${t.descricao} (${t.unidade})` })) : dados.funcoes.map((f) => ({ v: f.id, l: f.nome }))
+    if (!ops.length) return avisar(r.tipo === 'mao_de_obra' ? 'Só o diretor e o engenheiro vinculam funções.' : r.tipo === 'terceiro' ? 'Cadastre o contrato do terceiro e os itens em “Contratos de terceiros” para vincular.' : 'Não há cadastro para vincular.')
+    const x = await perguntar('Vincular recurso do planejamento', [{ k: 'id', label: { material: 'Insumo', equipamento: 'Equipamento', mao_de_obra: 'Função', terceiro: 'Item do contrato de terceiro' }[r.tipo], req: true, options: ops }], { msg: `“${r.descricao}” (${r.servico}). O vínculo só serve para achar o preço praticado; o planejamento aprovado não é alterado.`, ok: 'Vincular' })
+    x && tentar(() => q(sb.from('plan_recurso_vinculo').upsert({ plan_recurso_id: r.plan_recurso_id, insumo_id: null, equipamento_id: null, funcao_id: null, terc_item_id: null, [campo]: x.id })), recarregar) }
   const efeitoPreco = soma(dados.precos, (r) => r.diferenca)
   const A = dados.anoRd; const mesesAno = A?.meses || []
   const servsAno = A ? [...new Set(A.servicos.map((x) => x.servico))].sort((a, b) => ordServ(a) - ordServ(b)) : []
@@ -124,7 +129,7 @@ export default function Fechamento() {
     <>
       <section className="bloco">
         <div className="bloco-topo">
-          <h3>RD de {mesBR(comp)} {fechado ? <Selo tom="ok">Fechado por {fech.fechado_por}</Selo> : fech ? <Selo tom="alerta">Reaberto por {fech.reaberto_por}</Selo> : <Selo>Aberto</Selo>}</h3>
+          <h3>RD de {mesBR(comp)} {fechado ? <Selo tom={fech.ressalvas ? 'alerta' : 'ok'}>Fechado por {fech.fechado_por}{fech.ressalvas ? ' · com ressalva' : ''}</Selo> : fech ? <Selo tom="alerta">Reaberto por {fech.reaberto_por}</Selo> : <Selo>Aberto</Selo>}</h3>
           <input type="month" value={mes} onChange={(e) => e.target.value && setMes(e.target.value)} aria-label="Mês" />
           {!fechado && eh('diretor', 'engenheiro') && <button onClick={fechar}>Fechar o mês</button>}
           {fechado && eh('diretor') && <button className="sec" onClick={reabrir}>Reabrir (diretor)</button>}
@@ -133,6 +138,7 @@ export default function Fechamento() {
         {!fechado && <EstimativaFolha obra={obra} comp={comp} />}
         {!plano && <p className="aviso">Não há planejamento aprovado para {ano}: o relatório mostra só o realizado.</p>}
         {fech?.motivo_reabertura && <p className="aviso">Reabertura em {dataHora(fech.reaberto_em)}: {fech.motivo_reabertura}</p>}
+        {fech?.ressalvas && fechado && <p className="aviso">Fechado com ressalva: {fech.ressalvas}</p>}
         {snap && Math.abs(Number(snap.custo) - custoAtual) > 0.005 && <p className="aviso">Versão fechada original: custo de {brl(snap.custo)}. Versão atual: {brl(custoAtual)} (ajuste pós-fechamento de {brl(custoAtual - snap.custo)}). O detalhe está na auditoria.</p>}
         {snap && Math.abs(Number(snap.custo) - custoAtual) > 0.005 && <AjusteJust obra={obra} comp={comp} pode={eh('engenheiro', 'diretor')} />}
         {(() => { const dg = dados.custos.filter((c) => String(c.documento || '').startsWith('DGP ')); return dg.length > 0 && <div className="aviso"><b>Ajustes de folha (DGP) lançados neste mês: {brl(soma(dg, (c) => c.valor))}</b>
@@ -198,7 +204,7 @@ export default function Fechamento() {
             <td className="dir">{r.preco_prat != null ? brl(r.preco_prat) : r.vinculo ? <small className="nota">sem movimento no mês</small> : '—'}</td><td className="dir">{r.qtd_prat != null ? num(r.qtd_prat, 2) : '—'}</td>
             <td className={'dir ' + (r.diferenca > 0.005 ? 'neg' : r.diferenca < -0.005 ? 'pos' : '')}>{r.diferenca != null ? <b>{brl(r.diferenca)}</b> : '—'}</td>
             <td className="acoes">{eh('diretor', 'engenheiro', 'controller') && <button className="link" onClick={() => vincular(r)}>{r.vinculo ? 'Trocar vínculo' : 'Vincular'}</button>}</td></tr>)}
-            {!dados.precos.length && <tr><td colSpan="8" className="vazio">{plano ? 'O planejamento não tem recursos de material, equipamento ou mão de obra para comparar.' : 'Sem planejamento aprovado neste ano.'}</td></tr>}
+            {!dados.precos.length && <tr><td colSpan="8" className="vazio">{plano ? 'O planejamento não tem recursos de material, equipamento, mão de obra ou terceiros para comparar.' : 'Sem planejamento aprovado neste ano.'}</td></tr>}
             {dados.precos.some((r) => r.diferenca != null) && <tr className="total"><td colSpan="6">Efeito de preço no mês (positivo = pagou mais caro que o plano)</td><td className="dir">{brl(efeitoPreco)}</td><td /></tr>}</tbody>
         </table></div>
         <p className="nota">A mão de obra compara o custo mensal por pessoa da função com o equivalente mensal do plano, e só aparece para o diretor e o engenheiro.</p>

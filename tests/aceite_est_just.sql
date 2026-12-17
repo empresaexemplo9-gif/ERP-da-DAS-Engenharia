@@ -23,6 +23,8 @@ select pg_temp.confere((select count(*) = 1 and bool_and(por = 'Controller Teste
 select pg_temp.como('e'); select pg_temp.confere((select count(*) = 1 from est_justificativas), 'ADM da obra lê a justificativa');
 select pg_temp.como('d');
 insert into justificativas (obra_id, competencia, servico, cc, texto) select (select id from o), '2026-12-01', servico, cc, 'Desvio conferido' from rd_pendencias((select id from o), '2026-12-01');
-select fechar_mes((select id from o), '2026-12-01');
+select pg_temp.deve_falhar('select fechar_mes((select id from o), ''2026-12-01'')', 'fechar o mês antes da folha sem ressalva');
+select fechar_mes_ciente((select id from o), '2026-12-01', 'Folha em conferência no DP');
+select pg_temp.confere((select ressalvas like '%folha%Justificativa%Folha em conferência no DP' from fechamentos where obra_id = (select id from o) and competencia = '2026-12-01'), 'o fechamento com ressalva guarda a pendência e a justificativa');
 select pg_temp.como('c'); select pg_temp.deve_falhar('update est_justificativas set texto = ''outra''', 'controller alterar justificativa de mês fechado');
 \echo ACEITE JUSTIFICATIVA DE ESTOQUE: TODOS OS TESTES PASSARAM

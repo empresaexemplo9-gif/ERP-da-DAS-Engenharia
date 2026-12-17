@@ -3,9 +3,11 @@ import { Crud } from '../lib/Crud'
 import { useState } from 'react'
 import { useDados, hojeISO, mesBR, Carregando, Erro, num, brl, pct, dataBR, fimDoMes, soma, Selo, MESES, tentar, perguntar } from '../lib/util'
 import { useApp } from '../App'
+import { Anexos } from '../lib/Anexos'
 
 export default function Producao() {
-  const { obra, servicos } = useApp()
+  const { obra, servicos, eh } = useApp()
+  const eng = eh('engenheiro', 'diretor')   // conferência e mês previsto de medição são do engenheiro
   const { dados: frentes } = useDados(() => q(sb.from('equipes').select('nome, servico').eq('obra_id', obra.id).eq('ativo', true).order('nome')), [obra.id])
   const { dados: itens } = useDados(() => q(sb.from('contrato_itens').select('*').eq('obra_id', obra.id).order('codigo')), [obra.id])
   const { dados: mat } = useDados(async () => { const [ins, deps, eqs] = await Promise.all([q(sb.from('insumos').select('*').eq('estoque', true).order('descricao')), q(sb.from('depositos').select('*').eq('obra_id', obra.id).eq('ativo', true).order('nome')), sb.from('equipamentos').select('id, codigo, descricao').eq('ativo', true).order('codigo').then((r) => r.data || [])]); return { ins, deps, eqs } }, [obra.id])
@@ -54,10 +56,10 @@ export default function Producao() {
         { k: 'equipamento_id', label: 'Equipamento principal', type: 'select', hide: true, options: mat.eqs.map((e) => ({ v: e.id, l: `${e.codigo} · ${e.descricao}` })) },
         { k: 'quantidade', label: 'Quantidade', type: 'number', dica: 'Em branco: calcula por estacas (1 estaca = 20 m) × largura × espessura.' },
         { k: 'unidade', label: 'Un', def: 'un' },
-        { k: 'mes_previsto_medicao', label: 'Mês previsto de medição', type: 'date', fmt: (v) => (v ? mesBR(v) : '—'), dica: 'Preencha quando for executado e não medido (revisão em análise).' },
+        { k: 'mes_previsto_medicao', label: 'Mês previsto de medição', type: 'date', ro: !eng, fmt: (v) => (v ? mesBR(v) : '—'), dica: 'Preencha quando for executado e não medido (revisão em análise). Informado pelo engenheiro.' },
         { k: 'insumo_id', label: 'Material aplicado', type: 'select', hide: true, options: mat.ins.map((i) => ({ v: i.id, l: `${i.descricao} (${i.unidade_consumo || i.unidade})` })), dica: 'Dá baixa no estoque físico do depósito.' },
         { k: 'material_qtd', label: 'Quantidade de material', type: 'number', hide: true }, { k: 'deposito_id', label: 'Depósito de origem', type: 'select', hide: true, options: mat.deps.map((d) => ({ v: d.id, l: d.nome })) },
-        { k: 'conferido', label: 'Conferido', type: 'bool' }, { k: 'obs', label: 'Observação', type: 'textarea', hide: true },
+        { k: 'conferido', label: 'Conferido pelo engenheiro', type: 'bool', ro: !eng }, { k: 'obs', label: 'Observação', type: 'textarea', hide: true },
       ]} />
       {rel && <>
         <section className="bloco"><div className="bloco-topo"><h3>Produção de {mesBR(mes + '-01')} por dia e frente × meta do plano</h3><input type="month" value={mes} onChange={(e) => e.target.value && setMes(e.target.value)} aria-label="Mês dos relatórios" /></div>
@@ -94,13 +96,33 @@ export default function Producao() {
                 <td className={'dir ' + (d > 0.05 ? 'neg' : d < -0.05 ? 'pos' : '')}>{d == null ? <Selo tom="alerta">sem distância no contrato</Selo> : num(d, 2)}</td></tr> })}</tbody></table>
             <p className="nota">Distância média real = momento de transporte ÷ volume das fichas de viagens conferidas no mês. A distância licitada vem do item do contrato (tela Contrato); a ficha precisa estar ligada ao item para comparar.</p></section> })()}
       </>}
+      <ResumoMes obra={obra} mes={mes} n={n} />
       <FisicoAno obra={obra} ano={Number(mes.slice(0, 4))} mes={Number(mes.slice(5, 7))} />
       <NaoMedido obra={obra} />
+      <Anexos tipo="producao" refId={obra.id} obraId={obra.id} titulo="Levantamentos e cubações da produção (com fonte e versão)" podeAnexar={eh('diretor', 'engenheiro', 'controller')} podeRemover={eh('diretor')} />
     </>
   )
 }
 
 // produção do ano × físico planejado, por serviço e mês, com dias trabalhados, média diária e justificativa do desvio
+// produção do mês por serviço e frente, com a eficiência: média por dia trabalhado ÷ produção por dia do planejamento
+function ResumoMes({ obra, mes, n }) {
+  const ini = mes + '-01'
+  const { dados, erro } = useDados(async () => { const [ps, fis] = await Promise.all([q(sb.from('producao').select('data, servico, frente, unidade, quantidade').eq('obra_id', obra.id).gte('data', ini).lte('data', fimDoMes(ini)).limit(10000)),
+    sb.rpc('producao_fisico', { p_obra: obra.id, p_ano: Number(mes.slice(0, 4)) }).then((r) => r.data || [])]); return { ps, fis } }, [obra.id, mes, n])
+  if (erro) return <Erro msg={erro} />
+  if (!dados || !dados.ps.length) return null
+  const g = {}; for (const p of dados.ps) { const k = [p.servico, p.frente || '—', p.unidade].join('|'); const x = (g[k] ||= { servico: p.servico, frente: p.frente || '—', unidade: p.unidade, q: 0, dias: new Set() }); x.q += Number(p.quantidade); x.dias.add(p.data) }
+  const plano = (x) => Number(dados.fis.find((f) => f.servico === x.servico && String(f.unidade).toLowerCase() === String(x.unidade).toLowerCase() && Number(f.producao_dia_plano) > 0)?.producao_dia_plano) || null
+  const ls = Object.values(g).sort((a, b) => a.servico.localeCompare(b.servico) || a.frente.localeCompare(b.frente))
+  return (<section className="bloco"><div className="bloco-topo"><h3>Produção de {mesBR(ini)} por serviço e frente</h3></div>
+    <table><thead><tr><th>Serviço</th><th>Frente</th><th className="dir">Total do mês</th><th className="dir">Dias trabalhados</th><th className="dir">Média por dia</th><th className="dir">Plano por dia</th><th className="dir">Eficiência</th></tr></thead>
+      <tbody>{ls.map((x, i) => { const m = x.q / x.dias.size, pl = plano(x), ef = pl ? m / pl * 100 : null
+        return <tr key={i}><td>{x.servico}</td><td>{x.frente}</td><td className="dir"><b>{num(x.q)} {x.unidade}</b></td><td className="dir">{x.dias.size}</td><td className="dir">{num(m)}</td><td className="dir">{pl ? num(pl) : '—'}</td>
+          <td className="dir">{ef == null ? '—' : <Selo tom={ef >= 100 ? 'ok' : ef >= 80 ? 'alerta' : 'ruim'}>{pct(ef)}</Selo>}</td></tr> })}</tbody></table>
+    <p className="nota">Eficiência = produção real por dia trabalhado ÷ produção por dia do planejamento aprovado do ano. O plano é por serviço: quando o serviço tem mais de uma frente, cada frente é comparada com a meta do serviço inteiro.</p></section>)
+}
+
 function FisicoAno({ obra, ano, mes }) {
   const { eh } = useApp()
   const { dados, erro, recarregar } = useDados(async () => { const [f, j] = await Promise.all([q(sb.rpc('producao_fisico', { p_obra: obra.id, p_ano: ano })), q(sb.from('producao_justificativas').select('*').eq('obra_id', obra.id).gte('competencia', ano + '-01-01').lte('competencia', ano + '-12-01').order('em'))]); return { f, j } }, [obra.id, ano])
@@ -134,5 +156,5 @@ function NaoMedido({ obra }) {
     <table><thead><tr><th>Item</th><th>Serviço</th><th className="dir">Quantidade aguardando medição</th><th className="dir">Valor (preço do contrato)</th><th>Mês previsto de medição</th></tr></thead>
       <tbody>{dados.map((x) => <tr key={x.item_id}><td>{x.codigo} · {x.descricao}</td><td>{x.servico}</td><td className="dir">{num(x.quantidade, 4)} {x.unidade}</td><td className="dir">{brl(x.valor)}</td><td>{x.mes_previsto ? mesBR(x.mes_previsto) : <Selo tom="alerta">não informado</Selo>}</td></tr>)}
         <tr className="total"><td colSpan="3">Total</td><td className="dir">{brl(soma(dados, (x) => x.valor))}</td><td /></tr></tbody></table>
-    <p className="nota">Produção lançada com item do contrato, menos o que já entrou em medição aprovada. O mês previsto é informado no Painel; na projeção, esse saldo entra só como faturamento.</p></section>)
+    <p className="nota">Produção lançada com item do contrato, menos o que já entrou em medição aprovada. O mês previsto é informado pelo engenheiro no lançamento da produção; na projeção, esse saldo entra só como faturamento.</p></section>)
 }

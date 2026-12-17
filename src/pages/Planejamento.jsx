@@ -85,9 +85,10 @@ export default function Planejamento() {
     if (!r) return
     const n = (k) => Number(r[k]) || 0; const L = (o) => ({ plan_servico_id: serv.id, meses: 1, coef: 1, ...o })
     const direto = ccs.find((c) => c.codigo === (serv.servico === 'C.INDIRETO' ? 'CC0001' : 'CC0031'))?.codigo || ccs[0].codigo
+    const ccDe = (alvo) => (ccs.some((c) => c.codigo === alvo) ? alvo : 'CC0026')   // diesel em CC0035, lubrificante em CC0037; no indireto, combustível e lubrificantes dos veículos de apoio (CC0005)
     const linhas = tipo === 'diesel' ? [
-      L({ tipo: 'material', cc: 'CC0026', descricao: `Diesel · ${r.desc}`, base: 'dia', quantidade: n('qtd'), coef: n('lh') * n('hd'), preco: n('preco') }),
-      L({ tipo: 'material', cc: 'CC0026', descricao: `Lubrificante (${num(pl.lubrificante_pct)}% do diesel) · ${r.desc}`, base: 'dia', quantidade: n('qtd'), coef: n('lh') * n('hd'), preco: Math.round(n('preco') * pl.lubrificante_pct) / 100 })]
+      L({ tipo: 'material', cc: ccDe(serv.servico === 'C.INDIRETO' ? 'CC0005' : 'CC0035'), descricao: `Diesel · ${r.desc}`, base: 'dia', quantidade: n('qtd'), coef: n('lh') * n('hd'), preco: n('preco') }),
+      L({ tipo: 'material', cc: ccDe(serv.servico === 'C.INDIRETO' ? 'CC0005' : 'CC0037'), descricao: `Lubrificante (${num(pl.lubrificante_pct)}% do diesel) · ${r.desc}`, base: 'dia', quantidade: n('qtd'), coef: n('lh') * n('hd'), preco: Math.round(n('preco') * pl.lubrificante_pct) / 100 })]
       : tipo === 'he' ? (() => { const he = n('sal') / 220 * 1.5 * n('he') * (1 + 1 / 6); const enc = serv.servico === 'C.INDIRETO' ? 'CC0002' : 'CC0032'; return [
         L({ tipo: 'mao_de_obra', cc: direto, descricao: `Salário · ${r.desc}`, base: 'mes', quantidade: n('qtd'), preco: n('sal'), meses: n('meses') }),
         L({ tipo: 'mao_de_obra', cc: direto, descricao: `Horas extras com DSR (${num(n('he'))} h/dia a 50% + 1/6) · ${r.desc}`, base: 'dia', quantidade: n('qtd'), preco: Math.round(he * 100) / 100 }),
@@ -265,7 +266,7 @@ export default function Planejamento() {
               <tr className="total"><td colSpan="3">Faturamento</td><td className="dir">{brl(res.fat)}</td><td /></tr>
               <tr className="total"><td colSpan="3">Rentabilidade</td><td className={'dir ' + (res.resultado >= 0 ? 'pos' : 'neg')}>{brl(res.resultado)}</td><td className="dir">{pct(res.margem)}</td></tr></tbody></table></div>
               <p className="nota">Percentual de indireto sobre o direto: <b>{dir ? pct(ind / dir * 100) : '—'}</b>. É esse percentual que se aplica igualmente sobre o custo direto de cada item para chegar ao custo unitário completo: custo unitário direto × (1 + {dir ? num(ind / dir * 100) : '0'}%).</p>
-              <ItensCusto obra={obra} servs={servs} indPct={dir ? ind / dir * 100 : 0} /></> })()}
+              <ItensCusto obra={obra} servs={servs} indPct={dir ? ind / dir * 100 : 0} planId={pl.id} recs={recs} /></> })()}
         </section>
       </>}
     </>
@@ -306,23 +307,30 @@ function Quadros({ servs, recs, distDe, ccs, fator }) {
 }
 
 // custo unitário completo × preço de cada item do contrato (o custo do serviço é dividido entre os seus itens pelo valor do saldo)
-function ItensCusto({ obra, servs, indPct }) {
-  const { dados, erro } = useDados(() => q(sb.from('v_saldo_itens').select('*').eq('obra_id', obra.id).order('codigo')), [obra.id])
+function ItensCusto({ obra, servs, indPct, planId, recs }) {
+  const { dados, erro } = useDados(async () => { const [itens, precos] = await Promise.all([q(sb.from('v_saldo_itens').select('*').eq('obra_id', obra.id).order('codigo')), sb.rpc('plan_precos_itens', { p_plan: planId }).then((r) => r.data || [])])
+    return itens.map((i) => ({ ...i, preco: Number(precos.find((p) => p.item_id === i.item_id)?.preco ?? i.preco_unit) })) }, [obra.id, planId])   // preço reajustado e com deságio, como no faturamento do plano
   if (erro) return <Erro msg={erro} />
   if (!dados) return null
+  // natureza de cada recurso do plano, para abrir o custo unitário do item
+  const NAT = ['Mão de obra', 'Diesel', 'Lubrificante', 'Locação', 'Materiais', 'Terceiros', 'Outros']
+  const nat = (r) => (r.tipo === 'mao_de_obra' ? 'Mão de obra' : /^diesel/i.test(r.descricao) || r.cc === 'CC0035' ? 'Diesel' : /^lubrificante/i.test(r.descricao) || r.cc === 'CC0037' ? 'Lubrificante' : r.tipo === 'equipamento' ? 'Locação' : r.tipo === 'material' ? 'Materiais' : r.tipo === 'terceiro' ? 'Terceiros' : 'Outros')
   const itens = dados.filter((i) => Number(i.saldo_a_medir) > 0 && servs.some((s) => s.servico === i.servico && s.servico !== 'C.INDIRETO'))
   const linhas = itens.map((i) => { const s = servs.find((x) => x.servico === i.servico); const irmaos = itens.filter((x) => x.servico === i.servico)
-    const valor = i.saldo_a_medir * i.preco_unit; const totServ = soma(irmaos, (x) => x.saldo_a_medir * x.preco_unit)
+    const valor = i.saldo_a_medir * i.preco; const totServ = soma(irmaos, (x) => x.saldo_a_medir * x.preco)
     const direto = irmaos.length === 1 && Number(s.quantidade) ? Number(s.custo_total) / s.quantidade : totServ ? Number(s.custo_total) * valor / totServ / i.saldo_a_medir : 0; const completo = direto * (1 + indPct / 100)
-    return { i, direto, completo, margem: i.preco_unit - completo, varios: irmaos.length > 1 } })
+    const rs = (recs || []).filter((r) => r.plan_servico_id === s.id); const totR = soma(rs, (r) => r.custo_total)
+    const abre = NAT.map((k) => [k, totR ? direto * soma(rs.filter((r) => nat(r) === k), (r) => r.custo_total) / totR : 0]).filter(([, v]) => Math.abs(v) > 0.00005)
+    return { i, direto, completo, abre, margem: i.preco - completo, varios: irmaos.length > 1 } })
   return (<><h4 style={{ marginTop: 18 }}>Custo unitário × preço por item do contrato</h4>
-    <div className="rolagem"><table><thead><tr><th>Item</th><th>Serviço</th><th>Un.</th><th className="dir">Saldo a medir</th><th className="dir">Custo unitário direto</th><th className="dir">Com indireto</th><th className="dir">Preço do contrato</th><th className="dir">Margem por unidade</th><th className="dir">%</th><th className="dir">Faturamento do saldo</th><th className="dir">Custo do saldo</th><th className="dir">Resultado do item</th></tr></thead>
-      <tbody>{linhas.map(({ i, direto, completo, margem, varios }) => <tr key={i.item_id}><td>{i.codigo} · {i.descricao}{varios && <small className="nota"> · rateado</small>}</td><td>{i.servico}</td><td>{i.unidade}</td><td className="dir">{num(i.saldo_a_medir)}</td>
-        <td className="dir">{brl(direto)}</td><td className="dir">{brl(completo)}</td><td className="dir">{brl(i.preco_unit)}</td><td className={'dir ' + (margem >= 0 ? 'pos' : 'neg')}><b>{brl(margem)}</b></td><td className="dir">{Number(i.preco_unit) ? pct(margem / i.preco_unit * 100) : '—'}</td>
-        <td className="dir">{brl(i.saldo_a_medir * i.preco_unit)}</td><td className="dir">{brl(i.saldo_a_medir * completo)}</td><td className={'dir ' + (margem >= 0 ? 'pos' : 'neg')}>{brl(i.saldo_a_medir * margem)}</td></tr>)}
-        {linhas.length > 0 && <tr className="total"><td colSpan="9">Total dos itens</td><td className="dir">{brl(soma(linhas, (l) => l.i.saldo_a_medir * l.i.preco_unit))}</td><td className="dir">{brl(soma(linhas, (l) => l.i.saldo_a_medir * l.completo))}</td><td className="dir">{brl(soma(linhas, (l) => l.i.saldo_a_medir * l.margem))}</td></tr>}
+    <div className="rolagem"><table><thead><tr><th>Item</th><th>Serviço</th><th>Un.</th><th className="dir">Saldo a medir</th><th className="dir">Custo unitário direto</th><th className="dir">Com indireto</th><th className="dir">Preço (reajustado, com deságio)</th><th className="dir">Margem por unidade</th><th className="dir">%</th><th className="dir">Faturamento do saldo</th><th className="dir">Custo do saldo</th><th className="dir">Resultado do item</th></tr></thead>
+      <tbody>{linhas.map(({ i, direto, completo, margem, varios, abre }) => <tr key={i.item_id}><td>{i.codigo} · {i.descricao}{varios && <small className="nota"> · rateado</small>}
+          {abre.length > 0 && <><br /><small className="nota">{abre.map(([k, v]) => `${k} ${brl(v)}`).join(' · ')} · Indireto {brl(completo - direto)}</small></>}</td><td>{i.servico}</td><td>{i.unidade}</td><td className="dir">{num(i.saldo_a_medir)}</td>
+        <td className="dir">{brl(direto)}</td><td className="dir">{brl(completo)}</td><td className="dir">{brl(i.preco)}{Math.abs(i.preco - i.preco_unit) > 0.005 && <><br /><small className="nota">contrato {brl(i.preco_unit)}</small></>}</td><td className={'dir ' + (margem >= 0 ? 'pos' : 'neg')}><b>{brl(margem)}</b></td><td className="dir">{Number(i.preco) ? pct(margem / i.preco * 100) : '—'}</td>
+        <td className="dir">{brl(i.saldo_a_medir * i.preco)}</td><td className="dir">{brl(i.saldo_a_medir * completo)}</td><td className={'dir ' + (margem >= 0 ? 'pos' : 'neg')}>{brl(i.saldo_a_medir * margem)}</td></tr>)}
+        {linhas.length > 0 && <tr className="total"><td colSpan="9">Total dos itens</td><td className="dir">{brl(soma(linhas, (l) => l.i.saldo_a_medir * l.i.preco))}</td><td className="dir">{brl(soma(linhas, (l) => l.i.saldo_a_medir * l.completo))}</td><td className="dir">{brl(soma(linhas, (l) => l.i.saldo_a_medir * l.margem))}</td></tr>}
         {!linhas.length && <tr><td colSpan="12" className="vazio">Nenhum item do contrato com saldo a medir nos serviços deste planejamento.</td></tr>}</tbody></table></div>
-    <p className="nota">Custo direto do item = custo do serviço no planejamento dividido pela quantidade planejada do serviço. Quando um serviço tem mais de um item do contrato, o custo do serviço é rateado entre eles pelo valor do saldo a medir (“rateado”), supondo que o planejamento cobre esse saldo. O preço é o do contrato, sem reajuste nem deságio; a adm. central e os impostos sobre o faturamento não entram nesta conta.</p></>)
+    <p className="nota">Custo direto do item = custo do serviço no planejamento dividido pela quantidade planejada do serviço, aberto por natureza (mão de obra, diesel, lubrificante, locação, materiais, terceiros) na linha de baixo de cada item. Quando um serviço tem mais de um item do contrato, o custo do serviço é rateado entre eles pelo valor do saldo a medir (“rateado”), supondo que o planejamento cobre esse saldo. O preço é o mesmo do faturamento do plano: contrato reajustado pelo índice e com o deságio da obra. O indireto aplicado é o percentual acima, com tudo o que foi planejado em centros de custo indiretos.</p></>)
 }
 
 // comparação detalhada de duas versões: o que mudou em cada serviço (quantidade, produção, faturamento) e em cada recurso (incluído, removido, quantidade, preço)

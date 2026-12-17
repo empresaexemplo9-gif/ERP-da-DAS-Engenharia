@@ -28,4 +28,15 @@ select pg_temp.confere((select count(*) = 3 and max(quantidade) filter (where it
   and max(quantidade) filter (where item_id = 'cccccccc-0000-0000-0000-0000000000d3') = (select sum(quantidade) from producao where servico = 'SER.PAV' and unidade = 'm³' and data between '2026-12-01' and '2026-12-31')
   from terc_sugestao('cccccccc-0000-0000-0000-0000000000e1')), 'medição sugere 1 diária, 904,18 m³·km e o volume produzido no mês; item sem base fica para digitar');
 select pg_temp.como('1'); select pg_temp.confere((select count(*) = 0 from terc_sugestao('cccccccc-0000-0000-0000-0000000000e1')) and (select count(*) = 0 from viagens_relatorio((select id from o), '2026-12-01', '2026-12-31')), 'DP não acessa a sugestão nem o relatório de viagens');
+-- transporte de massa: tickets da usina com caminhão de terceiro cadastrado entram em t·km
+reset role; set session_replication_role = replica;
+update veiculos_terceiros set modalidade = 'momento', preco = 2, preco_locacao = 1.2, preco_operador = 0.3, preco_diesel = 0.5 where placa = 'ABC1D23';
+insert into fichas (id, obra_id, tipo, data, servico, cabecalho, conferida) values ('aaaaaaaa-0000-0000-0000-0000000000f9', (select id from o), 'usina', '2026-12-12', 'SER.PAV', '{"dmt": 10}', true);
+insert into ficha_linhas (ficha_id, ordem, dados) values ('aaaaaaaa-0000-0000-0000-0000000000f9', 1, '{"ticket":"1","placa":"abc1d23","bruto":30,"tara":10}'), ('aaaaaaaa-0000-0000-0000-0000000000f9', 2, '{"ticket":"2","placa":"ABC1D23","bruto":28,"tara":10}'),
+  ('aaaaaaaa-0000-0000-0000-0000000000f9', 3, '{"ticket":"3","placa":"PROPRIO1","bruto":28,"tara":10}');
+set session_replication_role = origin;
+select pg_temp.como('d');
+select pg_temp.confere((select count(*) = 1 and bool_and(viagens = 2 and volume = 38 and momento = 380 and valor = 760) from carreteiros_resumo((select id from o), '2026-12-01', '2026-12-31') where unidade = 't·km'),
+  'tickets da usina com caminhão de terceiro: 2 viagens, 38 t, 380 t·km a R$ 2,00; caminhão sem cadastro de terceiro fica fora');
+reset role;
 \echo ACEITE CARRETEIROS: TODOS OS TESTES PASSARAM

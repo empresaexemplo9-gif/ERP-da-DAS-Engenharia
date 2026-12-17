@@ -17,6 +17,7 @@ function VeiculosTerceiros({ edita }) {
       { k: 'cubagem_m3', label: 'Volume da caçamba (m³)', type: 'number' },
       { k: 'modalidade', label: 'Pagamento por', type: 'select', req: true, def: 'momento', options: [['momento', 'Momento de transporte (m³·km ou t·km)'], ['viagem', 'Viagem'], ['diaria', 'Diária'], ['hora', 'Hora trabalhada']].map(([v, l]) => ({ v, l })), fmt: (v) => ({ momento: 'momento', viagem: 'viagem', diaria: 'diária', hora: 'hora' }[v] || v) },
       { k: 'preco', label: 'Preço (R$ por unidade)', type: 'number', req: true, def: 0, dica: 'Em branco ou zero no pagamento por momento: vale o preço por km do cadastro do transportador.' },
+      { k: 'preco_locacao', label: 'Composição do preço: locação (R$)', type: 'number', hide: true, dica: 'Opcional: quanto do preço é locação do veículo.' }, { k: 'preco_operador', label: 'Composição: operador (R$)', type: 'number', hide: true }, { k: 'preco_diesel', label: 'Composição: diesel (R$)', type: 'number', hide: true, dica: 'Em branco quando o diesel não está incluso no preço.' },
       { k: 'ativo', label: 'Ativo', type: 'bool', def: true }]} />
 }
 
