@@ -1,8 +1,8 @@
 # Revisão da especificação (segunda auditoria)
 
 Releitura completa da especificação (1.084 linhas, 12 módulos e 29 anexos) contra o sistema em produção, feita seção por seção.
-O comparativo anterior (`comparativo-especificacao.md`) olhava os requisitos principais; esta revisão desceu a cada frase e encontrou
-cerca de 150 pontos em aberto, além dos que dependem de definição do cliente. Este documento registra o que já foi resolvido e o que falta.
+O comparativo anterior olhava os requisitos principais; esta revisão desceu a cada frase e encontrou cerca de 150 pontos em aberto,
+além dos que dependem de definição do cliente. Este documento registra, lote a lote, o que foi resolvido. A situação atual por módulo está em `comparativo-especificacao.md`.
 
 ## Resolvido nesta revisão
 
@@ -119,20 +119,6 @@ cerca de 150 pontos em aberto, além dos que dependem de definição do cliente.
 - Horas extras previstas no plano × realizadas, mês a mês.
 - Enquanto a folha do mês não fecha, o fechamento mostra a estimativa do custo de pessoal (salários, horas extras do ponto e leis sociais do plano).
 
-## Em aberto, implementável sem depender do cliente
+## O que segue em aberto
 
-**Planejamento e produção (cerca de 35 pontos)**: quantidade calculada por km; taxa de projeto × plano × campo; fonte e versão do levantamento.
-
-**Equipamentos, diesel e compras (cerca de 18 pontos)**: fotos na página do dono; frete por distância.
-
-**Pessoal, ponto e alimentação (cerca de 24 pontos)**: horários, percentual de hora extra e banco por dia da semana; incidências das rubricas usadas no cálculo; rateio aplicado na nota; .
-
-**Fechamento, projeção, financeiro e regras gerais (cerca de 25 pontos)**:  restrição do título avulso do financeiro; abertura até a origem em todos os quadros; parâmetros com vigência; arredondamento padronizado; importação de colaboradores; consulta de custos e alojamento para o ADM.
-
-## Dependem de definição do cliente
-
-Negociações de preço; média do ISS de 3 meses ou 4%; “imposto do planejado”; quem marca “não se aplica” no checklist admissional; e-mail automático; 2FA obrigatória;
-numeração definitiva e grupo dos centros de custo (inclusive avarias e desgaste); o que o controller enxerga de pessoal; se o diretor pode aprovar os dois níveis sozinho;
-ligação do usuário ao cadastro de funcionário; regra noturna da vigilância; tipos de dia permitidos no ponto; significado do banco de 3,5 h no sábado;
-elegibilidade e teto de alimentação; fórmula do indicador produção × hora extra; regra do reequilíbrio; se “projetado” no RD é o plano ou a projeção;
-decomposição Δ quantidade e Δ indefinido; layout do contador; custo de compra ainda em rascunho; nota que chega depois do fechamento; mais de um CNPJ; desconto por parada mecânica conforme contrato.
+A lista atual do que falta e do que depende de definição da DAS, por módulo, está em `comparativo-especificacao.md`.
