@@ -12,7 +12,7 @@ const E = [{ k: 'estaca_ini', l: 'Estaca inicial', t: 'n' }, { k: 'estaca_fim', 
 // "qtd" é o que vai para a produção ao conferir (null = ficha só de controle).
 export const TIPOS = {
   viagens: { nome: 'Viagens de caminhão (terraplenagem, cascalho)', linhasPapel: 21, assin: ['Rubrica na saída', 'Rubrica na chegada'],
-    cab: [{ k: 'local', l: 'Local / trecho' }, { k: 'lado', l: 'Lado' }, { k: 'carga', l: 'Equipamento de carga (escavadeira)' }, { k: 'h_carga', l: 'Horas do equipamento de carga', t: 'n' }, { k: 'destino', l: 'Jazida / cascalheira / destino' }, { k: 'material', l: 'Material' }, { k: 'placa', l: 'Placa / prefixo' }, { k: 'contratada', l: 'Contratada' }, { k: 'capacidade', l: 'Capacidade do caminhão (m³)', t: 'n' }, { k: 'estaca_origem', l: 'Estaca da jazida / origem', t: 'n' }, { k: 'dmt', l: 'DMT informada (km)', t: 'n', d: 'Em branco: calcula pela estaca de origem e de descarga.' }, { k: 'dt_min', l: 'DT mínimo (km)', t: 'n' }],
+    cab: [{ k: 'local', l: 'Local / trecho' }, { k: 'lado', l: 'Lado' }, { k: 'carga', l: 'Equipamento de carga (escavadeira)' }, { k: 'h_carga', l: 'Horas do equipamento de carga', t: 'n' }, { k: 'destino', l: 'Jazida / cascalheira / destino' }, { k: 'material', l: 'Material' }, { k: 'placa', l: 'Placa / prefixo' }, { k: 'contratada', l: 'Contratada' }, { k: 'capacidade', l: 'Capacidade do caminhão (m³)', t: 'n' }, { k: 'h_trab', l: 'Horas trabalhadas do caminhão (pagamento por hora)', t: 'n' }, { k: 'estaca_origem', l: 'Estaca da jazida / origem', t: 'n' }, { k: 'dmt', l: 'DMT informada (km)', t: 'n', d: 'Em branco: calcula pela estaca de origem e de descarga.' }, { k: 'dt_min', l: 'DT mínimo (km)', t: 'n' }],
     lin: [{ k: 'saida', l: 'Saída', t: 'h' }, { k: 'chegada', l: 'Chegada', t: 'h' }, { k: 'material', l: 'Material' }, { k: 'estaca', l: 'Descarga (estaca)', t: 'n' }],
     calc: (c, ls) => { const v = ls.length, vol = v * n(c.capacidade); const dist = ls.filter((l) => l.estaca !== '' && l.estaca != null && c.estaca_origem !== '' && c.estaca_origem != null).map((l) => Math.abs(n(l.estaca) - n(c.estaca_origem)) * 0.02)
       const dmt = Math.max(n(c.dmt) || (dist.length ? soma(dist, (x) => x) / dist.length : 0), n(c.dt_min))
@@ -43,7 +43,7 @@ export const TIPOS = {
       const tb = a ? b / a : 0, te = a ? e / a : 0; const fora = (x, p) => n(p) && x && Math.abs(x - n(p)) / n(p) > 0.1
       return { mat: [['Brita', b, 'kg'], ['Emulsão', e, 'L']], res: [['Área executada', a, 'm²'], ['Brita aplicada', b, 'kg'], ['Taxa de brita no campo', tb, 'kg/m²'], ...(n(c.taxa_brita) ? [['Brita: diferença para o projeto', tb - n(c.taxa_brita), 'kg/m²']] : []), ['Emulsão aplicada', e, 'L'], ['Taxa de emulsão no campo', te, 'L/m²'], ...(n(c.taxa_emulsao) ? [['Emulsão: diferença para o projeto', te - n(c.taxa_emulsao), 'L/m²']] : [])], qtd: a, un: 'm²',
         alerta: fora(tb, c.taxa_brita) || fora(te, c.taxa_emulsao) ? 'Taxa de campo mais de 10% diferente da taxa de projeto.' : null } } },
-  bgs: { nome: 'BGS: base e sub-base de brita graduada', linhasPapel: 15, cab: [{ k: 'capacidade', l: 'Capacidade do caminhão (m³)', t: 'n' }],
+  bgs: { nome: 'BGS: base e sub-base de brita graduada', linhasPapel: 15, cab: [{ k: 'capacidade', l: 'Capacidade do caminhão (m³)', t: 'n' }, { k: 'h_trab', l: 'Horas trabalhadas do caminhão (pagamento por hora)', t: 'n' }],
     lin: [...E, { k: 'lado', l: 'Lado' }, { k: 'largura', l: 'Largura (m)', t: 'n' }, { k: 'espessura', l: 'Espessura (m)', t: 'n' }, { k: 'viagens', l: 'Viagens', t: 'n' }],
     lc: [['Volume aplicado (m³)', (l) => ext(l) * n(l.largura) * n(l.espessura)]],
     calc: (c, ls) => { const va = soma(ls, (l) => ext(l) * n(l.largura) * n(l.espessura)), vt = soma(ls, (l) => n(l.viagens)) * n(c.capacidade)
@@ -107,7 +107,7 @@ function imprimirEmBranco(tipo, f, obra) {
   w.document.write(html); w.document.close()
 }
 
-function Editor({ id, itens, insumos, depositos, onClose }) {
+function Editor({ id, itens, insumos, depositos, veiculos, onClose }) {
   const { obra } = useApp()
   const [f, setF] = useState(null); const [ls, setLs] = useState([]); const [ids, setIds] = useState([]); const [err, setErr] = useState(null); const [ocupado, setOcupado] = useState(false); const [sujo, setSujo] = useState(false)
   const carregar = async () => { const [fi, li] = await Promise.all([q(sb.from('fichas').select('*').eq('id', id).single()), q(sb.from('ficha_linhas').select('*').eq('ficha_id', id).order('ordem'))])
@@ -164,6 +164,10 @@ function Editor({ id, itens, insumos, depositos, onClose }) {
       <div className="form">
         <label><span>Frente / equipe</span><input disabled={!edita} value={f.frente || ''} onChange={(e) => { setF({ ...f, frente: e.target.value }); setSujo(true) }} /></label>
         <label><span>Item do contrato</span><select disabled={!edita} value={f.item_id || ''} onChange={(e) => { setF({ ...f, item_id: e.target.value }); setSujo(true) }}><option value="">—</option>{itens.map((i) => <option key={i.id} value={i.id}>{i.codigo} · {i.descricao}</option>)}</select></label>
+        {f.tipo === 'viagens' && <label><span>Veículo cadastrado (carreteiro)</span><select disabled={!edita} value={f.cabecalho?.veiculo_id || ''} aria-label="Veículo cadastrado"
+          onChange={(e) => { const v = veiculos.find((x) => x.id === e.target.value); setF({ ...f, cabecalho: { ...f.cabecalho, veiculo_id: v?.id || '', ...(v ? { placa: v.placa + (v.prefixo ? ' / ' + v.prefixo : ''), contratada: v.fornecedores?.razao || '', capacidade: v.cubagem_m3 ?? f.cabecalho?.capacidade ?? '' } : {}) } }); setSujo(true) }}>
+          <option value="">(digitar placa, contratada e capacidade)</option>{veiculos.map((v) => <option key={v.id} value={v.id}>{v.placa}{v.prefixo ? ' / ' + v.prefixo : ''} · {v.fornecedores?.razao} · {v.cubagem_m3 || '?'} m³</option>)}</select>
+          <small>Escolhendo o veículo, a placa, a contratada e o volume vêm do cadastro (Cadastros → Fornecedores → Veículos de terceiros).</small></label>}
         {T.cab.map((c) => <label key={c.k}><span>{c.l}</span><input type={tipoInput(c)} step="any" disabled={!edita} value={f.cabecalho?.[c.k] ?? ''} onChange={(e) => setCab(c.k, e.target.value)} />{c.d && <small>{c.d}</small>}</label>)}
       </div>
       <div className="rolagem"><table className="ficha">
@@ -202,10 +206,12 @@ export default function Fichas() {
   const { obra, servicos } = useApp()
   const [ed, setEd] = useState(null); const [filtro, setFiltro] = useState(''); const [aba, setAba] = useState('fichas'); const [mes, setMes] = useState(hojeISO().slice(0, 7))
   const { dados: car } = useDados(async () => (aba === 'car' ? q(sb.rpc('carreteiros_resumo', { p_obra: obra.id, p_ini: mes + '-01', p_fim: fimDoMes(mes + '-01') })) : null), [obra.id, aba, mes])
+  const { dados: rel } = useDados(async () => (aba === 'car' ? q(sb.rpc('viagens_relatorio', { p_obra: obra.id, p_ini: mes + '-01', p_fim: fimDoMes(mes + '-01') })) : null), [obra.id, aba, mes])
   const { dados, erro, recarregar } = useDados(async () => {
-    const [fichas, itens, insumos, depositos] = await Promise.all([q(sb.from('fichas').select('*, ficha_linhas(dados)').eq('obra_id', obra.id).order('data', { ascending: false }).limit(400)), q(sb.from('contrato_itens').select('*').eq('obra_id', obra.id).order('codigo')),
-      q(sb.from('insumos').select('id, codigo, descricao, unidade, unidade_consumo').order('codigo')), q(sb.from('depositos').select('id, nome').eq('obra_id', obra.id).order('nome'))])
-    return { fichas, itens, insumos, depositos }
+    const [fichas, itens, insumos, depositos, veiculos] = await Promise.all([q(sb.from('fichas').select('*, ficha_linhas(dados)').eq('obra_id', obra.id).order('data', { ascending: false }).limit(400)), q(sb.from('contrato_itens').select('*').eq('obra_id', obra.id).order('codigo')),
+      q(sb.from('insumos').select('id, codigo, descricao, unidade, unidade_consumo').order('codigo')), q(sb.from('depositos').select('id, nome').eq('obra_id', obra.id).order('nome')),
+      q(sb.from('veiculos_terceiros').select('id, placa, prefixo, cubagem_m3, fornecedores(razao)').eq('ativo', true).order('placa')).catch(() => [])])
+    return { fichas, itens, insumos, depositos, veiculos }
   }, [obra.id])
   if (erro) return <Erro msg={erro} />
   if (!dados) return <Carregando />
@@ -219,11 +225,15 @@ export default function Fichas() {
   return (<>
     <div className="abas">{[['fichas', 'Fichas'], ['car', 'Resumo de carreteiros']].map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{l}</button>)}</div>
     {aba === 'car' && <section className="bloco"><div className="bloco-topo"><h3>Carreteiros de {mes}: viagens para pagamento</h3><input type="month" value={mes} onChange={(e) => e.target.value && setMes(e.target.value)} aria-label="Mês dos carreteiros" /></div>
-      <p className="nota">Soma das fichas de viagens conferidas no mês, por contratada e placa. O valor usa o preço por m³·km (ou t·km) do cadastro do fornecedor com o mesmo nome da contratada; lance a medição do terceiro em “Terceiros, caixa e ajustes” para virar conta a pagar.</p>
-      <div className="rolagem"><table><thead><tr><th>Contratada</th><th>Placa</th><th className="dir">Viagens</th><th className="dir">Volume (m³)</th><th className="dir">Momento de transporte</th><th className="dir">Preço</th><th className="dir">Valor</th></tr></thead>
-        <tbody>{(car || []).map((c) => <tr key={c.contratada + c.placa}><td>{c.contratada}{!c.fornecedor_id && <> <Selo tom="alerta">sem cadastro de fornecedor</Selo></>}</td><td>{c.placa}</td><td className="dir">{c.viagens}</td><td className="dir">{num(c.volume)}</td><td className="dir">{num(c.momento)}</td><td className="dir">{c.preco_km ? `${num(c.preco_km, 4)} / ${c.unidade || 'm³·km'}` : '—'}</td><td className="dir"><b>{c.valor ? num(c.valor) : '—'}</b></td></tr>)}
-          {car && !car.length && <tr><td colSpan="7" className="vazio">Nenhuma ficha de viagens conferida neste mês.</td></tr>}
-          {car && car.length > 0 && <tr className="total"><td colSpan="2">Total</td><td className="dir">{soma(car, (c) => c.viagens)}</td><td className="dir">{num(soma(car, (c) => c.volume))}</td><td className="dir">{num(soma(car, (c) => c.momento))}</td><td /><td className="dir">{num(soma(car, (c) => c.valor))}</td></tr>}</tbody></table></div></section>}
+      <p className="nota">Soma das fichas de viagens conferidas no mês, por contratada e placa. Veículo cadastrado é pago pela sua modalidade (viagem, diária, hora ou momento de transporte); sem cadastro, vale o preço por m³·km (ou t·km) do fornecedor com o mesmo nome da contratada. Na medição do contrato do transportador (tela Terceiros), “Sugerir pelas viagens e produção” traz estas quantidades.</p>
+      <div className="rolagem"><table><thead><tr><th>Contratada</th><th>Placa</th><th className="dir">Viagens</th><th className="dir">Volume (m³)</th><th className="dir">Momento de transporte</th><th className="dir">Dias</th><th className="dir">Horas</th><th className="dir">Preço</th><th className="dir">Valor</th></tr></thead>
+        <tbody>{(car || []).map((c) => <tr key={c.contratada + c.placa}><td>{c.contratada}{!c.fornecedor_id && <> <Selo tom="alerta">sem cadastro de fornecedor</Selo></>}{!c.veiculo_id && c.fornecedor_id && <> <Selo>placa sem cadastro de veículo</Selo></>}</td><td>{c.placa}</td><td className="dir">{c.viagens}</td><td className="dir">{num(c.volume)}</td><td className="dir">{num(c.momento)}</td><td className="dir">{c.dias}</td><td className="dir">{Number(c.horas) ? num(c.horas) : ''}</td><td className="dir">{Number(c.preco_km) ? `${num(c.preco_km, 4)} / ${c.unidade || 'm³·km'}` : '—'}</td><td className="dir"><b>{c.valor ? num(c.valor) : '—'}</b></td></tr>)}
+          {car && !car.length && <tr><td colSpan="9" className="vazio">Nenhuma ficha de viagens conferida neste mês.</td></tr>}
+          {car && car.length > 0 && <tr className="total"><td colSpan="2">Total</td><td className="dir">{soma(car, (c) => c.viagens)}</td><td className="dir">{num(soma(car, (c) => c.volume))}</td><td className="dir">{num(soma(car, (c) => c.momento))}</td><td /><td /><td /><td className="dir">{num(soma(car, (c) => c.valor))}</td></tr>}</tbody></table></div>
+      {[['destino', 'Por cascalheira, jazida ou destino'], ['carga', 'Por equipamento de carga (escavadeira)']].map(([g, tit]) => { const ls = (rel || []).filter((x) => x.grupo === g); return ls.length > 0 && <div key={g}><h4 style={{ margin: '16px 0 6px' }}>{tit}</h4>
+        <div className="rolagem"><table><thead><tr><th>{g === 'destino' ? 'Destino' : 'Equipamento de carga'}</th>{g === 'destino' && <th>Material</th>}<th className="dir">Fichas</th><th className="dir">Viagens</th><th className="dir">Volume (m³)</th><th className="dir">Momento de transporte</th>{g === 'carga' && <><th className="dir">Horas de carga</th><th className="dir">m³/h</th></>}</tr></thead>
+          <tbody>{ls.map((x) => <tr key={x.nome}><td>{x.nome}</td>{g === 'destino' && <td>{x.material || '—'}</td>}<td className="dir">{x.fichas}</td><td className="dir">{x.viagens}</td><td className="dir">{num(x.volume)}</td><td className="dir">{num(x.momento)}</td>{g === 'carga' && <><td className="dir">{Number(x.horas_carga) ? num(x.horas_carga) : '—'}</td><td className="dir">{x.m3_hora != null ? num(x.m3_hora) : '—'}</td></>}</tr>)}</tbody></table></div></div> })}
+    </section>}
     {aba === 'fichas' && <section className="bloco">
       <div className="bloco-topo"><h3>Fichas do apontador de {obra.codigo}</h3>
         <select value={filtro} onChange={(e) => setFiltro(e.target.value)} aria-label="Tipo de ficha"><option value="">Todas as fichas</option>{Object.entries(TIPOS).map(([v, t]) => <option key={v} value={v}>{t.nome}</option>)}</select>
@@ -237,7 +247,7 @@ export default function Fichas() {
             <td><Selo tom={f.conferida ? 'ok' : 'alerta'}>{f.conferida ? 'Conferida' : 'Em digitação'}</Selo></td><td>{f.criado_por}</td><td className="acoes">Abrir</td></tr> })}
           {!lista.length && <tr><td colSpan="9" className="vazio">Nenhuma ficha digitada.</td></tr>}</tbody>
       </table></div>
-      {ed && <Editor id={ed} itens={dados.itens} insumos={dados.insumos} depositos={dados.depositos} onClose={() => { setEd(null); recarregar() }} />}
+      {ed && <Editor id={ed} itens={dados.itens} insumos={dados.insumos} depositos={dados.depositos} veiculos={dados.veiculos} onClose={() => { setEd(null); recarregar() }} />}
     </section>}
   </>)
 }

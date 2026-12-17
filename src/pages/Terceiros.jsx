@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Crud } from '../lib/Crud'
 import { sb, q } from '../lib/sb'
-import { useDados, Erro, brl, num, mesBR, dataBR, hojeISO, soma, Selo, tentar, Carregando, confirmar, perguntar, Modal } from '../lib/util'
+import { useDados, Erro, brl, num, mesBR, dataBR, hojeISO, soma, Selo, tentar, avisar, Carregando, confirmar, perguntar, Modal } from '../lib/util'
 import { useApp } from '../App'
 
 const ST_C = { rascunho: ['Rascunho', ''], aprovado: ['Aprovado', 'ok'], encerrado: ['Encerrado', ''] }
@@ -61,7 +61,8 @@ export default function Terceiros() {
             { k: 'descricao', label: 'Item', req: true }, { k: 'unidade', label: 'Unidade', req: true, def: 'un' },
             { k: 'quantidade', label: 'Quantidade', type: 'number', req: true }, { k: 'preco', label: 'Preço unitário', type: 'money', req: true },
             { k: 'servico', label: 'Serviço', type: 'select', req: true, options: servicos.map((s) => ({ v: s.codigo, l: s.codigo })) },
-            { k: 'cc', label: 'CC', type: 'select', req: true, options: ccs.map((x) => ({ v: x.codigo, l: `${x.codigo} · ${x.nome}` })), fmt: (x) => x }]} />
+            { k: 'cc', label: 'CC', type: 'select', req: true, options: ccs.map((x) => ({ v: x.codigo, l: `${x.codigo} · ${x.nome}` })), fmt: (x) => x },
+            { k: 'base', label: 'Quantidade da medição vem de', type: 'select', options: [['viagens', 'Viagens das fichas (carreteiro)'], ['momento', 'Momento de transporte das fichas'], ['volume', 'Volume transportado das fichas'], ['diarias', 'Dias com viagem (diária)'], ['horas', 'Horas trabalhadas das fichas'], ['producao', 'Produção do mês no serviço (mesma unidade)']].map(([v, l]) => ({ v, l })), dica: 'Em branco: digitada na medição. Com origem definida, a medição sugere a quantidade do mês.', fmt: (x) => x || 'digitada' }]} />
           : <Saldos contrato={c} v={v} />}
         {c.status !== 'rascunho' && <MedicoesTerc contrato={c} escreve={escreve} aoMudar={() => setV((n) => n + 1)} v={v} />}
       </>}
@@ -132,6 +133,10 @@ function Preencher({ m, itens, obra, onClose }) {
     const linhas = itens.filter((s) => n(qt[s.item_id]) > 0).map((s) => ({ medicao_id: m.id, item_id: s.item_id, quantidade: n(qt[s.item_id]) }))
     if (linhas.length) await q(sb.from('terc_medicao_itens').insert(linhas))
   }, onClose, 'Medição salva.')
+  // quantidade do mês puxada das fichas de viagens conferidas e da produção, para os itens que têm origem definida no contrato
+  const sugerir = () => tentar(async () => { const sg = await q(sb.rpc('terc_sugestao', { p_medicao: m.id }))
+    if (!sg.length) return avisar('Nenhum item deste contrato tem origem de quantidade definida. Informe “Quantidade da medição vem de” nos itens do contrato (em rascunho) ou digite.', 'alerta')
+    setQt((a) => ({ ...a, ...Object.fromEntries(sg.map((x) => [x.item_id, String(x.quantidade)])) })); avisar('Quantidades sugeridas pelas fichas de viagens e pela produção do mês. Confira antes de salvar.', 'ok') })
   const anexar = (arq) => arq && tentar(async () => {
     const caminho = `${obra.id}/terceiros/${m.id}/${Date.now()}-${arq.name.replace(/[^\w.\-]/g, '_')}`; const { error } = await sb.storage.from('anexos').upload(caminho, arq); if (error) throw new Error(error.message)
     await q(sb.from('terc_medicoes').update({ anexo_path: caminho }).eq('id', m.id)); setAnexo(caminho) }, null, 'Documento anexado.')
@@ -144,7 +149,7 @@ function Preencher({ m, itens, obra, onClose }) {
         <tfoot><tr><td colSpan={5}>Bruto da medição</td><td className="dir">{brl(soma(itens, (s) => n(qt[s.item_id]) * s.preco))}</td></tr></tfoot></table></div>
       <div className="form" style={{ marginTop: 12 }}><label><span>Medição assinada, NF ou recibo do terceiro {anexo ? '· já anexado' : '· obrigatório para enviar'}</span>
         <input type="file" accept=".pdf,image/*" onChange={(e) => anexar(e.target.files[0])} aria-label="Documento do terceiro" /></label></div>
-      <div className="form-acoes"><button type="button" className="sec" onClick={onClose}>Fechar</button><button type="button" onClick={salvar}>Salvar quantidades</button></div>
+      <div className="form-acoes"><button type="button" className="sec" onClick={onClose}>Fechar</button><button type="button" className="sec" onClick={sugerir}>Sugerir pelas viagens e produção</button><button type="button" onClick={salvar}>Salvar quantidades</button></div>
     </Modal>
   )
 }

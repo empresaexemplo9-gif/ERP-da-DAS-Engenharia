@@ -7,6 +7,19 @@ import Indices from './Indices'
 
 const REGIMES = ['Lucro presumido', 'Lucro real', 'Simples Nacional', 'Consórcio / SCP'].map((v) => ({ v, l: v }))
 
+// caminhões e equipamentos de carreteiros e locadores: cada placa com o seu volume e a forma de pagamento
+function VeiculosTerceiros({ edita }) {
+  const { dados: forn } = useDados(() => q(sb.from('fornecedores').select('id, razao').order('razao')), [])
+  return <Crud table="veiculos_terceiros" importavel={false} titulo="Veículos de terceiros (carreteiros)" order="placa" podeEditar={edita} podeExcluir={false}
+    antesSalvar={(r) => ({ ...r, placa: String(r.placa || '').trim().toUpperCase() })} cols={[
+      { k: 'placa', label: 'Placa', req: true }, { k: 'prefixo', label: 'Prefixo / frota' }, { k: 'descricao', label: 'Descrição', hide: true },
+      { k: 'fornecedor_id', label: 'Transportador', type: 'select', req: true, options: (forn || []).map((f) => ({ v: f.id, l: f.razao })), fmt: (v) => (forn || []).find((f) => f.id === v)?.razao || '—' },
+      { k: 'cubagem_m3', label: 'Volume da caçamba (m³)', type: 'number' },
+      { k: 'modalidade', label: 'Pagamento por', type: 'select', req: true, def: 'momento', options: [['momento', 'Momento de transporte (m³·km ou t·km)'], ['viagem', 'Viagem'], ['diaria', 'Diária'], ['hora', 'Hora trabalhada']].map(([v, l]) => ({ v, l })), fmt: (v) => ({ momento: 'momento', viagem: 'viagem', diaria: 'diária', hora: 'hora' }[v] || v) },
+      { k: 'preco', label: 'Preço (R$ por unidade)', type: 'number', req: true, def: 0, dica: 'Em branco ou zero no pagamento por momento: vale o preço por km do cadastro do transportador.' },
+      { k: 'ativo', label: 'Ativo', type: 'bool', def: true }]} />
+}
+
 export default function Cadastros() {
   const { eh, servicos, ccs, obras, obra, recarregarApp } = useApp()
   const [insumoHist, setInsumoHist] = useState('')
@@ -88,6 +101,7 @@ export default function Cadastros() {
         { k: 'pix_tipo', label: 'Tipo de chave PIX', type: 'select', hide: true, options: [{ v: 'cpf_cnpj', l: 'CPF / CNPJ (o do cadastro)' }, { v: 'telefone', l: 'Telefone' }, { v: 'email', l: 'E-mail' }, { v: 'aleatoria', l: 'Chave aleatória' }], dica: 'Com chave PIX, o arquivo de pagamento usa PIX em vez de TED.' },
         { k: 'pix_chave', label: 'Chave PIX', hide: true, dica: 'Deixe em branco quando a chave é o próprio CPF/CNPJ.' },
       ]} />}
+      {aba === 'fornecedores' && <VeiculosTerceiros edita={eh('diretor', 'engenheiro', 'controller', 'adm_equip')} />}
       {aba === 'indices' && <Indices />}
       {aba === 'funcoes' && <Crud table="funcoes" importavel titulo="Funções e salário de referência" order="nome" podeEditar={eh('diretor', 'dp')} cols={[
         { k: 'nome', label: 'Função', req: true }, { k: 'salario_ref', label: 'Salário base de referência', type: 'money' },
