@@ -35,7 +35,8 @@ obra + mês de competência + serviço + centro de custo.
 
 A lista completa do que a especificação pede e ainda está pendente ou parcial, seção por seção, está em
 [`docs/comparativo-especificacao.md`](docs/comparativo-especificacao.md).
-- [Revisão da especificação, lote a lote](docs/revisao-especificacao.md): o que entrou em cada lote da segunda auditoria e como foi conferido.
+O que entrou em cada lote da segunda auditoria, e como foi conferido, está em [`docs/revisao-especificacao.md`](docs/revisao-especificacao.md).
+
 Roteiro para apresentar o sistema ao cliente: [docs/roteiro-demonstracao.md](docs/roteiro-demonstracao.md).
 
 
