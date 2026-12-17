@@ -204,11 +204,24 @@ function Acima({ obra, ini, fim, cfg, comp, define }) {
         <td className="dir">{num(r.maior_dia)} h</td><td className="dir">{r.semanas}</td><td>{r.reincidente ? <Selo tom="ruim">Reincidente</Selo> : <Selo tom="alerta">Pontual</Selo>}</td></tr>)}
         {!dados.length && <tr><td colSpan="8" className="vazio">Ninguém passou do limite neste período.</td></tr>}</tbody>
       {dados.length > 0 && <tfoot><tr><td colSpan="3">Total</td><td className="dir">{soma(dados, (r) => r.dias)}</td><td className="dir">{num(soma(dados, (r) => r.horas))} h</td><td colSpan="3" /></tr></tfoot>}</table></div>}
+    <AcimaMensal obra={obra} ano={Number(String(comp).slice(0, 4))} />
     <BancoHoras obra={obra} chave={trat?.tratamento} />
   </section>)
 }
 
 // foto da folha de ponto em papel do dia, guardada junto do lançamento e conferida pelo DP ou pelo engenheiro
+// horas extras e horas acima do limite por equipe, mês a mês, ao lado da produção da frente
+function AcimaMensal({ obra, ano }) {
+  const { dados, erro } = useDados(() => q(sb.rpc('he_acima_mensal', { p_obras: [obra.id], p_ano: ano })), [obra.id, ano])
+  if (erro) return <Erro msg={erro} />
+  if (!dados || !dados.length) return null
+  return (<><h4 style={{ margin: '16px 0 6px' }}>Por equipe, mês a mês, em {ano}</h4>
+    <div className="rolagem"><table><thead><tr><th>Mês</th><th>Equipe</th><th className="dir">Pessoas</th><th className="dir">Pessoas acima do limite</th><th className="dir">Horas extras</th><th className="dir">Horas acima do limite</th><th className="dir">Produção da frente</th></tr></thead>
+      <tbody>{dados.map((r, i) => <tr key={i} className={Number(r.horas_acima) > 0 && !Number(r.producao) ? 'acima' : ''}><td>{mesBR(`${ano}-${String(r.mes).padStart(2, '0')}-01`)}</td><td>{r.equipe}</td><td className="dir">{r.pessoas}</td><td className="dir">{r.pessoas_acima || ''}</td>
+        <td className="dir">{num(r.horas_extras)} h</td><td className="dir">{Number(r.horas_acima) ? <b>{num(r.horas_acima)} h</b> : '0'}</td><td className="dir">{Number(r.producao) ? `${num(r.producao)} ${r.unidades || ''}` : '—'}</td></tr>)}</tbody></table></div>
+    <p className="nota">A produção é a lançada com a frente igual ao nome da equipe. Em destaque: equipe com horas acima do limite e sem produção lançada no mês.</p></>)
+}
+
 // produtividade da equipe no dia (início e fim do trabalho produtivo, como na folha de ponto) e motivo de não produzir
 function EquipeDia({ obra, dia, equipes, edita }) {
   const { dados, erro, recarregar } = useDados(() => q(sb.from('equipe_dia').select('*').eq('obra_id', obra.id).eq('data', dia)), [obra.id, dia])

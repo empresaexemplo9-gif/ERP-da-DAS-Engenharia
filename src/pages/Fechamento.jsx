@@ -5,6 +5,17 @@ import { useApp } from '../App'
 import RdGrupos from './RdGrupos'
 import RdAno, { MedicoesDoMes } from './RdAno'
 
+// justificativa do engenheiro para o ajuste que entrou depois do fechamento do mês
+function AjusteJust({ obra, comp, pode }) {
+  const { dados, recarregar } = useDados(() => q(sb.from('fechamento_ajuste_just').select('*').eq('obra_id', obra.id).eq('competencia', comp).order('em')), [obra.id, comp])
+  const nova = async () => { const r = await perguntar('Justificar ajuste pós-fechamento', [{ k: 't', label: 'Justificativa', type: 'textarea', req: true }], { msg: 'Explique por que o custo deste mês mudou depois de fechado. Fica registrado com o seu nome e a data.', ok: 'Registrar' })
+    r && tentar(() => q(sb.from('fechamento_ajuste_just').insert({ obra_id: obra.id, competencia: comp, texto: r.t })), recarregar) }
+  return (<div className={dados && !dados.length ? 'aviso' : 'nota'}>
+    {(dados || []).map((j) => <div key={j.id}><b>Justificativa do ajuste:</b> {j.texto} <small>· {j.por} · {dataHora(j.em)}</small></div>)}
+    {dados && !dados.length && <span>O ajuste pós-fechamento ainda não tem justificativa do engenheiro. </span>}
+    {pode && <button className="link" onClick={nova}>{dados && dados.length ? 'Acrescentar justificativa' : 'Justificar o ajuste'}</button>}</div>)
+}
+
 export default function Fechamento() {
   const { obra, eh, servicos, ccs } = useApp()
   const [mes, setMes] = useState(() => { const d = new Date(); d.setDate(0); return d.toISOString().slice(0, 7) }) // mês anterior
@@ -113,6 +124,7 @@ export default function Fechamento() {
         {!plano && <p className="aviso">Não há planejamento aprovado para {ano}: o relatório mostra só o realizado.</p>}
         {fech?.motivo_reabertura && <p className="aviso">Reabertura em {dataHora(fech.reaberto_em)}: {fech.motivo_reabertura}</p>}
         {snap && Math.abs(Number(snap.custo) - custoAtual) > 0.005 && <p className="aviso">Versão fechada original: custo de {brl(snap.custo)}. Versão atual: {brl(custoAtual)} (ajuste pós-fechamento de {brl(custoAtual - snap.custo)}). O detalhe está na auditoria.</p>}
+        {snap && Math.abs(Number(snap.custo) - custoAtual) > 0.005 && <AjusteJust obra={obra} comp={comp} pode={eh('engenheiro', 'diretor')} />}
         {(() => { const dg = dados.custos.filter((c) => String(c.documento || '').startsWith('DGP ')); return dg.length > 0 && <div className="aviso"><b>Ajustes de folha (DGP) lançados neste mês: {brl(soma(dg, (c) => c.valor))}</b>
           <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>{dg.map((c) => <li key={c.id}>{c.servico} / {c.cc} · {brl(c.valor)} · {c.descricao}{c.lancado_por ? ' · ' + c.lancado_por : ''}</li>)}</ul>
           <small>O DGP entra no mês em que ocorreu o erro, mesmo já fechado; a justificativa é o motivo escrito em cada linha. Clique na linha do serviço e centro de custo para ver junto dos demais lançamentos.</small></div> })()}

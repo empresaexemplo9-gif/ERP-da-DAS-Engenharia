@@ -56,13 +56,19 @@ cerca de 150 pontos em aberto, além dos que dependem de definição do cliente.
 - Média de horas extras, adicional noturno e DSR das folhas fechadas dos últimos 12 meses: entra automaticamente no 13º e é sugerida no cálculo de férias e rescisão.
 - Produtividade da equipe no dia (início e fim do trabalho produtivo) e motivo de não produzir, lançados no ponto e mostrados no relatório de produção × horas extras.
 
+**Ponto e alimentação (lote 8)**
+- Horas extras e horas acima do limite por equipe, mês a mês, ao lado da produção da frente.
+- Marmitas entregues lançadas por equipe e dia, com a diferença para as refeições marcadas no ponto.
+- Lista nominal diária de alimentação para assinatura, por equipe, com preço combinado e o aviso de que consumo sem nome e assinatura não é pago.
+- Justificativa do engenheiro para ajuste lançado depois do fechamento do mês.
+
 ## Em aberto, implementável sem depender do cliente
 
 **Planejamento e produção (cerca de 35 pontos)**: tela dos parâmetros do plano (densidade, teor, tolerâncias) e uso nas fichas; equipamentos por serviço com L/h, h/dia e garantia; horas extras por mês e quadro mensal por função; mobilização; setores do indireto; custo unitário por categoria e rentabilidade por item; faturamento planejado pela quantidade do plano; situação “executado e não medido” com relatório próprio; quantidade calculada por km; cadastro de veículos de terceiros e carreteiro por viagem, diária ou hora, com a medição puxando as viagens; relatórios por cascalheira e por escavadeira; ficha de microrrevestimento; produção do mês × físico planejado com dias trabalhados e justificativa do desvio; taxa de projeto × plano × campo; fonte e versão do levantamento.
 
 **Equipamentos, diesel e compras (cerca de 18 pontos)**: preço do lubrificante; diesel, lubrificante e manutenção por equipamento × serviço; coluna “medido” e efeito de preço no comparativo; valor unitário e acerto de diesel na medição de locação; fotos na página do dono; peças da compra ligadas à ocorrência; serviço no cartão combustível; consumo planejado por equipamento; pedido de carga do tanque; relatório de horas por equipamento × serviço × mês; frete por distância; medidor final no checklist.
 
-**Pessoal, ponto e alimentação (cerca de 24 pontos)**: justificativa do engenheiro no ajuste pós-fechamento; horários, percentual de hora extra e banco por dia da semana; incidências das rubricas usadas no cálculo; painel e relatório de horas acima do limite por equipe e mês; lista nominal de alimentação com assinatura; lançamento de marmitas por equipe; rateio aplicado na nota; estimativa de encargos antes da folha; quadros previsto × pago por função e por colaborador; horas extras realizadas × previstas.
+**Pessoal, ponto e alimentação (cerca de 24 pontos)**: horários, percentual de hora extra e banco por dia da semana; incidências das rubricas usadas no cálculo; rateio aplicado na nota; estimativa de encargos antes da folha; quadros previsto × pago por função e por colaborador; horas extras realizadas × previstas.
 
 **Fechamento, projeção, financeiro e regras gerais (cerca de 25 pontos)**: lançamento do diretor em mês fechado com justificativa; projeção com cópia editável do plano (produção por dia, preços, serviços) e percentual de custo separado; restrição do título avulso do financeiro; retenções por NF para a contabilidade; exclusão com motivo nas demais tabelas; abertura até a origem em todos os quadros; parâmetros com vigência; arredondamento padronizado; importação de colaboradores; consulta de custos e alojamento para o ADM.
 

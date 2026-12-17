@@ -114,7 +114,7 @@ export default function Alimentacao() {
           <p className="nota">Entram aqui as notas com itens nos centros de custo de alimentação. A nota continua seguindo a aprovação normal de compras; o vínculo serve só para a conferência.</p>
         </section>
       </>}
-      {aba === 'pedido' && <Pedido obra={obra} />}
+      {aba === 'pedido' && <Pedido obra={obra} edita={edita} />}
       {aba === 'regras' && <>
         <p className="aviso">Diga quem fornece cada refeição, a partir de quando e a que preço. Uma regra com equipe vale só para ela e prevalece sobre a regra geral; ao trocar de fornecedor ou de preço, encerre a regra antiga com a data final e crie outra.</p>
         <Crud table="alim_contratos" titulo={'Fornecedores de refeição de ' + obra.codigo} filter={{ obra_id: obra.id }} order="inicio" asc={false} podeEditar={edita} podeExcluir={edita} aoMudar={recarregar} cols={[
@@ -143,12 +143,32 @@ export default function Alimentacao() {
 }
 
 // pedido do dia: quantas refeições pedir a cada fornecedor, por equipe, pronto para imprimir ou mandar
-function Pedido({ obra }) {
+function Pedido({ obra, edita }) {
   const [dia, setDia] = useState(hojeISO())
   const { dados, erro } = useDados(() => q(sb.rpc('alim_pedido', { p_obra: obra.id, p_data: dia })), [obra.id, dia])
+  // lista nominal para assinatura: escritório (indiretos) com os nomes; campo por equipe, com o encarregado
+  const listaNominal = () => tentar(async () => {
+    const [ls, ps] = await Promise.all([q(sb.rpc('alim_lista', { p_obra: obra.id, p_data: dia })), q(sb.rpc('alim_pedido', { p_obra: obra.id, p_data: dia }))])
+    if (!ls.length) throw new Error('Nenhum colaborador ativo nesta data.')
+    const esc = (x) => String(x ?? '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]))
+    const eqs = [...new Set(ls.map((l) => l.equipe))]
+    const preco = (eq) => ORD.map((r) => { const x = ps.find((p) => (p.equipe || 'Sem equipe') === eq && p.refeicao === r); return x ? `${REF[r]} ${brl(x.preco)} (${esc(x.fornecedor)})` : null }).filter(Boolean).join(' · ')
+    const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Lista de alimentação</title><style>
+      body{font:12px Arial,sans-serif;margin:18px;color:#000} h1{font-size:15px;margin:0 0 2px} h2{font-size:13px;margin:0 0 4px} .pg{page-break-after:always;margin-bottom:24px}
+      table{width:100%;border-collapse:collapse;margin-top:6px} th,td{border:1px solid #000;padding:4px;height:24px} th{background:#eee;font-size:11px} td.c{width:34px} td.a{width:210px}
+      .av{border:1px solid #000;padding:6px;margin-top:8px;font-weight:bold} .ass{display:grid;grid-template-columns:repeat(2,1fr);gap:40px;margin-top:36px;text-align:center} .ass div{border-top:1px solid #000;padding-top:4px}
+    </style></head><body>${eqs.map((eq) => { const g = ls.filter((l) => l.equipe === eq); return `<div class="pg"><h1>EAR · DAS Engenharia · Lista diária de alimentação</h1>
+      <h2>${esc(obra.codigo)} · ${esc(obra.nome)} · ${dataBR(dia)} · Equipe: ${esc(eq)}${g[0].encarregado ? ' · Encarregado: ' + esc(g[0].encarregado) : ''}</h2>
+      <div>Preço combinado: ${preco(eq) || 'sem fornecedor definido para o dia'}</div>
+      <table><thead><tr><th>Chapa</th><th>Colaborador</th><th>Função</th>${ORD.map((r) => `<th>${REF[r]}</th>`).join('')}<th>Assinatura</th></tr></thead><tbody>
+      ${g.map((l) => `<tr><td>${esc(l.chapa)}</td><td>${esc(l.nome)}</td><td>${esc(l.funcao || '')}</td>${ORD.map(() => '<td class="c"></td>').join('')}<td class="a"></td></tr>`).join('')}</tbody></table>
+      <div class="av">Atenção: consumo sem o nome e a assinatura do colaborador nesta lista não será pago ao fornecedor.</div>
+      <div class="ass"><div>Encarregado</div><div>Fornecedor</div></div></div>` }).join('')}<script>window.onload=()=>window.print()</script></body></html>`
+    const w = window.open('', '_blank'); if (!w) throw new Error('O navegador bloqueou a janela de impressão. Permita pop-ups para este site.')
+    w.document.write(html); w.document.close() })
   const forn = dados ? [...new Set(dados.map((p) => p.fornecedor_id))] : []
   return (<section className="bloco"><div className="bloco-topo"><h3>Pedido de refeições de {dataBR(dia)} · {obra.codigo}</h3>
-    <label className="linha">Dia <input type="date" value={dia} onChange={(e) => e.target.value && setDia(e.target.value)} aria-label="Dia do pedido" /></label><button className="sec" onClick={() => window.print()}>Imprimir</button></div>
+    <label className="linha">Dia <input type="date" value={dia} onChange={(e) => e.target.value && setDia(e.target.value)} aria-label="Dia do pedido" /></label><button className="sec" onClick={() => window.print()}>Imprimir</button><button className="sec" onClick={listaNominal}>Lista nominal para assinatura</button></div>
     <p className="nota">Quantidade pelo efetivo ativo de cada equipe na data; quem tem férias, afastamento, falta ou folga já lançada no ponto do dia fica fora. Vale a exceção do dia quando houver.</p>
     <Erro msg={erro} />{!dados && !erro && <Carregando />}
     {dados && !dados.length && <p className="vazio">Nenhum fornecedor de refeição definido para este dia. Cadastre em “Fornecedores e preços”.</p>}
@@ -157,5 +177,27 @@ function Pedido({ obra }) {
         <div className="rolagem"><table><thead><tr><th>Equipe</th>{ORD.map((r) => <th key={r} className="dir">{REF[r]}</th>)}</tr></thead>
           <tbody>{eqs.map((e) => <tr key={e}><td>{e}</td>{ORD.map((r) => <td key={r} className="dir">{soma(ps.filter((p) => (p.equipe || 'Sem equipe') === e && p.refeicao === r), (p) => p.qtd) || ''}</td>)}</tr>)}
             <tr className="total"><td>Total</td>{ORD.map((r) => <td key={r} className="dir">{soma(ps.filter((p) => p.refeicao === r), (p) => p.qtd) || ''}</td>)}</tr></tbody></table></div></div> })}
+    <Marmitas obra={obra} dia={dia} edita={edita} />
   </section>)
 }
+
+// marmitas entregues por equipe no dia (o que o fornecedor deixou) × refeições marcadas no ponto
+function Marmitas({ obra, dia, edita }) {
+  const { dados, erro, recarregar } = useDados(async () => {
+    const [eqs, ms, conf] = await Promise.all([q(sb.from('equipes').select('id, nome').eq('obra_id', obra.id).eq('ativo', true).order('nome')), q(sb.from('alim_marmitas').select('*').eq('obra_id', obra.id).eq('data', dia)),
+      q(sb.rpc('alim_marmitas_conf', { p_obra: obra.id, p_ini: dia, p_fim: dia }))])
+    return { eqs, ms, conf }
+  }, [obra.id, dia])
+  if (erro) return <Erro msg={erro} />
+  if (!dados || !dados.eqs.length) return null
+  const reg = (e) => dados.ms.find((m) => m.equipe_id === e.id) || {}
+  const marc = (e, r) => dados.conf.find((c) => c.equipe_id === e.id && c.refeicao === r)?.marcadas || 0
+  const gravar = (e, r, v) => tentar(() => q(sb.from('alim_marmitas').upsert({ obra_id: obra.id, equipe_id: e.id, data: dia, cafe: reg(e).cafe || 0, almoco: reg(e).almoco || 0, lanche: reg(e).lanche || 0, jantar: reg(e).jantar || 0, [r]: Math.max(0, Math.round(Number(v) || 0)) })), recarregar)
+  return (<><h4 style={{ margin: '16px 0 6px' }}>Marmitas entregues por equipe em {dataBR(dia)}</h4>
+    <div className="rolagem"><table><thead><tr><th>Equipe</th>{ORD.map((r) => <th key={r} className="dir">{REF[r]}<br /><small>entregues / marcadas no ponto</small></th>)}</tr></thead>
+      <tbody>{dados.eqs.map((e) => <tr key={e.id}><td>{e.nome}</td>{ORD.map((r) => { const q0 = reg(e)[r] || 0, m = marc(e, r); return <td key={r} className="dir">
+        {edita ? <input type="number" min="0" step="1" style={{ width: 70, textAlign: 'right' }} defaultValue={q0 || ''} key={e.id + r + q0} onBlur={(ev) => Number(ev.target.value || 0) !== q0 && gravar(e, r, ev.target.value)} aria-label={`${REF[r]} ${e.nome}`} /> : q0 || ''}
+        {' '}/ {m}{q0 !== m && (q0 > 0 || m > 0) && <> <Selo tom={q0 > m ? 'ruim' : 'alerta'}>{q0 > m ? '+' : '−'}{Math.abs(q0 - m)}</Selo></>}</td> })}</tr>)}</tbody></table></div>
+    <p className="nota">Lance o que o fornecedor entregou a cada equipe. A diferença para as refeições marcadas no ponto aparece ao lado e precisa ser explicada antes de pagar a nota.</p></>)
+}
+
