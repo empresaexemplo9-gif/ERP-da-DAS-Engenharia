@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { perguntar, avisar } from '../lib/util'
 import { sb, q } from '../lib/sb'
 import { useDados, Erro, brl, num, pct, soma, Selo, MESES, dataHora, tentar, Carregando, confirmar } from '../lib/util'
 import { useApp } from '../App'
@@ -21,6 +22,7 @@ function Mudancas({ pj, anterior, edita }) {
 export default function Projecao() {
   const { obra, eh } = useApp()
   const podeProjetar = eh('diretor', 'engenheiro')
+  const [ver, setVer] = useState(0)
   const [ano, setAno] = useState(new Date().getFullYear()); const [sel, setSel] = useState(null)
   const { dados, erro, recarregar } = useDados(async () => {
     const [projs, plano] = await Promise.all([
@@ -101,10 +103,11 @@ export default function Projecao() {
         </div>
         {(Number(pj.ganhos_valor) > 0 || Number(pj.perdas_valor) > 0) && <p className="nota">Se os ganhos e as perdas estimados se confirmarem, a lucratividade do ano muda em {brl((Number(pj.ganhos_valor) || 0) - (Number(pj.perdas_valor) || 0))}.</p>}
       </section>}
-      {pj && <ItensSaldo pj={pj} meses={meses} edita={edita} aoMudar={recarregar} />}
+      {pj && <ItensSaldo pj={pj} meses={meses} edita={edita} aoMudar={() => { setVer((v) => v + 1); recarregar() }} />}
       {pj && anterior && <Mudancas pj={pj} anterior={anterior} edita={edita} />}
       {pj && <Anexos key={pj.id} tipo="projecao" refId={pj.id} obraId={obra.id} titulo={`Anexos da projeção ${pj.numero} (planilha de soluções, levantamentos)`} podeAnexar={podeProjetar} podeRemover={eh('diretor')} />}
-      {pj && <CustoCC pj={pj} meses={meses} edita={edita} aoMudar={recarregar} />}
+      {pj && <CopiaPlano pj={pj} edita={edita} aoMudar={() => { setVer((v) => v + 1); recarregar() }} />}
+      {pj && <CustoCC key={pj.id + '-' + ver} pj={pj} meses={meses} edita={edita} aoMudar={recarregar} />}
     </>
   )
 }
@@ -117,6 +120,12 @@ function ItensSaldo({ pj, meses, edita, aoMudar }) {
   const aplicar = async () => (await confirmar('O faturamento dos meses ainda não realizados será substituído pelo saldo de cada item vezes o percentual do mês. O custo não muda.', { titulo: 'Recalcular o faturamento pelo saldo', ok: 'Recalcular' }))
     && tentar(() => q(sb.rpc('projecao_aplicar_saldo', { p_proj: pj.id })), aoMudar, 'Faturamento dos meses em aberto recalculado pelo saldo do contrato.')
   const gerar = () => tentar(() => q(sb.rpc('projecao_itens_gerar', { p_proj: pj.id })), recarregar, 'Itens atualizados com o saldo de hoje.')
+  // o custo pode acontecer em meses diferentes do faturamento (executa num mês, mede no seguinte)
+  const custoMeses = async (it) => { const atual = it.pct_custo || it.pct
+    const r = await perguntar('Percentual de custo por mês · ' + (it.contrato_itens?.codigo || ''), MESES.map((m, i) => ({ k: 'm' + i, label: m + (meses[i]?.realizado ? ' (realizado)' : ''), type: 'number', def: String(Number(atual[i]) || 0) })), { msg: 'Informe em que meses o custo deste saldo acontece. Use “Igual ao faturamento” para voltar ao padrão.', ok: 'Gravar', })
+    if (!r) return
+    tentar(() => q(sb.rpc('projecao_item_dist_custo', { p_proj: pj.id, p_item: it.item_id, p_pct: MESES.map((_, i) => Number(String(r['m' + i]).replace(',', '.')) || 0) })), () => { recarregar(); aoMudar && aoMudar() }, 'Percentual de custo gravado. Recalcule o custo no quadro abaixo.') }
+  const custoIgual = (it) => tentar(() => q(sb.rpc('projecao_item_dist_custo', { p_proj: pj.id, p_item: it.item_id, p_pct: null })), () => { recarregar(); aoMudar && aoMudar() })
   if (erro) return <Erro msg={erro} />
   if (!dados) return null
   const itens = [...dados].sort((a, b) => (a.contrato_itens?.codigo || '').localeCompare(b.contrato_itens?.codigo || '', 'pt', { numeric: true }))
@@ -129,9 +138,65 @@ function ItensSaldo({ pj, meses, edita, aoMudar }) {
           {it.pct.map((v, i) => <td key={i} className="dir">{edita && !meses[i]?.realizado
             ? <input type="number" min="0" max="100" step="any" style={{ width: 62 }} defaultValue={Number(v) || ''} key={it.item_id + i + v} aria-label={`% de ${it.contrato_itens?.codigo} em ${MESES[i]}`} onBlur={(e) => Number(e.target.value || 0) !== Number(v) && gravar(it, i, e.target.value)} />
             : Number(v) ? pct(v) : ''}</td>)}
-          <td className={'dir ' + (tot > 100.005 ? 'neg' : '')}><b>{pct(tot)}</b></td></tr> })}
+          <td className={'dir ' + (tot > 100.005 ? 'neg' : '')}><b>{pct(tot)}</b>{it.pct_custo && <><br /><small className="nota">custo: {it.pct_custo.map((x, i) => (Number(x) ? `${MESES[i]} ${Number(x)}%` : null)).filter(Boolean).join(', ') || '0%'}</small></>}
+            {edita && <><br /><button className="link" onClick={() => custoMeses(it)}>% de custo</button>{it.pct_custo && <> <button className="link" onClick={() => custoIgual(it)}>igual ao faturamento</button></>}</>}</td></tr> })}
         {!itens.length && <tr><td colSpan="17" className="vazio">Esta projeção não tem itens de saldo{edita ? ': use “Atualizar com o saldo de hoje”.' : ' (foi criada antes deste recurso).'}</td></tr>}
         {itens.length > 0 && <tr className="total"><td colSpan="3">Faturamento pelo saldo</td><td className="dir">{brl(soma(itens, (i) => i.valor))}</td>{MESES.map((m, i) => <td key={m} className="dir">{brl(soma(itens, (it) => it.valor * it.pct[i] / 100))}</td>)}<td /></tr>}</tbody></table></div>
+  </section>)
+}
+
+// cópia editável do planejamento dentro da projeção: produção por dia, preços, recursos e serviços atualizados pelo engenheiro
+function CopiaPlano({ pj, edita, aoMudar }) {
+  const { servicos, ccs } = useApp()
+  const [sel, setSel] = useState(null)
+  const { dados, erro, recarregar } = useDados(async () => {
+    const servs = await q(sb.from('projecao_servicos').select('*, projecao_recursos(*)').eq('projecao_id', pj.id).order('servico'))
+    if (!servs.length) return { servs, fis: [], plano: {}, mud: [] }
+    const ids = servs.flatMap((s) => s.projecao_recursos.map((r) => r.plan_recurso_id)).filter(Boolean)
+    const [fis, pr, mud] = await Promise.all([sb.rpc('producao_fisico', { p_obra: pj.obra_id, p_ano: pj.ano }).then((r) => r.data || []),
+      ids.length ? sb.from('plan_recursos').select('id, preco, quantidade, coef').in('id', ids).then((r) => r.data || []) : [], q(sb.rpc('projecao_plano_mudancas', { p_proj: pj.id }))])
+    return { servs, fis, plano: Object.fromEntries(pr.map((x) => [x.id, x])), mud }
+  }, [pj.id])
+  if (erro) return <Erro msg={erro} />
+  if (!dados) return null
+  const mudou = () => { recarregar(); aoMudar && aoMudar() }
+  const copiar = async () => (!dados.servs.length || await confirmar('A cópia atual é descartada e refeita a partir do planejamento aprovado (ou da projeção salva anterior, se ela já tinha ajustes).', { titulo: 'Refazer a cópia do plano', ok: 'Refazer', perigo: true }))
+    && tentar(() => q(sb.rpc('projecao_copiar_plano', { p_proj: pj.id })), mudou, 'Plano copiado para a projeção. Ajuste produção, preços e recursos e recalcule o custo.')
+  const upS = (s, campo, v) => tentar(() => q(sb.from('projecao_servicos').update({ [campo]: v }).eq('id', s.id)), mudou)
+  const upR = (r, campo, v) => tentar(() => q(sb.from('projecao_recursos').update({ [campo]: v }).eq('id', r.id)), mudou)
+  const media = (s) => { const ls = dados.fis.filter((x) => x.servico === s.servico && String(x.unidade).toLowerCase() === String(s.unidade).toLowerCase()); const d = soma(ls, (x) => x.dias); return d ? soma(ls, (x) => x.realizado) / d : null }
+  const novoServ = async () => { const r = await perguntar('Incluir serviço na projeção', [{ k: 'servico', label: 'Serviço', req: true, options: servicos.filter((x) => !dados.servs.some((s) => s.servico === x.codigo)).map((x) => ({ v: x.codigo, l: `${x.codigo} · ${x.nome}` })) }, { k: 'unidade', label: 'Unidade', req: true, def: 'un' },
+      { k: 'quantidade', label: 'Quantidade a executar', type: 'number', req: true }, { k: 'producao_dia', label: 'Produção por dia', type: 'number', req: true }, { k: 'faturamento', label: 'Faturamento do serviço (R$)', type: 'number', req: true }], { ok: 'Incluir' })
+    r && tentar(() => q(sb.from('projecao_servicos').insert({ projecao_id: pj.id, servico: r.servico, unidade: r.unidade, quantidade: Number(r.quantidade) || 0, producao_dia: Number(r.producao_dia) || 0, faturamento: Number(r.faturamento) || 0 })), mudou) }
+  const novoRec = async (s) => { const r = await perguntar('Incluir recurso em ' + s.servico, [{ k: 'descricao', label: 'Recurso (equipe, equipamento, material)', req: true }, { k: 'tipo', label: 'Tipo', req: true, def: 'equipamento', options: [['equipamento', 'Equipamento'], ['mao_de_obra', 'Mão de obra'], ['material', 'Material'], ['terceiro', 'Terceiro ou frete'], ['indireto', 'Indireto'], ['outro', 'Outro']].map(([v, l]) => ({ v, l })) },
+      { k: 'cc', label: 'Centro de custo', req: true, options: ccs.map((c) => ({ v: c.codigo, l: `${c.codigo} · ${c.nome}` })) }, { k: 'base', label: 'Base', req: true, def: 'dia', options: [['dia', 'Por dia trabalhado'], ['unidade', 'Por unidade de serviço'], ['mes', 'Por mês']].map(([v, l]) => ({ v, l })) },
+      { k: 'quantidade', label: 'Quantidade', type: 'number', req: true, def: '1' }, { k: 'coef', label: 'Coeficiente (h/dia, taxa por unidade)', type: 'number', req: true, def: '1' }, { k: 'preco', label: 'Preço unitário (R$)', type: 'number', req: true }, { k: 'meses', label: 'Meses (base mês)', type: 'number', def: '1' }], { ok: 'Incluir' })
+    r && tentar(() => q(sb.from('projecao_recursos').insert({ projecao_servico_id: s.id, descricao: r.descricao, tipo: r.tipo, cc: r.cc, base: r.base, quantidade: Number(r.quantidade) || 0, coef: Number(r.coef) || 0, preco: Number(r.preco) || 0, meses: Number(r.meses) || 1 })), mudou) }
+  const s = dados.servs.find((x) => x.id === sel)
+  const numIn = (valor, gravar, rotulo, w = 90) => (edita ? <input type="number" step="any" style={{ width: w, textAlign: 'right' }} defaultValue={valor} key={rotulo + valor} aria-label={rotulo} onBlur={(e) => Number(e.target.value || 0) !== Number(valor) && gravar(Number(e.target.value || 0))} /> : num(valor))
+  return (<section className="bloco"><div className="bloco-topo"><h3>Custo do saldo: cópia do planejamento para ajuste</h3>
+    {edita && <><button className={dados.servs.length ? 'sec' : ''} onClick={copiar}>{dados.servs.length ? 'Refazer a cópia' : 'Copiar o planejamento para ajustar'}</button>{dados.servs.length > 0 && <button className="sec" onClick={novoServ}>+ Incluir serviço</button>}</>}</div>
+    {!dados.servs.length && <p className="nota">Sem a cópia, o custo do saldo usa o planejamento aprovado como está. Com a cópia, você atualiza a produção por dia (com a média real ao lado), os preços e os recursos, inclui ou retira serviços, e o quadro de custo abaixo passa a usar esses valores. O planejamento aprovado não é alterado.</p>}
+    {dados.servs.length > 0 && <>
+      <table><thead><tr><th>Serviço</th><th>Un.</th><th className="dir">Quantidade do plano</th><th className="dir">Produção por dia</th><th className="dir">Média real por dia</th><th className="dir">Faturamento do plano</th><th className="dir">Recursos</th><th>Na projeção</th></tr></thead>
+        <tbody>{dados.servs.map((x) => { const m = media(x); return <tr key={x.id} className="clicavel" onClick={() => setSel(x.id)}><td>{x.id === sel ? '▸ ' : ''}{x.servico}{!x.plan_servico_id && <> <Selo tom="azul">incluído</Selo></>}</td><td>{x.unidade}</td><td className="dir">{num(x.quantidade)}</td>
+          <td className="dir" onClick={(e) => e.stopPropagation()}>{numIn(x.producao_dia, (v) => upS(x, 'producao_dia', v), 'Produção por dia de ' + x.servico)}</td>
+          <td className={'dir ' + (m != null && Number(x.producao_dia) && m < x.producao_dia * 0.9 ? 'neg' : '')}>{m == null ? '—' : num(m)}</td><td className="dir">{brl(x.faturamento)}</td><td className="dir">{x.projecao_recursos.filter((r) => r.incluido).length}</td>
+          <td onClick={(e) => e.stopPropagation()}>{edita ? <label className="linha"><input type="checkbox" checked={x.incluido} onChange={(e) => upS(x, 'incluido', e.target.checked)} aria-label={'Incluir ' + x.servico} /> {x.incluido ? 'sim' : 'retirado'}</label> : x.incluido ? 'sim' : <Selo tom="alerta">retirado</Selo>}</td></tr> })}</tbody></table>
+      <p className="nota">Clique no serviço para ver e ajustar os recursos. A média real é a produção lançada no ano dividida pelos dias com produção; em vermelho quando fica mais de 10% abaixo da produção por dia usada na projeção.</p>
+      {s && <><div className="linha" style={{ marginTop: 10 }}><h4 style={{ margin: 0 }}>Recursos de {s.servico}</h4>{edita && <button className="sec" onClick={() => novoRec(s)}>+ Incluir recurso</button>}</div>
+        <div className="rolagem"><table><thead><tr><th>Recurso</th><th>CC</th><th>Base</th><th className="dir">Quantidade</th><th className="dir">Coeficiente</th><th className="dir">Preço</th><th className="dir">Preço do plano</th><th>Na projeção</th></tr></thead>
+          <tbody>{[...s.projecao_recursos].sort((a, b) => a.cc.localeCompare(b.cc) || a.descricao.localeCompare(b.descricao)).map((r) => { const o = dados.plano[r.plan_recurso_id]
+            return <tr key={r.id}><td>{r.descricao}{!r.plan_recurso_id && <> <Selo tom="azul">incluído</Selo></>}</td><td>{r.cc}</td><td>{{ dia: 'por dia', unidade: 'por unidade', mes: 'por mês' }[r.base]}</td>
+              <td className="dir">{numIn(r.quantidade, (v) => upR(r, 'quantidade', v), 'Quantidade de ' + r.descricao, 70)}</td><td className="dir">{numIn(r.coef, (v) => upR(r, 'coef', v), 'Coeficiente de ' + r.descricao, 70)}</td>
+              <td className="dir">{numIn(r.preco, (v) => upR(r, 'preco', v), 'Preço de ' + r.descricao)}</td><td className={'dir nota ' + (o && Number(o.preco) !== Number(r.preco) ? (Number(r.preco) > Number(o.preco) ? 'neg' : 'pos') : '')}>{o ? brl(o.preco) : '—'}</td>
+              <td>{edita ? <label className="linha"><input type="checkbox" checked={r.incluido} onChange={(e) => upR(r, 'incluido', e.target.checked)} aria-label={'Incluir ' + r.descricao} /> {r.incluido ? 'sim' : 'retirado'}</label> : r.incluido ? 'sim' : 'retirado'}</td></tr> })}
+            {!s.projecao_recursos.length && <tr><td colSpan="8" className="vazio">Nenhum recurso neste serviço.</td></tr>}</tbody></table></div></>}
+      <h4 style={{ margin: '14px 0 6px' }}>O que esta projeção mudou em relação ao planejamento aprovado</h4>
+      <table><thead><tr><th>Serviço</th><th>Recurso</th><th>O que mudou</th><th className="dir">No plano</th><th className="dir">Na projeção</th></tr></thead>
+        <tbody>{dados.mud.map((m, i) => <tr key={i}><td>{m.servico}</td><td>{m.recurso || '—'}</td><td>{m.campo}</td><td className="dir">{m.antes == null ? '—' : isNaN(Number(m.antes)) ? m.antes : num(Number(m.antes), 4)}</td><td className="dir">{m.depois == null ? '—' : isNaN(Number(m.depois)) ? m.depois : num(Number(m.depois), 4)}</td></tr>)}
+          {!dados.mud.length && <tr><td colSpan="5" className="vazio">A cópia está igual ao planejamento aprovado.</td></tr>}</tbody></table>
+      <p className="nota">Depois de ajustar, use “Recalcular o custo” no quadro abaixo para levar o novo custo aos meses em aberto.</p></>}
   </section>)
 }
 

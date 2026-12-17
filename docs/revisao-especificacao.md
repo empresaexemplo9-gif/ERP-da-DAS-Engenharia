@@ -102,6 +102,12 @@ cerca de 150 pontos em aberto, além dos que dependem de definição do cliente.
 - Transação do cartão combustível pode ser lançada no apontamento do equipamento, com o serviço, e passa a contar no consumo.
 - Consumo planejado (L/h) por equipamento ao lado do real e do padrão.
 
+**Projeção editável (lote 15)**
+- Cópia do planejamento dentro da projeção: o engenheiro atualiza a produção por dia (com a média real ao lado), preços, quantidades e coeficientes dos recursos, inclui ou retira serviços e recursos; o planejamento aprovado não muda.
+- O custo do saldo passa a ser calculado por essa cópia; a projeção seguinte parte da cópia já ajustada.
+- Registro do que a projeção mudou em relação ao planejamento aprovado.
+- Percentual de custo por mês separado do de faturamento, por item.
+
 ## Em aberto, implementável sem depender do cliente
 
 **Planejamento e produção (cerca de 35 pontos)**: quantidade calculada por km; taxa de projeto × plano × campo; fonte e versão do levantamento.
@@ -110,7 +116,7 @@ cerca de 150 pontos em aberto, além dos que dependem de definição do cliente.
 
 **Pessoal, ponto e alimentação (cerca de 24 pontos)**: horários, percentual de hora extra e banco por dia da semana; incidências das rubricas usadas no cálculo; rateio aplicado na nota; estimativa de encargos antes da folha; quadros previsto × pago por função e por colaborador; horas extras realizadas × previstas.
 
-**Fechamento, projeção, financeiro e regras gerais (cerca de 25 pontos)**: lançamento do diretor em mês fechado com justificativa; projeção com cópia editável do plano (produção por dia, preços, serviços) e percentual de custo separado; restrição do título avulso do financeiro; retenções por NF para a contabilidade; exclusão com motivo nas demais tabelas; abertura até a origem em todos os quadros; parâmetros com vigência; arredondamento padronizado; importação de colaboradores; consulta de custos e alojamento para o ADM.
+**Fechamento, projeção, financeiro e regras gerais (cerca de 25 pontos)**: lançamento do diretor em mês fechado com justificativa;  restrição do título avulso do financeiro; retenções por NF para a contabilidade; exclusão com motivo nas demais tabelas; abertura até a origem em todos os quadros; parâmetros com vigência; arredondamento padronizado; importação de colaboradores; consulta de custos e alojamento para o ADM.
 
 ## Dependem de definição do cliente
 
