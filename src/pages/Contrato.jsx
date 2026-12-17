@@ -33,11 +33,11 @@ export default function Contrato() {
       ]} />
       <Crud table="contrato_revisoes" titulo="Revisões de projeto (RPFO)" filter={{ obra_id: obra.id }} order="numero" podeEditar={edita} aoMudar={() => setN(n + 1)} cols={[
         { k: 'numero', label: 'Nº', type: 'number', req: true, dica: '0 = projeto original' }, { k: 'nome', label: 'Nome', req: true },
-        { k: 'data_aprovacao', label: 'Aprovada pelo cliente em', type: 'date', dica: 'Sem data, a revisão ainda não vale para saldo.' },
+        { k: 'data_aprovacao', label: 'Aprovada pelo cliente em', type: 'date', dica: 'Sem data, a revisão ainda não vale para saldo. Preencha as quantidades antes: depois de aprovada, a revisão não pode mais ser alterada.' },
       ]} />
       <section className="bloco">
         <div className="bloco-topo"><h3>Quantidades por revisão</h3></div>
-        <p className="nota">Vale para saldo e medição a última revisão com data de aprovação do cliente. As anteriores ficam preservadas.</p>
+        <p className="nota">Vale para saldo e medição a última revisão com data de aprovação do cliente. As anteriores ficam preservadas. Revisão aprovada fica congelada: preencha as quantidades antes de informar a data de aprovação e registre mudanças numa nova RPFO. O preço inicial (PI) de item já medido também não muda.</p>
         <Erro msg={erro} />
         <div className="rolagem"><table>
           <thead><tr><th>Item</th><th>Un</th><th className="dir">PI</th>
@@ -47,7 +47,7 @@ export default function Contrato() {
             {dados?.itens.map((i) => (
               <tr key={i.id}><td>{i.codigo} · {i.descricao}</td><td>{i.unidade}</td><td className="dir">{brl(i.preco_unit)}</td>
                 {dados.revs.map((r) => <td key={r.id} className="dir">
-                  {edita ? <input type="number" step="any" defaultValue={qtd(r, i)} key={r.id + i.id + qtd(r, i)} aria-label={`Quantidade ${i.codigo} ${r.nome}`}
+                  {edita && !r.data_aprovacao ? <input type="number" step="any" defaultValue={qtd(r, i)} key={r.id + i.id + qtd(r, i)} aria-label={`Quantidade ${i.codigo} ${r.nome}`}
                     onBlur={(e) => String(e.target.value) !== String(qtd(r, i)) && gravar(r, i, e.target.value)} /> : num(qtd(r, i), 4)}
                 </td>)}
                 <td className="dir">{vigente ? brl((Number(qtd(vigente, i)) || 0) * i.preco_unit) : '—'}</td></tr>

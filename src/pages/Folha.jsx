@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { sb, q } from '../lib/sb'
 import { Crud } from '../lib/Crud'
-import { useDados, Erro, Modal, Carregando, Selo, brl, num, mesBR, dataBR, hojeISO, soma, tentar, confirmar } from '../lib/util'
+import { useDados, Erro, Modal, Carregando, Selo, brl, num, mesBR, dataBR, hojeISO, soma, tentar, confirmar, perguntar, avisar } from '../lib/util'
 import { useApp } from '../App'
 import { baixarExcel } from '../lib/xlsx'
 
@@ -24,6 +24,17 @@ export default function Folha() {
   if (erro) return <Erro msg={erro} />
   if (!dados) return <Carregando />
   const st = dados.periodo?.status || 'aberto'
+  // o DP (ou o diretor) marca a data e a conta do pagamento da folha e das guias; a baixa segue com o financeiro
+  const programar = () => tentar(async () => {
+    const [tit, contas] = await Promise.all([q(sb.rpc('fin_titulos', { p_obra: obra.id })), q(sb.from('fin_contas').select('id, nome').order('nome'))])
+    const meus = tit.filter((t) => ['folha', 'guia_folha'].includes(t.origem) && ['aberto', 'programado'].includes(t.situacao))
+    if (!meus.length) return avisar('Não há título da folha em aberto nesta obra.')
+    const r = await perguntar('Programar pagamento da folha', [
+      { k: 'data', label: 'Pagar em', type: 'date', req: true }, { k: 'conta', label: 'Conta', req: true, options: contas.map((c) => ({ v: c.id, l: c.nome })) }], { ok: 'Programar', msg: meus.map((t) => `${t.descricao}: ${brl(t.valor)}${t.programado_para ? ' (já programado para ' + dataBR(t.programado_para) + ')' : ''}`).join(' · ') })
+    if (!r) return
+    await q(sb.rpc('fin_programar', { p_itens: meus.map((t) => ({ origem: t.origem, origem_id: t.origem_id })), p_data: r.data, p_conta: r.conta, p_forma: null }))
+    avisar('Pagamento programado. O financeiro verá a programação no contas a pagar.', 'ok')
+  })
   const T = (k) => soma(dados.itens, (i) => (k === 'adic' ? Number(i.v_insalubridade) + Number(i.v_periculosidade) : i[k]))
   const calcular = () => tentar(async () => { await q(sb.rpc('folha_calcular', { p_obra: obra.id, p_comp: comp })) }, recarregar, 'Folha calculada.')
   const fechar = async () => (await confirmar(`A folha de ${mesBR(comp)} será fechada: o ponto do período fica bloqueado e o custo de pessoal (${brl(T('custo_total'))}) é lançado na obra por serviço e centro de custo.`, { titulo: 'Fechar a folha', ok: 'Fechar folha' })) &&
@@ -54,6 +65,7 @@ export default function Folha() {
             {st === 'aprovado' && dados.itens.length > 0 && <button onClick={fechar}>Fechar folha → custo</button>}
             {dados.itens.length > 0 && <><button className="sec" onClick={porRubrica}>Folha por rubrica (Excel)</button><button className="sec" onClick={esocial}>Remuneração para o eSocial (rascunho)</button></>}
             <button className="sec" onClick={() => window.print()}>Imprimir</button></div>
+          {st === 'folha_fechada' && <p><button className="sec" onClick={programar}>Programar pagamento dos salários e guias</button></p>}
           {st !== 'aprovado' && st !== 'folha_fechada' && <p className="aviso">A folha só é calculada depois que o ADM envia o ponto e o engenheiro aprova (tela “Ponto diário”).</p>}
           {exemplo && <p className="erro"><b>Tabelas de exemplo.</b> Os valores de INSS, IRRF e encargos deste ano ainda são de referência (2024) e não foram conferidos pelo DP. A folha pode ser calculada para conferência, mas não pode ser fechada nem usada para pagamento. Ajuste em “Tabelas e encargos” e desmarque “exemplo”.</p>}
           <div className="cartoes">

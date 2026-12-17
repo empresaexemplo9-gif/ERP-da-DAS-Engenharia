@@ -22,7 +22,7 @@ export const TIPOS = {
     lin: [{ k: 'ticket', l: 'Nº do ticket' }, { k: 'placa', l: 'Placa' }, { k: 'hora', l: 'Hora de saída', t: 'h' }, { k: 'bruto', l: 'Bruto (t)', t: 'n' }, { k: 'tara', l: 'Tara (t)', t: 'n' }, { k: 'temp', l: 'Temperatura (°C)', t: 'n' }],
     lc: [['Líquido (t)', (l) => n(l.bruto) - n(l.tara)], ['Acumulado (t)', (l, i, ls) => soma(ls.slice(0, i + 1), (x) => n(x.bruto) - n(x.tara))]],
     calc: (c, ls) => { const t = soma(ls, (l) => n(l.bruto) - n(l.tara)); const usinado = t + n(c.rejeito); const teor = usinado && n(c.cap) ? n(c.cap) / usinado * 100 : 0
-      return { res: [['Tickets', ls.length, ''], ['Toneladas produzidas no dia', t, 't'], ...(n(c.rejeito) ? [['Rejeito', n(c.rejeito), 't']] : []), ...(teor ? [['Teor de CAP real', teor, '%']] : []), ...(n(c.oleo) && usinado ? [['Óleo de queima', n(c.oleo) / usinado, 'L/t']] : [])], qtd: t, un: 't',
+      return { mat: [['CAP', n(c.cap), 't'], ['Agregados', n(c.agregados), 't'], ['Óleo de queima', n(c.oleo), 'L']], res: [['Tickets', ls.length, ''], ['Toneladas produzidas no dia', t, 't'], ...(n(c.rejeito) ? [['Rejeito', n(c.rejeito), 't']] : []), ...(teor ? [['Teor de CAP real', teor, '%']] : []), ...(n(c.oleo) && usinado ? [['Óleo de queima', n(c.oleo) / usinado, 'L/t']] : [])], qtd: t, un: 't',
         alerta: teor && n(c.teor_projeto) && Math.abs(teor - n(c.teor_projeto)) > 0.3 ? `Teor de CAP de ${num(teor)}% fora do projeto (${num(c.teor_projeto)}% ± 0,3).` : null } } },
   aplicacao: { nome: 'Aplicação de CBUQ', linhasPapel: 20,
     cab: [{ k: 'densidade', l: 'Densidade (t/m³)', t: 'n', def: 2.375 }, { k: 'esp_projeto', l: 'Espessura de projeto (cm)', t: 'n' }, { k: 'tolerancia', l: 'Tolerância (cm)', t: 'n', def: 0.5 }],
@@ -41,7 +41,7 @@ export const TIPOS = {
     lc: [['Área (m²)', (l) => ext(l) * n(l.largura)]],
     calc: (c, ls) => { const a = soma(ls, (l) => ext(l) * n(l.largura)), b = soma(ls, (l) => n(l.b0) + n(l.b1)), e = soma(ls, (l) => n(l.e1) + n(l.e2))
       const tb = a ? b / a : 0, te = a ? e / a : 0; const fora = (x, p) => n(p) && x && Math.abs(x - n(p)) / n(p) > 0.1
-      return { res: [['Área executada', a, 'm²'], ['Brita aplicada', b, 'kg'], ['Taxa de brita no campo', tb, 'kg/m²'], ...(n(c.taxa_brita) ? [['Brita: diferença para o projeto', tb - n(c.taxa_brita), 'kg/m²']] : []), ['Emulsão aplicada', e, 'L'], ['Taxa de emulsão no campo', te, 'L/m²'], ...(n(c.taxa_emulsao) ? [['Emulsão: diferença para o projeto', te - n(c.taxa_emulsao), 'L/m²']] : [])], qtd: a, un: 'm²',
+      return { mat: [['Brita', b, 'kg'], ['Emulsão', e, 'L']], res: [['Área executada', a, 'm²'], ['Brita aplicada', b, 'kg'], ['Taxa de brita no campo', tb, 'kg/m²'], ...(n(c.taxa_brita) ? [['Brita: diferença para o projeto', tb - n(c.taxa_brita), 'kg/m²']] : []), ['Emulsão aplicada', e, 'L'], ['Taxa de emulsão no campo', te, 'L/m²'], ...(n(c.taxa_emulsao) ? [['Emulsão: diferença para o projeto', te - n(c.taxa_emulsao), 'L/m²']] : [])], qtd: a, un: 'm²',
         alerta: fora(tb, c.taxa_brita) || fora(te, c.taxa_emulsao) ? 'Taxa de campo mais de 10% diferente da taxa de projeto.' : null } } },
   bgs: { nome: 'BGS: base e sub-base de brita graduada', linhasPapel: 15, cab: [{ k: 'capacidade', l: 'Capacidade do caminhão (m³)', t: 'n' }],
     lin: [...E, { k: 'lado', l: 'Lado' }, { k: 'largura', l: 'Largura (m)', t: 'n' }, { k: 'espessura', l: 'Espessura (m)', t: 'n' }, { k: 'viagens', l: 'Viagens', t: 'n' }],
@@ -52,12 +52,12 @@ export const TIPOS = {
     lin: [...E, { k: 'largura', l: 'Largura (m)', t: 'n' }, { k: 'espessura', l: 'Espessura (m)', t: 'n' }, { k: 'cimento', l: 'Cimento (kg)', t: 'n' }, { k: 'brita', l: 'Brita (t)', t: 'n' }],
     lc: [['Área (m²)', (l) => ext(l) * n(l.largura)]],
     calc: (c, ls) => { const a = soma(ls, (l) => ext(l) * n(l.largura)), v = soma(ls, (l) => ext(l) * n(l.largura) * n(l.espessura)), ci = soma(ls, (l) => n(l.cimento))
-      return { res: [['Área reciclada', a, 'm²'], ['Volume', v, 'm³'], ['Cimento', ci, 'kg'], ['Consumo de cimento', a ? ci / a : 0, 'kg/m²'], ['Cimento por volume', v ? ci / v : 0, 'kg/m³'], ['Cimento em sacos de 50 kg', ci / 50, 'sc'], ['Brita', soma(ls, (l) => n(l.brita)), 't'], ['Brita por área', a ? soma(ls, (l) => n(l.brita)) * 1000 / a : 0, 'kg/m²']], qtd: a, un: 'm²' } } },
+      return { mat: [['Cimento', ci, 'kg'], ['Brita', soma(ls, (l) => n(l.brita)), 't']], res: [['Área reciclada', a, 'm²'], ['Volume', v, 'm³'], ['Cimento', ci, 'kg'], ['Consumo de cimento', a ? ci / a : 0, 'kg/m²'], ['Cimento por volume', v ? ci / v : 0, 'kg/m³'], ['Cimento em sacos de 50 kg', ci / 50, 'sc'], ['Brita', soma(ls, (l) => n(l.brita)), 't'], ['Brita por área', a ? soma(ls, (l) => n(l.brita)) * 1000 / a : 0, 'kg/m²']], qtd: a, un: 'm²' } } },
   imprimacao: { nome: 'Imprimação e pintura de ligação', linhasPapel: 15, cab: [{ k: 'material', l: 'Ligante (CM-30, emulsão…)' }, { k: 'taxa_projeto', l: 'Taxa de projeto (L/m²)', t: 'n' }],
     lin: [...E, { k: 'lado', l: 'Lado' }, { k: 'largura', l: 'Largura (m)', t: 'n' }, { k: 'litros', l: 'Ligante aplicado (L)', t: 'n' }],
     lc: [['Área (m²)', (l) => ext(l) * n(l.largura)], ['Taxa (L/m²)', (l) => (ext(l) * n(l.largura) ? n(l.litros) / (ext(l) * n(l.largura)) : 0)]],
     calc: (c, ls) => { const a = soma(ls, (l) => ext(l) * n(l.largura)), lt = soma(ls, (l) => n(l.litros)); const tx = a ? lt / a : 0
-      return { res: [['Área executada', a, 'm²'], ['Ligante aplicado', lt, 'L'], ['Taxa de campo', tx, 'L/m²'], ...(n(c.taxa_projeto) ? [['Diferença para o projeto', tx - n(c.taxa_projeto), 'L/m²']] : [])], qtd: a, un: 'm²',
+      return { mat: [[c.material || 'Ligante', lt, 'L']], res: [['Área executada', a, 'm²'], ['Ligante aplicado', lt, 'L'], ['Taxa de campo', tx, 'L/m²'], ...(n(c.taxa_projeto) ? [['Diferença para o projeto', tx - n(c.taxa_projeto), 'L/m²']] : [])], qtd: a, un: 'm²',
         alerta: n(c.taxa_projeto) && tx && Math.abs(tx - n(c.taxa_projeto)) / n(c.taxa_projeto) > 0.1 ? `Taxa de ${num(tx)} L/m² mais de 10% diferente do projeto (${num(c.taxa_projeto)}).` : null } } },
   reparo: { nome: 'Reparo profundo e remendos', linhasPapel: 15, cab: [],
     lin: [{ k: 'segmento', l: 'Segmento / estaca' }, { k: 'solucao', l: 'Solução' }, { k: 'comprimento', l: 'Comprimento (m)', t: 'n' }, { k: 'largura', l: 'Largura (m)', t: 'n' }, { k: 'espessura', l: 'Espessura (cm)', t: 'n' }, { k: 'area_projeto', l: 'Área de projeto (m²)', t: 'n' }],
@@ -107,7 +107,7 @@ function imprimirEmBranco(tipo, f, obra) {
   w.document.write(html); w.document.close()
 }
 
-function Editor({ id, itens, onClose }) {
+function Editor({ id, itens, insumos, depositos, onClose }) {
   const { obra } = useApp()
   const [f, setF] = useState(null); const [ls, setLs] = useState([]); const [ids, setIds] = useState([]); const [err, setErr] = useState(null); const [ocupado, setOcupado] = useState(false); const [sujo, setSujo] = useState(false)
   const carregar = async () => { const [fi, li] = await Promise.all([q(sb.from('fichas').select('*').eq('id', id).single()), q(sb.from('ficha_linhas').select('*').eq('ficha_id', id).order('ordem'))])
@@ -117,6 +117,9 @@ function Editor({ id, itens, onClose }) {
   const T = TIPOS[f.tipo]; const edita = !f.conferida
   const validas = ls.filter((l) => Object.values(l).some((v) => v !== '' && v != null))
   const r = T.calc(f.cabecalho || {}, validas)
+  // materiais consumidos: o controller diz qual insumo do cadastro é cada um e de qual depósito saiu
+  const mats = (r.mat || []).filter(([, v]) => v > 0); const mSel = f.cabecalho?._mat || {}
+  const setMat = (rot, k, v) => setCab('_mat', { ...mSel, [rot]: { ...mSel[rot], [k]: v } })
   const setL = (i, k, v) => { setLs(ls.map((l, j) => (j === i ? { ...l, [k]: v } : l))); setSujo(true) }
   const setCab = (k, v) => { setF({ ...f, cabecalho: { ...f.cabecalho, [k]: v } }); setSujo(true) }
   const salvar = async () => {
@@ -132,6 +135,8 @@ function Editor({ id, itens, onClose }) {
       if (conferir) { const semProd = r.qtd == null
         if (!(await confirmar(semProd ? (f.tipo === 'diario_eh' ? 'As horas trabalhadas e paradas de cada equipamento serão lançadas no apontamento de equipamentos desta data.' : 'Esta ficha é só de controle: será marcada como conferida, sem lançamento na produção.') : `Serão lançados ${num(r.qtd, 4)} ${r.un} na produção de ${dataBR(f.data)}, serviço ${f.servico}.`, { titulo: 'Conferir ficha', ok: semProd ? 'Marcar como conferida' : 'Conferir e lançar na produção' }))) return
         const extra = {}
+        const mm = mats.map(([rot, v]) => ({ insumo_id: mSel[rot]?.insumo_id || null, deposito_id: mSel[rot]?.deposito_id || null, quantidade: Math.round((mSel[rot]?.qtd === '' || mSel[rot]?.qtd == null ? v : n(mSel[rot].qtd)) * 10000) / 10000 })).filter((x) => x.insumo_id && x.quantidade > 0)
+        if (mm.length) extra.materiais = mm
         if (r.momento) extra.momento = Math.round(r.momento * 100) / 100
         if (f.tipo === 'diario_eh') {   // as horas de cada equipamento vão para o apontamento de equipamentos
           const eqs = await q(sb.from('equipamentos').select('id, codigo').eq('ativo', true)); const g = {}; const semCad = new Set()
@@ -177,6 +182,13 @@ function Editor({ id, itens, onClose }) {
       {edita && <div><button className="sec" onClick={() => setLs([...ls, {}])}>+ Linha</button> <small className="nota">Enter no último campo abre a próxima linha.</small></div>}
       <div className="cartoes">{r.res.map(([l, v, u]) => <div className="kpi" key={l}><span>{l}</span><b>{num(v, 3)}</b><small>{u}</small></div>)}</div>
       {r.alerta && <p className="erro">{r.alerta}</p>}
+      {mats.length > 0 && r.qtd != null && <section className="bloco"><div className="bloco-topo"><h3>Materiais consumidos</h3></div>
+        <p className="nota">Escolha o insumo do cadastro para cada material. Com o depósito informado, a quantidade baixa do estoque ao conferir; o consumo entra no comparativo plano × campo. A quantidade deve estar na unidade de consumo do insumo. Sem insumo, o material fica só na ficha.</p>
+        <table><thead><tr><th>Material da ficha</th><th className="dir">Na ficha</th><th>Insumo</th><th className="dir">Quantidade a baixar</th><th>Depósito</th></tr></thead>
+          <tbody>{mats.map(([rot, v, u]) => { const ins = insumos.find((i) => i.id === mSel[rot]?.insumo_id); return <tr key={rot}><td>{rot}</td><td className="dir">{num(v, 3)} {u}</td>
+            <td><select disabled={!edita} value={mSel[rot]?.insumo_id || ''} onChange={(e) => setMat(rot, 'insumo_id', e.target.value)} aria-label={`Insumo de ${rot}`}><option value="">(não lançar)</option>{insumos.map((i) => <option key={i.id} value={i.id}>{i.codigo} · {i.descricao}</option>)}</select></td>
+            <td className="dir"><input type="number" step="any" disabled={!edita} style={{ width: 110, textAlign: 'right' }} value={mSel[rot]?.qtd ?? ''} placeholder={String(Math.round(v * 1000) / 1000)} onChange={(e) => setMat(rot, 'qtd', e.target.value)} aria-label={`Quantidade de ${rot}`} /> {ins ? ins.unidade_consumo || ins.unidade : ''}</td>
+            <td><select disabled={!edita} value={mSel[rot]?.deposito_id || ''} onChange={(e) => setMat(rot, 'deposito_id', e.target.value)} aria-label={`Depósito de ${rot}`}><option value="">(sem baixa de estoque)</option>{depositos.map((d) => <option key={d.id} value={d.id}>{d.nome}</option>)}</select></td></tr> })}</tbody></table></section>}
       <Erro msg={err} />
       <div className="form-acoes">
         {edita ? <><button className="link perigo" onClick={excluir}>Excluir ficha</button><button className="sec" disabled={ocupado} onClick={() => acao(false)}>{sujo ? 'Salvar' : 'Salvo'}</button>
@@ -191,8 +203,9 @@ export default function Fichas() {
   const [ed, setEd] = useState(null); const [filtro, setFiltro] = useState(''); const [aba, setAba] = useState('fichas'); const [mes, setMes] = useState(hojeISO().slice(0, 7))
   const { dados: car } = useDados(async () => (aba === 'car' ? q(sb.rpc('carreteiros_resumo', { p_obra: obra.id, p_ini: mes + '-01', p_fim: fimDoMes(mes + '-01') })) : null), [obra.id, aba, mes])
   const { dados, erro, recarregar } = useDados(async () => {
-    const [fichas, itens] = await Promise.all([q(sb.from('fichas').select('*, ficha_linhas(dados)').eq('obra_id', obra.id).order('data', { ascending: false }).limit(400)), q(sb.from('contrato_itens').select('*').eq('obra_id', obra.id).order('codigo'))])
-    return { fichas, itens }
+    const [fichas, itens, insumos, depositos] = await Promise.all([q(sb.from('fichas').select('*, ficha_linhas(dados)').eq('obra_id', obra.id).order('data', { ascending: false }).limit(400)), q(sb.from('contrato_itens').select('*').eq('obra_id', obra.id).order('codigo')),
+      q(sb.from('insumos').select('id, codigo, descricao, unidade, unidade_consumo').order('codigo')), q(sb.from('depositos').select('id, nome').eq('obra_id', obra.id).order('nome'))])
+    return { fichas, itens, insumos, depositos }
   }, [obra.id])
   if (erro) return <Erro msg={erro} />
   if (!dados) return <Carregando />
@@ -224,7 +237,7 @@ export default function Fichas() {
             <td><Selo tom={f.conferida ? 'ok' : 'alerta'}>{f.conferida ? 'Conferida' : 'Em digitação'}</Selo></td><td>{f.criado_por}</td><td className="acoes">Abrir</td></tr> })}
           {!lista.length && <tr><td colSpan="9" className="vazio">Nenhuma ficha digitada.</td></tr>}</tbody>
       </table></div>
-      {ed && <Editor id={ed} itens={dados.itens} onClose={() => { setEd(null); recarregar() }} />}
+      {ed && <Editor id={ed} itens={dados.itens} insumos={dados.insumos} depositos={dados.depositos} onClose={() => { setEd(null); recarregar() }} />}
     </section>}
   </>)
 }

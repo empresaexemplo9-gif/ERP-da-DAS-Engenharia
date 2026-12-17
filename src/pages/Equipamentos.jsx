@@ -17,7 +17,7 @@ export default function Equipamentos() {
       q(sb.from('equipamentos').select('*').or(`obra_id.eq.${obra.id},obra_id.is.null`).order('codigo')),
       q(sb.from('equip_apontamentos').select('*').eq('obra_id', obra.id).gte('data', comp).lte('data', fimDoMes(comp))),
       q(sb.from('chk_modelos').select('id, nome').eq('ativo', true).order('nome')),
-      q(sb.from('fornecedores').select('id, razao').order('razao')), sb.from('colaboradores').select('id, nome, chapa').eq('obra_id', obra.id).eq('situacao', 'ativo').order('nome').then((r) => r.data || []),
+      q(sb.from('fornecedores').select('id, razao').order('razao')), sb.rpc('operadores_lista', { p_obra: obra.id }).then((r) => r.data || []),
       q(sb.from('equip_alocacoes').select('*').order('de', { ascending: false }).limit(400)),
       q(sb.rpc('equip_custos', { p_obra: obra.id, p_ini: comp, p_fim: fimDoMes(comp) })), sb.from('equipes').select('nome').eq('obra_id', obra.id).eq('ativo', true).order('nome').then((r) => r.data || []),
     ])
@@ -97,7 +97,7 @@ export default function Equipamentos() {
         { k: 'locador_id', label: 'Locador (fornecedor)', type: 'select', hide: true, options: dados.forn.map((f) => ({ v: f.id, l: f.razao })) }, { k: 'locador', label: 'Locador (texto livre)', hide: true },
         { k: 'locacao_ini', label: 'Locação: início da vigência', type: 'date', hide: true }, { k: 'locacao_fim', label: 'Locação: fim da vigência', type: 'date', hide: true },
         { k: 'email_dono', label: 'E-mail(s) do dono / locador', hide: true, dica: 'Recebe o link de validação dos checklists de entrada e de saída. Vários e-mails: separe por vírgula.' },
-        { k: 'valor', label: 'Valor de aluguel', type: 'money', req: true, def: 0 },
+        { k: 'valor', label: 'Valor de aluguel', type: 'money', req: true, def: 0, dica: 'Para equipamento próprio é o aluguel interno, definido só pelo diretor.' },
         { k: 'valor_unidade', label: 'Por', type: 'select', req: true, def: 'hora', options: ['hora', 'dia', 'mes'].map((v) => ({ v, l: v })) },
         { k: 'valor_aquisicao', label: 'Valor de aquisição (próprio)', type: 'money', hide: true, dica: 'Com a data e a vida útil, gera a depreciação mensal na contabilidade.' }, { k: 'data_aquisicao', label: 'Data de aquisição', type: 'date', hide: true },
         { k: 'vida_util_meses', label: 'Vida útil (meses)', type: 'number', hide: true }, { k: 'valor_residual', label: 'Valor residual', type: 'money', hide: true, def: 0 },

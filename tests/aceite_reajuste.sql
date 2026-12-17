@@ -29,9 +29,9 @@ select pg_temp.como('e');
 select pg_temp.confere((select (j->>'aplica')::boolean and (j->'fatores'->>'pav')::numeric = 1.0834 and jsonb_array_length(j->'faltando') = 0 from (select reajuste_info((select id from o), '2026-11-01') j) x), 'a tela recebe os fatores do mês');
 select pg_temp.confere((select jsonb_array_length(j->'faltando') = 1 and (j->'fatores'->>'pav')::numeric = 1 from (select reajuste_info((select id from o), '2026-12-01') j) x), 'mês sem índice cadastrado: fator 1 e aviso do índice que falta');
 -- arredondamento: preço reajustado com 2 casas e total do item truncado
-select pg_temp.como('d'); update contrato_itens set preco_unit = 12.345;
+reset role; set session_replication_role = replica; update contrato_itens set preco_unit = 12.345; set session_replication_role = origin; select pg_temp.como('d');
 select pg_temp.confere((select valor = trunc(60 * round(12.345 * 1.0834, 2), 2) and valor = 802.20 from v_faturamento), 'preço reajustado arredondado a 2 casas (13,37) e total truncado (802,20)');
-update contrato_itens set preco_unit = 1000; update obras set reajuste_inicio = '2026-12-01';
+reset role; set session_replication_role = replica; update contrato_itens set preco_unit = 1000; set session_replication_role = origin; select pg_temp.como('d'); update obras set reajuste_inicio = '2026-12-01';
 select pg_temp.confere((select valor = 60000 from v_faturamento), 'reajuste só a partir do mês configurado: novembro volta ao preço inicial');
 update obras set reajuste_inicio = null, desagio_pct = 10;
 select pg_temp.confere((select valor = 58503.60 and valor_pi = 54000 from v_faturamento), 'deságio do contrato aplicado sobre o valor reajustado');

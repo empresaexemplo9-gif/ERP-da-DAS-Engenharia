@@ -19,6 +19,6 @@ select pg_temp.confere((select count(*) = 3 and bool_and(quota = 2000) and max(a
 select pg_temp.confere((select count(*) = 1 and bool_and(debito = '4.1.07' and credito = '1.2.09' and valor = 2000 and obra_id = (select id from obras where codigo = 'DEMO-001')) from ctb_lancamentos('2026-12-01', '2026-12-31') where evento = 'Depreciação'),
   'quota de dezembro lançada: custo de depreciação a depreciação acumulada, na obra em que o equipamento está');
 select pg_temp.confere((select debitos = creditos from (select sum(debitos) debitos, sum(creditos) creditos from ctb_balancete('2026-12-01', '2026-12-31')) b), 'balancete continua fechando');
-reset role; update equipamentos set propriedade = 'alugado' where codigo = 'EQ-DEMO';
+select pg_temp.como('d'); update equipamentos set propriedade = 'alugado' where codigo = 'EQ-DEMO'; reset role;
 select pg_temp.como('3'); select pg_temp.confere((select count(*) = 0 from equip_depreciacao('2026-01-01', '2026-12-31')), 'equipamento alugado não deprecia');
 \echo ACEITE DEPRECIAÇÃO: TODOS OS TESTES PASSARAM

@@ -35,6 +35,8 @@ insert into ponto_dias (obra_id, colaborador_id, data, tipo, entrada, saida)
   from ids c, generate_series('2026-12-13'::date, current_date, '1 day') d where not exists (select 1 from ponto_dias x where x.colaborador_id = c.id and x.data = d::date);
 insert into ponto_periodos (obra_id, competencia, status) select id, '2026-12-01', 'aprovado' from o;
 select pg_temp.como('d'); select folha_calcular((select id from o), '2026-12-01'); select folha_fechar((select id from o), '2026-12-01');
+begin; select pg_temp.como('1'); select fin_programar((select jsonb_agg(jsonb_build_object('origem', origem, 'origem_id', origem_id)) from fin_titulos() where origem = 'folha'), '2027-01-05', '44444444-4444-4444-4444-444444444444', 'ted');
+select pg_temp.confere((select situacao = 'programado' and programado_para = '2027-01-05' from fin_titulos() where origem = 'folha'), 'DP programa o pagamento dos salários'); rollback; select pg_temp.como('d');
 select decimo_gerar((select id from o), 2026, 1, '2026-11-30'); select evento_transicao(id, 'aprovar') from folha_eventos where colaborador_id = (select id from ids where chapa = 'EX-01');
 
 select pg_temp.como('3');
