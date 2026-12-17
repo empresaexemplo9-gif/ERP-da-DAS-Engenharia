@@ -201,7 +201,8 @@ export default function Colaboradores() {
             <small>Em branco = usa as cargas de dia útil e sábado acima. Ex.: 9 h de segunda a quinta e 8 h na sexta.</small></label>
           {cfgCampo('limite_he', 'Limite diário de hora extra (h)', 'number', 'Padrão de 2 h (CLT, art. 59).')}
           {cfgCampo('limite_he_sabado', 'Limite de hora extra no sábado (h)', 'number', 'Em branco = o mesmo do dia útil.')}
-          {cfgCampo('limite_he_folga', 'Limite em domingo, feriado e folga trabalhada (h)', 'number', 'Em branco = sem limite.')}
+          {cfgCampo('limite_he_folga', 'Limite em domingo e feriado (h)', 'number', 'Em branco = sem limite.')}
+          {cfgCampo('limite_he_dt', 'Limite em folga trabalhada (h)', 'number', 'Em branco = o mesmo de domingo e feriado.')}
           {cfgCampo('entrada_padrao', 'Entrada padrão', 'time')}{cfgCampo('saida_padrao', 'Saída padrão', 'time')}{cfgCampo('intervalo_padrao', 'Intervalo padrão (min)')}
           {cfgCampo('noturno_ini', 'Início do horário noturno', 'time', 'Padrão urbano: 22h (CLT, art. 73).')}{cfgCampo('noturno_fim', 'Fim do horário noturno', 'time', 'Padrão urbano: 5h.')}
           {cfgCampo('alim_tolerancia_pct', 'Tolerância da nota de alimentação (%)', 'number', 'Nota vinculada acima do apurado no ponto além desta margem exige justificativa para ser aprovada.')}

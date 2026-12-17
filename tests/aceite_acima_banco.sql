@@ -17,4 +17,23 @@ select pg_temp.confere((select bool_and(f.he50_h + f.he100_h = a.he50_h + a.he10
 select ponto_acima_definir((select id from o), '2026-12-01', 'pagar', 'Volta ao padrão');
 select folha_calcular((select id from o), '2026-12-01');
 select pg_temp.confere((select bool_and(f.he50_h = a.he50_h and f.he100_h = a.he100_h and f.acima_banco_h = 0 and f.liquido = a.liquido) from f join antes a using (chapa)), 'de volta a "pagar", a folha é a mesma de antes');
+-- premiação: as horas acima do limite saem das horas extras (e do DSR) e entram como gratificação pelo mesmo valor
+create temp table pg as select chapa, v_dsr, v_gratificacao, v_he50, v_he100 from f; grant select on pg to authenticated;
+select ponto_acima_definir((select id from o), '2026-12-01', 'premiacao', 'Decisão da diretoria: prêmio por produção');
+select folha_calcular((select id from o), '2026-12-01');
+select pg_temp.confere((select bool_and(f.he50_h + f.he100_h = a.he50_h + a.he100_h - a.acima_h and f.acima_banco_h = 0) from f join antes a using (chapa)), 'premiação: horas acima do limite saem das horas extras, sem ir para o banco');
+select pg_temp.confere((select bool_and(f.v_gratificacao = pg.v_gratificacao + f.v_acima_premio and round(f.v_acima_premio, 2) = round((pg.v_he50 + pg.v_he100) - (f.v_he50 + f.v_he100), 2)) and sum(f.v_acima_premio) > 0 and bool_and(f.v_dsr <= pg.v_dsr) from f join pg using (chapa)),
+  'o valor das horas acima do limite entra na gratificação, igual ao que saiu das horas extras, e o DSR não cresce');
+select pg_temp.confere((select pg_temp.msg3('select ponto_acima_definir((select id from o), ''2026-12-01'', ''outra'', ''x'')') like 'Tratamento inválido%'), 'tratamento desconhecido é recusado');
+select ponto_acima_definir((select id from o), '2026-12-01', 'pagar', 'Volta ao padrão');
+select folha_calcular((select id from o), '2026-12-01');
+-- limite próprio para folga trabalhada (DT)
+reset role; select set_config('request.jwt.claim.sub','',false);
+update ponto_config set limite_he_folga = 4, limite_he_dt = null where obra_id = (select id from o);
+create temp table dd as select id from ponto_dias where tipo = 'D' limit 1;
+update ponto_dias set tipo = 'DT', entrada = '07:00', saida = '13:00', intervalo_min = 0 where id = (select id from dd);
+select pg_temp.confere((select he100 = 6 and he100_acima = 2 from ponto_dias where id = (select id from dd)), 'folga trabalhada sem limite próprio usa o de domingo e feriado (6 h, 2 h acima de 4)');
+update ponto_config set limite_he_dt = 1 where obra_id = (select id from o);
+update ponto_dias set saida = '13:00' where id = (select id from dd);
+select pg_temp.confere((select he100 = 6 and he100_acima = 5 from ponto_dias where id = (select id from dd)), 'com limite próprio de 1 h para a folga trabalhada, 5 h ficam acima do limite');
 \echo ACEITE HORAS ACIMA NO BANCO: PASSOU

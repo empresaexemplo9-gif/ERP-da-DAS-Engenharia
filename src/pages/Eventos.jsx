@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { sb, q } from '../lib/sb'
-import { useDados, Erro, Modal, Carregando, Selo, brl, num, mesBR, dataBR, hojeISO, soma, tentar, confirmar, perguntar } from '../lib/util'
+import { useDados, Erro, Modal, Carregando, Selo, brl, num, mesBR, dataBR, hojeISO, soma, tentar, avisar, confirmar, perguntar } from '../lib/util'
 import { useApp } from '../App'
 
 const ST = { calculado: ['Calculado · aguardando aprovação', 'alerta'], aprovado: ['Aprovado · a pagar', 'azul'], pago: ['Pago', 'ok'], cancelado: ['Cancelado', 'ruim'] }
@@ -100,7 +100,7 @@ export default function Eventos() {
               <label style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><input type="checkbox" checked={form.avisoTrab} onChange={(e) => setForm({ ...form, avisoTrab: e.target.checked })} /> Aviso prévio trabalhado</label>
               <label><span>Saldo do FGTS para fins rescisórios (R$) *</span><input type="number" step="any" min="0.01" required value={form.fgts} onChange={(e) => setForm({ ...form, fgts: e.target.value })} /><small>Do extrato da conta vinculada; base da multa de {form.motivo === 'acordo' ? '20' : '40'}%.</small></label></>}
           </>}
-          <label><span>Média mensal de variáveis (R$)</span><input type="number" step="any" min="0" value={form.media} onChange={(e) => setForm({ ...form, media: e.target.value })} /><small>Horas extras e adicionais habituais; em branco = só o salário.</small></label>
+          <label><span>Média mensal de variáveis (R$)</span><input type="number" step="any" min="0" value={form.media} onChange={(e) => setForm({ ...form, media: e.target.value })} /><small>Horas extras e adicionais habituais; em branco = só o salário. {form.colab && form.data && <button type="button" className="link" onClick={() => tentar(async () => { const m = await q(sb.rpc('media_variaveis', { p_colab: form.colab, p_ate: form.data })); setForm((f) => ({ ...f, media: String(m ?? 0) })); avisar(Number(m) ? 'Média das folhas fechadas dos últimos 12 meses.' : 'Não há folha fechada com horas extras nos últimos 12 meses.', Number(m) ? 'ok' : 'alerta') })}>Calcular pelas folhas dos últimos 12 meses</button>}</small></label>
           <Erro msg={err} />
           <div className="form-acoes"><button type="button" className="sec" onClick={() => setForm(null)}>Cancelar</button><button disabled={ocupado}>{ocupado ? 'Calculando…' : 'Calcular'}</button></div>
         </form>

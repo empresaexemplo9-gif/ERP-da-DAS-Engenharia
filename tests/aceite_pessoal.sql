@@ -112,4 +112,10 @@ select pg_temp.como('e');
 select pg_temp.confere((select bool_and(data = '2026-11-30') and sum(valor) = 46.87 from lancamentos_custo where ref like 'DGP %'), 'custo do DGP (R$ 30,00 + R$ 16,87 de encargos) entra em novembro, mês do erro, mesmo já fechado');
 select pg_temp.confere((select (snapshot->>'custo')::numeric + 46.87 = (resultado_mes(obra_id, competencia)->>'custo')::numeric from fechamentos), 'RD guarda a versão fechada original e mostra a diferença do ajuste');
 reset role;
+-- média de variáveis para 13º, férias e rescisão
+select pg_temp.como('1');
+select pg_temp.confere((select bool_and(media_variaveis(fi.colaborador_id, '2026-12-31') = round(fi.v_he50 + fi.v_he100 + fi.v_noturno + fi.v_dsr, 2)) and sum(fi.v_he50 + fi.v_he100) > 0 from folha_itens fi where fi.competencia = '2026-12-01'), 'média de variáveis = horas extras, noturno e DSR das folhas fechadas (um mês fechado: o próprio valor)');
+select pg_temp.confere((select bool_and(media_variaveis(fi.colaborador_id, '2025-12-31') = 0) from folha_itens fi), 'sem folha fechada no período a média é zero');
+select pg_temp.como('e'); select pg_temp.confere((select bool_and(media_variaveis(c.id, '2026-12-31') = 0) from colaboradores c), 'engenheiro não consulta a média (dado de folha)');
+reset role;
 select 'ACEITE PESSOAL: TODOS OS TESTES PASSARAM' as resultado;
