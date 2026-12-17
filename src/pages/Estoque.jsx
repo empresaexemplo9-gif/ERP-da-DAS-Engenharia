@@ -1,11 +1,24 @@
 import { useState } from 'react'
 import { sb, q } from '../lib/sb'
 import { Crud } from '../lib/Crud'
-import { useDados, Erro, Carregando, Selo, num, brl, pct, dataBR, hojeISO, fimDoMes, soma, tentar, perguntar } from '../lib/util'
+import { useDados, Erro, Carregando, Selo, num, brl, pct, dataBR, hojeISO, fimDoMes, soma, tentar, avisar, perguntar } from '../lib/util'
 import { baixarExcel } from '../lib/xlsx'
 import { useApp } from '../App'
 
 const ORIG = { compra: 'Compra', producao: 'Aplicado na produção', requisicao: 'Requisição avulsa', transferencia: 'Transferência', inventario: 'Ajuste de inventário', abastecimento: 'Abastecimento de equipamento' }
+
+// pedidos de carga de diesel em aberto e recentes
+function PedidosCarga({ obra, n, deps, pode }) {
+  const { dados, recarregar } = useDados(() => q(sb.from('diesel_pedidos').select('*').eq('obra_id', obra.id).order('data', { ascending: false }).limit(30)), [obra.id, n])
+  if (!dados || !dados.length) return null
+  const mudar = (p, status) => tentar(() => q(sb.from('diesel_pedidos').update({ status, atendido_em: status === 'atendido' ? hojeISO() : null }).eq('id', p.id)), recarregar)
+  return (<section className="bloco"><div className="bloco-topo"><h3>Pedidos de carga de diesel</h3></div>
+    <table><thead><tr><th>Data</th><th>Tanque</th><th className="dir">Litros</th><th>Pedido por</th><th>Observação</th><th>Situação</th><th /></tr></thead>
+      <tbody>{dados.map((p) => <tr key={p.id}><td>{dataBR(p.data)}</td><td>{deps.find((d) => d.id === p.deposito_id)?.nome || '—'}</td><td className="dir">{num(p.litros)}</td><td>{p.pedido_por}</td><td>{p.obs || ''}</td>
+        <td><Selo tom={p.status === 'pedido' ? 'alerta' : p.status === 'atendido' ? 'ok' : undefined}>{p.status === 'pedido' ? 'aguardando a carga' : p.status === 'atendido' ? `atendido em ${dataBR(p.atendido_em)}` : 'cancelado'}</Selo></td>
+        <td className="acoes">{pode && p.status === 'pedido' && <><button className="link" onClick={() => mudar(p, 'atendido')}>Carga chegou</button><button className="link perigo" onClick={() => mudar(p, 'cancelado')}>Cancelar</button></>}</td></tr>)}</tbody></table>
+    <p className="nota">A entrada do diesel no tanque continua sendo a compra lançada com o depósito de destino; aqui fica o registro de quem pediu, quando e quanto.</p></section>)
+}
 
 export default function Estoque() {
   const { obra, eh } = useApp()
@@ -21,6 +34,10 @@ export default function Estoque() {
   if (erro) return <Erro msg={erro} />
   if (!dados) return <Carregando />
   const dep = (id) => dados.deps.find((d) => d.id === id)?.nome || '—'
+  // pedido de carga de diesel para o tanque: fica registrado até a carga chegar (a compra dá a entrada no estoque)
+  const pedirCarga = async (s) => { const r = await perguntar('Pedido de carga · ' + dep(s.deposito_id), [{ k: 'litros', label: 'Litros pedidos', type: 'number', req: true }, { k: 'data', label: 'Data do pedido', type: 'date', req: true, def: hojeISO() }, { k: 'obs', label: 'Observação (fornecedor, previsão de entrega)' }], { msg: `Saldo atual: ${num(s.saldo)} L${minimoDe(s) != null ? ` · mínimo: ${num(minimoDe(s))} L` : ''}.`, ok: 'Registrar pedido' })
+    if (!r) return; if (!(Number(r.litros) > 0)) return avisar('Informe os litros.', 'erro')
+    tentar(() => q(sb.from('diesel_pedidos').insert({ obra_id: obra.id, deposito_id: s.deposito_id, litros: Number(r.litros), data: r.data, obs: r.obs || null })), () => setN((x) => x + 1), 'Pedido de carga registrado.') }
   const minimoDe = (s) => { const d = dados.deps.find((x) => x.id === s.deposito_id); return d && d.insumo_id === s.insumo_id && d.minimo != null ? Number(d.minimo) : null }
   const ins = (id) => dados.ins.find((i) => i.id === id) || {}
   const un = (i) => ins(i).unidade_consumo || ins(i).unidade || ''
@@ -54,9 +71,10 @@ export default function Estoque() {
       {(aba === 'saldo' || aba === 'mov') && pode && <div className="linha"><button onClick={() => mov('requisicao')}>Requisição avulsa</button><button className="sec" onClick={() => mov('transferencia')}>Transferência</button><button className="sec" onClick={() => mov('inventario')}>Inventário físico</button></div>}
       {!dados.deps.length && <p className="aviso">Cadastre ao menos um depósito (usina, pátio, jazida) na aba “Depósitos” e marque os insumos como “controla estoque físico” em Cadastros → Insumos.</p>}
 
+      {aba === 'saldo' && <PedidosCarga obra={obra} n={n} deps={dados.deps} pode={eh('diretor', 'engenheiro', 'adm', 'adm_equip')} />}
       {aba === 'saldo' && <section className="bloco"><div className="bloco-topo"><h3>Saldo físico de {obra.codigo}{ate ? ' em ' + dataBR(ate) : ''}</h3><label className="linha">Saldo em <input type="date" value={ate} onChange={(e) => setAte(e.target.value)} aria-label="Data do saldo" /></label>{ate && <button className="link" onClick={() => setAte('')}>ver o saldo de hoje</button>}<button className="sec" onClick={() => baixarExcel(`estoque-${obra.codigo}`, ['Material', 'Depósito', 'Saldo', 'Unidade', 'Último movimento'], saldos.map((s) => [ins(s.insumo_id).descricao, dep(s.deposito_id), s.saldo, un(s.insumo_id), dataBR(s.ultimo)]))}>Exportar Excel</button></div>
         <div className="rolagem"><table><thead><tr><th>Material</th><th>Depósito</th><th className="dir">Saldo</th><th>Un</th><th>Último movimento</th><th /></tr></thead><tbody>
-          {saldos.map((s) => <tr key={s.deposito_id + s.insumo_id}><td>{ins(s.insumo_id).codigo} · {ins(s.insumo_id).descricao}</td><td>{dep(s.deposito_id)}</td><td className={'dir ' + (s.saldo < 0 ? 'neg' : '')}><b>{num(s.saldo, 4)}</b>{s.saldo < 0 && <> <Selo tom="ruim">negativo</Selo></>}{minimoDe(s) != null && s.saldo >= 0 && s.saldo < minimoDe(s) && <> <Selo tom="alerta">abaixo do mínimo de {num(minimoDe(s))}: pedir carga</Selo></>}</td><td>{un(s.insumo_id)}</td><td>{dataBR(s.ultimo)}</td>
+          {saldos.map((s) => <tr key={s.deposito_id + s.insumo_id}><td>{ins(s.insumo_id).codigo} · {ins(s.insumo_id).descricao}</td><td>{dep(s.deposito_id)}</td><td className={'dir ' + (s.saldo < 0 ? 'neg' : '')}><b>{num(s.saldo, 4)}</b>{s.saldo < 0 && <> <Selo tom="ruim">negativo</Selo></>}{minimoDe(s) != null && s.saldo >= 0 && s.saldo < minimoDe(s) && <> <Selo tom="alerta">abaixo do mínimo de {num(minimoDe(s))}: pedir carga</Selo></>}{minimoDe(s) != null && eh('diretor', 'engenheiro', 'adm', 'adm_equip') && <> <button className="link" onClick={() => pedirCarga(s)}>Registrar pedido de carga</button></>}</td><td>{un(s.insumo_id)}</td><td>{dataBR(s.ultimo)}</td>
             <td className="acoes">{pode && <><button className="link" onClick={() => mov('inventario', s)}>Inventário</button><button className="link" onClick={() => mov('requisicao', s)}>Requisição</button></>}</td></tr>)}
           {!saldos.length && <tr><td colSpan="6" className="vazio">Nenhum material em estoque.</td></tr>}</tbody></table></div>
         <p className="nota">Saldo negativo indica material aplicado sem a entrada correspondente (compra sem depósito de destino) ou contagem pendente.</p></section>}

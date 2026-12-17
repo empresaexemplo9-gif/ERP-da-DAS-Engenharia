@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { sb, q } from '../lib/sb'
 import { Crud } from '../lib/Crud'
-import { useDados, Erro, num, brl, hojeISO, fimDoMes, soma, tentar, Selo, Carregando, avisar, confirmar, perguntar } from '../lib/util'
+import { useDados, Erro, num, brl, hojeISO, fimDoMes, soma, tentar, Selo, Carregando, avisar, confirmar, perguntar, MESES } from '../lib/util'
 import { useApp } from '../App'
 import { Checklists, Ocorrencias, Modelos } from './Checklist'
 import Cartao from './Cartao'
@@ -64,16 +64,17 @@ export default function Equipamentos() {
         ]} />}
       {aba === 'med' && <MedLocacao key={comp + n} comp={comp} mes={mes} />}
       {aba === 'med' && eh('diretor', 'engenheiro', 'controller') && <EquipPlano key={'ep' + comp + n} obra={obra} comp={comp} mes={mes} />}
+      {aba === 'med' && <EquipServico obra={obra} ano={Number(mes.slice(0, 4))} eqs={dados.eqs} podePreco={eh('diretor')} />}
       {aba === 'med' && <section className="bloco">
         <div className="bloco-topo"><h3>Medição de {mes}: próprio e alugado geram custo</h3>{edita && <button onClick={fechar}>Fechar medição do mês → custo</button>}</div>
         <p className="nota">Locação por hora paga o maior entre horas trabalhadas e garantia. Equipamento próprio é cobrado pelo aluguel interno. O custo vai para o CC do equipamento, no serviço apontado.</p>
-        <table><thead><tr><th>Equipamento</th><th>Propriedade</th><th className="dir">Horas</th><th className="dir">Paradas</th><th className="dir">Disponib.</th><th className="dir">Diesel (L)</th><th className="dir">Consumo real</th><th className="dir">Padrão</th><th className="dir">Diesel (R$)</th><th className="dir">Manutenção (R$)</th><th className="dir">Valor unitário</th><th className="dir">Medição prevista</th></tr></thead><tbody>
+        <table><thead><tr><th>Equipamento</th><th>Propriedade</th><th className="dir">Horas</th><th className="dir">Paradas</th><th className="dir">Disponib.</th><th className="dir">Diesel (L)</th><th className="dir">Consumo real</th><th className="dir">Padrão</th><th className="dir">Diesel (R$)</th><th className="dir">Lubrif. (R$)</th><th className="dir">Manutenção (R$)</th><th className="dir">Valor unitário</th><th className="dir">Medição prevista</th></tr></thead><tbody>
           {resumo.map((r) => { const { e, h, l, par, cons, valor, c, odo } = r; return <tr key={e.id}><td>{e.codigo} · {e.descricao}</td><td>{e.propriedade === 'proprio' ? 'Próprio' : 'Alugado'}</td>
             <td className="dir">{num(h)}</td><td className="dir">{num(par)}</td><td className="dir">{c.disponibilidade == null ? '—' : num(c.disponibilidade) + '%'}</td><td className="dir">{num(l)}</td>
             <td className="dir">{cons == null ? '—' : foraPadrao(r) ? <Selo tom="ruim">{num(cons)} {odo ? 'km/L' : 'L/h'}</Selo> : `${num(cons)} ${odo ? 'km/L' : 'L/h'}`}</td><td className="dir">{e.consumo_padrao ? `${num(e.consumo_padrao)} ${odo ? 'km/L' : 'L/h'}` : '—'}</td>
-            <td className="dir">{c.custo_diesel ? brl(c.custo_diesel) : '—'}</td><td className="dir">{Number(c.custo_manutencao) ? brl(c.custo_manutencao) : '—'}</td>
+            <td className="dir">{c.custo_diesel ? brl(c.custo_diesel) : '—'}</td><td className="dir">{Number(c.custo_lubrificante) ? brl(c.custo_lubrificante) : Number(c.lubrificante) ? `${num(c.lubrificante)} L` : '—'}</td><td className="dir">{Number(c.custo_manutencao) ? brl(c.custo_manutencao) : '—'}</td>
             <td className="dir">{brl(e.valor)}/{e.valor_unidade}</td><td className="dir">{brl(valor)}</td></tr> })}
-          {!resumo.length && <tr><td colSpan="12" className="vazio">Sem apontamentos no mês.</td></tr>}
+          {!resumo.length && <tr><td colSpan="13" className="vazio">Sem apontamentos no mês.</td></tr>}
         </tbody></table>
         <p className="nota">Disponibilidade = (horas trabalhadas + à disposição) ÷ (trabalhadas + à disposição + paradas). Diesel em R$ = litros apontados × preço médio do litro nas compras de combustível dos últimos 90 dias{dados.custos[0]?.preco_litro ? ` (${brl(dados.custos[0].preco_litro)})` : ' (marque o insumo como combustível no cadastro)'}; manutenção = peças e serviços comprados para o equipamento no mês. São valores gerenciais: o custo já entrou pela compra. Em vermelho, consumo fora do padrão em mais de {num(desvio * 100)}%.</p>
         <div className="cartoes" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))' }}>
@@ -119,19 +120,38 @@ export default function Equipamentos() {
 }
 
 // custo de equipamentos por serviço: planejado × ajustado pela produção × realizado, separando o efeito da produção do desvio de custo
+// horas, paradas, diesel, lubrificante e manutenção por equipamento, serviço e mês do ano
+function EquipServico({ obra, ano, eqs, podePreco }) {
+  const { recarregarApp } = useApp()
+  const { dados, erro } = useDados(() => q(sb.rpc('equip_custos_servico', { p_obra: obra.id, p_ini: `${ano}-01-01`, p_fim: `${ano}-12-31` })), [obra.id, ano, obra.lubrificante_preco])
+  if (erro) return <Erro msg={erro} />
+  if (!dados) return null
+  const nome = (id) => { const e = eqs.find((x) => x.id === id); return e ? `${e.codigo} · ${e.descricao}` : '—' }
+  const preco = async () => { const r = await perguntar('Preço do lubrificante', [{ k: 'p', label: 'Preço por litro (R$)', type: 'number', req: true, def: obra.lubrificante_preco ?? '' }], { msg: 'Usado para valorizar o lubrificante apontado nos equipamentos desta obra.', ok: 'Gravar' })
+    r && tentar(() => q(sb.from('obras').update({ lubrificante_preco: Number(r.p) || null }).eq('id', obra.id)), () => recarregarApp && recarregarApp(), 'Preço gravado.') }
+  return (<section className="bloco"><div className="bloco-topo"><h3>Equipamentos por serviço e mês em {ano}</h3>{podePreco && <button className="sec" onClick={preco}>Preço do lubrificante{obra.lubrificante_preco ? `: ${brl(obra.lubrificante_preco)}/L` : ''}</button>}</div>
+    <div className="rolagem" style={{ maxHeight: 420 }}><table><thead><tr><th>Equipamento</th><th>Mês</th><th>Serviço</th><th className="dir">Horas</th><th className="dir">Paradas</th><th>Motivos de parada</th><th className="dir">Diesel (L)</th><th className="dir">Diesel (R$)</th><th className="dir">Lubrif. (L)</th><th className="dir">Lubrif. (R$)</th><th className="dir">Manutenção (R$)</th></tr></thead>
+      <tbody>{dados.map((r, i) => <tr key={i}><td>{nome(r.equipamento_id)}</td><td>{MESES[r.mes - 1]}</td><td>{r.servico}</td><td className="dir">{num(r.horas)}</td><td className="dir">{Number(r.paradas) ? num(r.paradas) : ''}</td><td>{r.motivos || ''}</td>
+        <td className="dir">{Number(r.litros) ? num(r.litros) : ''}</td><td className="dir">{Number(r.custo_diesel) ? brl(r.custo_diesel) : ''}</td><td className="dir">{Number(r.lubrificante) ? num(r.lubrificante) : ''}</td><td className="dir">{Number(r.custo_lubrificante) ? brl(r.custo_lubrificante) : ''}</td><td className="dir">{Number(r.custo_manutencao) ? brl(r.custo_manutencao) : ''}</td></tr>)}
+        {!dados.length && <tr><td colSpan="11" className="vazio">Sem apontamentos nem compras para equipamentos em {ano}.</td></tr>}
+        {dados.length > 0 && <tr className="total"><td colSpan="3">Total</td><td className="dir">{num(soma(dados, (r) => r.horas))}</td><td className="dir">{num(soma(dados, (r) => r.paradas))}</td><td /><td className="dir">{num(soma(dados, (r) => r.litros))}</td><td className="dir">{brl(soma(dados, (r) => r.custo_diesel))}</td><td className="dir">{num(soma(dados, (r) => r.lubrificante))}</td><td className="dir">{brl(soma(dados, (r) => r.custo_lubrificante || 0))}</td><td className="dir">{brl(soma(dados, (r) => r.custo_manutencao))}</td></tr>}</tbody></table></div>
+  </section>)
+}
+
 function EquipPlano({ obra, comp, mes }) {
   const { dados, erro } = useDados(() => q(sb.rpc('equip_plan_real', { p_obra: obra.id, p_comp: comp })), [obra.id, comp])
   if (erro) return <Erro msg={erro} />
   if (!dados) return null
   const cor = (v) => 'dir ' + (v > 0.005 ? 'neg' : v < -0.005 ? 'pos' : '')
   return (<section className="bloco"><div className="bloco-topo"><h3>Equipamentos por serviço em {mes}: planejado × realizado</h3></div>
-    <div className="rolagem"><table><thead><tr><th>Serviço</th><th className="dir">Planejado (30 dias)</th><th className="dir">Ajustado pela produção</th><th className="dir">Realizado</th><th className="dir">Efeito da produção</th><th className="dir">Desvio de custo</th>
-      <th className="dir">Horas previstas</th><th className="dir">Horas apontadas</th><th className="dir">R$/h previsto</th><th className="dir">R$/h realizado</th></tr></thead>
-      <tbody>{dados.map((r) => <tr key={r.servico}><td>{r.servico}</td><td className="dir">{brl(r.planejado)}</td><td className="dir">{brl(r.ajustado)}</td><td className="dir"><b>{brl(r.realizado)}</b></td>
-        <td className={cor(r.efeito_producao)}>{brl(r.efeito_producao)}</td><td className={cor(r.desvio)}><b>{brl(r.desvio)}</b></td><td className="dir">{num(r.horas_plan, 1)}</td><td className="dir">{num(r.horas_real, 1)}</td>
+    <div className="rolagem"><table><thead><tr><th>Serviço</th><th className="dir">Planejado (30 dias)</th><th className="dir">Ajustado pela produção</th><th className="dir">Realizado</th><th className="dir">Medido (locação aprovada)</th><th className="dir">Efeito da produção</th><th className="dir">Desvio de custo</th><th className="dir">· efeito do preço</th><th className="dir">· efeito das horas</th>
+      <th className="dir">Diesel e lubrificante</th><th className="dir">Manutenção</th><th className="dir">Horas previstas</th><th className="dir">Horas apontadas</th><th className="dir">R$/h previsto</th><th className="dir">R$/h realizado</th></tr></thead>
+      <tbody>{dados.map((r) => <tr key={r.servico}><td>{r.servico}</td><td className="dir">{brl(r.planejado)}</td><td className="dir">{brl(r.ajustado)}</td><td className="dir"><b>{brl(r.realizado)}</b></td><td className="dir">{Number(r.medido) ? brl(r.medido) : '—'}</td>
+        <td className={cor(r.efeito_producao)}>{brl(r.efeito_producao)}</td><td className={cor(r.desvio)}><b>{brl(r.desvio)}</b></td><td className={cor(r.efeito_preco)}>{r.efeito_preco == null ? '—' : brl(r.efeito_preco)}</td><td className={cor(r.efeito_horas)}>{r.efeito_horas == null ? '—' : brl(r.efeito_horas)}</td>
+        <td className="dir">{Number(r.diesel) ? brl(r.diesel) : '—'}</td><td className="dir">{Number(r.manutencao) ? brl(r.manutencao) : '—'}</td><td className="dir">{num(r.horas_plan, 1)}</td><td className="dir">{num(r.horas_real, 1)}</td>
         <td className="dir">{r.custo_hora_plan == null ? '—' : brl(r.custo_hora_plan)}</td><td className="dir">{r.custo_hora_real == null ? '—' : brl(r.custo_hora_real)}</td></tr>)}
-        {!dados.length && <tr><td colSpan="10" className="vazio">Sem equipamento planejado nem custo de equipamento neste mês.</td></tr>}
-        {dados.length > 1 && <tr className="total"><td>Total</td>{['planejado', 'ajustado', 'realizado', 'efeito_producao', 'desvio'].map((k) => <td key={k} className="dir">{brl(soma(dados, (r) => r[k]))}</td>)}<td className="dir">{num(soma(dados, (r) => r.horas_plan), 1)}</td><td className="dir">{num(soma(dados, (r) => r.horas_real), 1)}</td><td colSpan="2" /></tr>}</tbody></table></div>
-    <p className="nota">Planejado: custo de equipamentos do planejamento aprovado para um mês cheio. Ajustado: o mesmo custo na proporção da produção feita no mês. Efeito da produção = ajustado − planejado (produziu menos ou mais que o previsto). Desvio de custo = realizado − ajustado: é o que sobra depois de tirar o efeito da produção (preço, horas a mais, equipamento parado). O realizado é o custo gerado em “Fechar medição do mês”.</p>
+        {!dados.length && <tr><td colSpan="15" className="vazio">Sem equipamento planejado nem custo de equipamento neste mês.</td></tr>}
+        {dados.length > 1 && <tr className="total"><td>Total</td>{['planejado', 'ajustado', 'realizado', 'medido', 'efeito_producao', 'desvio', 'efeito_preco', 'efeito_horas', 'diesel', 'manutencao'].map((k) => <td key={k} className="dir">{brl(soma(dados, (r) => r[k] || 0))}</td>)}<td className="dir">{num(soma(dados, (r) => r.horas_plan), 1)}</td><td className="dir">{num(soma(dados, (r) => r.horas_real), 1)}</td><td colSpan="2" /></tr>}</tbody></table></div>
+    <p className="nota">Planejado: custo de equipamentos do planejamento aprovado para um mês cheio. Ajustado: o mesmo custo na proporção da produção feita no mês. Efeito da produção = ajustado − planejado (produziu menos ou mais que o previsto). Desvio de custo = realizado − ajustado, dividido em efeito do preço (R$/h diferente do plano, nas horas apontadas) e efeito das horas (horas a mais ou a menos que o plano ajustado, ao preço do plano). Medido: valor final das medições de locação aprovadas no mês, pelo serviço do equipamento. Diesel, lubrificante e manutenção são gerenciais (litros × preço; peças compradas para o equipamento). O realizado é o custo gerado em “Fechar medição do mês”.</p>
   </section>)
 }

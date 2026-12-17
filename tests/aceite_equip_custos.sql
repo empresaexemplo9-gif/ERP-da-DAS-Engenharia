@@ -44,5 +44,10 @@ create temp table cp as select compra_gravar(null, (select id from o), jsonb_bui
   jsonb_build_array(jsonb_build_object('insumo_id', '', 'descricao', 'Filtro', 'quantidade', 2, 'unidade', 'un', 'valor_unit', 75, 'servico', 'SER.PAV', 'cc', 'CC0034', 'deposito_id', '', 'equipamento_id', (select id from e))),
   jsonb_build_array(jsonb_build_object('vencimento', '2027-01-05', 'valor', 150))) id;
 select pg_temp.confere((select equipamento_id = (select id from e) from compra_itens where compra_id = (select id from cp)), 'a compra de peça lançada pelo ADM de equipamentos fica ligada ao equipamento');
+select pg_temp.como('d'); update obras set lubrificante_preco = 30 where id = (select id from o);
+select pg_temp.como('a');
+select pg_temp.confere((select lubrificante > 0 and custo_lubrificante = round(lubrificante * 30, 2) from equip_custos((select id from o), '2026-12-01', '2026-12-31')), 'lubrificante valorizado pelo preço por litro da obra');
+select pg_temp.confere((select sum(horas) = (select horas from equip_custos((select id from o), '2026-12-01', '2026-12-31')) and sum(custo_diesel) = 1080 and sum(custo_manutencao) = 350 and bool_and(servico is not null and mes = 12)
+  from equip_custos_servico((select id from o), '2026-12-01', '2026-12-31')), 'custos por equipamento e serviço fecham com o total do equipamento (horas, diesel e manutenção)');
 select pg_temp.como('1'); select pg_temp.confere((select count(*) = 0 from equip_custos((select id from o), '2026-12-01', '2026-12-31')), 'DP não enxerga custos de equipamento');
 \echo ACEITE EQUIPAMENTOS (APONTAMENTO E CUSTOS): TODOS OS TESTES PASSARAM

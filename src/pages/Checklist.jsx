@@ -41,7 +41,7 @@ function Ficha({ id, equips, onClose }) {
   const setR = (item, k, v) => setResp(resp.map((r) => (r.item_id === item ? { ...r, [k]: v, sujo: true } : r)))
   const grupos = [...new Set(resp.map((r) => r.grupo))]
   const salvar = async () => {
-    await q(sb.from('chk').update({ medidor: c.medidor === '' || c.medidor == null ? null : Number(c.medidor), tanque: c.tanque || null, origem_destino: c.origem_destino || null, operador: c.operador || null, obs: c.obs || null, acessorios: c.acessorios }).eq('id', id))
+    await q(sb.from('chk').update({ medidor: c.medidor === '' || c.medidor == null ? null : Number(c.medidor), medidor_fim: c.medidor_fim === '' || c.medidor_fim == null ? null : Number(c.medidor_fim), tanque: c.tanque || null, origem_destino: c.origem_destino || null, operador: c.operador || null, obs: c.obs || null, acessorios: c.acessorios }).eq('id', id))
     await Promise.all(resp.filter((r) => r.sujo).map((r) => q(sb.from('chk_respostas').update({ resposta: r.resposta, obs: r.obs || null }).eq('chk_id', id).eq('item_id', r.item_id))))
     setResp(resp.map((r) => ({ ...r, sujo: false })))
   }
@@ -86,6 +86,7 @@ function Ficha({ id, equips, onClose }) {
       {ent && <p className="aviso">Comparação com a entrada de {dataBR(ent.data_hora)}: horímetro {num(ent.medidor)} → {c.medidor ?? '?'}{c.medidor != null && c.medidor !== '' ? ` (${num(c.medidor - ent.medidor)} h ou km)` : ''} · tanque {ent.tanque} → {c.tanque || '?'}. Avarias novas viram ocorrência.</p>}
       <div className="form">
         <label><span>Horímetro / odômetro *</span><input type="number" step="any" disabled={!edita} value={c.medidor ?? ''} onChange={(e) => setC({ ...c, medidor: e.target.value })} /></label>
+        <label><span>Leitura final (quando o checklist cobre um deslocamento ou teste)</span><input type="number" step="any" disabled={!edita} value={c.medidor_fim ?? ''} onChange={(e) => setC({ ...c, medidor_fim: e.target.value })} /></label>
         <label><span>Tanque {c.tipo !== 'diario' && '*'}</span><select disabled={!edita} value={c.tanque || ''} onChange={(e) => setC({ ...c, tanque: e.target.value })}><option value="">—</option>{TANQUE.map((t) => <option key={t}>{t}</option>)}</select></label>
         {c.tipo !== 'diario' && <label><span>{c.tipo === 'entrada' ? 'De onde veio *' : 'Para onde vai *'}</span><input disabled={!edita} value={c.origem_destino || ''} onChange={(e) => setC({ ...c, origem_destino: e.target.value })} /></label>}
         <label><span>Operador</span><input disabled={!edita} value={c.operador || ''} onChange={(e) => setC({ ...c, operador: e.target.value })} /></label>

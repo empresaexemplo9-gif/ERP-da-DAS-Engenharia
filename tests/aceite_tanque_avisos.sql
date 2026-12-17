@@ -35,6 +35,13 @@ select pg_temp.confere((select saldo = 4700 from v_estoque_saldo where deposito_
 update equip_apontamentos set litros = 3200 where id = 'aaaaaaaa-0000-0000-0000-0000000000a1';
 select pg_temp.confere((select saldo = 1800 from v_estoque_saldo where deposito_id = '99999999-9999-9999-9999-9999999999d1') and (select count(*) = 1 from est_mov where tipo = 'abastecimento'), 'corrigir os litros do apontamento corrige a baixa (sem duplicar)');
 select pg_temp.confere((select s.saldo < d.minimo from v_estoque_saldo s join depositos d on d.id = s.deposito_id where d.id = '99999999-9999-9999-9999-9999999999d1'), 'saldo de 1.800 L abaixo do mínimo de 2.000 L: hora de pedir carga');
+reset role;
+select pg_temp.confere((select count(*) = 1 and bool_and(perfil = 'adm_equip' and corpo like '%saldo de 1800 L, mínimo de 2000 L') from notificacoes where titulo = 'Tanque abaixo do mínimo: pedir carga'), 'tanque abaixo do mínimo avisa o ADM de equipamentos, uma vez só');
+select pg_temp.como('a');
+insert into diesel_pedidos (obra_id, deposito_id, litros, obs) values ((select id from o), '99999999-9999-9999-9999-9999999999d1', 5000, 'Carga para a semana');
+select pg_temp.confere((select status = 'pedido' and pedido_por is not null from diesel_pedidos), 'pedido de carga registrado com quem pediu');
+select pg_temp.deve_falhar('insert into diesel_pedidos (obra_id, deposito_id, litros) values ((select id from o), ''99999999-9999-9999-9999-9999999999d1'', 0)', 'pedido de carga sem litros');
+update diesel_pedidos set status = 'atendido', atendido_em = current_date;
 select pg_temp.deve_falhar('insert into equip_apontamentos (obra_id, equipamento_id, data, servico, horas_trab, litros, deposito_id) values ((select id from o), (select id from e), ''2026-12-03'', ''SER.PAV'', 8, 50, ''99999999-9999-9999-9999-9999999999d2'')', 'abastecer de depósito sem combustível definido');
 select excluir_com_motivo('equip_apontamentos', 'aaaaaaaa-0000-0000-0000-0000000000a1', 'Abastecimento lançado por engano');
 select pg_temp.confere((select saldo = 5000 from v_estoque_saldo where deposito_id = '99999999-9999-9999-9999-9999999999d1'), 'excluir o apontamento devolve o diesel ao tanque');

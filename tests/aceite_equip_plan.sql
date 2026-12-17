@@ -18,5 +18,7 @@ select pg_temp.confere((select planejado = 28800 and ajustado = 19200 and realiz
   'novembro: plano de R$ 28.800 em 30 dias; com 80 de 120 unidades produzidas, o ajustado é R$ 19.200; realizado R$ 19.200 → efeito da produção −R$ 9.600 e desvio de custo zero');
 select pg_temp.confere((select horas_plan = 128 and horas_real = 128 and custo_hora_plan = 150 and custo_hora_real = 150 from equip_plan_real((select id from o), '2026-11-01') where servico = 'SER.PAV'),
   'horas: 128 h planejadas para a produção feita × 128 h apontadas, a R$ 150 por hora nos dois');
+select pg_temp.confere((select bool_and(coalesce(efeito_preco, 0) + coalesce(efeito_horas, 0) = desvio) and bool_and(medido = 0) from equip_plan_real((select id from o), '2026-11-01') where horas_real > 0 and horas_plan > 0),
+  'o desvio se divide em efeito do preço e efeito das horas; sem medição de locação aprovada o medido é zero');
 select pg_temp.como('3'); select pg_temp.confere((select count(*) = 0 from equip_plan_real((select id from o), '2026-11-01')), 'financeiro não vê o comparativo de equipamentos');
 \echo ACEITE EQUIPAMENTOS PLANEJADO X REALIZADO: TODOS OS TESTES PASSARAM

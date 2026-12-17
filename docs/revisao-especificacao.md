@@ -88,11 +88,19 @@ cerca de 150 pontos em aberto, além dos que dependem de definição do cliente.
 - Setor do custo indireto e custo indireto mensal por setor e por centro de custo.
 - Faturamento do plano pelo saldo a medir ou pela quantidade planejada do serviço.
 
+**Equipamentos e diesel (lote 13)**
+- Lubrificante valorizado pelo preço por litro da obra.
+- Relatório por equipamento, serviço e mês: horas, paradas com os motivos, diesel, lubrificante e manutenção.
+- Comparativo por serviço com o medido (locação aprovada), o desvio dividido em efeito do preço e efeito das horas, e diesel e manutenção ao lado.
+- Medição de locação mostra o valor unitário e o tanque na entrada e na saída, com aviso de acerto de diesel com o locador.
+- Pedido de carga do tanque registrado na tela de estoque; o ADM de equipamentos é avisado quando o abastecimento deixa o tanque abaixo do mínimo.
+- Leitura final do medidor no checklist.
+
 ## Em aberto, implementável sem depender do cliente
 
 **Planejamento e produção (cerca de 35 pontos)**: quantidade calculada por km; taxa de projeto × plano × campo; fonte e versão do levantamento.
 
-**Equipamentos, diesel e compras (cerca de 18 pontos)**: preço do lubrificante; diesel, lubrificante e manutenção por equipamento × serviço; coluna “medido” e efeito de preço no comparativo; valor unitário e acerto de diesel na medição de locação; fotos na página do dono; peças da compra ligadas à ocorrência; serviço no cartão combustível; consumo planejado por equipamento; pedido de carga do tanque; relatório de horas por equipamento × serviço × mês; frete por distância; medidor final no checklist.
+**Equipamentos, diesel e compras (cerca de 18 pontos)**: fotos na página do dono; peças da compra ligadas à ocorrência; serviço no cartão combustível; consumo planejado por equipamento; frete por distância.
 
 **Pessoal, ponto e alimentação (cerca de 24 pontos)**: horários, percentual de hora extra e banco por dia da semana; incidências das rubricas usadas no cálculo; rateio aplicado na nota; estimativa de encargos antes da folha; quadros previsto × pago por função e por colaborador; horas extras realizadas × previstas.
 

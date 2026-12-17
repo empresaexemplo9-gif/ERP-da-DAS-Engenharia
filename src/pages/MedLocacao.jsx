@@ -12,7 +12,7 @@ export default function MedLocacao({ comp, mes }) {
   const { obra, eh } = useApp()
   const [ab, setAb] = useState(null)
   const edita = eh('diretor', 'engenheiro', 'adm_equip')
-  const { dados, erro, recarregar } = useDados(() => q(sb.from('equip_medicoes').select('*, equipamentos(codigo, descricao, valor, valor_unidade, locador), ce:chk!equip_medicoes_chk_entrada_fkey(data_hora, medidor, validacao), cs:chk!equip_medicoes_chk_saida_fkey(data_hora, medidor, validacao)')
+  const { dados, erro, recarregar } = useDados(() => q(sb.from('equip_medicoes').select('*, equipamentos(codigo, descricao, valor, valor_unidade, locador), ce:chk!equip_medicoes_chk_entrada_fkey(data_hora, medidor, tanque, validacao, enviado_em), cs:chk!equip_medicoes_chk_saida_fkey(data_hora, medidor, tanque, validacao, enviado_em)')
     .eq('obra_id', obra.id).eq('competencia', comp).neq('status', 'cancelada').order('criado_em')), [obra.id, comp])
   const gerar = () => tentar(async () => { const n = await q(sb.rpc('equip_medicao_gerar', { p_obra: obra.id, p_comp: comp })); avisar(n ? `${n} medição(ões) de locação gerada(s) ou atualizada(s).` : 'Nenhum equipamento alugado com custo fechado neste mês. Gere antes o custo do mês.', n ? 'ok' : 'erro') }, recarregar)
   const transicao = async (m, a) => {
@@ -32,10 +32,11 @@ export default function MedLocacao({ comp, mes }) {
       <p className="nota">Uma medição por equipamento alugado, com o valor apurado nos apontamentos. Locação mensal paga só os dias em que o equipamento esteve na obra (checklists de entrada e saída e período de locação).
         Enquanto a medição não é aprovada pelo engenheiro e pelo diretor, a conta a pagar ao locador não aparece no financeiro.</p>
       <div className="rolagem"><table>
-        <thead><tr><th>Equipamento</th><th>Período na obra</th><th>Checklist de entrada</th><th>Checklist de saída</th><th className="dir">Horas</th><th className="dir">Apurado</th><th className="dir">Descontos</th><th className="dir">Valor final</th><th>Fatura</th><th>Situação</th><th /></tr></thead>
+        <thead><tr><th>Equipamento</th><th>Período na obra</th><th>Checklist de entrada</th><th>Checklist de saída</th><th className="dir">Horas</th><th className="dir">Valor unitário</th><th>Tanque (entrada → saída)</th><th className="dir">Apurado</th><th className="dir">Descontos</th><th className="dir">Valor final</th><th>Fatura</th><th>Situação</th><th /></tr></thead>
         <tbody>{dados.map((m) => <tr key={m.id}><td>{m.equipamentos.codigo}<br /><small className="nota">{m.equipamentos.descricao} · {m.equipamentos.locador || 'locador'}</small></td>
           <td>{dataBR(m.ini).slice(0, 5)} a {dataBR(m.fim).slice(0, 5)}<br /><small className="nota">{m.dias_obra} dia(s)</small></td><td>{chk(m.ce)}</td><td>{chk(m.cs)}</td>
-          <td className="dir">{num(m.horas)}{Number(m.horas_paradas) > 0 && <><br /><small className="nota">{num(m.horas_paradas)} h paradas</small></>}</td><td className="dir">{brl(m.bruto)}</td>
+          <td className="dir">{num(m.horas)}{Number(m.horas_paradas) > 0 && <><br /><small className="nota">{num(m.horas_paradas)} h paradas</small></>}</td><td className="dir">{brl(m.equipamentos.valor)}<br /><small className="nota">por {m.equipamentos.valor_unidade === 'mes' ? 'mês' : m.equipamentos.valor_unidade}</small></td>
+          <td>{m.ce?.tanque || m.cs?.tanque ? <>{m.ce?.tanque || '—'} → {m.cs?.tanque || '—'}{m.ce?.tanque && m.cs?.tanque && m.ce.tanque !== m.cs.tanque && <><br /><Selo tom="alerta">acertar diesel com o locador</Selo></>}</> : '—'}</td><td className="dir">{brl(m.bruto)}</td>
           <td className="dir">{Number(m.bruto) - Number(m.valor_final) ? brl(m.bruto - m.valor_final) : '—'}{m.obs && <><br /><small className="nota">{m.obs}</small></>}</td><td className="dir"><b>{brl(m.valor_final)}</b></td>
           <td>{m.documento || '—'}{m.anexo_path && <><br /><button className="link" onClick={() => abrir(m)}>Abrir</button></>}</td>
           <td><Selo tom={ST[m.status][1]}>{ST[m.status][0]}</Selo>{m.motivo && aberta(m) && <><br /><small className="nota">{m.motivo}</small></>}{m.aprovado_por && <><br /><small className="nota">{m.aprovado_por} · {dataHora(m.aprovado_em)}</small></>}</td>
