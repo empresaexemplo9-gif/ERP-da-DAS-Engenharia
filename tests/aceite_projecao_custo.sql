@@ -19,8 +19,9 @@ create temp table pj as select projecao_nova((select id from o), 2026) id; grant
 select projecao_item_dist((select id from pj), (select item_id from projecao_itens), '{0,0,0,0,0,0,0,0,0,0,25,50}');
 create temp table c as select * from projecao_custo_cc((select id from pj)); grant select on c to authenticated;
 create temp table ip as select imposto_pct((select id from o), '2026-12-01') p; grant select on ip to authenticated;
-select pg_temp.confere((select sum(custo) filter (where cc = 'CC0033') = 4800 and sum(custo) filter (where cc = 'CC0031') = 3200 and sum(custo) filter (where cc = 'CC0045') = 6000 from c where mes = 12 and servico = 'SER.PAV'),
-  'dezembro: custo direto pelos recursos do plano na proporção do faturamento projetado (R$ 20.000 de R$ 100.000 = 20% de cada recurso)');
+select pg_temp.confere((select sum(custo) filter (where cc = 'CC0033') = 2400 and sum(custo) filter (where cc = 'CC0031') = 1600 and sum(custo) filter (where cc = 'CC0045') = 3000 from c where mes = 12 and servico = 'SER.PAV'),
+  'dezembro: custo direto na proporção do faturamento projetado (20% de cada recurso), só sobre a parte ainda a executar: metade do saldo (20 de 40) já foi executada e não medida, então entra só como faturamento');
+select pg_temp.confere((select saldo_qtd = 40 and qtd_exec = 20 from projecao_itens where projecao_id = (select id from pj)), 'a projeção guarda quanto do saldo já está executado e aguardando medição');
 select pg_temp.confere((select custo = 5000 from c where mes = 12 and cc = 'CC0001') and (select custo = 700 from c where mes = 12 and cc = 'CC0028')
   and (select coalesce(sum(custo), 0) = round(20000 * (select p from ip) / 100, 2) from c where mes = 12 and cc = 'CC0030'), 'indireto mensal do plano (R$ 5.000), adm. central de 3,5% (R$ 700) e impostos pela taxa vigente');
 select pg_temp.confere(projecao_aplicar_custo((select id from pj)) = (select sum(custo) from c), 'aplicar o custo devolve o total dos meses em aberto');

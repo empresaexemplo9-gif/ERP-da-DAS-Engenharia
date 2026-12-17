@@ -36,7 +36,7 @@ update equip_apontamentos set litros = 3200 where id = 'aaaaaaaa-0000-0000-0000-
 select pg_temp.confere((select saldo = 1800 from v_estoque_saldo where deposito_id = '99999999-9999-9999-9999-9999999999d1') and (select count(*) = 1 from est_mov where tipo = 'abastecimento'), 'corrigir os litros do apontamento corrige a baixa (sem duplicar)');
 select pg_temp.confere((select s.saldo < d.minimo from v_estoque_saldo s join depositos d on d.id = s.deposito_id where d.id = '99999999-9999-9999-9999-9999999999d1'), 'saldo de 1.800 L abaixo do mínimo de 2.000 L: hora de pedir carga');
 select pg_temp.deve_falhar('insert into equip_apontamentos (obra_id, equipamento_id, data, servico, horas_trab, litros, deposito_id) values ((select id from o), (select id from e), ''2026-12-03'', ''SER.PAV'', 8, 50, ''99999999-9999-9999-9999-9999999999d2'')', 'abastecer de depósito sem combustível definido');
-delete from equip_apontamentos where id = 'aaaaaaaa-0000-0000-0000-0000000000a1';
+select excluir_com_motivo('equip_apontamentos', 'aaaaaaaa-0000-0000-0000-0000000000a1', 'Abastecimento lançado por engano');
 select pg_temp.confere((select saldo = 5000 from v_estoque_saldo where deposito_id = '99999999-9999-9999-9999-9999999999d1'), 'excluir o apontamento devolve o diesel ao tanque');
 select pg_temp.como('2'); select pg_temp.confere((select saldo = 5000 from v_estoque_saldo where deposito_id = '99999999-9999-9999-9999-9999999999d1'), 'o ADM da obra enxerga o mesmo saldo do tanque');
 

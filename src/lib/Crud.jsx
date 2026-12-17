@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { sb, q } from './sb'
-import { useDados, Erro, Modal, Carregando, avisar, brl, num, dataBR, confirmar, baixarCSV } from './util'
+import { useDados, Erro, Modal, Carregando, avisar, brl, num, dataBR, confirmar, perguntar, baixarCSV } from './util'
 import { lerCSV, numBR, dataISO } from './importar'
 
 const chaveTxt = (x) => String(x ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
@@ -74,6 +74,12 @@ export function Crud({ table, cols, filter = {}, defaults = {}, order = 'id', as
     finally { setOcupado(false) }
   }
   const excluir = async (r) => {
+    // produção e apontamento de equipamento só saem com motivo, que fica na auditoria junto com o registro
+    if (['producao', 'equip_apontamentos'].includes(table)) { const m = await perguntar('Excluir registro', [{ k: 'motivo', label: 'Motivo da exclusão', type: 'textarea', req: true }], { msg: 'O registro excluído e o motivo ficam guardados na auditoria.', ok: 'Excluir', perigo: true }); if (!m) return
+      try { await q(sb.rpc('excluir_com_motivo', { p_tabela: table, p_id: r[pk], p_motivo: m.motivo })); recarregar(); aoMudar && aoMudar() }
+      catch (x) { if (!/excluir_com_motivo|schema cache/i.test(x.message)) return avisar(x.message)
+        try { await q(sb.from(table).delete().eq(pk, r[pk])); recarregar(); aoMudar && aoMudar() } catch (y) { avisar(y.message) } }   // banco ainda sem a função: exclui como antes
+      return }
     if (!(await confirmar('Este registro será excluído. Deseja continuar?', { titulo: 'Excluir registro', ok: 'Excluir', perigo: true }))) return
     try { await q(sb.from(table).delete().eq(pk, r[pk])); recarregar(); aoMudar && aoMudar() } catch (x) { avisar(x.message) }
   }

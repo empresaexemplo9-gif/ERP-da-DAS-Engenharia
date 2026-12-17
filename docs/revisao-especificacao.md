@@ -1,0 +1,54 @@
+# Revisão da especificação (segunda auditoria)
+
+Releitura completa da especificação (1.084 linhas, 12 módulos e 29 anexos) contra o sistema em produção, feita seção por seção.
+O comparativo anterior (`comparativo-especificacao.md`) olhava os requisitos principais; esta revisão desceu a cada frase e encontrou
+cerca de 150 pontos em aberto, além dos que dependem de definição do cliente. Este documento registra o que já foi resolvido e o que falta.
+
+## Resolvido nesta revisão
+
+**Planejamento e produção**
+- Duplicar o planejamento e criar o plano do saldo levam todos os campos: lubrificante, leis sociais, mês de início, parâmetros, físico mensal e vínculos de insumo, equipamento e função.
+- Os materiais das fichas do apontador (CAP, agregados, cimento, brita, emulsão, ligante) baixam o estoque e entram no comparativo de consumo plano × campo; uma ficha pode levar vários materiais.
+
+**Alçadas e cadastros**
+- O valor de aluguel interno do equipamento próprio só é definido pelo diretor.
+- Revisão de contrato aprovada pelo cliente fica congelada; o preço inicial de item já medido não muda.
+- O ADM de equipamentos anexa a nota da compra de peças e escolhe o operador sem enxergar dados pessoais.
+- O DP programa o pagamento da folha e das guias; o restante continua com o financeiro e o diretor.
+
+**Pessoal**
+- DGP pago na próxima folha: custo e encargos ficam no mês em que o erro ocorreu, a folha que paga não conta de novo, hora extra continua hora extra (com DSR) e o DGP passa a “pago” quando a folha fecha.
+- Recibo do eSocial também no desligamento.
+- Equipe do dia gravada no ponto: trocar a equipe do colaborador não altera relatórios nem preço de alimentação de datas passadas. *(aguardando aplicação em produção)*
+
+**Equipamentos**
+- Todo equipamento presente na obra gera custo: garantia mínima ou mensal mesmo sem hora trabalhada; o mensal é proporcional aos dias na obra, também para o próprio.
+- A saída da obra exige o checklist de saída, e a leitura dele limita o medidor apontado.
+- A medição de locação mostra “validado por falta de resposta” quando o prazo do dono venceu.
+
+**Compras, fechamento, impostos e financeiro**
+- Insumo de estoque só segue para aprovação com destino físico (depósito ou equipamento).
+- O detalhe do RD mostra fornecedor e documento anexado também nos lançamentos de terceiros, caixa e alojamento.
+- Alíquotas de imposto não alcançam mês fechado: a antiga só pode ser encerrada e a nova começa no primeiro mês em aberto.
+- Título avulso é cancelado com motivo (quem e quando), nunca excluído; alocações, extrato e fotos de checklist passam a ser auditados.
+- Valor da NF emitida na medição: depois da emissão, faturamento, impostos e contas a receber seguem o valor da nota. *(aguardando aplicação em produção)*
+- Produção e apontamento de equipamento só são excluídos com motivo, que fica na auditoria com o registro inteiro. *(aguardando aplicação em produção)*
+- Projeção: o saldo já executado e ainda não medido entra só como faturamento, sem repetir o custo.
+
+## Em aberto, implementável sem depender do cliente
+
+**Planejamento e produção (cerca de 35 pontos)**: tela dos parâmetros do plano (densidade, teor, tolerâncias) e uso nas fichas; equipamentos por serviço com L/h, h/dia e garantia; horas extras por mês e quadro mensal por função; mobilização; setores do indireto; custo unitário por categoria e rentabilidade por item; faturamento planejado pela quantidade do plano; situação “executado e não medido” com relatório próprio; quantidade calculada por km; cadastro de veículos de terceiros e carreteiro por viagem, diária ou hora, com a medição puxando as viagens; relatórios por cascalheira e por escavadeira; ficha de microrrevestimento; produção do mês × físico planejado com dias trabalhados e justificativa do desvio; taxa de projeto × plano × campo; fonte e versão do levantamento.
+
+**Equipamentos, diesel e compras (cerca de 18 pontos)**: preço do lubrificante; diesel, lubrificante e manutenção por equipamento × serviço; coluna “medido” e efeito de preço no comparativo; valor unitário e acerto de diesel na medição de locação; fotos na página do dono; hora real de parada e liberação da ocorrência; peças da compra ligadas à ocorrência; lançamento manual e serviço no cartão combustível; consumo planejado por equipamento; pedido de carga do tanque; relatório de horas por equipamento × serviço × mês; frete por distância; medidor final no checklist.
+
+**Pessoal, ponto e alimentação (cerca de 24 pontos)**: transferência com data efetiva, equipe de destino e custo dividido por obra; justificativa do engenheiro no ajuste pós-fechamento; horários, percentual de hora extra e banco por dia da semana; limite próprio para folga trabalhada; premiação e gratificação para horas acima do limite; incidências das rubricas usadas no cálculo; média de horas extras em 13º, férias e rescisão; folha de ponto impressa com mês, função e rodapé corretos; produtividade por equipe e dia; passagens separadas no resumo; painel e relatório de horas acima do limite por equipe e mês; lista nominal de alimentação com assinatura; lançamento de marmitas por equipe; rateio aplicado na nota; estimativa de encargos antes da folha; quadros previsto × pago por função e por colaborador; motivo de não produzir; horas extras realizadas × previstas.
+
+**Fechamento, projeção, financeiro e regras gerais (cerca de 25 pontos)**: acumulado do ano e 12 meses na árvore do RD; RD consolidado de várias obras com filtros; lançamento do diretor em mês fechado com justificativa; lista do mês de medições de equipamentos e terceiros; projeção com cópia editável do plano (produção por dia, preços, serviços), percentual de custo separado, indireto residual até dezembro, saída com acumulados e comparação com o plano, ganhos e perdas com valor e registro automático de alterações; restrição do título avulso do financeiro; retenções por NF para a contabilidade; prazo de recebimento por cliente; exclusão com motivo nas demais tabelas; abertura até a origem em todos os quadros; parâmetros com vigência; arredondamento padronizado; importação de equipamentos e colaboradores; aprovação de custos de terceiros lançados à mão; consulta de custos e alojamento para o ADM.
+
+## Dependem de definição do cliente
+
+Negociações de preço; média do ISS de 3 meses ou 4%; “imposto do planejado”; quem marca “não se aplica” no checklist admissional; e-mail automático; 2FA obrigatória;
+numeração definitiva e grupo dos centros de custo (inclusive avarias e desgaste); o que o controller enxerga de pessoal; se o diretor pode aprovar os dois níveis sozinho;
+ligação do usuário ao cadastro de funcionário; regra noturna da vigilância; tipos de dia permitidos no ponto; significado do banco de 3,5 h no sábado;
+elegibilidade e teto de alimentação; fórmula do indicador produção × hora extra; regra do reequilíbrio; se “projetado” no RD é o plano ou a projeção;
+decomposição Δ quantidade e Δ indefinido; layout do contador; custo de compra ainda em rascunho; nota que chega depois do fechamento; mais de um CNPJ; desconto por parada mecânica conforme contrato.

@@ -38,9 +38,12 @@ export default function Medicoes() {
     for (const s of dados.saldos) { const jaNesta = Number(qtd(s.item_id)) || 0; const v = Math.max(0, Number(s.aguardando_medicao) - Number(s.em_previa) + jaNesta)
       await q(sb.from('medicao_itens').upsert({ medicao_id: m.id, item_id: s.item_id, quantidade: v })) }
   }, recarregar)
-  const aprovar = async () => { const r = await perguntar('Aprovar medição de ' + mesBR(m.competencia), [{ k: 'nf', label: 'Número da NF de serviço emitida', req: true }, { k: 'data', label: 'Data da NF', type: 'date', req: true, def: hojeISO() }],
+  const aprovar = async () => { const r = await perguntar('Aprovar medição de ' + mesBR(m.competencia), [{ k: 'nf', label: 'Número da NF de serviço emitida', req: true }, { k: 'data', label: 'Data da NF', type: 'date', req: true, def: hojeISO() }, { k: 'valor', label: 'Valor da NF (em branco = valor calculado da medição)', type: 'number' }],
       { msg: 'A medição aprovada substitui a prévia, passa a contar como “medido” e não pode mais ser alterada.', ok: 'Aprovar medição' })
-    r && tentar(() => q(sb.rpc('medicao_aprovar', { p_id: m.id, p_nf: r.nf, p_nf_data: r.data })), recarregar) }
+    r && tentar(async () => { await q(sb.rpc('medicao_aprovar', { p_id: m.id, p_nf: r.nf, p_nf_data: r.data })); if (Number(r.valor) > 0) await q(sb.rpc('medicao_nf_valor', { p_id: m.id, p_valor: Number(r.valor) })) }, recarregar) }
+  // depois da emissão, faturamento, impostos e contas a receber seguem o valor da nota
+  const valorNF = async (x) => { const r = await perguntar('Valor da NF ' + (x.nf_numero || ''), [{ k: 'valor', label: 'Valor da NF emitida (em branco = valor calculado)', type: 'number', def: x.nf_valor ?? '' }], { msg: 'Use quando a nota saiu com valor diferente do calculado pela medição. O RD, os impostos e o contas a receber passam a usar este valor.', ok: 'Gravar' })
+    r && tentar(() => q(sb.rpc('medicao_nf_valor', { p_id: x.id, p_valor: Number(r.valor) > 0 ? Number(r.valor) : null })), recarregar) }
   const excluir = async () => (await confirmar('Esta prévia de medição será excluída.', { titulo: 'Excluir prévia', ok: 'Excluir', perigo: true })) && tentar(() => q(sb.from('medicoes').delete().eq('id', m.id)), () => { setSel(null); recarregar() })
 
   // a medição aprovada com a NF deve sair até o dia 15 do mês seguinte ao da competência
@@ -55,7 +58,7 @@ export default function Medicoes() {
         <table><thead><tr><th>Competência</th><th>Situação</th><th>NF</th><th className="dir">Valor (com reajuste e deságio)</th><th>Aprovação</th></tr></thead><tbody>
           {dados.meds.map((x) => <tr key={x.id} className="clicavel" onClick={() => setSel(x.id)}><td>{x.id === m?.id ? '▸ ' : ''}{mesBR(x.competencia)}</td>
             <td><Selo tom={x.status === 'aprovada' ? 'ok' : 'alerta'}>{x.status === 'aprovada' ? 'Aprovada' : 'Prévia'}</Selo>{x.status !== 'aprovada' && atrasada(x) && <> <Selo tom="ruim">NF em atraso (passou do dia 15)</Selo></>}</td>
-            <td>{x.nf_numero ? `${x.nf_numero} · ${dataBR(x.nf_data)}` : '—'}</td><td className="dir">{brl(valor(x.id))}</td><td>{x.aprovado_por || '—'}</td></tr>)}
+            <td>{x.nf_numero ? `${x.nf_numero} · ${dataBR(x.nf_data)}` : '—'}{x.status === 'aprovada' && eh('engenheiro', 'diretor') && <> <button className="link" onClick={(e) => { e.stopPropagation(); valorNF(x) }}>{x.nf_valor ? 'valor da NF informado' : 'informar valor da NF'}</button></>}</td><td className="dir">{brl(valor(x.id))}</td><td>{x.aprovado_por || '—'}</td></tr>)}
           {!dados.meds.length && <tr><td colSpan="5" className="vazio">Nenhuma medição.</td></tr>}
         </tbody></table>
       </section>
