@@ -82,9 +82,15 @@ cerca de 150 pontos em aberto, além dos que dependem de definição do cliente.
 - Por item do contrato: faturamento do saldo, custo do saldo e resultado do item, com total.
 - Comparação de versões com a rentabilidade de cada serviço.
 
+**Planejamento, complementos (lote 12)**
+- Linha de equipamento com forma de locação, garantia mínima e consumo em L/h; quadro com horas no plano, horas por mês e litros previstos.
+- Horas extras previstas por pessoa e quadro de pessoal por função e mês, com as horas extras do mês.
+- Setor do custo indireto e custo indireto mensal por setor e por centro de custo.
+- Faturamento do plano pelo saldo a medir ou pela quantidade planejada do serviço.
+
 ## Em aberto, implementável sem depender do cliente
 
-**Planejamento e produção (cerca de 35 pontos)**: equipamentos por serviço com L/h, h/dia e garantia; horas extras por mês e quadro mensal por função; setores do indireto; faturamento planejado pela quantidade do plano; quantidade calculada por km; taxa de projeto × plano × campo; fonte e versão do levantamento.
+**Planejamento e produção (cerca de 35 pontos)**: quantidade calculada por km; taxa de projeto × plano × campo; fonte e versão do levantamento.
 
 **Equipamentos, diesel e compras (cerca de 18 pontos)**: preço do lubrificante; diesel, lubrificante e manutenção por equipamento × serviço; coluna “medido” e efeito de preço no comparativo; valor unitário e acerto de diesel na medição de locação; fotos na página do dono; peças da compra ligadas à ocorrência; serviço no cartão combustível; consumo planejado por equipamento; pedido de carga do tanque; relatório de horas por equipamento × serviço × mês; frete por distância; medidor final no checklist.
 
