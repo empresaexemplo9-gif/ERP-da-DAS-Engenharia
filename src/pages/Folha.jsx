@@ -5,6 +5,14 @@ import { useDados, Erro, Modal, Carregando, Selo, brl, num, mesBR, dataBR, hojeI
 import { useApp } from '../App'
 import { baixarExcel } from '../lib/xlsx'
 
+// descontos lançados no período, um por linha (vale, pensão, adiantamento, DGP); a diferença para o total aparece como outros
+function Descontos({ hol, comp, L }) {
+  const { dados } = useDados(() => sb.from('ponto_extras').select('subtipo, valor').eq('colaborador_id', hol.colaborador_id).eq('competencia', comp).eq('tipo', 'desconto').then((r) => r.data || []), [hol.colaborador_id, comp])
+  const g = {}; for (const x of dados || []) { const k = (x.subtipo || '').trim() || 'Outros descontos'; g[k] = (g[k] || 0) + Number(x.valor || 0) }
+  const resto = Number(hol.v_desconto || 0) - Object.values(g).reduce((a, b) => a + b, 0)
+  return <>{Object.entries(g).map(([k, v]) => <L key={k} r={k} v={v} neg />)}{Math.abs(resto) > 0.005 && <L r="Outros descontos" v={resto} neg />}</>
+}
+
 export default function Folha() {
   const { obra, eh } = useApp()
   const [mes, setMes] = useState(null); const [aba, setAba] = useState('folha'); const [hol, setHol] = useState(null); const [ano, setAno] = useState(new Date().getFullYear())
@@ -121,13 +129,13 @@ export default function Folha() {
         {hol.exemplo && <p className="erro">Calculado com tabelas de exemplo: não usar para pagamento.</p>}
         <table><thead><tr><th>Proventos</th><th className="dir">Valor</th></tr></thead><tbody>
           <L r="Salário" v={hol.v_salario} /><L r="Adicional de insalubridade" v={hol.v_insalubridade} /><L r="Adicional de periculosidade" v={hol.v_periculosidade} /><L r={`Horas extras a 50% (${num(hol.he50_h)} h)`} v={hol.v_he50} /><L r={`Horas extras a 100% (${num(hol.he100_h)} h)`} v={hol.v_he100} />
-          <L r={`Adicional noturno (${num(hol.noturno_h)} h)`} v={hol.v_noturno} /><L r="DSR sobre horas extras e adicional noturno" v={hol.v_dsr} /><L r="Gratificações e prêmios" v={hol.v_gratificacao} /><L r="Reembolso de passagem e alimentação" v={hol.v_reembolso} />
+          <L r={`Adicional noturno (${num(hol.noturno_h)} h)`} v={hol.v_noturno} /><L r="DSR sobre horas extras e adicional noturno" v={hol.v_dsr} /><L r="Gratificações e prêmios" v={Number(hol.v_gratificacao) - Number(hol.v_premiacao || 0)} /><L r="Premiação (horas acima do limite)" v={hol.v_premiacao} /><L r="Reembolso de passagem e alimentação" v={hol.v_reembolso} />
           <tr className="total"><td>Total de proventos</td><td className="dir">{brl(hol.bruto)}</td></tr></tbody></table>
         <table><thead><tr><th>Descontos</th><th className="dir">Valor</th></tr></thead><tbody>
-          <L r="INSS" v={hol.inss} neg /><L r="IRRF" v={hol.irrf} neg /><L r="Outros descontos" v={hol.v_desconto} neg />
+          <L r="INSS" v={hol.inss} neg /><L r="IRRF" v={hol.irrf} neg /><Descontos hol={hol} comp={comp} L={L} />
           <tr className="total"><td>Líquido a receber</td><td className="dir">{brl(hol.liquido)}</td></tr></tbody></table>
         {hol.dsr_perdidos > 0 && <p className="aviso">Falta sem justificativa na semana: além do(s) {hol.faltas} dia(s) de falta, {hol.dsr_perdidos} dia(s) de descanso remunerado (domingo ou feriado da mesma semana) deixaram de ser pagos (Lei 605/49, art. 6º). Desconto de {brl(hol.salario_base / 30 * hol.dsr_perdidos)} no salário.</p>}
-        {Number(hol.acima_h) > 0 && <p className="aviso">{num(hol.acima_h)} h acima do limite diário neste período, {Number(hol.acima_banco_h) > 0 ? 'levadas ao banco de horas (não pagas nesta folha)' : 'pagas como hora extra'}.</p>}
+        {Number(hol.acima_h) > 0 && <p className="aviso">{num(hol.acima_h)} h acima do limite diário neste período, {Number(hol.acima_banco_h) > 0 ? 'levadas ao banco de horas (não pagas nesta folha)' : Number(hol.v_premiacao) > 0 ? 'pagas como premiação' : Number(hol.v_acima_premio) > 0 ? 'pagas como gratificação' : 'pagas como hora extra'}.</p>}
         <p className="nota">FGTS do mês: {brl(hol.fgts)} · Encargos e provisões da empresa: {brl(hol.encargos)} · Custo total para a obra: {brl(hol.custo_total)}</p>
         <div className="form-acoes"><button className="sec" onClick={() => window.print()}>Imprimir</button></div>
       </Modal>}

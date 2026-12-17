@@ -100,10 +100,12 @@ export default function Projecao() {
             <tr><td>Lucratividade %</td>{meses.map((m) => <td key={m.mes} className="dir nota">{Number(m.faturamento) ? pct((m.faturamento - m.custo) / m.faturamento * 100) : '—'}</td>)}<td className="dir">{pct(totais(meses).p)}</td></tr>
             <tr><td>Custo acumulado</td>{linhaAcum(meses, (m) => m.custo).map((v, i) => <td key={i} className="dir nota">{brl(v)}</td>)}<td /></tr>
             <tr><td>Faturamento acumulado</td>{linhaAcum(meses, (m) => m.faturamento).map((v, i) => <td key={i} className="dir nota">{brl(v)}</td>)}<td /></tr>
-            <tr><td>Lucratividade acumulada</td>{linhaAcum(meses, (m) => m.faturamento - m.custo).map((v, i) => <td key={i} className="dir">{brl(v)}</td>)}<td className="dir">{pct(totais(meses).p)}</td></tr>
+            <tr><td>Lucratividade acumulada</td>{linhaAcum(meses, (m) => m.faturamento - m.custo).map((v, i) => <td key={i} className="dir">{brl(v)}</td>)}<td className="dir">{brl(totais(meses).l)}</td></tr>
+            <tr><td>Lucratividade acumulada %</td>{(() => { const f = linhaAcum(meses, (m) => m.faturamento), l = linhaAcum(meses, (m) => m.faturamento - m.custo); return f.map((v, i) => <td key={i} className="dir nota">{Number(v) ? pct(l[i] / v * 100) : '—'}</td>) })()}<td className="dir">{pct(totais(meses).p)}</td></tr>
             {dados.planMes && <tr><td>Planejado: custo</td>{dados.planMes.map((m, i) => <td key={i} className="dir nota">{brl(m.custo)}</td>)}<td className="dir nota">{brl(tp.c)}</td></tr>}
             {dados.planMes && <tr><td>Planejado: faturamento</td>{dados.planMes.map((m, i) => <td key={i} className="dir nota">{brl(m.faturamento)}</td>)}<td className="dir nota">{brl(tp.f)}</td></tr>}
             {dados.planMes && <tr><td>Planejado: lucratividade</td>{dados.planMes.map((m, i) => <td key={i} className="dir nota">{brl(m.faturamento - m.custo)}</td>)}<td className="dir nota">{brl(tp.l)}</td></tr>}
+            {dados.planMes && <tr><td>Planejado: lucratividade %</td>{dados.planMes.map((m, i) => <td key={i} className="dir nota">{Number(m.faturamento) ? pct((m.faturamento - m.custo) / m.faturamento * 100) : '—'}</td>)}<td className="dir nota">{Number(tp.f) ? pct(tp.l / tp.f * 100) : '—'}</td></tr>}
             {anterior && <tr><td>Mudou em relação à projeção {anterior.numero}</td>{meses.map((m) => { const a = anterior.projecao_meses.find((x) => x.mes === m.mes); const d = a ? (m.faturamento - m.custo) - (a.faturamento - a.custo) : 0
               return <td key={m.mes} className={'dir ' + (d < -0.005 ? 'neg' : d > 0.005 ? 'pos' : 'nota')}>{Math.abs(d) > 0.005 ? brl(d) : '='}</td> })}<td /></tr>}
           </tbody>

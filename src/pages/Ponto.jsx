@@ -202,6 +202,7 @@ function Acima({ obra, ini, fim, cfg, comp, define }) {
   useEffect(() => { setDe(ini); setAte(fim) }, [ini, fim])
   const { dados, erro } = useDados(() => q(sb.rpc('he_acima_painel', { p_obra: obra.id, p_ini: de, p_fim: ate })), [obra.id, de, ate])
   return (<section className="bloco"><div className="bloco-topo"><h3>Horas acima do limite</h3>
+    <button className="link" onClick={() => { setDe(hojeISO()); setAte(hojeISO()) }}>Hoje</button><button className="link" onClick={() => { const d = new Date(hojeISO() + 'T12:00:00'); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); setDe(d.toISOString().slice(0, 10)); setAte(hojeISO()) }}>Esta semana</button><button className="link" onClick={() => { setDe(ini); setAte(fim) }}>Período do ponto</button>
     <label className="linha">De <input type="date" value={de} onChange={(e) => e.target.value && setDe(e.target.value)} aria-label="Início do período" /></label>
     <label className="linha">até <input type="date" value={ate} onChange={(e) => e.target.value && setAte(e.target.value)} aria-label="Fim do período" /></label></div>
     <p className="nota">Limites da obra: {num(cfg.limite_he)} h por dia útil, {num(cfg.limite_he_sabado ?? cfg.limite_he)} h no sábado{cfg.limite_he_folga != null ? ` e ${num(cfg.limite_he_folga)} h em domingo e feriado` : ''}{cfg.limite_he_dt != null ? `; ${num(cfg.limite_he_dt)} h em folga trabalhada` : ''}.
@@ -214,6 +215,10 @@ function Acima({ obra, ini, fim, cfg, comp, define }) {
         <td className="dir">{num(r.maior_dia)} h</td><td className="dir">{r.semanas}</td><td>{r.reincidente ? <Selo tom="ruim">Reincidente</Selo> : <Selo tom="alerta">Pontual</Selo>}</td></tr>)}
         {!dados.length && <tr><td colSpan="8" className="vazio">Ninguém passou do limite neste período.</td></tr>}</tbody>
       {dados.length > 0 && <tfoot><tr><td colSpan="3">Total</td><td className="dir">{soma(dados, (r) => r.dias)}</td><td className="dir">{num(soma(dados, (r) => r.horas))} h</td><td colSpan="3" /></tr></tfoot>}</table></div>}
+    {dados && dados.length > 0 && (() => { const g = {}; for (const r of dados) { const k = r.equipe || 'Sem equipe'; const x = (g[k] ||= { p: 0, d: 0, h: 0, re: 0 }); x.p++; x.d += Number(r.dias); x.h += Number(r.horas); if (r.reincidente) x.re++ }
+      return <><h4 style={{ margin: '16px 0 6px' }}>Por equipe, de {dataBR(de)} a {dataBR(ate)}</h4>
+        <table><thead><tr><th>Equipe</th><th className="dir">Pessoas acima do limite</th><th className="dir">Dias acima</th><th className="dir">Horas acima</th><th className="dir">Reincidentes</th></tr></thead>
+          <tbody>{Object.entries(g).sort((a, b) => b[1].h - a[1].h).map(([k, x]) => <tr key={k} className={x.re ? 'acima' : ''}><td>{k}</td><td className="dir">{x.p}</td><td className="dir">{x.d}</td><td className="dir"><b>{num(x.h)} h</b></td><td className="dir">{x.re || ''}</td></tr>)}</tbody></table></> })()}
     <AcimaMensal obra={obra} ano={Number(String(comp).slice(0, 4))} />
     <BancoHoras obra={obra} chave={trat?.tratamento} />
   </section>)
@@ -229,7 +234,19 @@ function AcimaMensal({ obra, ano }) {
     <div className="rolagem"><table><thead><tr><th>Mês</th><th>Equipe</th><th className="dir">Pessoas</th><th className="dir">Pessoas acima do limite</th><th className="dir">Horas extras</th><th className="dir">Horas acima do limite</th><th className="dir">Produção da frente</th></tr></thead>
       <tbody>{dados.map((r, i) => <tr key={i} className={Number(r.horas_acima) > 0 && !Number(r.producao) ? 'acima' : ''}><td>{mesBR(`${ano}-${String(r.mes).padStart(2, '0')}-01`)}</td><td>{r.equipe}</td><td className="dir">{r.pessoas}</td><td className="dir">{r.pessoas_acima || ''}</td>
         <td className="dir">{num(r.horas_extras)} h</td><td className="dir">{Number(r.horas_acima) ? <b>{num(r.horas_acima)} h</b> : '0'}</td><td className="dir">{Number(r.producao) ? `${num(r.producao)} ${r.unidades || ''}` : '—'}</td></tr>)}</tbody></table></div>
-    <p className="nota">A produção é a lançada com a frente igual ao nome da equipe. Em destaque: equipe com horas acima do limite e sem produção lançada no mês.</p></>)
+    <p className="nota">A produção é a lançada com a frente igual ao nome da equipe. Em destaque: equipe com horas acima do limite e sem produção lançada no mês.</p>
+    <AcimaColab obra={obra} ano={ano} /></>)
+}
+
+// horas acima do limite por colaborador, mês a mês, com a produção da equipe ao lado
+function AcimaColab({ obra, ano }) {
+  const { dados, erro } = useDados(() => q(sb.rpc('he_acima_colab_mensal', { p_obras: [obra.id], p_ano: ano })).catch((x) => { if (/schema cache|he_acima_colab_mensal/i.test(x.message)) return []; throw x }), [obra.id, ano])
+  if (erro) return <Erro msg={erro} />
+  if (!dados || !dados.length) return null
+  return (<><h4 style={{ margin: '16px 0 6px' }}>Por colaborador, mês a mês, em {ano}</h4>
+    <div className="rolagem" style={{ maxHeight: 420 }}><table><thead><tr><th>Mês</th><th>Equipe</th><th>Chapa</th><th>Colaborador</th><th className="dir">Dias acima</th><th className="dir">Horas extras</th><th className="dir">Horas acima do limite</th><th className="dir">Produção da frente</th></tr></thead>
+      <tbody>{dados.map((r, i) => <tr key={i}><td>{mesBR(`${ano}-${String(r.mes).padStart(2, '0')}-01`)}</td><td>{r.equipe}</td><td>{r.chapa}</td><td>{r.nome}</td><td className="dir">{r.dias_acima}</td><td className="dir">{num(r.horas_extras)} h</td><td className="dir"><b>{num(r.horas_acima)} h</b></td>
+        <td className="dir">{Number(r.producao) ? `${num(r.producao)} ${r.unidades || ''}` : '—'}</td></tr>)}</tbody></table></div></>)
 }
 
 // produtividade da equipe no dia (início e fim do trabalho produtivo, como na folha de ponto) e motivo de não produzir

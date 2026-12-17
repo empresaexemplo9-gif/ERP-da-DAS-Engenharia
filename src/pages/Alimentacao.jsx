@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { sb, q } from '../lib/sb'
 import { Crud } from '../lib/Crud'
-import { useDados, Erro, Carregando, Selo, Modal, brl, num, pct, dataBR, mesBR, hojeISO, soma, tentar, perguntar, confirmar } from '../lib/util'
+import { useDados, Erro, Carregando, Selo, Modal, brl, num, pct, dataBR, mesBR, hojeISO, fimDoMes, soma, tentar, perguntar, confirmar } from '../lib/util'
 import { baixarExcel } from '../lib/xlsx'
 import { useApp } from '../App'
 
@@ -157,14 +157,14 @@ function Pedido({ obra, edita }) {
     const preco = (eq) => ORD.map((r) => { const x = ps.find((p) => (p.equipe || 'Sem equipe') === eq && p.refeicao === r); return x ? `${REF[r]} ${brl(x.preco)} (${esc(x.fornecedor)})` : null }).filter(Boolean).join(' · ')
     const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Lista de alimentação</title><style>
       body{font:12px Arial,sans-serif;margin:18px;color:#000} h1{font-size:15px;margin:0 0 2px} h2{font-size:13px;margin:0 0 4px} .pg{page-break-after:always;margin-bottom:24px}
-      table{width:100%;border-collapse:collapse;margin-top:6px} th,td{border:1px solid #000;padding:4px;height:24px} th{background:#eee;font-size:11px} td.c{width:34px} td.a{width:210px}
+      table{width:100%;border-collapse:collapse;margin-top:6px} th,td{border:1px solid #000;padding:4px;height:24px} th{background:#eee;font-size:11px} td.s{width:105px}
       .av{border:1px solid #000;padding:6px;margin-top:8px;font-weight:bold} .ass{display:grid;grid-template-columns:repeat(2,1fr);gap:40px;margin-top:36px;text-align:center} .ass div{border-top:1px solid #000;padding-top:4px}
     </style></head><body>${eqs.map((eq) => { const g = ls.filter((l) => grupo(l) === eq); const eqsG = eq === ESC ? [...new Set(g.map((l) => l.equipe))] : [eq]; return `<div class="pg"><h1>EAR · DAS Engenharia · Lista diária de alimentação</h1>
       <h2>${esc(obra.codigo)} · ${esc(obra.nome)} · ${dataBR(dia)} · ${eq === ESC ? 'Escritório (indiretos)' : 'Equipe: ' + esc(eq) + (g[0].encarregado ? ' · Encarregado: ' + esc(g[0].encarregado) : '')}</h2>
       <div>Preço combinado: ${[...new Set(eqsG.map(preco).filter(Boolean))].join(' | ') || 'sem fornecedor definido para o dia'}</div>
-      <table><thead><tr><th>Chapa</th><th>Colaborador</th><th>Função</th>${ORD.map((r) => `<th>${REF[r]}</th>`).join('')}<th>Assinatura</th></tr></thead><tbody>
-      ${g.map((l) => `<tr><td>${esc(l.chapa)}</td><td>${esc(l.nome)}</td><td>${esc(l.funcao || '')}</td>${ORD.map(() => '<td class="c"></td>').join('')}<td class="a"></td></tr>`).join('')}</tbody></table>
-      <div class="av">Atenção: consumo sem o nome e a assinatura do colaborador nesta lista não será pago ao fornecedor.</div>
+      <table><thead><tr><th>Chapa</th><th>Colaborador</th><th>Função</th>${ORD.map((r) => `<th>${REF[r]}<br>(assinatura)</th>`).join('')}</tr></thead><tbody>
+      ${g.map((l) => `<tr><td>${esc(l.chapa)}</td><td>${esc(l.nome)}</td><td>${esc(l.funcao || '')}</td>${ORD.map(() => '<td class="s"></td>').join('')}</tr>`).join('')}</tbody></table>
+      <div class="av">Atenção: consumo sem o nome e a assinatura do colaborador nesta lista não será pago ao fornecedor. Taxa de entrega só com autorização do ADM da obra.</div>
       <div class="ass"><div>${eq === ESC ? 'Responsável do escritório' : 'Encarregado'}</div><div>Fornecedor</div></div></div>` }).join('')}<script>window.onload=()=>window.print()</script></body></html>`
     const w = window.open('', '_blank'); if (!w) throw new Error('O navegador bloqueou a janela de impressão. Permita pop-ups para este site.')
     w.document.write(html); w.document.close() })
@@ -200,6 +200,20 @@ function Marmitas({ obra, dia, edita }) {
       <tbody>{dados.eqs.map((e) => <tr key={e.id}><td>{e.nome}</td>{ORD.map((r) => { const q0 = reg(e)[r] || 0, m = marc(e, r); return <td key={r} className="dir">
         {edita ? <input type="number" min="0" step="1" style={{ width: 70, textAlign: 'right' }} defaultValue={q0 || ''} key={e.id + r + q0} onBlur={(ev) => Number(ev.target.value || 0) !== q0 && gravar(e, r, ev.target.value)} aria-label={`${REF[r]} ${e.nome}`} /> : q0 || ''}
         {' '}/ {m}{q0 !== m && (q0 > 0 || m > 0) && <> <Selo tom={q0 > m ? 'ruim' : 'alerta'}>{q0 > m ? '+' : '−'}{Math.abs(q0 - m)}</Selo></>}</td> })}</tr>)}</tbody></table></div>
-    <p className="nota">Lance o que o fornecedor entregou a cada equipe. A diferença para as refeições marcadas no ponto aparece ao lado e precisa ser explicada antes de pagar a nota.</p></>)
+    <p className="nota">Lance o que o fornecedor entregou a cada equipe. A diferença para as refeições marcadas no ponto aparece ao lado e precisa ser explicada antes de pagar a nota.</p>
+    <MapaMarmitas obra={obra} dia={dia} /></>)
+}
+
+// mapa de marmitas do mês por fornecedor: entregues × marcadas no ponto, com o valor pelo preço combinado
+function MapaMarmitas({ obra, dia }) {
+  const ini = dia.slice(0, 8) + '01', fim = fimDoMes(ini)
+  const { dados, erro } = useDados(() => q(sb.rpc('alim_marmitas_mapa', { p_obra: obra.id, p_ini: ini, p_fim: fim })).catch((x) => { if (/schema cache|alim_marmitas_mapa/i.test(x.message)) return []; throw x }), [obra.id, ini])
+  if (erro) return <Erro msg={erro} />
+  if (!dados || !dados.some((r) => r.marmitas > 0)) return null
+  return (<><h4 style={{ margin: '16px 0 6px' }}>Mapa de marmitas de {dataBR(ini).slice(3)} por fornecedor</h4>
+    <table><thead><tr><th>Fornecedor</th><th>Refeição</th><th className="dir">Marmitas entregues</th><th className="dir">Marcadas no ponto</th><th className="dir">Diferença</th><th className="dir">Valor das marmitas</th><th className="dir">Valor pelo ponto</th></tr></thead>
+      <tbody>{dados.map((r, i) => <tr key={i} className={r.marmitas !== r.pelo_ponto ? 'acima' : ''}><td>{r.fornecedor}</td><td>{REF[r.refeicao]}</td><td className="dir">{r.marmitas}</td><td className="dir">{r.pelo_ponto}</td><td className="dir">{r.marmitas - r.pelo_ponto || ''}</td><td className="dir">{brl(r.valor_marmitas)}</td><td className="dir">{brl(r.valor_ponto)}</td></tr>)}
+        <tr className="total"><td colSpan="2">Total</td><td className="dir">{soma(dados, (r) => r.marmitas)}</td><td className="dir">{soma(dados, (r) => r.pelo_ponto)}</td><td /><td className="dir">{brl(soma(dados, (r) => r.valor_marmitas))}</td><td className="dir">{brl(soma(dados, (r) => r.valor_ponto))}</td></tr></tbody></table>
+    <p className="nota">A nota do fornecedor é conferida pelo valor do ponto (com a tolerância da obra). Este mapa mostra onde as marmitas entregues diferem das refeições marcadas, para explicar antes de aprovar a nota.</p></>)
 }
 

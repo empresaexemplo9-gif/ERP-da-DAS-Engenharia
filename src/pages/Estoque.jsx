@@ -25,12 +25,16 @@ export default function Estoque() {
   const pode = eh('diretor', 'engenheiro', 'controller', 'adm', 'adm_equip')
   const [aba, setAba] = useState('saldo'); const [ate, setAte] = useState(''); const [mes, setMes] = useState(hojeISO().slice(0, 7)); const [n, setN] = useState(0)
   const { dados, erro, recarregar } = useDados(async () => {
-    const [just, movs, deps, ins] = await Promise.all([
+    const iniM = mes + '-01', fimM = fimDoMes(iniM)
+    const [just, movs, deps, ins, saldos, saldosMes, movsMes] = await Promise.all([
       sb.from('est_justificativas').select('*').eq('obra_id', obra.id).then((x) => x.data || []),
-      q(sb.from('v_estoque_mov').select('*').eq('obra_id', obra.id).order('data', { ascending: false }).limit(5000)), q(sb.from('depositos').select('*').eq('obra_id', obra.id).order('nome')),
-      q(sb.from('insumos').select('*').eq('estoque', true).order('descricao'))])
-    return { movs, deps, ins, just }
-  }, [obra.id, n])
+      q(sb.from('v_estoque_mov').select('*').eq('obra_id', obra.id).order('data', { ascending: false }).limit(1000)), q(sb.from('depositos').select('*').eq('obra_id', obra.id).order('nome')),
+      q(sb.from('insumos').select('*').eq('estoque', true).order('descricao')),
+      // saldos somados no banco (a lista de movimentos da tela é só a mais recente)
+      q(sb.rpc('estoque_saldo', { p_obra: obra.id, p_ate: ate || null })), q(sb.rpc('estoque_saldo', { p_obra: obra.id, p_ate: fimM })),
+      q(sb.from('v_estoque_mov').select('*').eq('obra_id', obra.id).gte('data', iniM).lte('data', fimM).limit(20000))])
+    return { movs, deps, ins, just, saldos: saldos.map((x) => ({ ...x, saldo: Number(x.saldo) })), saldosMes, movsMes }
+  }, [obra.id, n, ate, mes])
   if (erro) return <Erro msg={erro} />
   if (!dados) return <Carregando />
   const dep = (id) => dados.deps.find((d) => d.id === id)?.nome || '—'
@@ -41,7 +45,7 @@ export default function Estoque() {
   const minimoDe = (s) => { const d = dados.deps.find((x) => x.id === s.deposito_id); return d && d.insumo_id === s.insumo_id && d.minimo != null ? Number(d.minimo) : null }
   const ins = (id) => dados.ins.find((i) => i.id === id) || {}
   const un = (i) => ins(i).unidade_consumo || ins(i).unidade || ''
-  const saldos = Object.values(dados.movs.filter((m) => !ate || m.data <= ate).reduce((a, m) => { const k = m.deposito_id + '|' + m.insumo_id; (a[k] ||= { deposito_id: m.deposito_id, insumo_id: m.insumo_id, saldo: 0, ultimo: m.data }).saldo += Number(m.quantidade); if (m.data > a[k].ultimo) a[k].ultimo = m.data; return a }, {}))
+  const saldos = dados.saldos
     .sort((a, b) => (ins(a.insumo_id).descricao || '').localeCompare(ins(b.insumo_id).descricao || '') || dep(a.deposito_id).localeCompare(dep(b.deposito_id)))
   const optDep = dados.deps.filter((d) => d.ativo).map((d) => ({ v: d.id, l: d.nome })); const optIns = dados.ins.map((i) => ({ v: i.id, l: `${i.codigo} · ${i.descricao} (${i.unidade_consumo || i.unidade})` }))
   const mov = async (tipo, s) => {
@@ -55,9 +59,9 @@ export default function Estoque() {
       if (tipo === 'inventario' && Number(d) === 0) throw new Error('A contagem é igual ao saldo do sistema: nada a ajustar.') }, recarregar, 'Movimento gravado.') }
   // comprado × aplicado no mês (base da justificativa do fechamento)
   const ini = mes + '-01', fim = fimDoMes(ini)
-  const doMes = dados.movs.filter((m) => m.data >= ini && m.data <= fim)
+  const doMes = dados.movsMes
   const cxa = dados.ins.map((i) => { const ms = doMes.filter((m) => m.insumo_id === i.id); const comp = soma(ms.filter((m) => m.origem === 'compra'), (m) => m.quantidade), apl = -soma(ms.filter((m) => m.origem === 'producao'), (m) => m.quantidade), out = soma(ms.filter((m) => !['compra', 'producao', 'transferencia'].includes(m.origem)), (m) => m.quantidade)
-    return { i, comp, apl, out, saldo: soma(dados.movs.filter((m) => m.insumo_id === i.id && m.data <= fim), (m) => m.quantidade) } }).filter((x) => x.comp || x.apl || x.out || x.saldo)
+    return { i, comp, apl, out, saldo: soma(dados.saldosMes.filter((m) => m.insumo_id === i.id), (m) => m.saldo) } }).filter((x) => x.comp || x.apl || x.out || x.saldo)
 
   const justDe = (id) => dados.just.find((j) => j.insumo_id === id && j.competencia === ini)
   const justificar = async (x) => { const j = justDe(x.i.id); const r = await perguntar(`Justificar ${x.i.descricao} em ${mes.split('-').reverse().join('/')}`, [{ k: 't', label: 'Por que o comprado e o aplicado diferem neste mês', type: 'textarea', req: true, def: j?.texto || '' }],

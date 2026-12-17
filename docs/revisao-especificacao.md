@@ -150,6 +150,15 @@ além dos que dependem de definição do cliente. Este documento registra, lote 
 - Correção: a aba Equipes (Colaboradores) dava erro ao abrir desde o lote de cadastros; corrigida.
 - Conferido no navegador local: as janelas de origem (cinco relatórios) e o pedido de motivo. Só por teste de banco e compilação: transferido no ponto, vigência, acerto de diesel, lista do escritório, campos novos das fichas e a tela da comparação da projeção.
 
+**Terceira auditoria, lote 23 (migrações 0097 e 0098): equipamentos e pessoal**
+
+A terceira auditoria releu as 1.084 linhas com cinco leitores independentes e apontou 45 lacunas. Este lote fecha as de equipamentos (12) e a maior parte das de pessoal (13 de 14).
+
+- Equipamentos: locação mensal de alugado não desconta mais a proporção duas vezes; diária em dois serviços no mesmo dia vale uma diária, dividida pelas horas; sem checklist de entrada o equipamento não entra na medição; a obra do equipamento só muda pela movimentação; abastecimento por tanque ou comboio exige o tanque; salto de odômetro com limite por obra; envio do checklist registrado e resposta recusada depois do prazo; e-mail da sede para equipamento próprio; prazo de resposta e salto de odômetro no cadastro da obra; serviço e R$/litro nas transações do cartão; quadro de medição pelo período da obra e com o custo fechado; saldo de estoque somado no banco.
+- Pessoal: nota de alimentação só é aprovada vinculada ao período; a nota em rascunho aparece para vincular e ratear; rateio por centro de custo de alimentação, sem tocar nos outros itens; mapa de marmitas do mês por fornecedor; premiação com rubrica e incidências próprias; DGP com centro de custo do componente e hora extra pelo percentual da obra; taxa de entrega autorizada pelo ADM; recibo do eSocial obrigatório na admissão; "sem hora extra" pela equipe do dia; horas acima do limite por colaborador mês a mês e por equipe no intervalo; holerite com premiação e descontos discriminados; lista de alimentação com assinatura por refeição.
+- Não feito neste lote: no DGP avulso de hora extra, a base ainda não inclui insalubridade/periculosidade nem DSR (a forma "na próxima folha" calcula como a folha); o serviço do DGP é o do cadastro atual.
+- Conferência: 69 roteiros de banco passando e funções de produção iguais às testadas. As telas deste lote foram só compiladas, não abertas no navegador.
+
 ## O que segue em aberto
 
 A lista atual do que falta e do que depende de definição da DAS, por módulo, está em `comparativo-especificacao.md`.

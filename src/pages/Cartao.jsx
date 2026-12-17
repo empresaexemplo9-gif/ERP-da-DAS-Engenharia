@@ -6,7 +6,7 @@ import { useApp } from '../App'
 
 // Extrato do cartão combustível: importa o CSV da operadora e confere, por equipamento, com o diesel apontado no campo.
 export default function Cartao({ mes, eqs, edita }) {
-  const { obra } = useApp()
+  const { obra, servicos } = useApp()
   const comp = mes + '-01'; const fim = fimDoMes(comp)
   const arq = useRef(null); const [previa, setPrevia] = useState(null); const [ocupado, setOcupado] = useState(false)
   const { dados, erro, recarregar } = useDados(async () => {
@@ -38,16 +38,18 @@ export default function Cartao({ mes, eqs, edita }) {
     }, recarregar); setOcupado(false) }
   // lançamento manual de um abastecimento no cartão (sem arquivo): entra na mesma conferência
   const manual = async () => { const r = await perguntar('Lançar abastecimento do cartão', [{ k: 'data', label: 'Data', type: 'date', req: true, def: comp }, { k: 'hora', label: 'Hora (hh:mm)' }, { k: 'placa', label: 'Placa ou frota', req: true },
-      { k: 'litros', label: 'Litros', type: 'number', req: true }, { k: 'valor', label: 'Valor (R$)', type: 'number', req: true }, { k: 'medidor', label: 'Hodômetro / horímetro', type: 'number' }, { k: 'posto', label: 'Posto' }, { k: 'cupom', label: 'Nº do cupom' }],
+      { k: 'litros', label: 'Litros', type: 'number', req: true }, { k: 'valor', label: 'Valor (R$)', type: 'number', req: true }, { k: 'medidor', label: 'Hodômetro / horímetro', type: 'number' }, { k: 'servico', label: 'Serviço', type: 'select', options: servicos.map((x) => ({ v: x.codigo, l: x.codigo })), dica: 'Em branco: o serviço do cadastro do equipamento.' }, { k: 'posto', label: 'Posto' }, { k: 'cupom', label: 'Nº do cupom' }],
       { msg: 'Use quando não há arquivo da operadora. A placa é reconhecida pelo cadastro de frota, como na importação.', ok: 'Lançar' }); if (!r) return
     if (!(Number(r.litros) > 0)) return avisar('Informe os litros.', 'erro')
     const placa = String(r.placa).trim().toUpperCase()
     tentar(async () => { const x = await q(sb.rpc('comb_importar', { p_obra: obra.id, p_arquivo: 'lançamento manual', p_linhas: [{ data: r.data, hora: r.hora || '', placa, litros: Number(r.litros), valor: Number(r.valor) || 0, medidor: r.medidor === '' || r.medidor == null ? null : Number(r.medidor), posto: r.posto || '', produto: 'Diesel', motorista: '', cupom: r.cupom || '',
         chave: ['manual', r.data, r.hora || '', placa, r.litros, r.cupom || ''].join('|') }] }))
+      if (x.novas && r.servico) await q(sb.from('comb_cartao').update({ servico: r.servico }).eq('obra_id', obra.id).eq('chave', ['manual', r.data, r.hora || '', placa, r.litros, r.cupom || ''].join('|')))
       avisar(x.novas ? 'Abastecimento lançado.' + (x.sem_equipamento ? ' Placa não reconhecida: atribua o equipamento na lista.' : '') : 'Este abastecimento já estava lançado.', x.novas && !x.sem_equipamento ? 'ok' : 'alerta') }, recarregar) }
   // leva os litros da transação para o apontamento do equipamento (entra no consumo e no diesel por serviço, sem redigitar)
   const lancar = (t) => tentar(() => q(sb.rpc('comb_para_apontamento', { p_id: t.id })), recarregar, 'Abastecimento lançado no apontamento do equipamento.')
   const atribuir = (t, id) => tentar(() => q(sb.from('comb_cartao').update({ equipamento_id: id || null }).eq('id', t.id)), recarregar, 'Equipamento atribuído.')
+  const servicoDe = (t, v) => tentar(() => q(sb.from('comb_cartao').update({ servico: v || null }).eq('id', t.id)), recarregar, 'Serviço da transação gravado.')
   const excluir = async (t) => (await confirmar(`A transação de ${dataBR(t.data)} (${t.placa}, ${num(t.litros)} L) sai da conferência. Ela volta se o arquivo for importado de novo.`, { titulo: 'Excluir transação', ok: 'Excluir', perigo: true })) &&
     tentar(() => q(sb.rpc('excluir_com_motivo', { p_tabela: 'comb_cartao', p_id: t.id, p_motivo: 'Transação retirada da conferência do cartão' })), recarregar, 'Transação excluída.')
   const foraDoMes = previa ? previa.linhas.filter((l) => l.data < comp || l.data > fim).length : 0
@@ -76,11 +78,12 @@ export default function Cartao({ mes, eqs, edita }) {
       </section>
       <section className="bloco"><div className="bloco-topo"><h3>Transações do cartão em {mes}</h3></div>
         <div className="rolagem"><table>
-          <thead><tr><th>Data</th><th>Hora</th><th>Placa / frota</th><th>Equipamento</th><th className="dir">Litros</th><th className="dir">Valor</th><th className="dir">Medidor</th><th>Posto</th><th>Produto</th><th>Motorista</th><th /></tr></thead>
+          <thead><tr><th>Data</th><th>Hora</th><th>Placa / frota</th><th>Equipamento</th><th>Serviço</th><th className="dir">Litros</th><th className="dir">Valor</th><th className="dir">R$/L</th><th className="dir">Medidor</th><th>Posto</th><th>Produto</th><th>Motorista</th><th /></tr></thead>
           <tbody>{dados.trans.map((t) => <tr key={t.id}><td>{dataBR(t.data)}</td><td>{t.hora || ''}</td><td>{t.placa}</td>
             <td>{edita ? <select value={t.equipamento_id || ''} onChange={(e) => atribuir(t, e.target.value)} aria-label={'Equipamento da transação ' + t.placa} style={{ maxWidth: 220 }}><option value="">— não reconhecida —</option>{eqs.map((e) => <option key={e.id} value={e.id}>{e.codigo} · {e.descricao}</option>)}</select>
               : eqs.find((e) => e.id === t.equipamento_id)?.codigo || <Selo tom="alerta">não reconhecida</Selo>}</td>
-            <td className="dir">{num(t.litros)}</td><td className="dir">{brl(t.valor)}</td><td className="dir">{t.medidor == null ? '' : num(t.medidor)}</td><td>{t.posto || ''}</td><td>{t.produto || ''}</td><td>{t.motorista || ''}</td>
+            <td>{edita && !t.apontamento_id ? <select value={t.servico || ''} onChange={(e) => servicoDe(t, e.target.value)} aria-label={'Serviço da transação ' + t.placa} style={{ maxWidth: 130 }}><option value="">{eqs.find((e) => e.id === t.equipamento_id)?.servico ? 'do equipamento (' + eqs.find((e) => e.id === t.equipamento_id).servico + ')' : '— escolher —'}</option>{servicos.map((x) => <option key={x.codigo} value={x.codigo}>{x.codigo}</option>)}</select> : t.servico || eqs.find((e) => e.id === t.equipamento_id)?.servico || '—'}</td>
+            <td className="dir">{num(t.litros)}</td><td className="dir">{brl(t.valor)}</td><td className="dir">{Number(t.litros) ? num(t.valor / t.litros, 3) : '—'}</td><td className="dir">{t.medidor == null ? '' : num(t.medidor)}</td><td>{t.posto || ''}</td><td>{t.produto || ''}</td><td>{t.motorista || ''}</td>
             <td className="acoes">{t.apontamento_id ? <Selo tom="ok">no apontamento{t.servico ? ' · ' + t.servico : ''}</Selo> : edita && t.equipamento_id && <button className="link" onClick={() => lancar(t)} title="Use quando o abastecimento ainda não foi apontado no equipamento; se já foi, lançar de novo duplica os litros">Lançar no apontamento</button>}{edita && !t.apontamento_id && <button className="link perigo" onClick={() => excluir(t)}>Excluir</button>}</td></tr>)}
             {!dados.trans.length && <tr><td colSpan="11" className="vazio">Nenhuma transação importada neste mês.</td></tr>}</tbody>
         </table></div>

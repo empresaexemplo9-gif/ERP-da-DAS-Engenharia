@@ -46,7 +46,7 @@ insert into alim_nf (compra_id, obra_id, ini, fim) values ('77777777-7777-7777-7
 select pg_temp.como('d');
 select pg_temp.como('2');
 insert into alim_taxas (id, obra_id, data, fornecedor_id, valor, motivo) values ('99999999-0000-0000-0000-000000000001', (select id from o), '2026-12-08', '55555555-5555-5555-5555-555555555555', 30, 'Entrega na frente distante');
-select pg_temp.deve_falhar('select alim_taxa_autorizar(''99999999-0000-0000-0000-000000000001'')', 'ADM da obra autorizar a própria taxa de entrega');
+select pg_temp.como('3'); select pg_temp.deve_falhar('select alim_taxa_autorizar(''99999999-0000-0000-0000-000000000001'')', 'financeiro autorizar a taxa de entrega');
 select pg_temp.como('d');
 select pg_temp.deve_falhar('select compra_transicao(''77777777-7777-7777-7777-777777777777'', ''aprovar'')', 'taxa ainda não autorizada não entra no valor esperado da nota');
 select alim_taxa_autorizar('99999999-0000-0000-0000-000000000001');

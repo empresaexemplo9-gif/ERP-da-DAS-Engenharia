@@ -39,6 +39,7 @@ select colaborador_transicao('22222222-2222-2222-2222-222222222222', 'enviar');
 select pg_temp.deve_falhar('update colaboradores set situacao = ''ativo'' where nome = ''Colaborador D''', 'obra ativar colaborador sem o DP');
 select pg_temp.deve_falhar('insert into ponto_dias (obra_id, colaborador_id, data, tipo, entrada, saida) select obra_id, id, ''2026-12-14'', ''T'', ''07:00'', ''16:00'' from colaboradores where nome = ''Colaborador D''', 'ponto de colaborador com admissão não finalizada');
 select pg_temp.como('1');
+select pg_temp.deve_falhar('select colaborador_transicao(''22222222-2222-2222-2222-222222222222'', ''finalizar'', ''{"chapa":"EX-04","admissao":"2026-12-14"}'')', 'finalizar a admissão sem o recibo do eSocial');
 select colaborador_transicao('22222222-2222-2222-2222-222222222222', 'finalizar', '{"chapa":"EX-04","admissao":"2026-12-14","recibo":"R-1"}');
 select pg_temp.confere((select situacao = 'ativo' and chapa = 'EX-04' from colaboradores where nome = 'Colaborador D'), 'DP finaliza a admissão e o colaborador fica ativo');
 
@@ -133,4 +134,11 @@ select pg_temp.confere((select bool_and(media_variaveis(fi.colaborador_id, '2026
 select pg_temp.confere((select bool_and(media_variaveis(fi.colaborador_id, '2025-12-31') = 0) from folha_itens fi), 'sem folha fechada no período a média é zero');
 select pg_temp.como('e'); select pg_temp.confere((select bool_and(media_variaveis(c.id, '2026-12-31') = 0) from colaboradores c), 'engenheiro não consulta a média (dado de folha)');
 reset role;
+-- DGP de reembolso de passagem: vai para o centro de custo do componente, sem encargos
+select pg_temp.como('2');
+insert into dgp (id, obra_id, colaborador_id, competencia_ref, tipo, valor, motivo, anexo_path, cc) select '33333333-3333-3333-3333-33333333333c', obra_id, id, '2026-11-01', 'valor', 80, 'Passagem não reembolsada', 'x/dgp/passagem.pdf', 'CC0023' from colaboradores where chapa = 'EX-01';
+select pg_temp.como('e'); select dgp_transicao('33333333-3333-3333-3333-33333333333c', 'aprovar');
+select pg_temp.como('1'); select dgp_transicao('33333333-3333-3333-3333-33333333333c', 'programar');
+reset role;
+select pg_temp.confere((select count(*) = 1 and bool_and(cc = 'CC0023' and valor = 80) from lancamentos_custo where ref = 'DGP 33333333' and descricao like '%Passagem%'), 'DGP com centro de custo informado vai para ele, sem encargos');
 select 'ACEITE PESSOAL: TODOS OS TESTES PASSARAM' as resultado;

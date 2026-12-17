@@ -60,7 +60,7 @@ export default function Cadastros() {
         { k: 'desagio_pct', label: 'Deságio (%)', type: 'number', def: 0 },
         { k: 'desvio_pct', label: 'Desvio que exige justificativa (%)', type: 'number', def: 5, hide: true },
         { k: 'desvio_valor', label: 'Desvio que exige justificativa (R$)', type: 'money', def: 1000, hide: true },
-        { k: 'consumo_desvio_pct', label: 'Desvio de consumo de diesel que acende o alerta (%)', type: 'number', def: 10, hide: true }, { k: 'medidor_salto_h', label: 'Salto máximo do horímetro num dia (h)', type: 'number', def: 24, hide: true },
+        { k: 'consumo_desvio_pct', label: 'Desvio de consumo de diesel que acende o alerta (%)', type: 'number', def: 10, hide: true }, { k: 'medidor_salto_h', label: 'Salto máximo do horímetro num dia (h)', type: 'number', def: 24, hide: true }, { k: 'medidor_salto_km', label: 'Salto máximo do odômetro num dia (km)', type: 'number', def: 800, hide: true }, { k: 'chk_prazo_dias', label: 'Prazo para o dono responder o checklist (dias)', type: 'number', def: 5, hide: true, dica: 'Sem resposta nesse prazo, o checklist vale como validado.' },
         { k: 'data_base', label: 'Data-base do contrato (reajuste)', type: 'date', hide: true, dica: 'Mês do índice inicial. Em branco, a obra não reajusta.' },
         { k: 'reajuste_inicio', label: 'Reajustar medições a partir de', type: 'date', hide: true, dica: 'Em branco = desde a data-base. Use quando o reajuste só vale após o aniversário do contrato.' },
         { k: 'prazo_recebimento_dias', label: 'Prazo de recebimento do cliente (dias após a NF)', type: 'number', def: 30, hide: true },

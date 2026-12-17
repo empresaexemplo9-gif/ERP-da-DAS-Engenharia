@@ -25,6 +25,8 @@ function Assinatura({ onPronto }) {
 
 function Ficha({ id, equips, onClose }) {
   const { obra, eh } = useApp()
+  // equipamento próprio: o checklist vai para o responsável de equipamentos da sede
+  const { dados: sede } = useDados(() => sb.from('empresa').select('email_equipamentos').limit(1).maybeSingle().then((r) => r.data || {}), [])
   const pode = eh('adm_equip', 'engenheiro', 'diretor')
   const [c, setC] = useState(null); const [resp, setResp] = useState([]); const [fotos, setFotos] = useState([]); const [ent, setEnt] = useState(null); const [pend, setPend] = useState([]); const [err, setErr] = useState(null); const [ocupado, setOcupado] = useState(false)
   const assin = useRef(null); const assinOp = useRef(null)
@@ -71,7 +73,9 @@ function Ficha({ id, equips, onClose }) {
   const excluir = async () => { const m = await pedirMotivo('Este rascunho de checklist será excluído.', 'Excluir rascunho'); m && tentar(() => excluirMotivo('chk', id, m), () => onClose(true)) }
   const sit = situacaoVal(c, obra.chk_prazo_dias)
   const link = linkValidacao(c)
-  const mailto = `mailto:${encodeURIComponent(eq.email_dono || '')}?subject=${encodeURIComponent(`Checklist de ${TIPO[c.tipo].toLowerCase()} · ${eq.codigo} · ${obra.codigo}`)}&body=${encodeURIComponent(`Olá,\n\nO checklist de ${TIPO[c.tipo].toLowerCase()} do equipamento ${eq.codigo} · ${eq.descricao} na obra ${obra.codigo} foi finalizado em ${dataHora(c.finalizado_em)}.\nHorímetro/odômetro: ${c.medidor} · Tanque: ${c.tanque}\n\nPara validar ou contestar, acesse:\n${link}\n\nSem resposta em ${obra.chk_prazo_dias} dias, o checklist é considerado validado.`)}`
+  const destino = eq.propriedade === 'proprio' ? (sede?.email_equipamentos || eq.email_dono || '') : (eq.email_dono || '')
+  const enviou = () => sb.rpc('chk_registrar_envio', { p_id: c.id }).then(() => {}, () => {})   // guarda a data do envio; o prazo de resposta conta dela
+  const mailto = `mailto:${encodeURIComponent(destino)}?subject=${encodeURIComponent(`Checklist de ${TIPO[c.tipo].toLowerCase()} · ${eq.codigo} · ${obra.codigo}`)}&body=${encodeURIComponent(`Olá,\n\nO checklist de ${TIPO[c.tipo].toLowerCase()} do equipamento ${eq.codigo} · ${eq.descricao} na obra ${obra.codigo} foi finalizado em ${dataHora(c.finalizado_em)}.\nHorímetro/odômetro: ${c.medidor} · Tanque: ${c.tanque}\n\nPara validar ou contestar, acesse:\n${link}\n\nSem resposta em ${obra.chk_prazo_dias} dias, o checklist é considerado validado.`)}`
   const faltaFoto = OBRIG.filter((t) => !fotos.some((f) => f.tipo === t))
 
   return (
@@ -83,7 +87,7 @@ function Ficha({ id, equips, onClose }) {
       {c.validacao_comentario && <p className={c.validacao === 'contestado' ? 'erro' : 'aviso'}>Dono do equipamento em {dataHora(c.respondido_em)}: {c.validacao_comentario}</p>}
       {c.status === 'finalizado' && c.tipo !== 'diario' && <div className="aviso"><b>Validação pelo dono do equipamento.</b> Envie este link a ele; a página abre sem senha e registra a leitura e a resposta{c.lido_em ? ` (lido em ${dataHora(c.lido_em)})` : ' (ainda não lido)'}.
         <div className="linha" style={{ marginTop: 6 }}><input readOnly value={link} style={{ flex: 1, minWidth: 220 }} aria-label="Link de validação" onFocus={(e) => e.target.select()} />
-          <button className="sec" onClick={() => navigator.clipboard?.writeText(link).then(() => avisar('Link copiado.', 'ok'))}>Copiar link</button><a className="botao" href={mailto}>Abrir e-mail{eq.email_dono ? ' para ' + eq.email_dono : ''}</a></div></div>}
+          <button className="sec" onClick={() => { enviou(); navigator.clipboard?.writeText(link).then(() => avisar('Link copiado. O envio ficou registrado.', 'ok')) }}>Copiar link</button><a className="botao" href={mailto} onClick={enviou}>Abrir e-mail{destino ? ' para ' + destino : ''}</a></div></div>}
       {ent && <p className="aviso">Comparação com a entrada de {dataBR(ent.data_hora)}: horímetro {num(ent.medidor)} → {c.medidor ?? '?'}{c.medidor != null && c.medidor !== '' ? ` (${num(c.medidor - ent.medidor)} h ou km)` : ''} · tanque {ent.tanque} → {c.tanque || '?'}. Avarias novas viram ocorrência.</p>}
       <div className="form">
         <label><span>Horímetro / odômetro *</span><input type="number" step="any" disabled={!edita} value={c.medidor ?? ''} onChange={(e) => setC({ ...c, medidor: e.target.value })} /></label>

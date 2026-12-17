@@ -13,26 +13,33 @@ export default function Equipamentos() {
   const [aba, setAba] = useState('chk'); const [mes, setMes] = useState(hojeISO().slice(0, 7)); const [n, setN] = useState(0)
   const comp = mes + '-01'
   const { dados, erro, recarregar } = useDados(async () => {
-    const [tanques, eqs, ap, modelos, forn, ops, aloc, custos, frentes] = await Promise.all([sb.from('depositos').select('id, nome').eq('obra_id', obra.id).eq('ativo', true).not('insumo_id', 'is', null).order('nome').then((r) => r.data || []),
+    // período de medição da obra (dia de corte configurável), o mesmo usado para gerar o custo
+    const per = await sb.rpc('equip_periodo', { p_obra: obra.id, p_comp: comp }).then((r) => { const x = Array.isArray(r.data) ? r.data[0] : r.data; return x?.ini ? x : { ini: comp, fim: fimDoMes(comp) } })
+    const [tanques, eqs, ap, modelos, forn, ops, aloc, custos, frentes, fechados] = await Promise.all([sb.from('depositos').select('id, nome').eq('obra_id', obra.id).eq('ativo', true).not('insumo_id', 'is', null).order('nome').then((r) => r.data || []),
       q(sb.from('equipamentos').select('*').or(`obra_id.eq.${obra.id},obra_id.is.null`).order('codigo')),
-      q(sb.from('equip_apontamentos').select('*').eq('obra_id', obra.id).gte('data', comp).lte('data', fimDoMes(comp))),
+      q(sb.from('equip_apontamentos').select('*').eq('obra_id', obra.id).gte('data', per.ini).lte('data', per.fim)),
       q(sb.from('chk_modelos').select('id, nome').eq('ativo', true).order('nome')),
       q(sb.from('fornecedores').select('id, razao').order('razao')), sb.rpc('operadores_lista', { p_obra: obra.id }).then((r) => r.data || []),
       q(sb.from('equip_alocacoes').select('*').order('de', { ascending: false }).limit(400)),
-      q(sb.rpc('equip_custos', { p_obra: obra.id, p_ini: comp, p_fim: fimDoMes(comp) })), sb.from('equipes').select('nome').eq('obra_id', obra.id).eq('ativo', true).order('nome').then((r) => r.data || []),
+      q(sb.rpc('equip_custos', { p_obra: obra.id, p_ini: per.ini, p_fim: per.fim })), sb.from('equipes').select('nome').eq('obra_id', obra.id).eq('ativo', true).order('nome').then((r) => r.data || []),
+      sb.from('lancamentos_custo').select('descricao, valor').eq('obra_id', obra.id).eq('origem', 'equipamento').eq('cancelado', false).eq('ref', `MED-EQ ${mes.slice(5, 7)}/${mes.slice(0, 4)}`).then((r) => r.data || []),
     ])
     const consPlano = await sb.rpc('equip_consumo_plano', { p_obra: obra.id, p_ano: Number(mes.slice(0, 4)) }).then((r) => r.data || [])
-    return { eqs, ap, modelos, forn, ops, aloc, custos, frentes, tanques, consPlano }
+    return { eqs, ap, modelos, forn, ops, aloc, custos, frentes, tanques, consPlano, per, fechados }
   }, [obra.id, mes, n])
   if (erro) return <Erro msg={erro} />
   if (!dados) return <Carregando />
   const optEq = dados.eqs.filter((e) => e.ativo).map((e) => ({ v: e.id, l: `${e.codigo} · ${e.descricao}` }))
   const optServ = servicos.map((s) => ({ v: s.codigo, l: s.codigo }))
   const resumo = dados.eqs.map((e) => { const a = dados.ap.filter((x) => x.equipamento_id === e.id); const h = soma(a, (x) => x.horas_trab), l = soma(a, (x) => x.litros), par = soma(a, (x) => x.horas_paradas)
-    const fat = e.valor_unidade === 'hora' ? Math.max(h, e.garantia_horas) : e.valor_unidade === 'dia' ? new Set(a.map((x) => x.data)).size : 1
+    // mensal: proporcional aos dias de alocação na obra dentro do período, como no custo gerado
+    const dia = (d) => Math.round(new Date(d + 'T12:00:00').getTime() / 864e5); const dPer = dia(dados.per.fim) - dia(dados.per.ini) + 1
+    const dAl = soma(dados.aloc.filter((x) => x.equipamento_id === e.id && x.obra_id === obra.id && x.de <= dados.per.fim && (x.ate || dados.per.fim) >= dados.per.ini), (x) => dia((x.ate || dados.per.fim) < dados.per.fim ? x.ate : dados.per.fim) - dia(x.de > dados.per.ini ? x.de : dados.per.ini) + 1)
+    const fat = e.valor_unidade === 'hora' ? Math.max(h, e.garantia_horas) : e.valor_unidade === 'dia' ? new Set(a.map((x) => x.data)).size : (dAl > 0 && dAl < dPer ? Math.round(dAl / dPer * 1e4) / 1e4 : 1)
+    const fech = dados.fechados.filter((x) => String(x.descricao).startsWith(e.codigo + ' · ')); const fechado = fech.length ? soma(fech, (x) => x.valor) : null
     const km = soma(a, (x) => (x.medidor_fim != null && x.medidor_ini != null ? x.medidor_fim - x.medidor_ini : 0)); const odo = e.medidor === 'odometro'
     const c = dados.custos.find((x) => x.equipamento_id === e.id) || {}
-    return { e, h, l, par, odo, c, cons: odo ? (l ? km / l : null) : (h ? l / h : null), valor: fat * e.valor } }).filter((r) => r.h || r.l || r.par || Number(r.c.custo_manutencao))
+    return { e, h, l, par, odo, c, cons: odo ? (l ? km / l : null) : (h ? l / h : null), valor: fat * e.valor, fechado } }).filter((r) => r.h || r.l || r.par || Number(r.c.custo_manutencao) || r.fechado != null)
   const desvio = Number(obra.consumo_desvio_pct ?? 10) / 100
   // consumo fora do padrão: gasta mais L/h, ou roda menos km/L, do que o cadastro (além do desvio aceito pela obra)
   const foraPadrao = (r) => r.cons != null && r.e.consumo_padrao && (r.odo ? r.cons < r.e.consumo_padrao * (1 - desvio) : r.cons > r.e.consumo_padrao * (1 + desvio))
@@ -68,13 +75,13 @@ export default function Equipamentos() {
       {aba === 'med' && <EquipServico obra={obra} ano={Number(mes.slice(0, 4))} eqs={dados.eqs} podePreco={eh('diretor')} />}
       {aba === 'med' && <section className="bloco">
         <div className="bloco-topo"><h3>Medição de {mes}: próprio e alugado geram custo</h3>{edita && <button onClick={fechar}>Fechar medição do mês → custo</button>}</div>
-        <p className="nota">Locação por hora paga o maior entre horas trabalhadas e garantia. Equipamento próprio é cobrado pelo aluguel interno. O custo vai para o CC do equipamento, no serviço apontado.</p>
-        <table><thead><tr><th>Equipamento</th><th>Propriedade</th><th className="dir">Horas</th><th className="dir">Paradas</th><th className="dir">Disponib.</th><th className="dir">Diesel (L)</th><th className="dir">Consumo real</th><th className="dir">Padrão</th><th className="dir">Planejado</th><th className="dir">Diesel (R$)</th><th className="dir">Lubrif. (R$)</th><th className="dir">Manutenção (R$)</th><th className="dir">Valor unitário</th><th className="dir">Medição prevista</th></tr></thead><tbody>
+        <p className="nota">Período de medição: {dataBR(dados.per.ini)} a {dataBR(dados.per.fim)}. Depois de fechada a medição, a última coluna mostra o custo gerado; antes, uma prévia pela mesma regra (mensal proporcional aos dias na obra; diária por dia trabalhado, dividida entre os serviços do dia). Locação por hora paga o maior entre horas trabalhadas e garantia. Equipamento próprio é cobrado pelo aluguel interno. O custo vai para o CC do equipamento, no serviço apontado.</p>
+        <table><thead><tr><th>Equipamento</th><th>Propriedade</th><th className="dir">Horas</th><th className="dir">Paradas</th><th className="dir">Disponib.</th><th className="dir">Diesel (L)</th><th className="dir">Consumo real</th><th className="dir">Padrão</th><th className="dir">Planejado</th><th className="dir">Diesel (R$)</th><th className="dir">Lubrif. (R$)</th><th className="dir">Manutenção (R$)</th><th className="dir">Valor unitário</th><th className="dir">Medição</th></tr></thead><tbody>
           {resumo.map((r) => { const { e, h, l, par, cons, valor, c, odo } = r; return <tr key={e.id}><td>{e.codigo} · {e.descricao}</td><td>{e.propriedade === 'proprio' ? 'Próprio' : 'Alugado'}</td>
             <td className="dir">{num(h)}</td><td className="dir">{num(par)}</td><td className="dir">{c.disponibilidade == null ? '—' : num(c.disponibilidade) + '%'}</td><td className="dir">{num(l)}</td>
             <td className="dir">{cons == null ? '—' : foraPadrao(r) ? <Selo tom="ruim">{num(cons)} {odo ? 'km/L' : 'L/h'}</Selo> : `${num(cons)} ${odo ? 'km/L' : 'L/h'}`}</td><td className="dir">{e.consumo_padrao ? `${num(e.consumo_padrao)} ${odo ? 'km/L' : 'L/h'}` : '—'}</td><td className="dir">{(() => { const pl = (dados.consPlano || []).find((x) => x.equipamento_id === e.id); return pl?.consumo_lh != null ? `${num(pl.consumo_lh)} L/h` : '—' })()}</td>
             <td className="dir">{c.custo_diesel ? brl(c.custo_diesel) : '—'}</td><td className="dir">{Number(c.custo_lubrificante) ? brl(c.custo_lubrificante) : Number(c.lubrificante) ? `${num(c.lubrificante)} L` : '—'}</td><td className="dir">{Number(c.custo_manutencao) ? brl(c.custo_manutencao) : '—'}</td>
-            <td className="dir">{brl(e.valor)}/{e.valor_unidade}</td><td className="dir">{brl(valor)}</td></tr> })}
+            <td className="dir">{brl(e.valor)}/{e.valor_unidade}</td><td className="dir">{r.fechado != null ? <><b>{brl(r.fechado)}</b><br /><small className="nota">custo fechado</small></> : <>{brl(valor)}<br /><small className="nota">prévia</small></>}</td></tr> })}
           {!resumo.length && <tr><td colSpan="14" className="vazio">Sem apontamentos no mês.</td></tr>}
         </tbody></table>
         <p className="nota">Disponibilidade = (horas trabalhadas + à disposição) ÷ (trabalhadas + à disposição + paradas). Diesel em R$ = litros apontados × preço médio do litro nas compras de combustível dos últimos 90 dias{dados.custos[0]?.preco_litro ? ` (${brl(dados.custos[0].preco_litro)})` : ' (marque o insumo como combustível no cadastro)'}; manutenção = peças e serviços comprados para o equipamento no mês. São valores gerenciais: o custo já entrou pela compra. Em vermelho, consumo fora do padrão em mais de {num(desvio * 100)}%.</p>
