@@ -6,7 +6,7 @@ depois da segunda auditoria, feita frase a frase. O histórico do que entrou em 
 Legenda: ✅ atendido · ◐ atendido em parte (o texto diz o que falta) · ☐ em aberto · ⏳ depende de definição do cliente
 
 **Resumo.** A segunda auditoria apontou cerca de 150 pontos em aberto além dos que dependem do cliente. Foram resolvidos cerca de 125 em 17 lotes.
-Fica 1 ponto em aberto (as fotos na página do dono) e 9 atendidos em parte, listados abaixo por módulo, e cerca de 25 definições que dependem da DAS.
+Não há ponto em aberto sem dependência do cliente; 10 estão atendidos em parte, listados abaixo por módulo, e cerca de 25 definições que dependem da DAS.
 
 **Como foi conferido.** Cada lote tem teste de aceite no banco (66 roteiros em `tests/`), e as funções em produção foram comparadas com as testadas.
 As telas foram abertas num navegador local com a obra fictícia DEMO-001; o site publicado não foi aberto nesta revisão, e parte das telas só foi conferida por compilação
@@ -62,7 +62,7 @@ As telas foram abertas num navegador local com a obra fictícia DEMO-001; o site
 - ✅ Ocorrências com data e hora reais e total de peças compradas; peça da compra ligada à ocorrência com serviço sugerido.
 - ✅ Cartão combustível com importação, lançamento manual e lançamento no apontamento; diesel comprado direto no consumo do equipamento.
 - ◐ Acerto de diesel com o locador: o sistema sinaliza a diferença de tanque, mas não calcula litros nem valor (a capacidade do tanque não está no cadastro).
-- ☐ Fotos na página de validação do dono (ficam em área privada; falta a regra de acesso, que não pôde ser testada fora de produção).
+- ◐ Fotos na página de validação do dono: botão na página pública e função no servidor que entrega links temporários a quem tem o link do checklist. Publicado, mas ainda não exercitado de ponta a ponta com um checklist real com fotos.
 - ⏳ Regra do desconto por parada mecânica "conforme o contrato"; e-mail automático ao dono.
 
 ## 5. Compras e estoque (spec 361–405)

@@ -11,6 +11,11 @@ export default function Validar({ token }) {
   const responder = async (aceito) => { if (ocupado) return
     setErr(null); setOcupado(true)
     try { await q(sb.rpc('chk_responder', { p_token: token, p_aceito: aceito, p_comentario: com })); await carregar() } catch (x) { setErr(x.message) } finally { setOcupado(false) } }
+  // fotos do checklist: links temporários entregues por uma função do servidor, só para quem tem o link de validação
+  const [fotos, setFotos] = useState(null); const [errFotos, setErrFotos] = useState(null)
+  const verFotos = async () => { setErrFotos(null)
+    try { const { data, error } = await sb.functions.invoke('chk-fotos', { body: { token } }); if (error) throw new Error(error.message); if (data?.erro) throw new Error(data.erro); setFotos(data?.fotos || []) }
+    catch { setErrFotos('Não foi possível carregar as fotos agora. Peça-as ao responsável pelos equipamentos da obra.') } }
   const T = { entrada: 'entrada na obra', saida: 'saída da obra' }
   return (
     <div className="login"><div className="cartao" style={{ width: 'min(560px, 100%)' }}>
@@ -26,11 +31,17 @@ export default function Validar({ token }) {
         <h4>Itens NÃO OK</h4>
         {d.nao_ok.length ? <ul>{d.nao_ok.map((i, k) => <li key={k}><b>{i.grupo}:</b> {i.descricao}{i.obs ? ` — ${i.obs}` : ''}</li>)}</ul> : <p>Nenhum item com problema.</p>}
         {d.obs && <p className="nota">Observações: {d.obs}</p>}
+        {Number(d.fotos) > 0 && <div style={{ margin: '10px 0' }}>
+          {fotos === null ? <button type="button" className="sec" onClick={verFotos}>Ver as {d.fotos} foto(s) do checklist</button>
+            : fotos.length ? <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(140px, 1fr))', gap: 8 }}>{fotos.map((f, i) => <a key={i} href={f.url} target="_blank" rel="noopener noreferrer" title={f.tipo || 'foto'}><img src={f.url} alt={'Foto ' + (i + 1) + (f.tipo ? ' · ' + f.tipo : '')} style={{ width: '100%', height: 110, objectFit: 'cover', borderRadius: 6 }} /></a>)}</div>
+              : <p className="nota">As fotos não estão disponíveis.</p>}
+          {errFotos && <p className="nota">{errFotos}</p>}
+          {fotos && fotos.length > 0 && <small>Toque numa foto para abrir em tamanho real. Os links valem por 10 minutos; recarregue a página para renovar.</small>}</div>}
         {d.validacao === 'pendente' ? <>
           <label><span>Comentário (obrigatório para contestar)</span><textarea value={com} onChange={(e) => setCom(e.target.value)} /></label>
           <Erro msg={err} />
           <div className="linha"><button disabled={ocupado} onClick={() => responder(true)}>Validar checklist</button><button className="perigo" disabled={ocupado} onClick={() => responder(false)}>Contestar</button></div>
-          <small>As fotos ficam guardadas no sistema da obra. Se precisar delas, peça ao responsável pelos equipamentos.</small></> : <>
+          </> : <>
           <p><Selo tom={d.validacao === 'validado' ? 'ok' : d.validacao === 'contestado' ? 'ruim' : ''}>{d.validacao === 'validado' ? 'Validado' : d.validacao === 'contestado' ? 'Contestado' : 'Validado por falta de resposta no prazo'}</Selo>{d.respondido_em ? ' em ' + dataHora(d.respondido_em) : ''}</p>
           {d.comentario && <p>Seu comentário: {d.comentario}</p>}<p className="nota">Obrigado. A obra foi informada da sua resposta.</p></>}
       </>}

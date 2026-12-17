@@ -135,6 +135,10 @@ além dos que dependem de definição do cliente. Este documento registra, lote 
 - Parâmetros com vigência; arredondamento na gravação.
 - Nota de alimentação rateada pelos serviços; rotas de frete e frete esperado pela distância.
 
+**Fotos do checklist para o dono (lote 21)**
+- Função no servidor (`supabase/functions/chk-fotos`) que, a partir do link de validação, devolve links temporários das fotos; botão "Ver as fotos" na página pública.
+- Publicada sem login porque a página do dono não tem login: a chave de acesso é o próprio link do checklist.
+
 ## O que segue em aberto
 
 A lista atual do que falta e do que depende de definição da DAS, por módulo, está em `comparativo-especificacao.md`.
