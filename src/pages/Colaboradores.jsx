@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { sb, q } from '../lib/sb'
 import { Crud } from '../lib/Crud'
-import { useDados, Erro, Modal, Carregando, Selo, brl, dataBR, hojeISO, tentar, avisar, confirmar, perguntar } from '../lib/util'
+import { useDados, Erro, Modal, Carregando, Selo, brl, dataBR, hojeISO, tentar, avisar, confirmar, perguntar, baixarCSV } from '../lib/util'
 import { useApp } from '../App'
+import { lerCSV, numBR, dataISO } from '../lib/importar'
 
 export const DOCS = ['CPF', 'Título de eleitor', 'Certidão de alistamento militar ou reservista', 'Cartão cidadão, PIS/PASEP ou inscrição no INSS', 'RG',
   'Certidão de nascimento ou de casamento', 'Comprovante de residência', 'Comprovante de escolaridade', 'Dependentes: RG ou certidão e CPF de cada um',
@@ -141,6 +142,27 @@ function Ficha({ col, cad, onClose }) {
   )
 }
 
+// carga inicial: quem já trabalha na obra entra ativo, sem passar pelo fluxo de admissão (só DP ou diretor)
+const IMP = [['chapa', 'Chapa'], ['nome', 'Nome'], ['funcao', 'Função'], ['tipo', 'Tipo (direto ou indireto)'], ['servico', 'Serviço'], ['equipe', 'Equipe'], ['admissao', 'Admissão'], ['salario', 'Salário'], ['cpf', 'CPF']]
+const chaveImp = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]/g, '')
+async function importarColab(arq, obra, recarregar) {
+  if (!arq) return
+  try {
+    const linhas = lerCSV(await arq.text()); if (linhas.length < 2) throw new Error('A planilha precisa da linha de títulos e de ao menos uma linha de dados.')
+    const cab = linhas[0].map(chaveImp); const pos = IMP.map(([k, l]) => cab.findIndex((h) => h === chaveImp(l) || h === chaveImp(k) || h === chaveImp(l.split(' (')[0])))
+    const falt = IMP.filter(([k], i) => ['chapa', 'nome', 'servico', 'admissao', 'salario', 'cpf'].includes(k) && pos[i] < 0).map(([, l]) => l)
+    if (falt.length) throw new Error('Faltam na planilha as colunas: ' + falt.join(', ') + '. Baixe o modelo para ver os títulos.')
+    const regs = linhas.slice(1).filter((l) => l.some((v) => String(v || '').trim() !== '')).map((l, n) => { const r = {}
+      IMP.forEach(([k], i) => { let v = pos[i] < 0 ? '' : String(l[pos[i]] ?? '').trim()
+        if (k === 'salario') { v = numBR(v); if (v == null || isNaN(v)) throw new Error(`Linha ${n + 2}: o salário não é um número.`) }
+        if (k === 'admissao') { v = dataISO(v); if (!v) throw new Error(`Linha ${n + 2}: a admissão não é uma data.`) }
+        r[k] = v })
+      return r })
+    if (!(await confirmar(`${regs.length} colaborador(es) entram como ATIVOS em ${obra.codigo}, sem passar pelo fluxo de admissão. Use só para quem já trabalha na obra. Se alguma linha estiver errada, nada é gravado.`, { titulo: 'Carga inicial de colaboradores', ok: 'Importar' }))) return
+    const n = await q(sb.rpc('colaboradores_importar', { p_obra: obra.id, p_linhas: regs })); avisar(`${n} colaborador(es) importado(s).`, 'ok'); recarregar()
+  } catch (x) { avisar(x.message, 'erro') }
+}
+
 export default function Colaboradores() {
   const { obra, eh } = useApp()
   const vePriv = eh('diretor', 'dp', 'adm')
@@ -167,7 +189,8 @@ export default function Colaboradores() {
       {aba === 'col' && <section className="bloco">
         <div className="bloco-topo"><h3>Colaboradores de {obra.codigo}</h3>
           <select value={filtro} onChange={(e) => setFiltro(e.target.value)} aria-label="Situação"><option value="">Todas as situações</option>{Object.entries(SIT).map(([v, [l]]) => <option key={v} value={v}>{l}</option>)}</select>
-          {vePriv && <button onClick={() => setFicha({})}>+ Nova admissão</button>}</div>
+          {vePriv && <button onClick={() => setFicha({})}>+ Nova admissão</button>}
+          {eh('dp', 'diretor') && <><button className="link" onClick={() => baixarCSV('modelo_colaboradores.csv', IMP.map((c) => c[1]), [])}>Baixar modelo</button><label className="botao sec">Carga inicial por planilha<input type="file" accept=".csv,.txt" hidden onChange={(e) => { importarColab(e.target.files[0], obra, recarregar); e.target.value = '' }} aria-label="Importar colaboradores" /></label></>}</div>
         <p className="nota">A obra levanta os documentos e envia ao DP; o DP registra no eSocial, informa a matrícula e devolve o colaborador ativo. Só colaborador ativo recebe ponto.</p>
         <div className="rolagem"><table>
           <thead><tr><th>Chapa</th><th>Nome</th><th>Função</th><th>Equipe</th><th>Serviço</th><th>Admissão</th>{vePriv && <th className="dir">Salário</th>}<th>Documentos</th><th>Situação</th><th /></tr></thead>

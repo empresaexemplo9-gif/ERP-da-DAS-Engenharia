@@ -42,5 +42,15 @@ insert into fin_avulsos (obra_id, tipo, categoria, descricao, vencimento, valor)
 select pg_temp.deve_falhar('insert into fin_avulsos (obra_id, tipo, categoria, descricao, vencimento, valor) select id, ''pagar'', ''outro'', ''Despesa avulsa'', ''2027-01-20'', 100 from o', 'financeiro lançar título avulso que não é guia');
 select pg_temp.como('d'); insert into fin_avulsos (obra_id, tipo, categoria, descricao, vencimento, valor) select id, 'pagar', 'outro', 'Acerto autorizado pelo diretor', '2027-01-20', 100 from o;
 select pg_temp.confere((select count(*) = 2 from fin_avulsos), 'guia pelo financeiro e título de outra natureza só pelo diretor');
+-- 4. carga inicial de colaboradores por planilha
+select pg_temp.como('2'); select pg_temp.deve_falhar('select colaboradores_importar((select id from o), ''[{"chapa":"IMP-1","nome":"Colaborador X","servico":"SER.PAV","admissao":"2026-10-01","salario":2500,"cpf":"11122233344"}]'')', 'ADM importar colaboradores');
+select pg_temp.como('1');
+select pg_temp.deve_falhar('select colaboradores_importar((select id from o), ''[{"chapa":"IMP-1","nome":"Colaborador X","servico":"SER.PAV","admissao":"2026-10-01","salario":2500,"cpf":"123"}]'')', 'CPF incompleto');
+select pg_temp.deve_falhar('select colaboradores_importar((select id from o), ''[{"chapa":"IMP-1","nome":"Colaborador X","servico":"SER.PAV","admissao":"2026-10-01","salario":2500,"cpf":"11122233344"},{"chapa":"IMP-2","nome":"Colaborador Y","servico":"NAO.EXISTE","admissao":"2026-10-01","salario":2500,"cpf":"11122233355"}]'')', 'serviço inexistente na segunda linha');
+select pg_temp.confere((select count(*) = 0 from colaboradores where chapa like 'IMP-%'), 'erro em uma linha não grava nenhuma');
+select pg_temp.confere(colaboradores_importar((select id from o), '[{"chapa":"IMP-1","nome":"Colaborador X","servico":"SER.PAV","admissao":"2026-10-01","salario":2500,"cpf":"111.222.333-44","tipo":"indireto"},{"chapa":"IMP-2","nome":"Colaborador Y","servico":"SER.PAV","admissao":"2026-10-05","salario":3100.50,"cpf":"11122233355"}]') = 2, 'duas linhas importadas');
+select pg_temp.confere((select count(*) = 2 and bool_and(c.situacao = 'ativo' and c.admissao is not null) and max(p.salario) = 3100.50 and bool_and(length(p.cpf) = 11) and count(*) filter (where c.tipo = 'indireto') = 1
+  from colaboradores c join colaborador_privado p on p.colaborador_id = c.id where c.chapa like 'IMP-%'), 'entram ativos, com admissão, salário e CPF só com dígitos');
+select pg_temp.deve_falhar('select colaboradores_importar((select id from o), ''[{"chapa":"IMP-1","nome":"Outro","servico":"SER.PAV","admissao":"2026-10-01","salario":2500,"cpf":"11122233366"}]'')', 'chapa repetida na obra');
 reset role;
 select 'ACEITE PENDENTES DE CADASTROS: TODOS OS TESTES PASSARAM' as resultado;

@@ -6,7 +6,7 @@ depois da segunda auditoria, feita frase a frase. O histórico do que entrou em 
 Legenda: ✅ atendido · ◐ atendido em parte (o texto diz o que falta) · ☐ em aberto · ⏳ depende de definição do cliente
 
 **Resumo.** A segunda auditoria apontou cerca de 150 pontos em aberto além dos que dependem do cliente. Foram resolvidos cerca de 125 em 17 lotes.
-Ficam cerca de 20 em aberto, listados abaixo por módulo, e cerca de 25 definições que dependem da DAS.
+Ficam cerca de 15 em aberto, listados abaixo por módulo, e cerca de 25 definições que dependem da DAS.
 
 **Como foi conferido.** Cada lote tem teste de aceite no banco (66 roteiros em `tests/`), e as funções em produção foram comparadas com as testadas.
 As telas foram abertas num navegador local com a obra fictícia DEMO-001; o site publicado não foi aberto nesta revisão, e parte das telas só foi conferida por compilação
@@ -22,7 +22,7 @@ As telas foram abertas num navegador local com a obra fictícia DEMO-001; o site
 - ✅ Pedido de carga de diesel registrado, com aviso de tanque abaixo do mínimo.
 - ✅ Importação por planilha de serviços, centros de custo, insumos, fornecedores, funções e frota.
 - ✅ ADM consulta os custos da sua obra por serviço e centro de custo (sem a folha), cadastra alojamentos e escolhe o alojamento do colaborador.
-- ☐ Importação de colaboradores por planilha.
+- ✅ Carga inicial de colaboradores por planilha (entram ativos; só DP ou diretor).
 - ⏳ Numeração definitiva e grupo de cada centro de custo (inclusive avarias e desgaste); o que o controller enxerga de pessoal; se o diretor pode aprovar os dois níveis sozinho; ligação do usuário ao cadastro de funcionário; 2FA obrigatória.
 
 ## 2. Planejamento (spec 174–215)
@@ -47,7 +47,7 @@ As telas foram abertas num navegador local com a obra fictícia DEMO-001; o site
 - ✅ Ficha de microrrevestimento; taxa em kg/m² na aplicação de CBUQ; produtividade da equipe por dia e motivo de não produzir.
 - ◐ Fichas no detalhe do papel: faltam a faixa por ticket na ficha da usina, estaca de origem por viagem na terraplenagem e as viagens com horários na ficha de BGS.
 - ✅ Quantidade calculada pelo trecho na produção diária, por estacas ou por quilômetros.
-- ☐ Taxa de projeto do contrato × plano × campo e distância real × distância licitada num mesmo quadro.
+- ✅ Taxa do contrato ao lado da taxa do plano e da de campo; distância média real de transporte × distância licitada.
 - ☐ Liberação de frente pela topografia como condição para produzir.
 - ⏳ Fórmula do indicador produção × hora extra; layout final das fichas dos anexos 21 a 23.
 

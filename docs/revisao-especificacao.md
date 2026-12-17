@@ -125,6 +125,10 @@ além dos que dependem de definição do cliente. Este documento registra, lote 
 - Financeiro só lança título avulso de guia, reposição de caixa ou adiantamento.
 - Quantidade da produção calculada também pelos quilômetros.
 
+**Carga de colaboradores e comparações de produção (lote 19)**
+- Carga inicial de colaboradores por planilha, com validação linha a linha; ou entra tudo, ou nada.
+- Taxa do contrato ao lado da taxa do plano e da de campo; distância média real de transporte × distância licitada.
+
 ## O que segue em aberto
 
 A lista atual do que falta e do que depende de definição da DAS, por módulo, está em `comparativo-especificacao.md`.
