@@ -16,6 +16,11 @@ select pg_temp.como('a');
 select pg_temp.deve_falhar('select equip_mover((select id from equipamentos where codigo = ''EQ-DEMO''), ''0b0a0000-0000-0000-0000-000000000002'', null, 5000, ''2026-12-20'')', 'mover para obra a que o usuário não tem acesso');
 select pg_temp.como('d');
 select pg_temp.deve_falhar('select equip_mover((select id from equipamentos where codigo = ''EQ-DEMO''), ''0b0a0000-0000-0000-0000-000000000002'', null, null, ''2026-12-20'')', 'mover sem informar o medidor');
+select pg_temp.deve_falhar('select equip_mover((select id from equipamentos where codigo = ''EQ-DEMO''), ''0b0a0000-0000-0000-0000-000000000002'', ''SER.PAV'', 5000, ''2026-12-20'')', 'sair da obra sem o checklist de saída');
+reset role; set session_replication_role = replica;
+insert into chk (obra_id, equipamento_id, tipo, data_hora, medidor, status) select obra_id, id, 'saida', now(), 5000, 'finalizado' from equipamentos where codigo = 'EQ-DEMO';
+set session_replication_role = origin; select pg_temp.como('d');
+select pg_temp.deve_falhar('insert into equip_apontamentos (obra_id, equipamento_id, data, servico, medidor_ini, medidor_fim, horas_trab) select obra_id, id, current_date, ''SER.PAV'', 5000, 5008, 8 from equipamentos where codigo = ''EQ-DEMO''', 'apontar leitura acima da do checklist de saída');
 select equip_mover((select id from equipamentos where codigo = 'EQ-DEMO'), '0b0a0000-0000-0000-0000-000000000002', 'SER.PAV', 5000, '2026-12-20', 'Transferência entre obras');
 select pg_temp.confere((select obra_id = '0b0a0000-0000-0000-0000-000000000002' from equipamentos where codigo = 'EQ-DEMO')
   and (select count(*) = 1 and bool_and(de = '2026-12-20' and medidor = 5000 and obs = 'Transferência entre obras') from equip_alocacoes where ate is null and equipamento_id = (select id from equipamentos where codigo = 'EQ-DEMO'))

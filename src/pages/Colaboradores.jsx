@@ -49,8 +49,8 @@ function Ficha({ col, cad, onClose }) {
   const finalizar = async () => { const r = await perguntar('Finalizar admissão', [{ k: 'chapa', label: 'Matrícula (chapa)', req: true }, { k: 'admissao', label: 'Data de admissão', type: 'date', req: true, def: c.inicio_previsto || hojeISO() }, { k: 'recibo', label: 'Recibo do eSocial' }],
     { msg: 'Registre a admissão no eSocial e informe os dados abaixo. O colaborador fica ativo na obra, pronto para o ponto.', ok: 'Finalizar admissão' }); r && fluxo('finalizar', r, 'Admissão finalizada: colaborador ativo.') }
   const devolver = async () => { const r = await perguntar('Devolver admissão à obra', [{ k: 'motivo', label: 'O que falta ou está errado', type: 'textarea', req: true }], { ok: 'Devolver' }); r && fluxo('devolver', r) }
-  const desligar = async () => { const r = await perguntar('Desligar colaborador', [{ k: 'demissao', label: 'Data de demissão', type: 'date', req: true, def: hojeISO() }, { k: 'motivo', label: 'Observação', type: 'textarea' }],
-    { msg: 'Depois da data de demissão o colaborador não recebe mais ponto. O registro no eSocial é feito fora do sistema.', ok: 'Desligar', perigo: true }); r && fluxo('desligar', r) }
+  const desligar = async () => { const r = await perguntar('Desligar colaborador', [{ k: 'demissao', label: 'Data de demissão', type: 'date', req: true, def: hojeISO() }, { k: 'recibo', label: 'Recibo do eSocial (desligamento)' }, { k: 'motivo', label: 'Observação', type: 'textarea' }],
+    { msg: 'Depois da data de demissão o colaborador não recebe mais ponto. O registro no eSocial é feito fora do sistema: informe aqui o número do recibo.', ok: 'Desligar', perigo: true }); r && fluxo('desligar', r) }
   const pedirDemissao = async () => { const r = await perguntar('Pedir a demissão ao DP', [{ k: 'motivo', label: 'Motivo do pedido', type: 'textarea', req: true }],
     { msg: 'O DP é avisado e faz o desligamento. Até lá o colaborador segue ativo e recebendo ponto.', ok: 'Enviar pedido' }); r && fluxo('pedir_demissao', r, 'Pedido de demissão enviado ao DP.') }
   const transferir = async () => { const r = await perguntar('Transferir para outra obra', [{ k: 'obra_id', label: 'Obra de destino', req: true, options: obras.filter((o) => o.id !== c.obra_id).map((o) => ({ v: o.id, l: `${o.codigo} · ${o.nome}` })) },
@@ -74,7 +74,7 @@ function Ficha({ col, cad, onClose }) {
   return (
     <Modal titulo={novo ? 'Nova admissão' : `${c.chapa ? c.chapa + ' · ' : ''}${c.nome}`} onClose={() => onClose(false)} largo>
       {!novo && <div className="linha"><Selo tom={SIT[c.situacao][1]}>{SIT[c.situacao][0]}</Selo>
-        {c.admissao && <span>Admissão {dataBR(c.admissao)}</span>}{c.demissao && <span>Demissão {dataBR(c.demissao)}</span>}{c.esocial_recibo && <span>eSocial {c.esocial_recibo}</span>}</div>}
+        {c.admissao && <span>Admissão {dataBR(c.admissao)}</span>}{c.demissao && <span>Demissão {dataBR(c.demissao)}</span>}{c.esocial_recibo && <span>eSocial {c.esocial_recibo}</span>}{c.esocial_recibo_deslig && <span>eSocial do desligamento {c.esocial_recibo_deslig}</span>}</div>}
       {c.situacao === 'ativo' && c.demissao_pedida_em && <p className="aviso">Demissão pedida pela obra em {dataBR(c.demissao_pedida_em)} por {c.demissao_pedida_por}: {c.demissao_pedida_motivo}</p>}
       {c.motivo && <p className="aviso">{c.situacao === 'devolvida' ? 'Devolvida pelo DP: ' : ''}{c.motivo}</p>}
       <form className="form" onSubmit={salvar}>

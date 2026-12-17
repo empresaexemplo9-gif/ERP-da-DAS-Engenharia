@@ -70,7 +70,11 @@ select pg_temp.confere((select dias_pagos < 30 from folha_itens f join colaborad
 select pg_temp.deve_falhar('select folha_fechar((select id from obras), ''2026-12-01'')', 'fechar folha calculada com tabelas de exemplo');
 update folha_parametros set exemplo = false where ano = 2026;
 select folha_calcular((select id from obras), '2026-12-01');
+reset role; set session_replication_role = replica;
+insert into dgp (id, obra_id, colaborador_id, competencia_ref, tipo, valor, motivo, anexo_path, forma, status, folha_competencia) select 'dddddddd-0000-0000-0000-000000000001', obra_id, id, '2026-11-01', 'valor', 10, 'teste de baixa pela folha', 'x', 'proxima_folha', 'programado', '2026-12-01' from colaboradores limit 1;
+set session_replication_role = origin; select pg_temp.como('d');
 select folha_fechar((select id from obras), '2026-12-01');
+reset role; select pg_temp.confere((select status = 'pago' and pago_em is not null from dgp where id = 'dddddddd-0000-0000-0000-000000000001'), 'DGP pago na folha vira pago quando a folha é fechada'); set session_replication_role = replica; delete from dgp where id = 'dddddddd-0000-0000-0000-000000000001'; set session_replication_role = origin; select pg_temp.como('d');
 select pg_temp.como('d');
 select pg_temp.confere(abs((select sum(valor) from lancamentos_custo where ref = 'FOLHA 12/2026') - (select sum(custo_total) from folha_itens)) < 0.05
   and (select bool_and(data = '2026-12-31') from lancamentos_custo where ref = 'FOLHA 12/2026'), 'custo de pessoal gerado no mês de referência, igual ao total da folha');

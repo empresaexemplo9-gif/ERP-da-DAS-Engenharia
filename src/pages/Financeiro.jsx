@@ -95,7 +95,8 @@ export default function Financeiro() {
       { k: 'vencimento', label: 'Vencimento', type: 'date', req: true }, { k: 'valor', label: 'Valor (R$)', type: 'number', req: true }, { k: 'obra', label: 'Obra', options: obras.map((o) => ({ v: o.id, l: o.codigo })), def: todas ? '' : obra.id }],
       { msg: 'Use para guias (DARF, GPS, FGTS, ISS) e outros pagamentos que não nascem de compra, folha ou recibo. Não gera custo de obra: o custo de impostos e encargos já vem das outras telas.', ok: 'Lançar' })
     r && tentar(() => q(sb.from('fin_avulsos').insert({ descricao: r.descricao, favorecido: r.favorecido || null, documento: r.documento || null, vencimento: r.vencimento, valor: Number(r.valor), obra_id: r.obra || null, categoria: 'guia' })), recarregar) }
-  const cancelarAvulso = async (t) => (await confirmar('Este título avulso será cancelado.', { titulo: 'Cancelar título', ok: 'Cancelar título', cancelar: 'Voltar', perigo: true })) && tentar(() => q(sb.from('fin_avulsos').update({ cancelado: true }).eq('id', t.origem_id)), recarregar)
+  const cancelarAvulso = async (t) => { const r = await perguntar('Cancelar título', [{ k: 'motivo', label: 'Motivo do cancelamento', type: 'textarea', req: true }], { msg: 'O título fica registrado como cancelado, com o motivo, quem cancelou e quando.', ok: 'Cancelar título', perigo: true })
+    r && tentar(() => q(sb.from('fin_avulsos').update({ cancelado: true, cancelado_motivo: r.motivo }).eq('id', t.origem_id)), recarregar) }
   const retencoes = async (t) => { const n = dados.meds.find((m) => m.id === t.origem_id)?.medicao_nf; const a = Array.isArray(n) ? n[0] : n
     const sug = a ? null : await q(sb.rpc('imp_retencoes_sugeridas', { p_medicao: t.origem_id })).catch(() => null)
     const ini = (k) => String(a?.[k] ?? sug?.[k.replace('_ret', '')] ?? 0)

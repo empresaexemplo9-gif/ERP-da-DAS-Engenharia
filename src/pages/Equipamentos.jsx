@@ -28,10 +28,10 @@ export default function Equipamentos() {
   const optEq = dados.eqs.filter((e) => e.ativo).map((e) => ({ v: e.id, l: `${e.codigo} · ${e.descricao}` }))
   const optServ = servicos.map((s) => ({ v: s.codigo, l: s.codigo }))
   const resumo = dados.eqs.map((e) => { const a = dados.ap.filter((x) => x.equipamento_id === e.id); const h = soma(a, (x) => x.horas_trab), l = soma(a, (x) => x.litros), par = soma(a, (x) => x.horas_paradas)
-    const fat = e.valor_unidade === 'hora' ? Math.max(h, e.garantia_horas) : e.valor_unidade === 'dia' ? new Set(a.map((x) => x.data)).size : (h > 0 ? 1 : 0)
+    const fat = e.valor_unidade === 'hora' ? Math.max(h, e.garantia_horas) : e.valor_unidade === 'dia' ? new Set(a.map((x) => x.data)).size : 1
     const km = soma(a, (x) => (x.medidor_fim != null && x.medidor_ini != null ? x.medidor_fim - x.medidor_ini : 0)); const odo = e.medidor === 'odometro'
     const c = dados.custos.find((x) => x.equipamento_id === e.id) || {}
-    return { e, h, l, par, odo, c, cons: odo ? (l ? km / l : null) : (h ? l / h : null), valor: a.length ? fat * e.valor : 0 } }).filter((r) => r.h || r.l || r.par || Number(r.c.custo_manutencao))
+    return { e, h, l, par, odo, c, cons: odo ? (l ? km / l : null) : (h ? l / h : null), valor: fat * e.valor } }).filter((r) => r.h || r.l || r.par || Number(r.c.custo_manutencao))
   const desvio = Number(obra.consumo_desvio_pct ?? 10) / 100
   // consumo fora do padrão: gasta mais L/h, ou roda menos km/L, do que o cadastro (além do desvio aceito pela obra)
   const foraPadrao = (r) => r.cons != null && r.e.consumo_padrao && (r.odo ? r.cons < r.e.consumo_padrao * (1 - desvio) : r.cons > r.e.consumo_padrao * (1 + desvio))

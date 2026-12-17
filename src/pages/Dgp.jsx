@@ -61,7 +61,7 @@ export default function Dgp() {
           <label><span>Tipo *</span><select value={novo.tipo} onChange={(e) => setNovo({ ...novo, tipo: e.target.value })}>{Object.entries(TIPO).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
           <label><span>{['he50', 'he100'].includes(novo.tipo) ? 'Quantidade de horas *' : 'Valor (R$) *'}</span><input type="number" step="any" min="0.01" required value={novo.qtd} onChange={(e) => setNovo({ ...novo, qtd: e.target.value })} /></label>
           <label><span>Como pagar *</span><select value={novo.forma || 'avulso'} onChange={(e) => setNovo({ ...novo, forma: e.target.value })}><option value="avulso">Pagamento avulso (título no financeiro)</option><option value="proxima_folha">Na próxima folha</option></select>
-            <small>Na próxima folha, o valor entra como lançamento complementar do período de ponto em aberto e o custo segue com essa folha.</small></label>
+            <small>Na próxima folha, o ajuste entra como lançamento complementar do período de ponto em aberto (hora extra continua hora extra, com DSR). O custo e os encargos ficam no mês em que o erro ocorreu, e o DGP passa a “pago” quando essa folha é fechada.</small></label>
           <label className="cheio"><span>Motivo *</span><textarea required value={novo.motivo} onChange={(e) => setNovo({ ...novo, motivo: e.target.value })} placeholder="Ex.: 2 h trabalhadas em 03/09 que não foram digitadas" /></label>
           <label className="cheio"><span>Documento que comprova o ajuste * (folha de ponto, recibo ou autorização)</span><input type="file" required accept=".pdf,image/*" onChange={(e) => setNovo({ ...novo, arq: e.target.files[0] })} aria-label="Documento do DGP" /></label>
           <Erro msg={err} />

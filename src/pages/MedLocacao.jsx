@@ -2,9 +2,10 @@ import { useState } from 'react'
 import { sb, q } from '../lib/sb'
 import { useDados, Erro, Carregando, Selo, Modal, brl, num, dataBR, dataHora, tentar, avisar, confirmar, perguntar } from '../lib/util'
 import { useApp } from '../App'
+import { situacaoVal } from './Checklist'
 
 const ST = { rascunho: ['Rascunho', ''], aguardando_engenheiro: ['Aguardando engenheiro', 'alerta'], aguardando_diretor: ['Aguardando diretor', 'alerta'], aprovada: ['Aprovada', 'ok'], devolvida: ['Devolvida', 'ruim'], cancelada: ['Cancelada', ''] }
-const VAL = { pendente: 'aguardando o dono', validado: 'validado pelo dono', contestado: 'contestado pelo dono' }
+const VAL = { pendente: 'aguardando o dono', validado: 'validado pelo dono', contestado: 'contestado pelo dono', sem_resposta: 'validado por falta de resposta no prazo' }
 
 // Medição de locação: documento por equipamento alugado e mês, com descontos, fatura do locador e aprovação antes de virar conta a pagar
 export default function MedLocacao({ comp, mes }) {
@@ -24,7 +25,7 @@ export default function MedLocacao({ comp, mes }) {
   if (erro) return <Erro msg={erro} />
   if (!dados) return <Carregando />
   const aberta = (m) => ['rascunho', 'devolvida'].includes(m.status)
-  const chk = (c) => (c ? <>{dataBR(c.data_hora)} · medidor {num(c.medidor)}<br /><small className="nota">{VAL[c.validacao]}</small></> : <small className="nota">sem checklist</small>)
+  const chk = (c) => (c ? <>{dataBR(c.data_hora)} · medidor {num(c.medidor)}<br /><small className="nota">{VAL[situacaoVal(c, obra.chk_prazo_dias)]}</small></> : <small className="nota">sem checklist</small>)
   return (
     <section className="bloco">
       <div className="bloco-topo"><h3>Medições de locação de {mes}</h3>{edita && <button className="sec" onClick={gerar}>Gerar ou atualizar medições</button>}</div>
