@@ -9,6 +9,11 @@ const TOM = { rascunho: 'alerta', enviado: 'azul', aprovado: 'ok' }
 const ROT = { rascunho: 'Rascunho', enviado: 'Aguardando diretor', aprovado: 'Aprovado e congelado' }
 
 // resumo de um planejamento: custo por serviço e CC, com adm. central e impostos sobre o faturamento
+// parâmetros técnicos do plano: [chave, rótulo, padrão]; as fichas do apontador nascem com eles
+export const PARAMS = [['densidade_cbuq', 'Densidade do CBUQ (t/m³)', 2.375], ['esp_cbuq_cm', 'Espessura de projeto do CBUQ (cm)', ''], ['tol_esp_cm', 'Tolerância de espessura (cm)', 0.5],
+  ['teor_cap_pct', 'Teor de CAP de projeto (%)', ''], ['taxa_imprimacao', 'Taxa de imprimação / pintura (L/m²)', ''], ['taxa_brita_tsd', 'Taxa de brita do TSD (kg/m²)', ''], ['taxa_emulsao_tsd', 'Taxa de emulsão do TSD (L/m²)', ''],
+  ['densidade_micro', 'Densidade do micro (t/m³)', 2.2], ['esp_micro_mm', 'Espessura de projeto do micro (mm)', '']]
+
 export function resumir(pl, servs, recs) {
   const fat = soma(servs, (s) => s.faturamento)
   const linhas = {}
@@ -67,6 +72,8 @@ export default function Planejamento() {
   const gerar = async (tipo) => {
     const P = { diesel: ['Diesel e lubrificante de um equipamento', [['desc', 'Equipamento', 'text'], ['qtd', 'Quantidade de equipamentos', 'number', 1], ['lh', 'Consumo (L/h)', 'number'], ['hd', 'Horas por dia', 'number', 8], ['preco', 'Preço do litro (R$)', 'number']]],
       he: ['Horas extras e leis sociais de uma função', [['desc', 'Função', 'text'], ['qtd', 'Quantidade de pessoas', 'number', 1], ['sal', 'Salário mensal (R$)', 'number'], ['he', 'Horas extras por dia', 'number', 2], ['meses', 'Meses no serviço', 'number', 1]]],
+      frete: ['Frete de material (distância × preço, com DT mínima)', [['desc', 'Material transportado', 'text'], ['taxa', 'Quantidade transportada por unidade de serviço (t ou m³)', 'number', 1], ['dt', 'Distância de transporte (km)', 'number'], ['dtmin', 'DT mínima paga (km, 0 = não há)', 'number', 0], ['preco', 'Preço por t·km ou m³·km (R$)', 'number'], ['fixo', 'Parcela fixa por t ou m³ (R$, 0 = não há)', 'number', 0]]],
+      mob: ['Mobilização e desmobilização', [['desc', 'O que será mobilizado (equipamentos, canteiro, pessoal)', 'text'], ['mob', 'Valor da mobilização (R$)', 'number'], ['desmob', 'Valor da desmobilização (R$)', 'number', 0]]],
       loc: ['Locação com garantia mínima de horas', [['desc', 'Equipamento', 'text'], ['qtd', 'Quantidade', 'number', 1], ['vh', 'Valor da hora (R$)', 'number'], ['hd', 'Horas por dia', 'number', 8], ['gar', 'Garantia mínima (h/mês)', 'number', 200], ['meses', 'Meses no serviço', 'number', 1]]] }[tipo]
     const r = await perguntar(P[0], P[1].map(([k, label, type, def]) => ({ k, label, type, req: true, def: def == null ? '' : String(def) })), { ok: 'Gerar linhas' })
     if (!r) return
@@ -80,6 +87,12 @@ export default function Planejamento() {
         L({ tipo: 'mao_de_obra', cc: direto, descricao: `Horas extras com DSR (${num(n('he'))} h/dia a 50% + 1/6) · ${r.desc}`, base: 'dia', quantidade: n('qtd'), preco: Math.round(he * 100) / 100 }),
         L({ tipo: 'mao_de_obra', cc: enc, descricao: `Leis sociais (${num(pl.leis_sociais_pct)}%) sobre o salário · ${r.desc}`, base: 'mes', quantidade: n('qtd'), preco: Math.round(n('sal') * pl.leis_sociais_pct) / 100, meses: n('meses') }),
         L({ tipo: 'mao_de_obra', cc: enc, descricao: `Leis sociais (${num(pl.leis_sociais_pct)}%) sobre as horas extras · ${r.desc}`, base: 'dia', quantidade: n('qtd'), preco: Math.round(he * pl.leis_sociais_pct) / 100 })] })()
+      : tipo === 'frete' ? (() => { const dt = Math.max(n('dt'), n('dtmin')); return [
+        L({ tipo: 'terceiro', cc: ccs.some((c) => c.codigo === 'CC0038') ? 'CC0038' : 'CC0047', descricao: `Frete · ${r.desc} (DT ${num(dt)} km${n('dtmin') > n('dt') ? ', mínima' : ''})`, base: 'unidade', quantidade: n('taxa'), coef: dt, preco: n('preco') }),
+        ...(n('fixo') > 0 ? [L({ tipo: 'terceiro', cc: ccs.some((c) => c.codigo === 'CC0038') ? 'CC0038' : 'CC0047', descricao: `Frete · parcela fixa · ${r.desc}`, base: 'unidade', quantidade: n('taxa'), coef: 1, preco: n('fixo') })] : [])] })()
+      : tipo === 'mob' ? [
+        L({ tipo: 'outro', cc: (() => { const alvo = serv.servico === 'C.INDIRETO' ? 'CC0014' : 'CC0046'; return ccs.some((c) => c.codigo === alvo) ? alvo : direto })(), descricao: `Mobilização · ${r.desc}`, base: 'mes', quantidade: 1, preco: n('mob'), meses: 1 }),
+        ...(n('desmob') > 0 ? [L({ tipo: 'outro', cc: (() => { const alvo = serv.servico === 'C.INDIRETO' ? 'CC0014' : 'CC0046'; return ccs.some((c) => c.codigo === alvo) ? alvo : direto })(), descricao: `Desmobilização · ${r.desc}`, base: 'mes', quantidade: 1, preco: n('desmob'), meses: 1 })] : [])]
       : (() => { const hMes = n('hd') * 30 / (pl.fator_dias || 1); const pago = Math.max(hMes, n('gar')); return [
         L({ tipo: 'equipamento', cc: 'CC0033', descricao: `Locação · ${r.desc} (${num(pago)} h/mês: maior entre ${num(hMes)} h previstas e ${num(n('gar'))} h de garantia)`, base: 'mes', quantidade: n('qtd'), preco: Math.round(pago * n('vh') * 100) / 100, meses: n('meses') })] })()
     tentar(() => q(sb.from('plan_recursos').insert(linhas)), recarregar, `${linhas.length} linha(s) de recurso gerada(s). Confira o centro de custo de cada uma.`)
@@ -126,6 +139,12 @@ export default function Planejamento() {
               ['mes_inicio', 'Mês de início do plano (1 a 12)', 'number'], ['lubrificante_pct', 'Lubrificante (% do diesel)', 'number'], ['leis_sociais_pct', 'Leis sociais (% sobre salário e HE)', 'number']].map(([k, l, t]) => (
               <label key={k}><span>{l}</span><input type={t} step="any" disabled={!edita} defaultValue={pl[k]} key={pl.id + k + pl[k]} onBlur={(e) => String(e.target.value) !== String(pl[k]) && param(k, e.target.value)} /></label>))}
           </div>
+          <h4 style={{ margin: '14px 0 6px' }}>Parâmetros técnicos do plano</h4>
+          <div className="form">
+            {PARAMS.map(([k, l, d]) => (<label key={k}><span>{l}</span><input type="number" step="any" disabled={!edita} defaultValue={pl.parametros?.[k] ?? ''} placeholder={String(d)} key={pl.id + k + (pl.parametros?.[k] ?? '')}
+              onBlur={(e) => String(e.target.value) !== String(pl.parametros?.[k] ?? '') && tentar(() => q(sb.from('planejamentos').update({ parametros: { ...(pl.parametros || {}), [k]: e.target.value === '' ? undefined : Number(e.target.value) } }).eq('id', pl.id)), recarregar)} /></label>))}
+          </div>
+          <p className="nota">Valem como padrão nas fichas do apontador da obra (densidade, espessura, teor e tolerâncias) enquanto este for o planejamento aprovado do ano. Em branco, a ficha usa o valor mostrado em cinza.</p>
           <div className="cartoes" style={{ marginTop: 12 }}>
             <div className="kpi"><span>Faturamento</span><b>{brl(res.fat)}</b></div><div className="kpi"><span>Custo</span><b>{brl(res.custo)}</b></div>
             <div className="kpi"><span>Rentabilidade</span><b className={res.resultado >= 0 ? 'pos' : 'neg'}>{brl(res.resultado)}</b><small> {pct(res.margem)}</small></div>
@@ -150,7 +169,7 @@ export default function Planejamento() {
         </section>
 
         {serv && <section className="bloco">
-          {edita && <div className="linha"><b>Gerar linhas com a regra de cálculo:</b><button className="sec" onClick={() => gerar('diesel')}>Diesel e lubrificante</button><button className="sec" onClick={() => gerar('he')}>Salário, horas extras e leis sociais</button><button className="sec" onClick={() => gerar('loc')}>Locação com garantia de horas</button></div>}
+          {edita && <div className="linha"><b>Gerar linhas com a regra de cálculo:</b><button className="sec" onClick={() => gerar('diesel')}>Diesel e lubrificante</button><button className="sec" onClick={() => gerar('he')}>Salário, horas extras e leis sociais</button><button className="sec" onClick={() => gerar('loc')}>Locação com garantia de horas</button><button className="sec" onClick={() => gerar('frete')}>Frete de material</button><button className="sec" onClick={() => gerar('mob')}>Mobilização e desmobilização</button></div>}
           <p className="nota">Cada recurso guarda o custo de <b>um dia</b> de serviço, de <b>uma unidade</b> produzida ou de <b>um mês</b> (indiretos). Custo-base = quantidade × coeficiente × preço.
             É esse detalhe que permite calcular o Projetado I e II no fechamento.</p>
           {(() => { const TR = { equipamento: ['Equipamentos', 'dia', 'Nº de equipamentos', 'Horas por dia', 'Valor da hora (R$)', 'CC0033'], mao_de_obra: ['Mão de obra', 'dia', 'Nº de pessoas', 'Dias pagos por dia trabalhado (1 = diária)', 'Custo por pessoa (R$)', servDireto ? 'CC0031' : 'CC0001'],
@@ -169,6 +188,8 @@ export default function Planejamento() {
                 { k: 'quantidade', label: t ? t[2] : 'Quantidade', type: 'number', def: 1, dica: t ? undefined : 'Nº de equipamentos / pessoas' },
                 { k: 'coef', label: t ? t[3] : 'Coeficiente', type: 'number', def: 1, dica: t ? undefined : 'h/dia, L/dia ou taxa de consumo por unidade' },
                 { k: 'preco', label: t ? t[4] : 'Preço unitário', type: 'money', def: 0 }, { k: 'meses', label: 'Meses (base mês)', type: 'number', def: 1, hide: !(t && t[1] === 'mes') },
+                { k: 'qtd_total', label: 'Quantidade total no plano', ro: true, fmt: (_v, r) => { const b = Number(r.quantidade) * Number(r.coef); const q = r.base === 'unidade' ? b * serv.quantidade : r.base === 'dia' ? b * serv.dias_trab : b * (Number(r.meses) || 1)
+                  return q ? `${num(q)} ${r.base === 'unidade' ? '' : r.base === 'dia' ? (r.tipo === 'equipamento' ? 'h' : r.tipo === 'mao_de_obra' ? 'diárias' : '') : (r.tipo === 'mao_de_obra' ? 'pessoa·mês' : '')}`.trim() : '—' } },
                 { k: 'custo', label: 'Custo total', ro: true, type: 'money', fmt: (_v, r) => brl(recs.find((x) => x.id === r.id)?.custo_total) },
               ]} /></> })()}
         </section>}
@@ -190,6 +211,8 @@ export default function Planejamento() {
               {servs.filter((s) => MESES.some((_m, i) => Number(distDe(s.id, i + 1).qtd_fisica))).map((s) => <tr key={s.id + 'fis'}><td>{s.servico}</td><td>físico</td>{MESES.map((m, i) => <td key={m} className="dir">{Number(distDe(s.id, i + 1).qtd_fisica) ? num(distDe(s.id, i + 1).qtd_fisica) : ''}</td>)}<td className="dir">{num(MESES.reduce((a, _m, i) => a + Number(distDe(s.id, i + 1).qtd_fisica || 0), 0))} {s.unidade}</td></tr>)}
               <tr className="total"><td>Custo no mês</td><td />{mensal.map((m, i) => <td key={i} className="dir">{m.custo ? num(m.custo, 0) : ''}</td>)}<td className="dir">{num(soma(mensal, (m) => m.custo), 0)}</td></tr>
               <tr className="total"><td>Faturamento no mês</td><td />{mensal.map((m, i) => <td key={i} className="dir">{m.fat ? num(m.fat, 0) : ''}</td>)}<td className="dir">{num(soma(mensal, (m) => m.fat), 0)}</td></tr>
+              <tr><td>Custo acumulado</td><td />{mensal.map((m, i) => { const ac = soma(mensal.slice(0, i + 1), (x) => x.custo); return <td key={i} className="dir nota">{ac ? num(ac, 0) : ''}</td> })}<td /></tr>
+              <tr><td>Faturamento acumulado</td><td />{mensal.map((m, i) => { const ac = soma(mensal.slice(0, i + 1), (x) => x.fat); return <td key={i} className="dir nota">{ac ? num(ac, 0) : ''}</td> })}<td /></tr>
               <tr><td><b>Resultado no mês</b></td><td />{mensal.map((m, i) => <td key={i} className={'dir ' + (m.fat - m.custo < 0 ? 'neg' : 'pos')}>{m.fat || m.custo ? num(m.fat - m.custo, 0) : ''}</td>)}<td className="dir"><b>{num(soma(mensal, (m) => m.fat - m.custo), 0)}</b></td></tr>
               <tr><td><b>Resultado acumulado</b></td><td />{mensal.map((m, i) => { const ac = soma(mensal.slice(0, i + 1), (x) => x.fat - x.custo); return <td key={i} className={'dir ' + (ac < 0 ? 'neg' : 'pos')}>{mensal.slice(0, i + 1).some((x) => x.fat || x.custo) ? num(ac, 0) : ''}</td> })}<td /></tr>
             </tbody>
@@ -210,9 +233,12 @@ export default function Planejamento() {
             <tr><td colSpan="2">Rentabilidade %</td><td className="dir">{pct(res.margem)}</td>{outro && <><td className="dir">{pct(resOutro.margem)}</td><td /></>}</tr>
           </tbody></table>
           {outro && <><h4>Custo por serviço: v{pl.versao} × v{outro.versao}</h4>
-            <table><thead><tr><th>Serviço</th><th className="dir">v{pl.versao}</th><th className="dir">v{outro.versao}</th><th className="dir">Diferença</th></tr></thead><tbody>
+            <table><thead><tr><th>Serviço</th><th className="dir">Custo v{pl.versao}</th><th className="dir">Custo v{outro.versao}</th><th className="dir">Diferença</th><th className="dir">Rentabilidade v{pl.versao}</th><th className="dir">Rentabilidade v{outro.versao}</th><th className="dir">Diferença</th></tr></thead><tbody>
               {[...new Set([...Object.keys(res.linhas), ...Object.keys(resOutro.linhas)].map((k) => k.split('|')[0]))].sort().map((sv) => { const de = (r) => soma(Object.entries(r.linhas).filter(([k]) => k.split('|')[0] === sv), ([, v]) => v); const a = de(res), b = de(resOutro)
-                return <tr key={sv}><td>{sv}</td><td className="dir">{brl(a)}</td><td className="dir">{brl(b)}</td><td className={'dir ' + (a - b > 0 ? 'neg' : a - b < 0 ? 'pos' : '')}>{brl(a - b)}</td></tr> })}</tbody></table>
+                const fa = Number(servs.find((x) => x.servico === sv)?.faturamento) || 0, fb = Number(dados.servs.find((x) => x.plan_id === outro.id && x.servico === sv)?.faturamento) || 0; const ra = fa - a, rb = fb - b
+                return <tr key={sv}><td>{sv}</td><td className="dir">{brl(a)}</td><td className="dir">{brl(b)}</td><td className={'dir ' + (a - b > 0 ? 'neg' : a - b < 0 ? 'pos' : '')}>{brl(a - b)}</td>
+                  <td className="dir">{fa ? `${brl(ra)} (${pct(ra / fa * 100)})` : '—'}</td><td className="dir">{fb ? `${brl(rb)} (${pct(rb / fb * 100)})` : '—'}</td><td className={'dir ' + (ra - rb < 0 ? 'neg' : ra - rb > 0 ? 'pos' : '')}>{fa || fb ? brl(ra - rb) : '—'}</td></tr> })}</tbody></table>
+            <p className="nota">Rentabilidade do serviço = faturamento do serviço − custo (direto do serviço; adm. central e impostos aparecem em C.INDIRETO).</p>
             <CompDetalhe pl={pl} outro={outro} servs={servs} recs={recs} servsO={dados.servs.filter((x) => x.plan_id === outro.id)} recsO={dados.recs.filter((x) => x.plan_id === outro.id)} /></>}
         </section>
 
@@ -245,10 +271,12 @@ function ItensCusto({ obra, servs, indPct }) {
     const direto = irmaos.length === 1 && Number(s.quantidade) ? Number(s.custo_total) / s.quantidade : totServ ? Number(s.custo_total) * valor / totServ / i.saldo_a_medir : 0; const completo = direto * (1 + indPct / 100)
     return { i, direto, completo, margem: i.preco_unit - completo, varios: irmaos.length > 1 } })
   return (<><h4 style={{ marginTop: 18 }}>Custo unitário × preço por item do contrato</h4>
-    <div className="rolagem"><table><thead><tr><th>Item</th><th>Serviço</th><th>Un.</th><th className="dir">Saldo a medir</th><th className="dir">Custo unitário direto</th><th className="dir">Com indireto</th><th className="dir">Preço do contrato</th><th className="dir">Margem por unidade</th><th className="dir">%</th></tr></thead>
+    <div className="rolagem"><table><thead><tr><th>Item</th><th>Serviço</th><th>Un.</th><th className="dir">Saldo a medir</th><th className="dir">Custo unitário direto</th><th className="dir">Com indireto</th><th className="dir">Preço do contrato</th><th className="dir">Margem por unidade</th><th className="dir">%</th><th className="dir">Faturamento do saldo</th><th className="dir">Custo do saldo</th><th className="dir">Resultado do item</th></tr></thead>
       <tbody>{linhas.map(({ i, direto, completo, margem, varios }) => <tr key={i.item_id}><td>{i.codigo} · {i.descricao}{varios && <small className="nota"> · rateado</small>}</td><td>{i.servico}</td><td>{i.unidade}</td><td className="dir">{num(i.saldo_a_medir)}</td>
-        <td className="dir">{brl(direto)}</td><td className="dir">{brl(completo)}</td><td className="dir">{brl(i.preco_unit)}</td><td className={'dir ' + (margem >= 0 ? 'pos' : 'neg')}><b>{brl(margem)}</b></td><td className="dir">{Number(i.preco_unit) ? pct(margem / i.preco_unit * 100) : '—'}</td></tr>)}
-        {!linhas.length && <tr><td colSpan="9" className="vazio">Nenhum item do contrato com saldo a medir nos serviços deste planejamento.</td></tr>}</tbody></table></div>
+        <td className="dir">{brl(direto)}</td><td className="dir">{brl(completo)}</td><td className="dir">{brl(i.preco_unit)}</td><td className={'dir ' + (margem >= 0 ? 'pos' : 'neg')}><b>{brl(margem)}</b></td><td className="dir">{Number(i.preco_unit) ? pct(margem / i.preco_unit * 100) : '—'}</td>
+        <td className="dir">{brl(i.saldo_a_medir * i.preco_unit)}</td><td className="dir">{brl(i.saldo_a_medir * completo)}</td><td className={'dir ' + (margem >= 0 ? 'pos' : 'neg')}>{brl(i.saldo_a_medir * margem)}</td></tr>)}
+        {linhas.length > 0 && <tr className="total"><td colSpan="9">Total dos itens</td><td className="dir">{brl(soma(linhas, (l) => l.i.saldo_a_medir * l.i.preco_unit))}</td><td className="dir">{brl(soma(linhas, (l) => l.i.saldo_a_medir * l.completo))}</td><td className="dir">{brl(soma(linhas, (l) => l.i.saldo_a_medir * l.margem))}</td></tr>}
+        {!linhas.length && <tr><td colSpan="12" className="vazio">Nenhum item do contrato com saldo a medir nos serviços deste planejamento.</td></tr>}</tbody></table></div>
     <p className="nota">Custo direto do item = custo do serviço no planejamento dividido pela quantidade planejada do serviço. Quando um serviço tem mais de um item do contrato, o custo do serviço é rateado entre eles pelo valor do saldo a medir (“rateado”), supondo que o planejamento cobre esse saldo. O preço é o do contrato, sem reajuste nem deságio; a adm. central e os impostos sobre o faturamento não entram nesta conta.</p></>)
 }
 

@@ -74,9 +74,17 @@ cerca de 150 pontos em aberto, além dos que dependem de definição do cliente.
 - Relatório de executado e não medido, com quantidade, valor e mês previsto de medição.
 - Ficha de microrrevestimento (área, agregado, emulsão, fíler, taxas de campo × projeto e espessura estimada); taxa em kg/m² na ficha de aplicação de CBUQ.
 
+**Planejamento (lote 11)**
+- Parâmetros técnicos do plano (densidade e espessura do CBUQ, tolerância, teor de CAP, taxas de imprimação e TSD, densidade e espessura do micro), que viram o padrão das fichas do apontador.
+- Quantidade total de cada recurso no plano (horas de equipamento, diárias, quantidade de material).
+- Geradores de linhas para frete de material (distância × preço, com DT mínima e parcela fixa) e para mobilização e desmobilização.
+- Custo e faturamento acumulados na distribuição mensal.
+- Por item do contrato: faturamento do saldo, custo do saldo e resultado do item, com total.
+- Comparação de versões com a rentabilidade de cada serviço.
+
 ## Em aberto, implementável sem depender do cliente
 
-**Planejamento e produção (cerca de 35 pontos)**: tela dos parâmetros do plano (densidade, teor, tolerâncias) e uso nas fichas; equipamentos por serviço com L/h, h/dia e garantia; horas extras por mês e quadro mensal por função; mobilização; setores do indireto; custo unitário por categoria e rentabilidade por item; faturamento planejado pela quantidade do plano; quantidade calculada por km; taxa de projeto × plano × campo; fonte e versão do levantamento.
+**Planejamento e produção (cerca de 35 pontos)**: equipamentos por serviço com L/h, h/dia e garantia; horas extras por mês e quadro mensal por função; setores do indireto; faturamento planejado pela quantidade do plano; quantidade calculada por km; taxa de projeto × plano × campo; fonte e versão do levantamento.
 
 **Equipamentos, diesel e compras (cerca de 18 pontos)**: preço do lubrificante; diesel, lubrificante e manutenção por equipamento × serviço; coluna “medido” e efeito de preço no comparativo; valor unitário e acerto de diesel na medição de locação; fotos na página do dono; peças da compra ligadas à ocorrência; serviço no cartão combustível; consumo planejado por equipamento; pedido de carga do tanque; relatório de horas por equipamento × serviço × mês; frete por distância; medidor final no checklist.
 

@@ -228,6 +228,11 @@ export default function Fichas() {
     if (!r) return
     if (soImprimir) return imprimirEmBranco(r.tipo, { data: r.data, servico: r.servico, frente: r.frente, cabecalho: {} }, obra)
     const cab = Object.fromEntries(TIPOS[r.tipo].cab.filter((c) => c.def != null).map((c) => [c.k, c.def]))
+    // parâmetros técnicos do planejamento aprovado do ano viram o padrão da ficha
+    const pp = (await sb.from('planejamentos').select('parametros').eq('obra_id', obra.id).eq('ano', Number(r.data.slice(0, 4))).eq('status', 'aprovado').order('versao', { ascending: false }).limit(1)).data?.[0]?.parametros || {}
+    const MAPA = { aplicacao: { densidade: 'densidade_cbuq', esp_projeto: 'esp_cbuq_cm', tolerancia: 'tol_esp_cm' }, usina: { teor_projeto: 'teor_cap_pct' }, imprimacao: { taxa_projeto: 'taxa_imprimacao' },
+      tsd: { taxa_brita: 'taxa_brita_tsd', taxa_emulsao: 'taxa_emulsao_tsd' }, micro: { densidade: 'densidade_micro', esp_projeto: 'esp_micro_mm' } }[r.tipo] || {}
+    for (const [campo, chave] of Object.entries(MAPA)) if (pp[chave] != null && pp[chave] !== '') cab[campo] = pp[chave]
     tentar(async () => setEd((await q(sb.from('fichas').insert({ obra_id: obra.id, tipo: r.tipo, data: r.data, servico: r.servico, frente: r.frente || null, cabecalho: cab }).select().single())).id), recarregar) }
   const lista = dados.fichas.filter((f) => !filtro || f.tipo === filtro)
   return (<>
