@@ -24,15 +24,17 @@ export default function Producao() {
     if (it) { r.servico = it.servico; r.unidade = it.unidade }
     if (r.estaca_ini != null && r.estaca_fim != null && r.estaca_ini !== '' && r.estaca_fim !== '') r.comprimento = Math.abs(r.estaca_fim - r.estaca_ini) * 20
     else if (r.km_ini != null && r.km_fim != null && r.km_ini !== '' && r.km_fim !== '') r.comprimento = Math.abs(r.km_fim - r.km_ini) * 1000
-    if ((r.quantidade == null) && r.estaca_ini != null && r.estaca_fim != null) {
-      const comp = (r.estaca_fim - r.estaca_ini) * 20
+    // quantidade calculada pelo trecho: por estacas (20 m cada) ou por quilômetros
+    const temEst = r.estaca_ini != null && r.estaca_fim != null && r.estaca_ini !== '' && r.estaca_fim !== '', temKm = r.km_ini != null && r.km_fim != null && r.km_ini !== '' && r.km_fim !== ''
+    if ((r.quantidade == null) && (temEst || temKm)) {
+      const comp = temEst ? Math.abs(r.estaca_fim - r.estaca_ini) * 20 : Math.abs(r.km_fim - r.km_ini) * 1000
       const u = (r.unidade || '').toLowerCase()
       if (u === 'm') r.quantidade = comp
       else if (u === 'm²' || u === 'm2') r.quantidade = comp * (r.largura || 0)
       else if (u === 'm³' || u === 'm3') r.quantidade = comp * (r.largura || 0) * (r.espessura || 0)
     }
     if ((r.insumo_id || r.material_qtd || r.deposito_id) && !(r.insumo_id && r.material_qtd && r.deposito_id)) throw new Error('Para dar baixa no estoque, informe o material, a quantidade aplicada e o depósito de origem.')
-    if (r.quantidade == null) throw new Error('Informe a quantidade (ou estacas e dimensões para o cálculo).')
+    if (r.quantidade == null) throw new Error('Informe a quantidade (ou estacas ou quilômetros e as dimensões para o cálculo).')
     if (r.mes_previsto_medicao) r.mes_previsto_medicao = r.mes_previsto_medicao.slice(0, 7) + '-01'
     return r
   }

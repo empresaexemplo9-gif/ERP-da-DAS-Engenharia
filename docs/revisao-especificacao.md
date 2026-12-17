@@ -119,6 +119,12 @@ além dos que dependem de definição do cliente. Este documento registra, lote 
 - Horas extras previstas no plano × realizadas, mês a mês.
 - Enquanto a folha do mês não fecha, o fechamento mostra a estimativa do custo de pessoal (salários, horas extras do ponto e leis sociais do plano).
 
+**Cadastros e alçadas pendentes (lote 18)**
+- DP marca a documentação da admissão como conferida; setor nas equipes.
+- ADM consulta os custos da obra (sem a folha), cadastra alojamentos e escolhe o alojamento do colaborador.
+- Financeiro só lança título avulso de guia, reposição de caixa ou adiantamento.
+- Quantidade da produção calculada também pelos quilômetros.
+
 ## O que segue em aberto
 
 A lista atual do que falta e do que depende de definição da DAS, por módulo, está em `comparativo-especificacao.md`.

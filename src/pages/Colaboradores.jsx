@@ -27,7 +27,7 @@ function Ficha({ col, cad, onClose }) {
     setErr(null); setOcupado(true)
     try {
       const f = cad.funcoes.find((x) => x.id === c.funcao_id)
-      const reg = { nome: c.nome.trim(), funcao_id: c.funcao_id || null, equipe_id: c.equipe_id || null, servico: c.servico, tipo: f?.tipo || c.tipo, inicio_previsto: c.inicio_previsto || null, empresa: c.empresa || null, alojado: !!c.alojado }
+      const reg = { nome: c.nome.trim(), funcao_id: c.funcao_id || null, equipe_id: c.equipe_id || null, servico: c.servico, tipo: f?.tipo || c.tipo, inicio_previsto: c.inicio_previsto || null, empresa: c.empresa || null, alojado: !!c.alojado, alojamento_id: c.alojado ? c.alojamento_id || null : null }
       let id = c.id
       if (id) await q(sb.from('colaboradores').update(reg).eq('id', id))
       else id = (await q(sb.from('colaboradores').insert({ ...reg, obra_id: obra.id }).select().single())).id
@@ -76,7 +76,7 @@ function Ficha({ col, cad, onClose }) {
   return (
     <Modal titulo={novo ? 'Nova admissão' : `${c.chapa ? c.chapa + ' · ' : ''}${c.nome}`} onClose={() => onClose(false)} largo>
       {!novo && <div className="linha"><Selo tom={SIT[c.situacao][1]}>{SIT[c.situacao][0]}</Selo>
-        {c.admissao && <span>Admissão {dataBR(c.admissao)}</span>}{c.demissao && <span>Demissão {dataBR(c.demissao)}</span>}{c.esocial_recibo && <span>eSocial {c.esocial_recibo}</span>}{c.esocial_recibo_deslig && <span>eSocial do desligamento {c.esocial_recibo_deslig}</span>}</div>}
+        {c.admissao && <span>Admissão {dataBR(c.admissao)}</span>}{c.demissao && <span>Demissão {dataBR(c.demissao)}</span>}{c.situacao === 'enviada_dp' && c.dp_conferida_em && <span>Documentação conferida por {c.dp_conferida_por} em {dataBR(c.dp_conferida_em.slice(0, 10))}: em registro</span>}{c.esocial_recibo && <span>eSocial {c.esocial_recibo}</span>}{c.esocial_recibo_deslig && <span>eSocial do desligamento {c.esocial_recibo_deslig}</span>}</div>}
       {c.situacao === 'ativo' && c.demissao_pedida_em && <p className="aviso">Demissão pedida pela obra em {dataBR(c.demissao_pedida_em)} por {c.demissao_pedida_por}: {c.demissao_pedida_motivo}</p>}
       {c.motivo && <p className="aviso">{c.situacao === 'devolvida' ? 'Devolvida pelo DP: ' : ''}{c.motivo}</p>}
       <form className="form" onSubmit={salvar}>
@@ -88,6 +88,7 @@ function Ficha({ col, cad, onClose }) {
         <label><span>Data prevista de início</span><input type="date" disabled={!editavel} value={c.inicio_previsto || ''} onChange={(e) => setC({ ...c, inicio_previsto: e.target.value })} /></label>
         <label><span>Empresa do registro</span><input disabled={!vePriv} value={c.empresa || ''} onChange={(e) => setC({ ...c, empresa: e.target.value })} placeholder="Em branco = a própria empresa" /></label>
         <label style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><input type="checkbox" disabled={!vePriv} checked={!!c.alojado} onChange={(e) => setC({ ...c, alojado: e.target.checked })} /> Alojado</label>
+        {c.alojado && <label><span>Alojamento</span><select disabled={!vePriv} value={c.alojamento_id || ''} onChange={(e) => setC({ ...c, alojamento_id: e.target.value })}><option value="">(não informado)</option>{(cad.alojamentos || []).map((a) => <option key={a.id} value={a.id}>{a.descricao}</option>)}</select></label>}
         {vePriv && <>
           <label><span>CPF *</span><input disabled={!editavel} value={pv.cpf || ''} onChange={(e) => setPv({ ...pv, cpf: e.target.value })} /><small>Obrigatório para enviar a admissão ao DP.</small></label>
           <label><span>Carteira de trabalho · número</span><input disabled={!editavel} value={pv.ctps_numero || ''} onChange={(e) => setPv({ ...pv, ctps_numero: e.target.value })} /></label>
@@ -128,7 +129,7 @@ function Ficha({ col, cad, onClose }) {
       {!novo && <div className="form-acoes">
         {['em_levantamento', 'devolvida'].includes(c.situacao) && vePriv && <><button className="link perigo" onClick={excluir}>Excluir admissão</button>
           <button onClick={() => fluxo('enviar', {}, 'Admissão enviada ao DP.')}>Enviar ao DP</button></>}
-        {c.situacao === 'enviada_dp' && eh('dp', 'diretor') && <><button className="sec" onClick={devolver}>Devolver à obra</button><button onClick={finalizar}>Finalizar admissão</button></>}
+        {c.situacao === 'enviada_dp' && eh('dp', 'diretor') && <>{!c.dp_conferida_em && <button className="sec" onClick={() => fluxo('conferir', {}, 'Documentação conferida. A admissão fica em registro até a finalização.')}>Documentação conferida</button>}<button className="sec" onClick={devolver}>Devolver à obra</button><button onClick={finalizar}>Finalizar admissão</button></>}
         {c.situacao === 'ativo' && eh('adm', 'engenheiro', 'diretor') && <button className="sec" onClick={pedirDemissao}>Pedir demissão ao DP</button>}
         {['ativo', 'desligado'].includes(c.situacao) && eh('dp', 'diretor') && <button className="sec" onClick={esocialAdm}>Admissão para o eSocial (rascunho)</button>}
         {c.situacao === 'desligado' && eh('dp', 'diretor') && <button className="sec" onClick={esocialDeslig}>Desligamento para o eSocial (rascunho)</button>}
@@ -151,7 +152,8 @@ export default function Colaboradores() {
     ])
     const ids = cols.map((c) => c.id)
     const [priv, docs] = vePriv && ids.length ? await Promise.all([q(sb.from('colaborador_privado').select('*').in('colaborador_id', ids)), q(sb.from('admissao_docs').select('*').in('colaborador_id', ids))]) : [[], []]
-    return { cols: cols.map((c) => ({ ...c, priv: priv.find((p) => p.colaborador_id === c.id), docs: docs.filter((d) => d.colaborador_id === c.id) })), equipes, funcoes, cfg }
+    const alojamentos = await sb.from('alojamentos').select('id, descricao').eq('obra_id', obra.id).order('descricao').then((r) => r.data || [])
+    return { cols: cols.map((c) => ({ ...c, priv: priv.find((p) => p.colaborador_id === c.id), docs: docs.filter((d) => d.colaborador_id === c.id) })), equipes, funcoes, cfg, alojamentos }
   }, [obra.id])
   if (erro) return <Erro msg={erro} />
   if (!dados) return <Carregando />
@@ -182,6 +184,7 @@ export default function Colaboradores() {
         { k: 'nome', label: 'Equipe', req: true },
         { k: 'tipo', label: 'Tipo', type: 'select', options: ['Administração', 'Apoio obra', 'Central de equipamentos', 'Laboratório', 'Manutenção', 'Produção', 'Topografia', 'Vigilância', 'Zeladoria'].map((v) => ({ v, l: v })) },
         { k: 'servico', label: 'Serviço principal', type: 'select', options: servicos.map((s) => ({ v: s.codigo, l: `${s.codigo} · ${s.nome}` })), dica: 'A equipe é a frente de serviço escolhida na produção.' },
+        { k: 'setor', label: 'Setor', lista: ['ADM', 'CHF', 'ALMOX', 'CTL', 'TOP', 'LAB', 'OFC', 'FIS', 'CIPA', 'TERRAP'], hide: true, dica: 'Setor da equipe (o mesmo usado no custo indireto do planejamento).' },
         { k: 'encarregado', label: 'Encarregado' }, { k: 'tem_he', label: 'Equipe tem hora extra', type: 'bool', def: true },
         { k: 'escala', label: 'Escala', type: 'select', req: true, def: 'normal', options: [{ v: 'normal', l: 'Normal (carga da obra)' }, { v: '12x36', l: '12 × 36 (vigilância)' }], dica: '12 × 36: jornada de 12 h em qualquer dia, descanso em qualquer dia, sem hora extra em domingo e feriado.' },
         { k: 'prod_ini', label: 'Produtividade · início', type: 'time', hide: true }, { k: 'prod_fim', label: 'Produtividade · fim', type: 'time', hide: true, dica: 'Horário em que a equipe produz; sai na folha de ponto impressa.' }, { k: 'ativo', label: 'Ativa', type: 'bool', def: true }]} />}

@@ -6,7 +6,7 @@ depois da segunda auditoria, feita frase a frase. O histórico do que entrou em 
 Legenda: ✅ atendido · ◐ atendido em parte (o texto diz o que falta) · ☐ em aberto · ⏳ depende de definição do cliente
 
 **Resumo.** A segunda auditoria apontou cerca de 150 pontos em aberto além dos que dependem do cliente. Foram resolvidos cerca de 125 em 17 lotes.
-Ficam cerca de 25 em aberto, listados abaixo por módulo, e cerca de 25 definições que dependem da DAS.
+Ficam cerca de 20 em aberto, listados abaixo por módulo, e cerca de 25 definições que dependem da DAS.
 
 **Como foi conferido.** Cada lote tem teste de aceite no banco (66 roteiros em `tests/`), e as funções em produção foram comparadas com as testadas.
 As telas foram abertas num navegador local com a obra fictícia DEMO-001; o site publicado não foi aberto nesta revisão, e parte das telas só foi conferida por compilação
@@ -21,8 +21,7 @@ As telas foram abertas num navegador local com a obra fictícia DEMO-001; o site
 - ✅ Custo de terceiro lançado à mão e aluguel de alojamento passam por engenheiro e diretor.
 - ✅ Pedido de carga de diesel registrado, com aviso de tanque abaixo do mínimo.
 - ✅ Importação por planilha de serviços, centros de custo, insumos, fornecedores, funções e frota.
-- ☐ ADM consultar os custos da sua obra (leitura, sem folha).
-- ☐ ADM lançar alojamento e escolher o alojamento do colaborador na tela.
+- ✅ ADM consulta os custos da sua obra por serviço e centro de custo (sem a folha), cadastra alojamentos e escolhe o alojamento do colaborador.
 - ☐ Importação de colaboradores por planilha.
 - ⏳ Numeração definitiva e grupo de cada centro de custo (inclusive avarias e desgaste); o que o controller enxerga de pessoal; se o diretor pode aprovar os dois níveis sozinho; ligação do usuário ao cadastro de funcionário; 2FA obrigatória.
 
@@ -35,7 +34,7 @@ As telas foram abertas num navegador local com a obra fictícia DEMO-001; o site
 - ✅ Linha de equipamento com forma de locação, garantia e consumo; quadro de horas e litros previstos.
 - ✅ Quadro de pessoal por função e mês com horas extras previstas; indireto por setor e por centro de custo.
 - ✅ Faturamento pelo saldo a medir ou pela quantidade planejada; resultado por item do contrato; rentabilidade por serviço na comparação de versões.
-- ☐ Setor também no cadastro das equipes.
+- ✅ Setor também no cadastro das equipes.
 - ⏳ Negociações de preço; "imposto do planejado"; cubação por estaca e cronograma diário (a especificação os trata como desejáveis).
 
 ## 3. Produção e fichas do apontador (spec 216–282, anexos 2–8 e 21–23)
@@ -47,7 +46,7 @@ As telas foram abertas num navegador local com a obra fictícia DEMO-001; o site
 - ✅ Veículos de terceiros, carreteiro por viagem, diária, hora ou momento de transporte; relatórios por destino e por equipamento de carga; medição do transportador sugerida pelas viagens e pela produção.
 - ✅ Ficha de microrrevestimento; taxa em kg/m² na aplicação de CBUQ; produtividade da equipe por dia e motivo de não produzir.
 - ◐ Fichas no detalhe do papel: faltam a faixa por ticket na ficha da usina, estaca de origem por viagem na terraplenagem e as viagens com horários na ficha de BGS.
-- ☐ Quantidade calculada pelos quilômetros (área e volume) na produção diária digitada sem ficha.
+- ✅ Quantidade calculada pelo trecho na produção diária, por estacas ou por quilômetros.
 - ☐ Taxa de projeto do contrato × plano × campo e distância real × distância licitada num mesmo quadro.
 - ☐ Liberação de frente pela topografia como condição para produzir.
 - ⏳ Fórmula do indicador produção × hora extra; layout final das fichas dos anexos 21 a 23.
@@ -90,7 +89,7 @@ As telas foram abertas num navegador local com a obra fictícia DEMO-001; o site
 - ☐ Horários, percentual de hora extra e banco de horas por dia da semana na configuração do ponto, e configuração com vigência.
 - ☐ Incidências das rubricas (INSS, FGTS, IRRF, DSR, 13º, férias) usadas de fato no cálculo; hoje são informativas.
 - ☐ Rateio por serviço aplicado automaticamente na nota de alimentação.
-- ☐ Passo "conferida / em registro" na admissão.
+- ✅ DP marca a documentação da admissão como conferida (em registro), com aviso à obra.
 - ⏳ Quem marca "não se aplica" no checklist admissional; regra noturna da vigilância; tipos de dia permitidos; banco de 3,5 h no sábado; elegibilidade e teto de alimentação.
 
 ## 7. Medições e terceiros (spec 577–599)
@@ -121,7 +120,7 @@ As telas foram abertas num navegador local com a obra fictícia DEMO-001; o site
 - ✅ Impostos por município e regime, retenções, guias; contas a pagar e a receber, programação, baixa total e parcial, comprovante, conciliação, fluxo de caixa com projetado.
 - ✅ Contabilidade: plano de contas, lançamentos, balancete, razão, de-para, depreciação, apoio e retenções por NF.
 - ✅ Título avulso cancelado com motivo; prazo médio de recebimento por cliente e obra.
-- ☐ Restringir o título avulso do financeiro a guias (a especificação diz que o financeiro não lança despesa própria).
+- ✅ Financeiro só lança título avulso de guia, reposição de caixa ou adiantamento; outra natureza, só o diretor.
 - ⏳ Média do ISS de 3 meses ou 4%; alíquota por tipo de cliente; layout de exportação do contador; validação do plano de contas; mais de um CNPJ.
 
 ## 11. Regras gerais e requisitos não funcionais (spec 746–790)

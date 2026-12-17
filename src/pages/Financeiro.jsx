@@ -91,9 +91,9 @@ export default function Financeiro() {
     setRet({ ...ret, res }); const n = res.filter((x) => x.resultado === 'baixado').length
     avisar(n ? `${n} pagamento(s) baixado(s) pelo retorno do banco.` : 'Nenhuma baixa foi feita por este arquivo.', n ? 'ok' : 'alerta')
   }, recarregar)
-  const novoAvulso = async () => { const r = await perguntar('Guia de imposto ou título avulso', [{ k: 'descricao', label: 'Descrição', req: true }, { k: 'favorecido', label: 'Favorecido' }, { k: 'documento', label: 'Documento' },
+  const novoAvulso = async () => { const r = await perguntar('Guia de imposto', [{ k: 'descricao', label: 'Descrição', req: true }, { k: 'favorecido', label: 'Favorecido' }, { k: 'documento', label: 'Documento' },
       { k: 'vencimento', label: 'Vencimento', type: 'date', req: true }, { k: 'valor', label: 'Valor (R$)', type: 'number', req: true }, { k: 'obra', label: 'Obra', options: obras.map((o) => ({ v: o.id, l: o.codigo })), def: todas ? '' : obra.id }],
-      { msg: 'Use para guias (DARF, GPS, FGTS, ISS) e outros pagamentos que não nascem de compra, folha ou recibo. Não gera custo de obra: o custo de impostos e encargos já vem das outras telas.', ok: 'Lançar' })
+      { msg: 'Use para guias (DARF, GPS, FGTS, ISS). O financeiro não lança despesa própria: custo de obra nasce da compra, da folha ou do lançamento aprovado nas outras telas. Este título não gera custo de obra.', ok: 'Lançar' })
     r && tentar(() => q(sb.from('fin_avulsos').insert({ descricao: r.descricao, favorecido: r.favorecido || null, documento: r.documento || null, vencimento: r.vencimento, valor: Number(r.valor), obra_id: r.obra || null, categoria: 'guia' })), recarregar) }
   const cancelarAvulso = async (t) => { const r = await perguntar('Cancelar título', [{ k: 'motivo', label: 'Motivo do cancelamento', type: 'textarea', req: true }], { msg: 'O título fica registrado como cancelado, com o motivo, quem cancelou e quando.', ok: 'Cancelar título', perigo: true })
     r && tentar(() => q(sb.from('fin_avulsos').update({ cancelado: true, cancelado_motivo: r.motivo }).eq('id', t.origem_id)), recarregar) }

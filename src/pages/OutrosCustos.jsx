@@ -13,6 +13,7 @@ export default function OutrosCustos() {
   const soCaixa = eh('adm')   // o ADM da obra lança só o caixa da obra
   return (
     <>
+      {soCaixa && <CustosObra obra={obra} />}
       <p className="nota">Custos que não nascem de NF de fornecedor: folha do mês (resumo por serviço e CC), medições de terceiros, caixa da obra e ajustes. Toda despesa do caixa precisa do comprovante anexado; o saldo em mãos é o que foi entregue ao responsável menos o que foi gasto.
         A medição de equipamentos é gerada na tela “Equipamentos e diesel”. A medição de terceiro e a locação de equipamento alugado viram conta a pagar no financeiro. A competência é a data do lançamento. Correções são feitas por cancelamento (exclusão lógica).</p>
       {cx && <div className="cartoes">
@@ -23,7 +24,7 @@ export default function OutrosCustos() {
       <Crud table="caixa_reposicoes" titulo="Caixa da obra: dinheiro entregue ao responsável" filter={{ obra_id: obra.id }} order="data" asc={false} podeEditar={eh('diretor', 'controller')} aoMudar={recx} vazio="Nenhuma entrega de dinheiro registrada." cols={[
         { k: 'data', label: 'Data', type: 'date', req: true, def: hojeISO }, { k: 'valor', label: 'Valor entregue', type: 'money', req: true }, { k: 'responsavel', label: 'Responsável pelo caixa', req: true },
         { k: 'documento', label: 'Documento (PIX, cheque, recibo)' }, { k: 'obs', label: 'Observação', hide: true }, { k: 'criado_por', label: 'Registrado por', ro: true }]} />
-      {!soCaixa && <Crud table="alojamentos" titulo="Alojamentos e imóveis alugados" filter={{ obra_id: obra.id }} order="inicio" asc={false} podeEditar={eh('diretor', 'engenheiro', 'controller')} vazio="Nenhum imóvel alugado nesta obra."
+      {<Crud table="alojamentos" titulo="Alojamentos e imóveis alugados" filter={{ obra_id: obra.id }} order="inicio" asc={false} podeEditar={eh('diretor', 'engenheiro', 'controller', 'adm')} vazio="Nenhum imóvel alugado nesta obra."
         cols={[
         { k: 'descricao', label: 'Imóvel', req: true }, { k: 'endereco', label: 'Endereço', hide: true },
         { k: 'fornecedor_id', label: 'Locador (fornecedor)', type: 'select', req: true, options: (forn || []).map((f) => ({ v: f.id, l: f.razao })) },
@@ -53,4 +54,20 @@ export default function OutrosCustos() {
       ]} />
     </>
   )
+}
+
+// consulta dos custos da obra para o ADM: o que ele tem permissão de ver (compras e lançamentos, sem a folha), por serviço e centro de custo
+function CustosObra({ obra }) {
+  const { ccs } = useApp()
+  const [mes, setMes] = useState(() => new Date().toISOString().slice(0, 7))
+  const { dados } = useDados(() => sb.from('v_custos').select('servico, cc, origem, valor, pendente').eq('obra_id', obra.id).eq('competencia', mes + '-01').then((r) => r.data || []), [obra.id, mes])
+  if (!dados) return null
+  const g = {}; for (const c of dados) { const k = c.servico + '|' + c.cc; g[k] = g[k] || { servico: c.servico, cc: c.cc, v: 0, p: 0 }; g[k].v += Number(c.valor); if (c.pendente) g[k].p += Number(c.valor) }
+  const ls = Object.values(g).sort((a, b) => a.servico.localeCompare(b.servico) || a.cc.localeCompare(b.cc))
+  return (<section className="bloco"><div className="bloco-topo"><h3>Custos da obra no mês (consulta)</h3><input type="month" value={mes} onChange={(e) => e.target.value && setMes(e.target.value)} aria-label="Mês dos custos" /></div>
+    <div className="rolagem" style={{ maxHeight: 380 }}><table><thead><tr><th>Serviço</th><th>Centro de custo</th><th className="dir">Custo lançado</th><th className="dir">Aguardando aprovação</th></tr></thead>
+      <tbody>{ls.map((l) => <tr key={l.servico + l.cc}><td>{l.servico}</td><td>{l.cc} · {ccs.find((c) => c.codigo === l.cc)?.nome}</td><td className="dir">{brl(l.v)}</td><td className="dir">{l.p ? brl(l.p) : ''}</td></tr>)}
+        {!ls.length && <tr><td colSpan="4" className="vazio">Nenhum custo lançado neste mês.</td></tr>}
+        {ls.length > 0 && <tr className="total"><td colSpan="2">Total</td><td className="dir">{brl(ls.reduce((a, l) => a + l.v, 0))}</td><td className="dir">{brl(ls.reduce((a, l) => a + l.p, 0))}</td></tr>}</tbody></table></div>
+    <p className="nota">Compras e lançamentos da obra por serviço e centro de custo. A folha de pagamento não aparece para o seu perfil.</p></section>)
 }
