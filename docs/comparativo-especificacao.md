@@ -5,11 +5,11 @@ depois da segunda auditoria, feita frase a frase. O histórico do que entrou em 
 
 Legenda: ✅ atendido · ◐ atendido em parte (o texto diz o que falta) · ☐ em aberto · ⏳ depende de definição do cliente
 
-**Resumo.** A segunda auditoria apontou cerca de 150 pontos em aberto além dos que dependem do cliente. Foram resolvidos cerca de 125 em 17 lotes.
+**Resumo.** A segunda auditoria apontou cerca de 150 pontos em aberto além dos que dependem do cliente. Foram resolvidos cerca de 140 em 21 lotes.
 Não há ponto em aberto sem dependência do cliente; 10 estão atendidos em parte, listados abaixo por módulo, e cerca de 25 definições que dependem da DAS.
 
-**Como foi conferido.** Cada lote tem teste de aceite no banco (66 roteiros em `tests/`), e as funções em produção foram comparadas com as testadas.
-As telas foram abertas num navegador local com a obra fictícia DEMO-001; o site publicado não foi aberto nesta revisão, e parte das telas só foi conferida por compilação
+**Como foi conferido.** Cada lote tem teste de aceite no banco (68 roteiros em `tests/`), e as funções em produção foram comparadas com as testadas.
+As telas foram abertas num navegador local com a obra fictícia DEMO-001; a função das fotos do checklist foi chamada já publicada; o site publicado não foi aberto nesta revisão, e parte das telas só foi conferida por compilação
 (os casos estão indicados em cada lote de `revisao-especificacao.md`).
 
 ## 1. Perfis, alçadas e cadastros (spec 1–173)
