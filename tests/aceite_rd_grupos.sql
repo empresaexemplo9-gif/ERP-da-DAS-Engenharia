@@ -29,4 +29,11 @@ select pg_temp.confere((select realizado = 2100 and projetado1 = 4200 and projet
 select pg_temp.confere((select sum(realizado) filter (where mes = 11) = (select sum(realizado) from rd_mes((select id from o), '2026-11-01')) and count(distinct mes) filter (where servico is not null) = 12
   and sum(faturamento) = (select sum(valor) from v_faturamento where obra_id = (select id from o)) from rd_linhas(array[(select id from o)], 2026)), 'RD do ano: 12 meses, novembro igual ao RD mensal e faturamento das medições');
 select pg_temp.como('3'); select pg_temp.confere((select count(*) = 0 from rd_linhas(array[(select id from o)], 2026)), 'financeiro não vê o RD do ano');
+-- produção × físico planejado
+select pg_temp.como('c');
+select pg_temp.confere((select previsto = 60 and realizado = 80 and dias = 16 and producao_dia_plano = 5 and qtd_plano = 100 from producao_fisico((select id from o), 2026) where servico = 'SER.PAV' and mes = 11)
+  and (select previsto = 40 and realizado = 0 from producao_fisico((select id from o), 2026) where servico = 'SER.PAV' and mes = 12), 'produção × físico: novembro previsto 60, realizado 80 em 16 dias; dezembro previsto 40');
+select pg_temp.deve_falhar('insert into producao_justificativas (obra_id, competencia, servico, texto) select id, ''2026-12-01'', ''SER.PAV'', ''x'' from o', 'controller justificar desvio de produção');
+select pg_temp.como('d'); insert into producao_justificativas (obra_id, competencia, servico, texto) select id, '2026-12-01', 'SER.PAV', 'Chuva na primeira quinzena' from o;
+select pg_temp.confere((select count(*) = 1 and bool_and(por is not null) from producao_justificativas), 'justificativa do desvio de produção registrada com autor');
 \echo ACEITE RD POR GRUPO: TODOS OS TESTES PASSARAM

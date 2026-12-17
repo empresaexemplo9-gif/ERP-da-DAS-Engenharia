@@ -1,7 +1,7 @@
 import { sb, q } from '../lib/sb'
 import { Crud } from '../lib/Crud'
 import { useState } from 'react'
-import { useDados, hojeISO, mesBR, Carregando, num, brl, dataBR, fimDoMes, soma, Selo } from '../lib/util'
+import { useDados, hojeISO, mesBR, Carregando, Erro, num, brl, pct, dataBR, fimDoMes, soma, Selo, MESES, tentar, perguntar } from '../lib/util'
 import { useApp } from '../App'
 
 export default function Producao() {
@@ -83,6 +83,45 @@ export default function Producao() {
               {!rel.cons.length && <tr><td colSpan="8" className="vazio">Nenhuma produção deste mês teve material aplicado informado.</td></tr>}</tbody></table></div>
           <p className="nota">Taxa de campo = material aplicado ÷ produção. A taxa do plano vem do recurso “por unidade de serviço” do planejamento aprovado, vinculado ao insumo no fechamento mensal (seção de preços). Diferença positiva = consumiu mais que o planejado.</p></section>
       </>}
+      <FisicoAno obra={obra} ano={Number(mes.slice(0, 4))} mes={Number(mes.slice(5, 7))} />
+      <NaoMedido obra={obra} />
     </>
   )
+}
+
+// produção do ano × físico planejado, por serviço e mês, com dias trabalhados, média diária e justificativa do desvio
+function FisicoAno({ obra, ano, mes }) {
+  const { eh } = useApp()
+  const { dados, erro, recarregar } = useDados(async () => { const [f, j] = await Promise.all([q(sb.rpc('producao_fisico', { p_obra: obra.id, p_ano: ano })), q(sb.from('producao_justificativas').select('*').eq('obra_id', obra.id).gte('competencia', ano + '-01-01').lte('competencia', ano + '-12-01').order('em'))]); return { f, j } }, [obra.id, ano])
+  if (erro) return <Erro msg={erro} />
+  if (!dados || !dados.f.length) return null
+  const chaves = [...new Set(dados.f.map((x) => x.servico + '|' + x.unidade))]
+  const justificar = async (sv) => { const r = await perguntar('Justificar desvio de produção', [{ k: 't', label: `Por que a produção de ${sv} em ${MESES[mes - 1]}/${ano} ficou diferente do planejado`, type: 'textarea', req: true }], { ok: 'Registrar' })
+    r && tentar(() => q(sb.from('producao_justificativas').insert({ obra_id: obra.id, competencia: `${ano}-${String(mes).padStart(2, '0')}-01`, servico: sv, texto: r.t })), recarregar) }
+  return (<section className="bloco"><div className="bloco-topo"><h3>Produção de {ano} × físico planejado, por serviço e mês</h3></div>
+    <div className="rolagem"><table><thead><tr><th>Serviço</th><th />{MESES.map((m) => <th key={m} className="dir">{m}</th>)}<th className="dir">Ano</th><th className="dir">Saldo do plano</th></tr></thead>
+      <tbody>{chaves.flatMap((k) => { const [sv, un] = k.split('|'); const ls = dados.f.filter((x) => x.servico === sv && x.unidade === un); const de = (m) => ls.find((x) => x.mes === m) || {}
+        const tp = soma(ls, (x) => x.previsto), tr = soma(ls, (x) => x.realizado), qp = Number(ls[0]?.qtd_plano) || tp; let ap = 0, ar = 0
+        const js = dados.j.filter((j) => j.servico === sv)
+        return [
+          <tr key={k + 'p'} className="nivel1"><td rowSpan="5">{sv}<br /><small className="nota">{un}{ls[0]?.producao_dia_plano ? ` · plano ${num(ls[0].producao_dia_plano)}/dia` : ''}</small>
+            {eh('engenheiro', 'diretor') && <><br /><button className="link" onClick={() => justificar(sv)}>Justificar {MESES[mes - 1]}</button></>}
+            {js.map((j) => <div key={j.id}><small className="nota">{mesBR(j.competencia)}: {j.texto} · {j.por}</small></div>)}</td>
+            <td>Previsto</td>{MESES.map((_, i) => <td key={i} className="dir">{Number(de(i + 1).previsto) ? num(de(i + 1).previsto) : ''}</td>)}<td className="dir">{num(tp)}</td><td className="dir">{num(qp - tr)}</td></tr>,
+          <tr key={k + 'r'}><td>Realizado</td>{MESES.map((_, i) => { const d = de(i + 1); const r = Number(d.realizado) || 0, p = Number(d.previsto) || 0; return <td key={i} className={'dir ' + (r && p && r < p * 0.9 ? 'neg' : r && p && r >= p ? 'pos' : '')}>{r ? num(r) : ''}</td> })}<td className="dir"><b>{num(tr)}</b></td><td /></tr>,
+          <tr key={k + 'd'}><td className="nota">Dias trabalhados</td>{MESES.map((_, i) => <td key={i} className="dir nota">{de(i + 1).dias || ''}</td>)}<td className="dir nota">{soma(ls, (x) => x.dias)}</td><td /></tr>,
+          <tr key={k + 'm'}><td className="nota">Média por dia</td>{MESES.map((_, i) => { const d = de(i + 1); const m = d.dias ? d.realizado / d.dias : 0; return <td key={i} className={'dir nota ' + (m && Number(d.producao_dia_plano) && m < d.producao_dia_plano * 0.9 ? 'neg' : '')}>{m ? num(m) : ''}</td> })}<td className="dir nota">{soma(ls, (x) => x.dias) ? num(tr / soma(ls, (x) => x.dias)) : ''}</td><td /></tr>,
+          <tr key={k + 'a'}><td className="nota">Avanço acumulado</td>{MESES.map((_, i) => { const d = de(i + 1); ap += Number(d.previsto) || 0; ar += Number(d.realizado) || 0; return <td key={i} className="dir nota">{qp && (ar || ap) ? `${pct(ar / qp * 100)} / ${pct(ap / qp * 100)}` : ''}</td> })}<td className="dir nota">{qp ? pct(tr / qp * 100) : ''}</td><td /></tr>] })}</tbody></table></div>
+    <p className="nota">Previsto: físico mensal do planejamento aprovado (ou a quantidade do serviço pela distribuição do faturamento, quando o físico não foi informado). Média por dia em vermelho quando fica mais de 10% abaixo da produção diária do plano. Avanço acumulado: realizado / previsto, sobre a quantidade do plano.</p></section>)
+}
+
+// executado e ainda não medido: o que a obra já produziu e o cliente ainda não mediu, com o valor e o mês previsto de medição
+function NaoMedido({ obra }) {
+  const { dados } = useDados(() => sb.rpc('exec_nao_medido', { p_obra: obra.id }).then((r) => r.data || []), [obra.id])
+  if (!dados || !dados.length) return null
+  return (<section className="bloco"><div className="bloco-topo"><h3>Executado e não medido</h3></div>
+    <table><thead><tr><th>Item</th><th>Serviço</th><th className="dir">Quantidade aguardando medição</th><th className="dir">Valor (preço do contrato)</th><th>Mês previsto de medição</th></tr></thead>
+      <tbody>{dados.map((x) => <tr key={x.item_id}><td>{x.codigo} · {x.descricao}</td><td>{x.servico}</td><td className="dir">{num(x.quantidade, 4)} {x.unidade}</td><td className="dir">{brl(x.valor)}</td><td>{x.mes_previsto ? mesBR(x.mes_previsto) : <Selo tom="alerta">não informado</Selo>}</td></tr>)}
+        <tr className="total"><td colSpan="3">Total</td><td className="dir">{brl(soma(dados, (x) => x.valor))}</td><td /></tr></tbody></table>
+    <p className="nota">Produção lançada com item do contrato, menos o que já entrou em medição aprovada. O mês previsto é informado no Painel; na projeção, esse saldo entra só como faturamento.</p></section>)
 }
