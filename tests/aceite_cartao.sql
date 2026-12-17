@@ -37,6 +37,15 @@ select pg_temp.confere((select litros_cartao = 50 and litros_apontados = 0 from 
 update comb_cartao set equipamento_id = (select id from equipamentos where codigo = 'EQ-DEMO') where placa = 'ZZZ9Z99';
 select pg_temp.confere((select litros_cartao = 260 and diferenca = -40 from comb_conferencia((select id from o), '2026-11-03', '2026-11-05') where equipamento like 'EQ-DEMO%'), 'transação atribuída à mão entra na conta do equipamento');
 select pg_temp.deve_falhar('select comb_importar((select id from o), ''x.csv'', ''[{"data":"2026-11-06","placa":"ABC1D23","litros":0,"valor":0,"chave":"k"}]'')', 'transação com litros zerados');
+-- transação do cartão lançada no apontamento do equipamento
+select pg_temp.como('a');
+create temp table tx as select id, litros from comb_cartao where equipamento_id is not null order by data limit 1; grant select on tx to authenticated;
+create temp table lt as select coalesce(sum(litros), 0) l from equip_apontamentos; grant select on lt to authenticated;
+select comb_para_apontamento((select id from tx));
+select pg_temp.confere((select apontamento_id is not null and servico is not null from comb_cartao where id = (select id from tx)) and (select sum(litros) from equip_apontamentos) = (select l from lt) + (select litros from tx)
+  and (select count(*) = 1 from equip_apontamentos where abast_origem = 'cartao' and obs like 'Cartão combustível%'), 'transação do cartão vira abastecimento no apontamento, com o serviço do equipamento');
+select pg_temp.deve_falhar('select comb_para_apontamento((select id from tx))', 'lançar a mesma transação duas vezes');
+reset role; set session_replication_role = replica; delete from equip_apontamentos where abast_origem = 'cartao' and obs like 'Cartão combustível%'; update comb_cartao set apontamento_id = null; set session_replication_role = origin;
 select pg_temp.como('c');
 select pg_temp.confere((select count(*) = 1 from comb_conferencia((select id from o), '2026-11-01', '2026-11-30')), 'controller consulta a conferência');
 update comb_cartao set litros = 1;

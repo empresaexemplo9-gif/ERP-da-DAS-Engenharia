@@ -96,11 +96,17 @@ cerca de 150 pontos em aberto, além dos que dependem de definição do cliente.
 - Pedido de carga do tanque registrado na tela de estoque; o ADM de equipamentos é avisado quando o abastecimento deixa o tanque abaixo do mínimo.
 - Leitura final do medidor no checklist.
 
+**Equipamentos, compras e cartão (lote 14)**
+- Na compra, escolher o equipamento sugere o serviço onde ele está alocado e permite ligar o item a uma ocorrência aberta; a ocorrência mostra o total de peças e serviços comprados.
+- Diesel comprado direto para o equipamento entra no diesel dele (litros e valor), não na manutenção.
+- Transação do cartão combustível pode ser lançada no apontamento do equipamento, com o serviço, e passa a contar no consumo.
+- Consumo planejado (L/h) por equipamento ao lado do real e do padrão.
+
 ## Em aberto, implementável sem depender do cliente
 
 **Planejamento e produção (cerca de 35 pontos)**: quantidade calculada por km; taxa de projeto × plano × campo; fonte e versão do levantamento.
 
-**Equipamentos, diesel e compras (cerca de 18 pontos)**: fotos na página do dono; peças da compra ligadas à ocorrência; serviço no cartão combustível; consumo planejado por equipamento; frete por distância.
+**Equipamentos, diesel e compras (cerca de 18 pontos)**: fotos na página do dono; frete por distância.
 
 **Pessoal, ponto e alimentação (cerca de 24 pontos)**: horários, percentual de hora extra e banco por dia da semana; incidências das rubricas usadas no cálculo; rateio aplicado na nota; estimativa de encargos antes da folha; quadros previsto × pago por função e por colaborador; horas extras realizadas × previstas.
 

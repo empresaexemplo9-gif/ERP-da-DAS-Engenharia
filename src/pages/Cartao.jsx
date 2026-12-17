@@ -45,6 +45,8 @@ export default function Cartao({ mes, eqs, edita }) {
     tentar(async () => { const x = await q(sb.rpc('comb_importar', { p_obra: obra.id, p_arquivo: 'lançamento manual', p_linhas: [{ data: r.data, hora: r.hora || '', placa, litros: Number(r.litros), valor: Number(r.valor) || 0, medidor: r.medidor === '' || r.medidor == null ? null : Number(r.medidor), posto: r.posto || '', produto: 'Diesel', motorista: '', cupom: r.cupom || '',
         chave: ['manual', r.data, r.hora || '', placa, r.litros, r.cupom || ''].join('|') }] }))
       avisar(x.novas ? 'Abastecimento lançado.' + (x.sem_equipamento ? ' Placa não reconhecida: atribua o equipamento na lista.' : '') : 'Este abastecimento já estava lançado.', x.novas && !x.sem_equipamento ? 'ok' : 'alerta') }, recarregar) }
+  // leva os litros da transação para o apontamento do equipamento (entra no consumo e no diesel por serviço, sem redigitar)
+  const lancar = (t) => tentar(() => q(sb.rpc('comb_para_apontamento', { p_id: t.id })), recarregar, 'Abastecimento lançado no apontamento do equipamento.')
   const atribuir = (t, id) => tentar(() => q(sb.from('comb_cartao').update({ equipamento_id: id || null }).eq('id', t.id)), recarregar, 'Equipamento atribuído.')
   const excluir = async (t) => (await confirmar(`A transação de ${dataBR(t.data)} (${t.placa}, ${num(t.litros)} L) sai da conferência. Ela volta se o arquivo for importado de novo.`, { titulo: 'Excluir transação', ok: 'Excluir', perigo: true })) &&
     tentar(() => q(sb.from('comb_cartao').delete().eq('id', t.id)), recarregar, 'Transação excluída.')
@@ -79,7 +81,7 @@ export default function Cartao({ mes, eqs, edita }) {
             <td>{edita ? <select value={t.equipamento_id || ''} onChange={(e) => atribuir(t, e.target.value)} aria-label={'Equipamento da transação ' + t.placa} style={{ maxWidth: 220 }}><option value="">— não reconhecida —</option>{eqs.map((e) => <option key={e.id} value={e.id}>{e.codigo} · {e.descricao}</option>)}</select>
               : eqs.find((e) => e.id === t.equipamento_id)?.codigo || <Selo tom="alerta">não reconhecida</Selo>}</td>
             <td className="dir">{num(t.litros)}</td><td className="dir">{brl(t.valor)}</td><td className="dir">{t.medidor == null ? '' : num(t.medidor)}</td><td>{t.posto || ''}</td><td>{t.produto || ''}</td><td>{t.motorista || ''}</td>
-            <td className="acoes">{edita && <button className="link perigo" onClick={() => excluir(t)}>Excluir</button>}</td></tr>)}
+            <td className="acoes">{t.apontamento_id ? <Selo tom="ok">no apontamento{t.servico ? ' · ' + t.servico : ''}</Selo> : edita && t.equipamento_id && <button className="link" onClick={() => lancar(t)} title="Use quando o abastecimento ainda não foi apontado no equipamento; se já foi, lançar de novo duplica os litros">Lançar no apontamento</button>}{edita && !t.apontamento_id && <button className="link perigo" onClick={() => excluir(t)}>Excluir</button>}</td></tr>)}
             {!dados.trans.length && <tr><td colSpan="11" className="vazio">Nenhuma transação importada neste mês.</td></tr>}</tbody>
         </table></div>
         <p className="nota">O equipamento é reconhecido pela placa ou pelo código de frota do cadastro. Importar o mesmo arquivo outra vez não duplica as transações.</p>

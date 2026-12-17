@@ -176,6 +176,7 @@ export function Ocorrencias() {
   const { dados: equips } = useDados(() => q(sb.from('equipamentos').select('id, codigo, descricao').or(`obra_id.eq.${obra.id},obra_id.is.null`).order('codigo')), [obra.id])
   const [n, setN] = useState(0)
   const { dados: ocs } = useDados(() => q(sb.from('ocorrencias').select('equipamento_id, status, custo, parada_em, liberado_em').eq('obra_id', obra.id)), [obra.id, n])
+  const { dados: pecas } = useDados(() => sb.rpc('ocorrencia_custos', { p_obra: obra.id }).then((r) => r.data || []), [obra.id, n])
   if (!equips) return <Carregando />
   const porEq = equips.map((e) => { const l = (ocs || []).filter((o) => o.equipamento_id === e.id); const h = l.filter((o) => o.liberado_em).reduce((a, o) => a + (new Date(o.liberado_em) - new Date(o.parada_em)) / 36e5, 0)
     return { e, abertas: l.filter((o) => o.status === 'aberta').length, total: l.length, custo: l.reduce((a, o) => a + Number(o.custo || 0), 0), h } }).filter((x) => x.total)
@@ -191,6 +192,7 @@ export function Ocorrencias() {
         { k: 'tipo', label: 'Tipo', type: 'select', req: true, def: 'corretiva', options: [['preventiva', 'Preventiva'], ['corretiva', 'Corretiva'], ['avaria', 'Avaria']].map(([v, l]) => ({ v, l })) },
         { k: 'descricao', label: 'Descrição', type: 'textarea', req: true }, { k: 'urgente', label: 'Urgente', type: 'bool', dica: 'Chamado de mecânico: o ADM de equipamentos é avisado; se urgente, o engenheiro também.' }, { k: 'parada_em', label: 'Parada em (data e hora reais)', type: 'datetime', fmt: (v) => dataHora(v), dica: 'Em branco: agora.' }, { k: 'mecanico', label: 'Mecânico' }, { k: 'mecanico_tipo', label: 'Mecânico é', type: 'select', hide: true, options: [{ v: 'proprio', l: 'Próprio' }, { v: 'terceiro', l: 'Terceiro' }] },
         { k: 'solucao', label: 'Solução / peças usadas', type: 'textarea', hide: true }, { k: 'custo', label: 'Custo estimado', type: 'money', def: 0 },
+        { k: 'pecas', label: 'Peças e serviços comprados', ro: true, fmt: (_v, r) => { const x = (pecas || []).find((p) => p.ocorrencia_id === r.id); return x ? <span title={x.descricao}>{brl(x.valor)} · {x.itens} item(ns)</span> : '—' } },
         { k: 'status', label: 'Situação', type: 'select', req: true, def: 'aberta', options: [{ v: 'aberta', l: 'Aberta' }, { v: 'resolvida', l: 'Resolvida' }], fmt: (v) => <Selo tom={v === 'aberta' ? 'ruim' : 'ok'}>{v === 'aberta' ? 'Aberta' : 'Resolvida'}</Selo> },
         { k: 'liberado_em', label: 'Liberado em (data e hora reais)', type: 'datetime', hide: false, fmt: (v) => (v ? dataHora(v) : '—'), dica: 'Em branco, ao marcar “resolvida” vale o momento da gravação.' }, { k: 'aberto_por', label: 'Aberta por', ro: true }]} /></>)
 }

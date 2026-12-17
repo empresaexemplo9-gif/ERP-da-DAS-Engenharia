@@ -49,5 +49,14 @@ select pg_temp.como('a');
 select pg_temp.confere((select lubrificante > 0 and custo_lubrificante = round(lubrificante * 30, 2) from equip_custos((select id from o), '2026-12-01', '2026-12-31')), 'lubrificante valorizado pelo preço por litro da obra');
 select pg_temp.confere((select sum(horas) = (select horas from equip_custos((select id from o), '2026-12-01', '2026-12-31')) and sum(custo_diesel) = 1080 and sum(custo_manutencao) = 350 and bool_and(servico is not null and mes = 12)
   from equip_custos_servico((select id from o), '2026-12-01', '2026-12-31')), 'custos por equipamento e serviço fecham com o total do equipamento (horas, diesel e manutenção)');
+-- diesel comprado direto para o equipamento e peças ligadas à ocorrência
+reset role; set session_replication_role = replica;
+insert into ocorrencias (id, obra_id, equipamento_id, tipo, descricao, status) values ('0c0c0c0c-0000-0000-0000-000000000001', (select id from o), (select id from e), 'corretiva', 'Vazamento hidráulico', 'aberta');
+update compra_itens set ocorrencia_id = '0c0c0c0c-0000-0000-0000-000000000001' where descricao = 'Mangueira hidráulica';
+insert into compra_itens (compra_id, insumo_id, descricao, quantidade, valor_unit, servico, cc, equipamento_id) values ('77777777-7777-7777-7777-777777777771', '99999999-9999-9999-9999-999999999991', 'Diesel direto no equipamento', 100, 6, 'SER.PAV', 'CC0026', (select id from e));
+set session_replication_role = origin; select pg_temp.como('a');
+select pg_temp.confere((select custo_manutencao = 350 and custo_diesel = 1080 + 600 from equip_custos((select id from o), '2026-12-01', '2026-12-31')), 'diesel comprado direto para o equipamento entra no diesel (R$ 600), não na manutenção');
+select pg_temp.confere((select sum(custo_diesel) = 1680 and sum(custo_manutencao) = 350 from equip_custos_servico((select id from o), '2026-12-01', '2026-12-31')), 'e o relatório por serviço segue a mesma regra');
+select pg_temp.confere((select itens = 1 and valor = 350 and descricao like 'Mangueira hidráulica%' from ocorrencia_custos((select id from o)) where ocorrencia_id = '0c0c0c0c-0000-0000-0000-000000000001'), 'peças compradas aparecem somadas na ocorrência');
 select pg_temp.como('1'); select pg_temp.confere((select count(*) = 0 from equip_custos((select id from o), '2026-12-01', '2026-12-31')), 'DP não enxerga custos de equipamento');
 \echo ACEITE EQUIPAMENTOS (APONTAMENTO E CUSTOS): TODOS OS TESTES PASSARAM

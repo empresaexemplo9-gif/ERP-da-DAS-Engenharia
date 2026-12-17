@@ -21,7 +21,8 @@ export default function Equipamentos() {
       q(sb.from('equip_alocacoes').select('*').order('de', { ascending: false }).limit(400)),
       q(sb.rpc('equip_custos', { p_obra: obra.id, p_ini: comp, p_fim: fimDoMes(comp) })), sb.from('equipes').select('nome').eq('obra_id', obra.id).eq('ativo', true).order('nome').then((r) => r.data || []),
     ])
-    return { eqs, ap, modelos, forn, ops, aloc, custos, frentes, tanques }
+    const consPlano = await sb.rpc('equip_consumo_plano', { p_obra: obra.id, p_ano: Number(mes.slice(0, 4)) }).then((r) => r.data || [])
+    return { eqs, ap, modelos, forn, ops, aloc, custos, frentes, tanques, consPlano }
   }, [obra.id, mes, n])
   if (erro) return <Erro msg={erro} />
   if (!dados) return <Carregando />
@@ -68,13 +69,13 @@ export default function Equipamentos() {
       {aba === 'med' && <section className="bloco">
         <div className="bloco-topo"><h3>Medição de {mes}: próprio e alugado geram custo</h3>{edita && <button onClick={fechar}>Fechar medição do mês → custo</button>}</div>
         <p className="nota">Locação por hora paga o maior entre horas trabalhadas e garantia. Equipamento próprio é cobrado pelo aluguel interno. O custo vai para o CC do equipamento, no serviço apontado.</p>
-        <table><thead><tr><th>Equipamento</th><th>Propriedade</th><th className="dir">Horas</th><th className="dir">Paradas</th><th className="dir">Disponib.</th><th className="dir">Diesel (L)</th><th className="dir">Consumo real</th><th className="dir">Padrão</th><th className="dir">Diesel (R$)</th><th className="dir">Lubrif. (R$)</th><th className="dir">Manutenção (R$)</th><th className="dir">Valor unitário</th><th className="dir">Medição prevista</th></tr></thead><tbody>
+        <table><thead><tr><th>Equipamento</th><th>Propriedade</th><th className="dir">Horas</th><th className="dir">Paradas</th><th className="dir">Disponib.</th><th className="dir">Diesel (L)</th><th className="dir">Consumo real</th><th className="dir">Padrão</th><th className="dir">Planejado</th><th className="dir">Diesel (R$)</th><th className="dir">Lubrif. (R$)</th><th className="dir">Manutenção (R$)</th><th className="dir">Valor unitário</th><th className="dir">Medição prevista</th></tr></thead><tbody>
           {resumo.map((r) => { const { e, h, l, par, cons, valor, c, odo } = r; return <tr key={e.id}><td>{e.codigo} · {e.descricao}</td><td>{e.propriedade === 'proprio' ? 'Próprio' : 'Alugado'}</td>
             <td className="dir">{num(h)}</td><td className="dir">{num(par)}</td><td className="dir">{c.disponibilidade == null ? '—' : num(c.disponibilidade) + '%'}</td><td className="dir">{num(l)}</td>
-            <td className="dir">{cons == null ? '—' : foraPadrao(r) ? <Selo tom="ruim">{num(cons)} {odo ? 'km/L' : 'L/h'}</Selo> : `${num(cons)} ${odo ? 'km/L' : 'L/h'}`}</td><td className="dir">{e.consumo_padrao ? `${num(e.consumo_padrao)} ${odo ? 'km/L' : 'L/h'}` : '—'}</td>
+            <td className="dir">{cons == null ? '—' : foraPadrao(r) ? <Selo tom="ruim">{num(cons)} {odo ? 'km/L' : 'L/h'}</Selo> : `${num(cons)} ${odo ? 'km/L' : 'L/h'}`}</td><td className="dir">{e.consumo_padrao ? `${num(e.consumo_padrao)} ${odo ? 'km/L' : 'L/h'}` : '—'}</td><td className="dir">{(() => { const pl = (dados.consPlano || []).find((x) => x.equipamento_id === e.id); return pl?.consumo_lh != null ? `${num(pl.consumo_lh)} L/h` : '—' })()}</td>
             <td className="dir">{c.custo_diesel ? brl(c.custo_diesel) : '—'}</td><td className="dir">{Number(c.custo_lubrificante) ? brl(c.custo_lubrificante) : Number(c.lubrificante) ? `${num(c.lubrificante)} L` : '—'}</td><td className="dir">{Number(c.custo_manutencao) ? brl(c.custo_manutencao) : '—'}</td>
             <td className="dir">{brl(e.valor)}/{e.valor_unidade}</td><td className="dir">{brl(valor)}</td></tr> })}
-          {!resumo.length && <tr><td colSpan="13" className="vazio">Sem apontamentos no mês.</td></tr>}
+          {!resumo.length && <tr><td colSpan="14" className="vazio">Sem apontamentos no mês.</td></tr>}
         </tbody></table>
         <p className="nota">Disponibilidade = (horas trabalhadas + à disposição) ÷ (trabalhadas + à disposição + paradas). Diesel em R$ = litros apontados × preço médio do litro nas compras de combustível dos últimos 90 dias{dados.custos[0]?.preco_litro ? ` (${brl(dados.custos[0].preco_litro)})` : ' (marque o insumo como combustível no cadastro)'}; manutenção = peças e serviços comprados para o equipamento no mês. São valores gerenciais: o custo já entrou pela compra. Em vermelho, consumo fora do padrão em mais de {num(desvio * 100)}%.</p>
         <div className="cartoes" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))' }}>
