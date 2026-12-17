@@ -108,6 +108,11 @@ cerca de 150 pontos em aberto, além dos que dependem de definição do cliente.
 - Registro do que a projeção mudou em relação ao planejamento aprovado.
 - Percentual de custo por mês separado do de faturamento, por item.
 
+**Regras gerais (lote 16)**
+- O diretor inclui, altera ou exclui produção, apontamento de equipamento e lançamento de custo em mês fechado, sem reabrir o mês, com justificativa obrigatória gravada na auditoria.
+- Exclusão com motivo também em itens do contrato, alojamentos, reposições de caixa, movimentos financeiros, transações do cartão, contratos de terceiros em rascunho e taxas de entrega.
+- Relatório de impostos retidos por NF de medição, na aba de apoio da contabilidade, com exportação.
+
 ## Em aberto, implementável sem depender do cliente
 
 **Planejamento e produção (cerca de 35 pontos)**: quantidade calculada por km; taxa de projeto × plano × campo; fonte e versão do levantamento.
@@ -116,7 +121,7 @@ cerca de 150 pontos em aberto, além dos que dependem de definição do cliente.
 
 **Pessoal, ponto e alimentação (cerca de 24 pontos)**: horários, percentual de hora extra e banco por dia da semana; incidências das rubricas usadas no cálculo; rateio aplicado na nota; estimativa de encargos antes da folha; quadros previsto × pago por função e por colaborador; horas extras realizadas × previstas.
 
-**Fechamento, projeção, financeiro e regras gerais (cerca de 25 pontos)**: lançamento do diretor em mês fechado com justificativa;  restrição do título avulso do financeiro; retenções por NF para a contabilidade; exclusão com motivo nas demais tabelas; abertura até a origem em todos os quadros; parâmetros com vigência; arredondamento padronizado; importação de colaboradores; consulta de custos e alojamento para o ADM.
+**Fechamento, projeção, financeiro e regras gerais (cerca de 25 pontos)**:  restrição do título avulso do financeiro; abertura até a origem em todos os quadros; parâmetros com vigência; arredondamento padronizado; importação de colaboradores; consulta de custos e alojamento para o ADM.
 
 ## Dependem de definição do cliente
 

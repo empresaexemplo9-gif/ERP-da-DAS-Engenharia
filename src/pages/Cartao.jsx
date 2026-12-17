@@ -49,7 +49,7 @@ export default function Cartao({ mes, eqs, edita }) {
   const lancar = (t) => tentar(() => q(sb.rpc('comb_para_apontamento', { p_id: t.id })), recarregar, 'Abastecimento lançado no apontamento do equipamento.')
   const atribuir = (t, id) => tentar(() => q(sb.from('comb_cartao').update({ equipamento_id: id || null }).eq('id', t.id)), recarregar, 'Equipamento atribuído.')
   const excluir = async (t) => (await confirmar(`A transação de ${dataBR(t.data)} (${t.placa}, ${num(t.litros)} L) sai da conferência. Ela volta se o arquivo for importado de novo.`, { titulo: 'Excluir transação', ok: 'Excluir', perigo: true })) &&
-    tentar(() => q(sb.from('comb_cartao').delete().eq('id', t.id)), recarregar, 'Transação excluída.')
+    tentar(() => q(sb.rpc('excluir_com_motivo', { p_tabela: 'comb_cartao', p_id: t.id, p_motivo: 'Transação retirada da conferência do cartão' })), recarregar, 'Transação excluída.')
   const foraDoMes = previa ? previa.linhas.filter((l) => l.data < comp || l.data > fim).length : 0
   const semEq = dados.trans.filter((t) => !t.equipamento_id).length
 

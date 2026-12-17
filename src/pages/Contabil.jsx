@@ -142,6 +142,22 @@ function Depreciacao() {
 
 const ORIG = { compra: 'Compras (fornecedores)', terceiro: 'Terceiros', terc_med: 'Medições de terceiros', locacao: 'Locação de equipamentos', folha: 'Folha (salários líquidos)', evento: 'Férias, 13º e rescisão', dgp: 'DGP', guia_folha: 'Guias da folha', avulso: 'Guias e avulsos', medicao: 'Notas de medição (clientes)' }
 // posição de contas a pagar e a receber no último dia do mês, para conferir com o razão de fornecedores, clientes e obrigações
+// impostos retidos pelo cliente em cada NF de medição emitida no mês
+function Retencoes({ mes, fim, pObra }) {
+  const { dados, erro } = useDados(() => q(sb.rpc('retencoes_nf', { p_ini: mes + '-01', p_fim: fim, p_obra: pObra })), [mes, fim, pObra])
+  if (erro) return <Erro msg={erro} />
+  if (!dados) return null
+  const C = [['iss_ret', 'ISS retido'], ['inss_ret', 'INSS retido'], ['ir_ret', 'IR retido'], ['pcc_ret', 'PIS/COFINS/CSLL'], ['glosa', 'Glosa']]
+  const exportar = () => baixarCSV(`retencoes_${mes}.csv`, ['Obra', 'Cliente', 'Competência', 'NF', 'Data da NF', 'Valor da NF', ...C.map(([, l]) => l), 'Líquido a receber', 'Vencimento'],
+    dados.map((r) => [r.obra, r.cliente || '', dataBR(r.competencia), r.nf_numero, dataBR(r.nf_data), Number(r.valor_nf), ...C.map(([k]) => Number(r[k])), Number(r.liquido), r.vencimento ? dataBR(r.vencimento) : '']))
+  return (<section className="bloco"><div className="bloco-topo"><h3>Impostos retidos por NF emitida em {mes}</h3>{dados.length > 0 && <button className="sec" onClick={exportar}>Exportar para Excel (CSV)</button>}</div>
+    <div className="rolagem"><table><thead><tr><th>Obra</th><th>Cliente</th><th>NF</th><th>Data</th><th className="dir">Valor da NF</th>{C.map(([k, l]) => <th key={k} className="dir">{l}</th>)}<th className="dir">Líquido a receber</th></tr></thead>
+      <tbody>{dados.map((r, i) => <tr key={i}><td>{r.obra}</td><td>{r.cliente || '—'}</td><td>{r.nf_numero}</td><td>{dataBR(r.nf_data)}</td><td className="dir">{brl(r.valor_nf)}</td>{C.map(([k]) => <td key={k} className="dir">{Number(r[k]) ? brl(r[k]) : '—'}</td>)}<td className="dir">{brl(r.liquido)}</td></tr>)}
+        {!dados.length && <tr><td colSpan="10" className="vazio">Nenhuma NF de medição emitida neste mês.</td></tr>}
+        {dados.length > 0 && <tr className="total"><td colSpan="4">Total</td><td className="dir">{brl(soma(dados, (r) => r.valor_nf))}</td>{C.map(([k]) => <td key={k} className="dir">{brl(soma(dados, (r) => r[k]))}</td>)}<td className="dir">{brl(soma(dados, (r) => r.liquido))}</td></tr>}</tbody></table></div>
+    <p className="nota">Retenções informadas pelo financeiro no recebimento de cada NF. Sem retenção informada, as colunas ficam vazias.</p></section>)
+}
+
 function Apoio({ fim, mes, pObra, obras }) {
   const { dados, erro } = useDados(() => q(sb.rpc('ctb_apoio', { p_data: fim, p_obra: pObra })), [fim, pObra])
   const exportar = () => baixarCSV(`apoio_${mes}.csv`, ['Tipo', 'Origem', 'Obra', 'Descrição', 'Favorecido / cliente', 'Documento', 'Data de origem', 'Vencimento', 'Valor em aberto', 'Vencido na data'],
@@ -156,5 +172,5 @@ function Apoio({ fim, mes, pObra, obras }) {
           {!ts.length && <tr><td colSpan="7" className="vazio">Nada em aberto nesta data.</td></tr>}</tbody></table></div></section> }
   return (<><p className="nota">Posição no último dia do mês escolhido: entra o título cuja origem (emissão do documento, competência da folha, data da nota) é até essa data e que ainda não estava pago nela, mesmo que tenha sido pago depois. Serve para conferir com o saldo de fornecedores, clientes, salários e impostos a recolher no balancete. Projeções não entram.
       {' '}<button className="link" onClick={exportar} disabled={!dados.length}>Exportar para Excel (CSV)</button></p>
-    {bloco('pagar', 'Contas a pagar')}{bloco('receber', 'Contas a receber')}</>)
+    {bloco('pagar', 'Contas a pagar')}{bloco('receber', 'Contas a receber')}<Retencoes mes={mes} fim={fim} pObra={pObra} /></>)
 }

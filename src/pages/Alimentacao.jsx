@@ -94,7 +94,7 @@ export default function Alimentacao() {
             <tbody>{dados.taxas.map((t) => <tr key={t.id}><td>{dataBR(t.data)}</td><td>{dados.forn.find((f) => f.id === t.fornecedor_id)?.razao || '—'}</td><td>{t.motivo}<br /><small className="nota">{t.criado_por}</small></td><td className="dir">{brl(t.valor)}</td>
               <td>{t.autorizado_em ? <Selo tom="ok">autorizada por {t.autorizado_por}</Selo> : <Selo tom="alerta">aguardando autorização</Selo>}</td>
               <td className="acoes">{!t.autorizado_em && eh('engenheiro', 'diretor') && <button className="link" onClick={() => tentar(() => q(sb.rpc('alim_taxa_autorizar', { p_id: t.id })), recarregar, 'Taxa autorizada.')}>Autorizar</button>}
-                {!t.autorizado_em && edita && <button className="link perigo" onClick={() => tentar(() => q(sb.from('alim_taxas').delete().eq('id', t.id)), recarregar)}>Excluir</button>}</td></tr>)}
+                {!t.autorizado_em && edita && <button className="link perigo" onClick={() => tentar(() => q(sb.rpc('excluir_com_motivo', { p_tabela: 'alim_taxas', p_id: t.id, p_motivo: 'Taxa de entrega lançada por engano (ainda não autorizada)' })), recarregar)}>Excluir</button>}</td></tr>)}
               {!dados.taxas.length && <tr><td colSpan="6" className="vazio">Nenhuma taxa de entrega neste período.</td></tr>}</tbody></table>
           <p className="nota">A taxa autorizada soma ao “valor pelo ponto” do fornecedor e à conta da trava de aprovação da nota.</p>
         </section>

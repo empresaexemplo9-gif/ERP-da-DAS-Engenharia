@@ -34,8 +34,8 @@ export default function Terceiros() {
   const acao = async (a) => (await confirmar(a === 'aprovar' ? 'Depois de aprovado, itens, preços e retenções não mudam mais. Para alterar será preciso encerrar e fazer um novo contrato.' : 'Contrato encerrado não aceita novas medições.',
     { titulo: a === 'aprovar' ? 'Aprovar contrato' : 'Encerrar contrato', ok: a === 'aprovar' ? 'Aprovar' : 'Encerrar', perigo: a !== 'aprovar' }))
     && tentar(() => q(sb.rpc('terc_contrato_acao', { p_id: c.id, p_acao: a })), recarregar)
-  const excluir = async () => (await confirmar('O rascunho do contrato e seus itens serão excluídos.', { titulo: 'Excluir rascunho', ok: 'Excluir', perigo: true }))
-    && tentar(() => q(sb.from('terc_contratos').delete().eq('id', c.id)), () => { setSel(null); recarregar() })
+  const excluir = async () => { const r = await perguntar('Excluir rascunho', [{ k: 'm', label: 'Motivo da exclusão', type: 'textarea', req: true }], { msg: 'O rascunho do contrato e seus itens serão excluídos. O motivo fica na auditoria.', ok: 'Excluir', perigo: true })
+    r && tentar(() => q(sb.rpc('excluir_com_motivo', { p_tabela: 'terc_contratos', p_id: c.id, p_motivo: r.m })), () => { setSel(null); recarregar() }) }
   if (erro) return <Erro msg={erro} />
   if (!contratos) return <Carregando />
   return (

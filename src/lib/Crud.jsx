@@ -5,6 +5,12 @@ import { lerCSV, numBR, dataISO } from './importar'
 
 const chaveTxt = (x) => String(x ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
 
+// tabelas em que a exclusão pede motivo, e tabelas em que o diretor grava em mês fechado com justificativa
+const COM_MOTIVO = ['producao', 'equip_apontamentos', 'contrato_itens', 'alojamentos', 'caixa_reposicoes', 'fin_movimentos']
+const MES_FECHADO = ['producao', 'equip_apontamentos', 'lancamentos_custo']
+const ehDiretor = async () => { try { return (await q(sb.rpc('meu_perfil'))) === 'diretor' } catch { return false } }
+const justificativa = async () => { const r = await perguntar('Mês fechado: gravar como diretor', [{ k: 'j', label: 'Justificativa', type: 'textarea', req: true }], { msg: 'Este mês já está fechado. Como diretor, você pode gravar sem reabrir o mês; a justificativa fica na auditoria junto com a alteração.', ok: 'Gravar com justificativa', perigo: true }); return r ? r.j : null }
+
 // Tabela + formulário genéricos. cols: {k, label, type, options, req, hide, fmt, ro, def}
 export function Crud({ table, cols, filter = {}, defaults = {}, order = 'id', asc = true, podeEditar = true, podeExcluir = true, podeCriar = true,
   titulo, pk = 'id', aoMudar, acoes, vazio = 'Nenhum registro.', antesSalvar, limite = 500, consulta, chave = '', importavel = false }) {
@@ -68,17 +74,25 @@ export function Crud({ table, cols, filter = {}, defaults = {}, order = 'id', as
         reg[c.k] = v
       }
       if (antesSalvar) reg = antesSalvar(reg)
-      if (edit.__novo) await q(sb.from(table).insert({ ...defaults, ...filter, ...reg }))
-      else await q(sb.from(table).update(reg).eq(pk, edit[pk]))
+      try {
+        if (edit.__novo) await q(sb.from(table).insert({ ...defaults, ...filter, ...reg }))
+        else await q(sb.from(table).update(reg).eq(pk, edit[pk]))
+      } catch (x) {   // mês fechado: o diretor pode gravar com justificativa, sem reabrir o mês
+        if (!(/Mês fechado/i.test(x.message) && MES_FECHADO.includes(table) && await ehDiretor())) throw x
+        const j = await justificativa(); if (!j) throw x
+        await q(sb.rpc('diretor_mes_fechado', { p_tabela: table, p_op: edit.__novo ? 'incluir' : 'alterar', p_id: edit.__novo ? null : edit[pk], p_dados: edit.__novo ? { ...defaults, ...filter, ...reg } : reg, p_motivo: j }))
+      }
       setEdit(null); recarregar(); aoMudar && aoMudar()
     } catch (x) { setErr(/Failed to fetch|NetworkError|Load failed/i.test(x.message) ? 'Sem conexão com o servidor. Nada foi gravado; tente de novo.' : x.message) }
     finally { setOcupado(false) }
   }
   const excluir = async (r) => {
     // produção e apontamento de equipamento só saem com motivo, que fica na auditoria junto com o registro
-    if (['producao', 'equip_apontamentos'].includes(table)) { const m = await perguntar('Excluir registro', [{ k: 'motivo', label: 'Motivo da exclusão', type: 'textarea', req: true }], { msg: 'O registro excluído e o motivo ficam guardados na auditoria.', ok: 'Excluir', perigo: true }); if (!m) return
+    if (COM_MOTIVO.includes(table)) { const m = await perguntar('Excluir registro', [{ k: 'motivo', label: 'Motivo da exclusão', type: 'textarea', req: true }], { msg: 'O registro excluído e o motivo ficam guardados na auditoria.', ok: 'Excluir', perigo: true }); if (!m) return
       try { await q(sb.rpc('excluir_com_motivo', { p_tabela: table, p_id: r[pk], p_motivo: m.motivo })); recarregar(); aoMudar && aoMudar() }
-      catch (x) { if (!/excluir_com_motivo|schema cache/i.test(x.message)) return avisar(x.message)
+      catch (x) { if (/Mês fechado/i.test(x.message) && MES_FECHADO.includes(table) && await ehDiretor()) { const j = await justificativa(); if (!j) return
+          try { await q(sb.rpc('diretor_mes_fechado', { p_tabela: table, p_op: 'excluir', p_id: r[pk], p_dados: {}, p_motivo: j })); recarregar(); aoMudar && aoMudar() } catch (y) { avisar(y.message) } return }
+        if (!/excluir_com_motivo|schema cache/i.test(x.message)) return avisar(x.message)
         try { await q(sb.from(table).delete().eq(pk, r[pk])); recarregar(); aoMudar && aoMudar() } catch (y) { avisar(y.message) } }   // banco ainda sem a função: exclui como antes
       return }
     if (!(await confirmar('Este registro será excluído. Deseja continuar?', { titulo: 'Excluir registro', ok: 'Excluir', perigo: true }))) return
