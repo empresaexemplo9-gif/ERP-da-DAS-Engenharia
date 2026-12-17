@@ -9,7 +9,7 @@ export default function ResultadoObra() {
   const [ano, setAno] = useState(new Date().getFullYear())
   const { dados, erro } = useDados(async () => {
     const [meses, prazos] = await Promise.all([q(sb.rpc('obra_resultado', { p_obra: obra.id, p_ano: ano })), q(sb.rpc('prazo_recebimento'))])
-    return { meses, prazo: prazos.find((p) => p.obra_id === obra.id) }
+    return { meses, prazos, prazo: prazos.find((p) => p.obra_id === obra.id) }
   }, [obra.id, ano])
   if (erro) return <Erro msg={erro} />
   if (!dados) return <Carregando />
@@ -42,6 +42,14 @@ export default function ResultadoObra() {
           <tr><td>Resultado acumulado</td>{ms.map((m, i) => { const a = soma(ms.slice(0, i + 1), (x) => x.resultado); return <td key={m.mes} className="dir" style={{ color: a < 0 ? 'var(--ruim)' : undefined }}>{a ? num(a, 0) : ''}</td> })}<td /></tr></tbody>
       </table></div>
       <p className="nota">Planejado: versão aprovada do planejamento do ano (distribuição mensal). Realizado: o mesmo cálculo do RD (faturamento pela medição do mês; custo lançado mais impostos e administração central). NF e recebido entram no mês da nota e no mês do recebimento.</p>
+      {dados.prazos.length > 0 && (() => { const g = {}
+        for (const x of dados.prazos) { const k = x.cliente || '(sem cliente)'; const c = (g[k] = g[k] || { n: 0, v: 0, dias: 0, ab: 0, ve: 0, obras: [] }); c.n += Number(x.recebidos); c.v += Number(x.valor_recebido); c.dias += Number(x.prazo_medio || 0) * Number(x.valor_recebido); c.ab += Number(x.em_aberto); c.ve += Number(x.vencido); c.obras.push(x) }
+        return <><h4>Prazo médio de recebimento por cliente e obra</h4>
+          <table><thead><tr><th>Cliente / obra</th><th className="dir">NFs recebidas</th><th className="dir">Valor recebido</th><th className="dir">Prazo médio (dias)</th><th className="dir">Prazo do contrato</th><th className="dir">Em aberto</th><th className="dir">Vencido</th></tr></thead>
+            <tbody>{Object.entries(g).flatMap(([cli, c]) => [
+              <tr key={cli} className="total"><td>{cli}</td><td className="dir">{c.n}</td><td className="dir">{brl(c.v)}</td><td className="dir">{c.v ? num(c.dias / c.v, 1) : '—'}</td><td /><td className="dir">{brl(c.ab)}</td><td className="dir" style={{ color: c.ve > 0 ? 'var(--ruim)' : undefined }}>{brl(c.ve)}</td></tr>,
+              ...c.obras.map((x) => <tr key={cli + x.obra_id}><td style={{ paddingLeft: 24 }}>{x.obra}</td><td className="dir">{x.recebidos}</td><td className="dir">{brl(x.valor_recebido)}</td><td className="dir">{x.prazo_medio != null ? num(x.prazo_medio, 1) : '—'}</td><td className="dir">{x.prazo_contrato}</td><td className="dir">{brl(x.em_aberto)}</td><td className="dir">{brl(x.vencido)}</td></tr>)])}</tbody></table>
+          <p className="nota">Mostra as obras a que você tem acesso. O prazo do cliente é a média ponderada pelo valor recebido.</p></> })()}
     </section>
   )
 }

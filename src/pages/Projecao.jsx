@@ -1,7 +1,22 @@
 import { useState } from 'react'
 import { sb, q } from '../lib/sb'
-import { useDados, Erro, brl, pct, soma, Selo, MESES, dataHora, tentar, Carregando, confirmar } from '../lib/util'
+import { useDados, Erro, brl, num, pct, soma, Selo, MESES, dataHora, tentar, Carregando, confirmar } from '../lib/util'
 import { useApp } from '../App'
+import { Anexos } from '../lib/Anexos'
+
+// registro automático do que mudou em relação à projeção salva anterior, item a item, com observação
+function Mudancas({ pj, anterior, edita }) {
+  const { dados, erro, recarregar } = useDados(() => q(sb.rpc('projecao_mudancas', { p_proj: pj.id })), [pj.id, pj.projecao_meses?.length])
+  const obs = (m, v) => tentar(() => (v.trim() ? q(sb.from('projecao_mudanca_obs').upsert({ projecao_id: pj.id, item_id: m.item_id, obs: v.trim() })) : q(sb.from('projecao_mudanca_obs').delete().eq('projecao_id', pj.id).eq('item_id', m.item_id))), recarregar)
+  return (<section className="bloco"><div className="bloco-topo"><h3>O que mudou em relação à projeção {anterior.numero}</h3><button className="sec" onClick={recarregar}>Atualizar</button></div>
+    <Erro msg={erro} />
+    <table><thead><tr><th>Item</th><th>Mudança</th><th className="dir">Saldo antes</th><th className="dir">Saldo agora</th><th className="dir">Valor antes</th><th className="dir">Valor agora</th><th>Observação</th></tr></thead>
+      <tbody>{(dados || []).map((m) => <tr key={m.item_id}><td>{m.codigo} · {m.descricao}</td><td>{m.situacao}{m.distribuicao_mudou ? ' · distribuição nos meses' : ''}</td>
+        <td className="dir">{m.qtd_antes == null ? '—' : num(m.qtd_antes, 4)}</td><td className="dir">{m.qtd_depois == null ? '—' : num(m.qtd_depois, 4)} {m.unidade}</td><td className="dir">{m.valor_antes == null ? '—' : brl(m.valor_antes)}</td><td className="dir">{m.valor_depois == null ? '—' : brl(m.valor_depois)}</td>
+        <td>{edita ? <input defaultValue={m.obs || ''} key={m.item_id + (m.obs || '')} placeholder="Por que mudou" onBlur={(e) => e.target.value !== (m.obs || '') && obs(m, e.target.value)} aria-label={'Observação ' + m.codigo} /> : m.obs || '—'}</td></tr>)}
+        {dados && !dados.length && <tr><td colSpan="7" className="vazio">Nenhuma mudança de quantidade, valor ou distribuição em relação à projeção anterior.</td></tr>}</tbody></table>
+  </section>)
+}
 
 export default function Projecao() {
   const { obra, eh } = useApp()
@@ -21,7 +36,7 @@ export default function Projecao() {
         const fat = soma(ds, (d) => servs.find((s) => s.id === d.plan_servico_id).faturamento * d.pct_fat / 100)
         return { faturamento: fat, custo: soma(ds, (d) => servs.find((s) => s.id === d.plan_servico_id).custo_total * d.pct_custo / 100) + fat * taxa } })
     }
-    return { projs, planMes }
+    return { projs, planMes, planData: plano[0]?.aprovado_em }
   }, [obra.id, ano])
   if (erro) return <Erro msg={erro} />
   if (!dados) return <Carregando />
@@ -44,9 +59,9 @@ export default function Projecao() {
         <div className="bloco-topo"><h3>Histórico de projeções de {obra.codigo}</h3>
           <label className="linha">Ano <input type="number" value={ano} onChange={(e) => { setAno(Number(e.target.value)); setSel(null) }} style={{ width: 90 }} /></label>
           {podeProjetar && <button onClick={nova}>+ Nova projeção</button>}</div>
-        <p className="nota">A projeção não substitui o planejamento, que continua fixo. Meses fechados entram com o realizado do fechamento; os demais são preenchidos pelo engenheiro.</p>
+        <p className="nota">A projeção não substitui o planejamento, que continua fixo. Meses fechados entram com o realizado do fechamento; os demais são preenchidos pelo engenheiro. No quadro, os meses realizados aparecem com fundo verde claro e os projetados sem fundo.</p>
         <table><thead><tr><th>Versão</th><th>Data</th><th className="dir">Faturamento final</th><th className="dir">Custo final</th><th className="dir">Lucratividade</th><th className="dir">%</th><th className="dir">Diferença p/ anterior</th><th /></tr></thead><tbody>
-          {tp && <tr><td>Planejamento inicial</td><td>—</td><td className="dir">{brl(tp.f)}</td><td className="dir">{brl(tp.c)}</td><td className="dir">{brl(tp.l)}</td><td className="dir">{pct(tp.p)}</td><td /><td /></tr>}
+          {tp && <tr><td>Planejamento inicial</td><td>{dados.planData ? dataHora(dados.planData) : '—'}</td><td className="dir">{brl(tp.f)}</td><td className="dir">{brl(tp.c)}</td><td className="dir">{brl(tp.l)}</td><td className="dir">{pct(tp.p)}</td><td /><td /></tr>}
           {dados.projs.map((p, i) => { const t = totais(p.projecao_meses); const ant = i ? totais(dados.projs[i - 1].projecao_meses) : tp
             return <tr key={p.id} className="clicavel" onClick={() => setSel(p.id)}><td>{p.id === pj?.id ? '▸ ' : ''}Projeção {p.numero} {p.status === 'rascunho' ? <Selo tom="alerta">rascunho</Selo> : <Selo tom="ok">salva</Selo>}</td>
               <td>{dataHora(p.salvo_em || p.criado_em)}</td><td className="dir">{brl(t.f)}</td><td className="dir">{brl(t.c)}</td><td className="dir">{brl(t.l)}</td><td className="dir">{pct(t.p)}</td>
@@ -62,12 +77,17 @@ export default function Projecao() {
           <thead><tr><th />{MESES.map((m, i) => <th key={m} className="dir">{m} {meses[i]?.realizado ? <Selo tom="ok">real</Selo> : ''}</th>)}<th className="dir">Ano</th></tr></thead>
           <tbody>
             {[['custo', 'Custo'], ['faturamento', 'Faturamento']].map(([k, l]) => <tr key={k}><td>{l}</td>
-              {meses.map((m) => <td key={m.mes} className="dir">{edita && !m.realizado
+              {meses.map((m) => <td key={m.mes} className="dir" style={m.realizado ? { background: 'rgba(46,125,50,.08)' } : undefined}>{edita && !m.realizado
                 ? <input type="number" step="any" style={{ minWidth: 84 }} defaultValue={m[k]} key={pj.id + k + m.mes + m[k]} aria-label={`${l} ${MESES[m.mes - 1]}`} onBlur={(e) => Number(e.target.value || 0) !== Number(m[k]) && gravarMes(m.mes, k, e.target.value)} />
                 : brl(m[k])}</td>)}
               <td className="dir"><b>{brl(soma(meses, (m) => m[k]))}</b></td></tr>)}
             <tr className="total"><td>Lucratividade</td>{meses.map((m) => <td key={m.mes} className={'dir ' + (m.faturamento - m.custo < 0 ? 'neg' : '')}>{brl(m.faturamento - m.custo)}</td>)}<td className="dir">{brl(totais(meses).l)}</td></tr>
+            <tr><td>Lucratividade %</td>{meses.map((m) => <td key={m.mes} className="dir nota">{Number(m.faturamento) ? pct((m.faturamento - m.custo) / m.faturamento * 100) : '—'}</td>)}<td className="dir">{pct(totais(meses).p)}</td></tr>
+            <tr><td>Custo acumulado</td>{linhaAcum(meses, (m) => m.custo).map((v, i) => <td key={i} className="dir nota">{brl(v)}</td>)}<td /></tr>
+            <tr><td>Faturamento acumulado</td>{linhaAcum(meses, (m) => m.faturamento).map((v, i) => <td key={i} className="dir nota">{brl(v)}</td>)}<td /></tr>
             <tr><td>Lucratividade acumulada</td>{linhaAcum(meses, (m) => m.faturamento - m.custo).map((v, i) => <td key={i} className="dir">{brl(v)}</td>)}<td className="dir">{pct(totais(meses).p)}</td></tr>
+            {dados.planMes && <tr><td>Planejado: custo</td>{dados.planMes.map((m, i) => <td key={i} className="dir nota">{brl(m.custo)}</td>)}<td className="dir nota">{brl(tp.c)}</td></tr>}
+            {dados.planMes && <tr><td>Planejado: faturamento</td>{dados.planMes.map((m, i) => <td key={i} className="dir nota">{brl(m.faturamento)}</td>)}<td className="dir nota">{brl(tp.f)}</td></tr>}
             {dados.planMes && <tr><td>Planejado: lucratividade</td>{dados.planMes.map((m, i) => <td key={i} className="dir nota">{brl(m.faturamento - m.custo)}</td>)}<td className="dir nota">{brl(tp.l)}</td></tr>}
             {anterior && <tr><td>Mudou em relação à projeção {anterior.numero}</td>{meses.map((m) => { const a = anterior.projecao_meses.find((x) => x.mes === m.mes); const d = a ? (m.faturamento - m.custo) - (a.faturamento - a.custo) : 0
               return <td key={m.mes} className={'dir ' + (d < -0.005 ? 'neg' : d > 0.005 ? 'pos' : 'nota')}>{Math.abs(d) > 0.005 ? brl(d) : '='}</td> })}<td /></tr>}
@@ -76,9 +96,14 @@ export default function Projecao() {
         <div className="form" style={{ marginTop: 12 }}>
           {[['consideracoes', 'Considerações (premissas desta versão)'], ['ganhos', 'Possíveis ganhos'], ['perdas', 'Possíveis perdas']].map(([k, l]) => <label key={k}><span>{l}</span>
             <textarea disabled={!edita} defaultValue={pj[k] || ''} key={pj.id + k} onBlur={(e) => e.target.value !== (pj[k] || '') && gravarTxt(k, e.target.value)} /></label>)}
+          {[['ganhos_valor', 'Valor estimado dos ganhos (R$, opcional)'], ['perdas_valor', 'Valor estimado das perdas (R$, opcional)']].map(([k, l]) => <label key={k}><span>{l}</span>
+            <input type="number" step="any" disabled={!edita} defaultValue={pj[k] ?? ''} key={pj.id + k} onBlur={(e) => String(e.target.value) !== String(pj[k] ?? '') && gravarTxt(k, e.target.value === '' ? null : Number(e.target.value))} /></label>)}
         </div>
+        {(Number(pj.ganhos_valor) > 0 || Number(pj.perdas_valor) > 0) && <p className="nota">Se os ganhos e as perdas estimados se confirmarem, a lucratividade do ano muda em {brl((Number(pj.ganhos_valor) || 0) - (Number(pj.perdas_valor) || 0))}.</p>}
       </section>}
       {pj && <ItensSaldo pj={pj} meses={meses} edita={edita} aoMudar={recarregar} />}
+      {pj && anterior && <Mudancas pj={pj} anterior={anterior} edita={edita} />}
+      {pj && <Anexos key={pj.id} tipo="projecao" refId={pj.id} obraId={obra.id} titulo={`Anexos da projeção ${pj.numero} (planilha de soluções, levantamentos)`} podeAnexar={podeProjetar} podeRemover={eh('diretor')} />}
       {pj && <CustoCC pj={pj} meses={meses} edita={edita} aoMudar={recarregar} />}
     </>
   )

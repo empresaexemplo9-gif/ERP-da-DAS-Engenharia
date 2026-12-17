@@ -64,6 +64,7 @@ export function Crud({ table, cols, filter = {}, defaults = {}, order = 'id', as
         let v = edit[c.k]
         if (v === '' || v === undefined) v = null
         if (v != null && (c.type === 'number' || c.type === 'money')) v = Number(v)
+        if (v != null && c.type === 'datetime') v = new Date(v).toISOString()
         reg[c.k] = v
       }
       if (antesSalvar) reg = antesSalvar(reg)
@@ -142,6 +143,8 @@ export function Crud({ table, cols, filter = {}, defaults = {}, order = 'id', as
                   <input type="checkbox" checked={!!edit[c.k]} onChange={(e) => setEdit({ ...edit, [c.k]: e.target.checked })} />
                 ) : c.type === 'textarea' ? (
                   <textarea value={edit[c.k] ?? ''} required={c.req} onChange={(e) => setEdit({ ...edit, [c.k]: e.target.value })} />
+                ) : c.type === 'datetime' ? (
+                  <input type="datetime-local" required={c.req} value={edit[c.k] ? (() => { const d = new Date(edit[c.k]); return isNaN(d) ? '' : new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16) })() : ''} onChange={(e) => setEdit({ ...edit, [c.k]: e.target.value })} />
                 ) : (
                   <input type={c.type === 'money' || c.type === 'number' ? 'number' : c.type === 'date' ? 'date' : c.type === 'time' ? 'time' : 'text'} step="any"
                     value={edit[c.k] ?? ''} required={c.req} list={c.lista ? 'lista-' + c.k : undefined} onChange={(e) => setEdit({ ...edit, [c.k]: e.target.value })} />

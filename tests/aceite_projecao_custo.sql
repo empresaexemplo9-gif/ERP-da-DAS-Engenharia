@@ -31,4 +31,17 @@ select pg_temp.como('c'); select pg_temp.deve_falhar('select projecao_aplicar_cu
 select pg_temp.confere((select count(*) > 0 from projecao_custo_cc((select id from pj))), 'controller consulta o custo por centro de custo');
 select pg_temp.como('e'); select projecao_salvar((select id from pj));
 select pg_temp.deve_falhar('select projecao_aplicar_custo((select id from pj))', 'recalcular o custo de projeção salva');
+-- nova projeção: mudanças em relação à anterior, indireto residual, ganhos com valor e anexo
+create temp table pj2 as select projecao_nova((select id from o), 2026) id; grant select on pj2 to authenticated;
+select pg_temp.confere((select count(*) = 0 from projecao_mudancas((select id from pj2))), 'projeção nova igual à anterior: nenhuma mudança registrada');
+select projecao_item_dist((select id from pj2), (select item_id from projecao_itens where projecao_id = (select id from pj2)), '{0,0,0,0,0,0,0,0,0,0,75,0}');
+select pg_temp.confere((select count(*) = 1 and bool_and(distribuicao_mudou and situacao = 'alterado' and qtd_antes = qtd_depois) from projecao_mudancas((select id from pj2))), 'mudança de distribuição aparece no registro de alterações');
+insert into projecao_mudanca_obs (projecao_id, item_id, obs) select (select id from pj2), item_id, 'Cliente adiou a frente de dezembro' from projecao_itens where projecao_id = (select id from pj2);
+select pg_temp.confere((select obs = 'Cliente adiou a frente de dezembro' from projecao_mudancas((select id from pj2))), 'cada mudança aceita observação');
+select pg_temp.confere(current_date > '2026-12-31' or (select custo = 5000 from projecao_custo_cc((select id from pj2)) where mes = 12 and cc = 'CC0001'), 'indireto continua correndo no mês atual mesmo sem faturamento projetado');
+update projecoes set ganhos = 'Reequilíbrio do CAP', ganhos_valor = 15000, perdas_valor = 4000 where id = (select id from pj2);
+insert into anexos_doc (obra_id, tipo, ref_id, descricao, path, fonte, versao) select (select id from o), 'projecao', (select id from pj2), 'Planilha de soluções', 'x/projecao/solucoes.xlsx', 'Topografia', 'rev. 2';
+select pg_temp.confere((select count(*) = 1 from anexos_doc where tipo = 'projecao' and fonte = 'Topografia'), 'projeção aceita anexo com fonte e versão');
+select pg_temp.deve_falhar('insert into anexos_doc (obra_id, tipo, ref_id, descricao, path) select (select id from o), ''projecao'', gen_random_uuid(), ''x'', ''y''', 'anexo de projeção inexistente');
+select pg_temp.como('c'); select pg_temp.deve_falhar('insert into projecao_mudanca_obs (projecao_id, item_id, obs) select (select id from pj), item_id, ''x'' from projecao_itens where projecao_id = (select id from pj)', 'observação em projeção já salva');
 \echo ACEITE PROJEÇÃO CUSTO POR CC: TODOS OS TESTES PASSARAM

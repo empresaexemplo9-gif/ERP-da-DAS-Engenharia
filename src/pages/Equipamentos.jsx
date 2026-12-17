@@ -83,7 +83,7 @@ export default function Equipamentos() {
             {porMotivo.map(([m, h]) => <tr key={m}><td>{m}</td><td className="dir">{num(h)}</td></tr>)}{!porMotivo.length && <tr><td colSpan="2" className="vazio">Nenhuma parada no mês.</td></tr>}</tbody></table></div>
         </div>
       </section>}
-      {aba === 'frota' && <Crud table="equipamentos" titulo="Frota" order="codigo" podeEditar={edita} podeExcluir={false} aoMudar={() => setN(n + 1)} defaults={{}}
+      {aba === 'frota' && <Crud table="equipamentos" importavel titulo="Frota" order="codigo" podeEditar={edita} podeExcluir={false} aoMudar={() => setN(n + 1)} defaults={{}}
         acoes={(e) => edita && <button className="link" onClick={async () => { const r = await perguntar(`Movimentar ${e.codigo}`, [
           { k: 'obra', label: 'Destino', req: true, options: [{ v: 'patio', l: 'Sair da obra (pátio / devolução)' }, ...obras.filter((o) => o.id !== e.obra_id).map((o) => ({ v: o.id, l: `${o.codigo} · ${o.nome}` }))] },
           { k: 'data', label: 'Data da movimentação', type: 'date', req: true, def: hojeISO() }, { k: 'medidor', label: 'Horímetro ou odômetro na saída', type: 'number', req: true }, { k: 'obs', label: 'Observação' }],

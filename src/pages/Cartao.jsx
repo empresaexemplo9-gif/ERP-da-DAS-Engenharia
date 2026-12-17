@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { sb, q } from '../lib/sb'
-import { useDados, Erro, Carregando, Selo, Modal, brl, num, dataBR, fimDoMes, soma, tentar, avisar, confirmar } from '../lib/util'
+import { useDados, Erro, Carregando, Selo, Modal, brl, num, dataBR, fimDoMes, soma, tentar, avisar, confirmar, perguntar } from '../lib/util'
 import { lerCartaoCombustivel } from '../lib/importar'
 import { useApp } from '../App'
 
@@ -36,6 +36,15 @@ export default function Cartao({ mes, eqs, edita }) {
       avisar(`${r.novas} transação(ões) importada(s)` + (r.repetidas ? `, ${r.repetidas} já estava(m) no sistema` : '') + (r.sem_equipamento ? `. ${r.sem_equipamento} com placa não reconhecida: atribua o equipamento na lista.` : '.'), r.sem_equipamento ? 'alerta' : 'ok')
       setPrevia(null)
     }, recarregar); setOcupado(false) }
+  // lançamento manual de um abastecimento no cartão (sem arquivo): entra na mesma conferência
+  const manual = async () => { const r = await perguntar('Lançar abastecimento do cartão', [{ k: 'data', label: 'Data', type: 'date', req: true, def: comp }, { k: 'hora', label: 'Hora (hh:mm)' }, { k: 'placa', label: 'Placa ou frota', req: true },
+      { k: 'litros', label: 'Litros', type: 'number', req: true }, { k: 'valor', label: 'Valor (R$)', type: 'number', req: true }, { k: 'medidor', label: 'Hodômetro / horímetro', type: 'number' }, { k: 'posto', label: 'Posto' }, { k: 'cupom', label: 'Nº do cupom' }],
+      { msg: 'Use quando não há arquivo da operadora. A placa é reconhecida pelo cadastro de frota, como na importação.', ok: 'Lançar' }); if (!r) return
+    if (!(Number(r.litros) > 0)) return avisar('Informe os litros.', 'erro')
+    const placa = String(r.placa).trim().toUpperCase()
+    tentar(async () => { const x = await q(sb.rpc('comb_importar', { p_obra: obra.id, p_arquivo: 'lançamento manual', p_linhas: [{ data: r.data, hora: r.hora || '', placa, litros: Number(r.litros), valor: Number(r.valor) || 0, medidor: r.medidor === '' || r.medidor == null ? null : Number(r.medidor), posto: r.posto || '', produto: 'Diesel', motorista: '', cupom: r.cupom || '',
+        chave: ['manual', r.data, r.hora || '', placa, r.litros, r.cupom || ''].join('|') }] }))
+      avisar(x.novas ? 'Abastecimento lançado.' + (x.sem_equipamento ? ' Placa não reconhecida: atribua o equipamento na lista.' : '') : 'Este abastecimento já estava lançado.', x.novas && !x.sem_equipamento ? 'ok' : 'alerta') }, recarregar) }
   const atribuir = (t, id) => tentar(() => q(sb.from('comb_cartao').update({ equipamento_id: id || null }).eq('id', t.id)), recarregar, 'Equipamento atribuído.')
   const excluir = async (t) => (await confirmar(`A transação de ${dataBR(t.data)} (${t.placa}, ${num(t.litros)} L) sai da conferência. Ela volta se o arquivo for importado de novo.`, { titulo: 'Excluir transação', ok: 'Excluir', perigo: true })) &&
     tentar(() => q(sb.from('comb_cartao').delete().eq('id', t.id)), recarregar, 'Transação excluída.')
@@ -46,7 +55,7 @@ export default function Cartao({ mes, eqs, edita }) {
     <>
       <section className="bloco">
         <div className="bloco-topo"><h3>Cartão combustível × diesel apontado · {mes}</h3>
-          {edita && <><input ref={arq} type="file" accept=".csv,.txt" hidden onChange={abrir} aria-label="Arquivo do cartão combustível" /><button onClick={() => arq.current.click()}>Importar extrato (CSV)</button></>}</div>
+          {edita && <><input ref={arq} type="file" accept=".csv,.txt" hidden onChange={abrir} aria-label="Arquivo do cartão combustível" /><button onClick={() => arq.current.click()}>Importar extrato (CSV)</button><button className="sec" onClick={manual}>Lançar manualmente</button></>}</div>
         <div className="cartoes">
           <div className="kpi"><span>Litros no cartão</span><b>{num(soma(dados.conf, (c) => c.litros_cartao))} L</b></div>
           <div className="kpi"><span>Litros apontados</span><b>{num(soma(dados.conf, (c) => c.litros_apontados))} L</b></div>
