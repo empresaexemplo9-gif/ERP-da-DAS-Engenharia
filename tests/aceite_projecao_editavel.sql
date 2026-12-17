@@ -40,4 +40,16 @@ select pg_temp.confere((select count(*) = 0 from projecao_servicos where projeca
 create temp table pj3 as select projecao_nova((select id from o), 2026) id; grant select on pj3 to authenticated;
 select projecao_copiar_plano((select id from pj3));
 select pg_temp.confere((select count(*) = 1 from projecao_recursos r join projecao_servicos s on s.id = r.projecao_servico_id where s.projecao_id = (select id from pj3) and r.descricao = 'Equipe extra de acabamento'), 'a projeção seguinte parte da cópia já ajustada da anterior');
+-- comparação entre duas versões salvas, recurso a recurso
+select pg_temp.confere((select count(*) = 0 from projecao_recursos_mudancas((select id from pj3))), 'cópia recém-criada não tem diferença para a versão anterior');
+create temp table rx as select r.id, r.preco, r.descricao, r.projecao_servico_id sid from projecao_recursos r join projecao_servicos s on s.id = r.projecao_servico_id where s.projecao_id = (select id from pj3) and r.incluido and r.preco > 0 order by r.descricao limit 1; grant select on rx to authenticated;
+update projecao_recursos set preco = preco + 10 where id = (select id from rx);
+update projecao_servicos set producao_dia = producao_dia + 5 where id = (select sid from rx);
+insert into projecao_recursos (projecao_servico_id, cc, tipo, descricao, base, quantidade, coef, preco) select sid, 'CC0033', 'equipamento', 'Rolo extra de exemplo', 'dia', 1, 1, 500 from rx;
+delete from projecao_recursos where id = (select r.id from projecao_recursos r join projecao_servicos s on s.id = r.projecao_servico_id where s.projecao_id = (select id from pj3) and r.id <> (select id from rx) and r.descricao <> 'Rolo extra de exemplo' order by r.descricao limit 1);
+create temp table mx as select * from projecao_recursos_mudancas((select id from pj3));
+select pg_temp.confere((select count(*) = 1 from mx where campo = 'preço' and recurso = (select descricao from rx) and depois::numeric = antes::numeric + 10) and (select count(*) = 1 from mx where campo = 'produção por dia')
+  and (select count(*) = 1 from mx where campo = 'recurso incluído' and recurso = 'Rolo extra de exemplo' and depois::numeric = 500) and (select count(*) = 1 from mx where campo = 'recurso retirado') and (select count(*) = 4 from mx),
+  'a comparação lista preço alterado, produção alterada, recurso incluído e recurso retirado, e nada além disso');
+select pg_temp.como('3'); select pg_temp.confere((select count(*) = 0 from projecao_recursos_mudancas((select id from pj3))), 'financeiro não vê a comparação');
 \echo ACEITE PROJEÇÃO EDITÁVEL: TODOS OS TESTES PASSARAM

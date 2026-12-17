@@ -139,6 +139,17 @@ além dos que dependem de definição do cliente. Este documento registra, lote 
 - Função no servidor (`supabase/functions/chk-fotos`) que, a partir do link de validação, devolve links temporários das fotos; botão "Ver as fotos" na página pública.
 - Publicada sem login porque a página do dono não tem login: a chave de acesso é o próprio link do checklist.
 
+**Pontos atendidos em parte (lote 22, migração 0096)**
+- Fichas: faixa por ticket, estaca de origem por viagem e horários das viagens no BGS.
+- Acerto de diesel com o locador calculado (capacidade do tanque no cadastro; preço médio das compras).
+- Ponto: transferido continua na lista da obra de origem; cada dia só na obra em que o colaborador estava; configuração com vigência.
+- Lista de alimentação do escritório separada.
+- Lançamentos de origem abertos a partir do RD por grupo, quadro anual, RD do ano, resultado da obra, lançamentos e razão contábeis.
+- Comparação entre versões da projeção recurso a recurso.
+- Exclusão com motivo em mais 22 tabelas.
+- Correção: a aba Equipes (Colaboradores) dava erro ao abrir desde o lote de cadastros; corrigida.
+- Conferido no navegador local: as janelas de origem (cinco relatórios) e o pedido de motivo. Só por teste de banco e compilação: transferido no ponto, vigência, acerto de diesel, lista do escritório, campos novos das fichas e a tela da comparação da projeção.
+
 ## O que segue em aberto
 
 A lista atual do que falta e do que depende de definição da DAS, por módulo, está em `comparativo-especificacao.md`.

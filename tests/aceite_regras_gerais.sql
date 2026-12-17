@@ -41,7 +41,7 @@ select pg_temp.deve_falhar('delete from alojamentos where id = ''a1a1a1a1-0000-0
 select excluir_com_motivo('alojamentos', 'a1a1a1a1-0000-0000-0000-000000000001', 'Cadastrado em duplicidade');
 reset role;
 select pg_temp.confere((select count(*) = 0 from alojamentos) and (select motivo = 'Exclusão: Cadastrado em duplicidade' from auditoria where tabela = 'alojamentos' and acao = 'DELETE'), 'alojamento excluído com motivo, registrado na auditoria');
-select pg_temp.confere((select count(*) = 9 from pg_trigger where tgname = 'trg_excl_motivo'), 'nove tabelas exigem motivo para excluir');
+select pg_temp.confere((select count(*) >= 9 from pg_trigger where tgname = 'trg_excl_motivo'), 'pelo menos nove tabelas exigem motivo para excluir');
 
 -- 3. retenções por NF
 select pg_temp.como('3');

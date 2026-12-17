@@ -151,19 +151,21 @@ function Pedido({ obra, edita }) {
     const [ls, ps] = await Promise.all([q(sb.rpc('alim_lista', { p_obra: obra.id, p_data: dia })), q(sb.rpc('alim_pedido', { p_obra: obra.id, p_data: dia }))])
     if (!ls.length) throw new Error('Nenhum colaborador ativo nesta data.')
     const esc = (x) => String(x ?? '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]))
-    const eqs = [...new Set(ls.map((l) => l.equipe))]
+    // escritório (indiretos) sai numa lista própria, antes das equipes de campo
+    const ESC = 'Escritório'; const grupo = (l) => (l.tipo === 'indireto' ? ESC : l.equipe)
+    const eqs = [...new Set(ls.map(grupo))].sort((a, b) => (a === ESC ? -1 : b === ESC ? 1 : 0))
     const preco = (eq) => ORD.map((r) => { const x = ps.find((p) => (p.equipe || 'Sem equipe') === eq && p.refeicao === r); return x ? `${REF[r]} ${brl(x.preco)} (${esc(x.fornecedor)})` : null }).filter(Boolean).join(' · ')
     const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Lista de alimentação</title><style>
       body{font:12px Arial,sans-serif;margin:18px;color:#000} h1{font-size:15px;margin:0 0 2px} h2{font-size:13px;margin:0 0 4px} .pg{page-break-after:always;margin-bottom:24px}
       table{width:100%;border-collapse:collapse;margin-top:6px} th,td{border:1px solid #000;padding:4px;height:24px} th{background:#eee;font-size:11px} td.c{width:34px} td.a{width:210px}
       .av{border:1px solid #000;padding:6px;margin-top:8px;font-weight:bold} .ass{display:grid;grid-template-columns:repeat(2,1fr);gap:40px;margin-top:36px;text-align:center} .ass div{border-top:1px solid #000;padding-top:4px}
-    </style></head><body>${eqs.map((eq) => { const g = ls.filter((l) => l.equipe === eq); return `<div class="pg"><h1>EAR · DAS Engenharia · Lista diária de alimentação</h1>
-      <h2>${esc(obra.codigo)} · ${esc(obra.nome)} · ${dataBR(dia)} · Equipe: ${esc(eq)}${g[0].encarregado ? ' · Encarregado: ' + esc(g[0].encarregado) : ''}</h2>
-      <div>Preço combinado: ${preco(eq) || 'sem fornecedor definido para o dia'}</div>
+    </style></head><body>${eqs.map((eq) => { const g = ls.filter((l) => grupo(l) === eq); const eqsG = eq === ESC ? [...new Set(g.map((l) => l.equipe))] : [eq]; return `<div class="pg"><h1>EAR · DAS Engenharia · Lista diária de alimentação</h1>
+      <h2>${esc(obra.codigo)} · ${esc(obra.nome)} · ${dataBR(dia)} · ${eq === ESC ? 'Escritório (indiretos)' : 'Equipe: ' + esc(eq) + (g[0].encarregado ? ' · Encarregado: ' + esc(g[0].encarregado) : '')}</h2>
+      <div>Preço combinado: ${[...new Set(eqsG.map(preco).filter(Boolean))].join(' | ') || 'sem fornecedor definido para o dia'}</div>
       <table><thead><tr><th>Chapa</th><th>Colaborador</th><th>Função</th>${ORD.map((r) => `<th>${REF[r]}</th>`).join('')}<th>Assinatura</th></tr></thead><tbody>
       ${g.map((l) => `<tr><td>${esc(l.chapa)}</td><td>${esc(l.nome)}</td><td>${esc(l.funcao || '')}</td>${ORD.map(() => '<td class="c"></td>').join('')}<td class="a"></td></tr>`).join('')}</tbody></table>
       <div class="av">Atenção: consumo sem o nome e a assinatura do colaborador nesta lista não será pago ao fornecedor.</div>
-      <div class="ass"><div>Encarregado</div><div>Fornecedor</div></div></div>` }).join('')}<script>window.onload=()=>window.print()</script></body></html>`
+      <div class="ass"><div>${eq === ESC ? 'Responsável do escritório' : 'Encarregado'}</div><div>Fornecedor</div></div></div>` }).join('')}<script>window.onload=()=>window.print()</script></body></html>`
     const w = window.open('', '_blank'); if (!w) throw new Error('O navegador bloqueou a janela de impressão. Permita pop-ups para este site.')
     w.document.write(html); w.document.close() })
   const forn = dados ? [...new Set(dados.map((p) => p.fornecedor_id))] : []

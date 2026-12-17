@@ -43,7 +43,7 @@ update ponto_dias set tipo = 'F', entrada = null, saida = null where data = '202
 select pg_temp.como('1'); select folha_calcular((select id from o), '2026-12-01');
 select pg_temp.confere((select faltas = 3 and dsr_perdidos = 2 and dias_pagos = 25 from f where chapa = 'EX-02'), 'faltas em duas semanas perdem dois descansos');
 select pg_temp.confere((select bool_and(inss = folha_inss(bruto - v_reembolso, 2026)) from f), 'o desconto reduz a base do INSS');
-update ponto_config set desconta_dsr = false where obra_id = (select id from o);
+update ponto_config set desconta_dsr = false, vigente_desde = '2026-01-01' where obra_id = (select id from o);
 select folha_calcular((select id from o), '2026-12-01');
 select pg_temp.confere((select dsr_perdidos = 0 and dias_pagos = 27 from f where chapa = 'EX-02') and (select dsr_perdidos = 0 and dias_pagos = 29 from f where chapa = 'EX-01'), 'obra configurada para não descontar o DSR: só o dia da falta sai');
 \echo ACEITE DSR POR FALTA: TODOS OS TESTES PASSARAM

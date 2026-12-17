@@ -2,12 +2,13 @@ import { useState } from 'react'
 import { sb, q } from '../lib/sb'
 import { useDados, Erro, Carregando, brl, num, pct, soma, MESES } from '../lib/util'
 import { useApp } from '../App'
+import { OrigemCustos } from '../lib/Origem'
 
 // RD do ano: acumulado (realizado, Projetado I e II) e os 12 meses lado a lado, na árvore Serviço → grupo (GCC) → CC,
 // de uma ou de várias obras somadas.
 export default function RdAno({ ano, mesAte }) {
   const { obra, obras, servicos, ccs } = useApp()
-  const [sel, setSel] = useState([obra.id]); const [visao, setVisao] = useState('acum'); const [fServ, setFServ] = useState(''); const [fGcc, setFGcc] = useState(''); const [abertos, setAbertos] = useState({})
+  const [sel, setSel] = useState([obra.id]); const [visao, setVisao] = useState('acum'); const [fServ, setFServ] = useState(''); const [fGcc, setFGcc] = useState(''); const [abertos, setAbertos] = useState({}); const [orig, setOrig] = useState(null)
   const ids = sel.length ? sel : [obra.id]
   const { dados, erro } = useDados(() => q(sb.rpc('rd_linhas', { p_obras: ids, p_ano: ano })), [ids.join(','), ano])
   if (erro) return <Erro msg={erro} />
@@ -40,7 +41,7 @@ export default function RdAno({ ano, mesAte }) {
       linhas.push(<tr key={kg} className="clicavel" onClick={() => tog(kg)}><td style={{ paddingLeft: 22 }}>{abertos[kg] ? '▾' : '▸'} {g}</td><Lin arr={porG[g]} /></tr>)
       if (!abertos[kg]) continue
       const porC = grupo(porG[g], (l) => l.cc)
-      for (const c of Object.keys(porC).sort()) linhas.push(<tr key={kg + c}><td style={{ paddingLeft: 44 }} className="nota">{ccNome(c)}</td><Lin arr={porC[c]} /></tr>) } }
+      for (const c of Object.keys(porC).sort()) linhas.push(<tr key={kg + c} className="clicavel" title="Abrir os lançamentos de origem" onClick={() => setOrig({ titulo: `${sv} · ${ccNome(c)} · ${visao === 'acum' ? 'até ' + MESES[mesAte - 1] : 'ano'} de ${ano}`, servicos: [sv], ccs: [c], fim: `${ano}-${String(visao === 'acum' ? mesAte : 12).padStart(2, '0')}-01` })}><td style={{ paddingLeft: 44 }} className="nota">{ccNome(c)}</td><Lin arr={porC[c]} /></tr>) } }
   const tt = T(ate); const fAc = fat(null)
   return (
     <section className="bloco">
@@ -64,7 +65,8 @@ export default function RdAno({ ano, mesAte }) {
           {visao === 'doze' && !fServ && !fGcc && <tr><td>Faturamento</td>{MESES.map((_, i) => <td key={i} className="dir">{fat(i + 1) ? num(fat(i + 1), 0) : ''}</td>)}<td className="dir"><b>{num(soma(dados.filter((l) => !l.servico), (l) => l.faturamento), 0)}</b></td></tr>}
           {!base.length && <tr><td colSpan="14" className="vazio">Nenhum custo realizado em {ano} com estes filtros.</td></tr>}</tbody>
       </table></div>
-      <p className="nota">Clique no serviço e no grupo para abrir até o centro de custo. Mesma regra do RD do mês: Projetado I é o plano em 30 dias; Projetado II ajusta o plano pela produção real. Só entram os meses em que a obra teve custo realizado, para não somar projetado de mês parado. Adm. central e impostos aparecem em C.INDIRETO.</p>
+      <p className="nota">Clique no serviço e no grupo para abrir até o centro de custo, e no centro de custo para ver os lançamentos de origem. Mesma regra do RD do mês: Projetado I é o plano em 30 dias; Projetado II ajusta o plano pela produção real. Só entram os meses em que a obra teve custo realizado, para não somar projetado de mês parado. Adm. central e impostos aparecem em C.INDIRETO.</p>
+      {orig && <OrigemCustos titulo={orig.titulo} servicos={orig.servicos} ccs={orig.ccs} obras={ids} ini={`${ano}-01-01`} fim={orig.fim} onClose={() => setOrig(null)} />}
     </section>
   )
 }

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { sb, q } from '../lib/sb'
 import { useDados, Erro, Modal, Carregando, Selo, num, dataBR, hojeISO, soma, tentar, avisar, confirmar, perguntar, fimDoMes } from '../lib/util'
 import { useApp } from '../App'
+import { pedirMotivo, excluirMotivo } from '../lib/Crud'
 
 const n = (v) => { const x = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(x) ? x : 0 }
 const ext = (l) => Math.max(0, (n(l.estaca_fim) - n(l.estaca_ini)) * 20)           // 1 estaca = 20 m
@@ -10,19 +11,22 @@ const E = [{ k: 'estaca_ini', l: 'Estaca inicial', t: 'n' }, { k: 'estaca_fim', 
 
 // Cada tipo: campos do cabeçalho, campos da linha (na ordem do papel), colunas calculadas por linha e o resumo da ficha.
 // "qtd" é o que vai para a produção ao conferir (null = ficha só de controle).
+// viagens do trecho de BGS: o número informado ou, em branco, a contagem dos horários anotados
+const vg = (l) => n(l.viagens) || (String(l.horarios || '').match(/\d{1,2}[:h]\d{2}/g) || []).length
 export const TIPOS = {
   viagens: { nome: 'Viagens de caminhão (terraplenagem, cascalho)', linhasPapel: 21, assin: ['Rubrica na saída', 'Rubrica na chegada'],
     cab: [{ k: 'local', l: 'Local / trecho' }, { k: 'lado', l: 'Lado' }, { k: 'carga', l: 'Equipamento de carga (escavadeira)' }, { k: 'h_carga', l: 'Horas do equipamento de carga', t: 'n' }, { k: 'destino', l: 'Jazida / cascalheira / destino' }, { k: 'material', l: 'Material' }, { k: 'placa', l: 'Placa / prefixo' }, { k: 'contratada', l: 'Contratada' }, { k: 'capacidade', l: 'Capacidade do caminhão (m³)', t: 'n' }, { k: 'h_trab', l: 'Horas trabalhadas do caminhão (pagamento por hora)', t: 'n' }, { k: 'estaca_origem', l: 'Estaca da jazida / origem', t: 'n' }, { k: 'dmt', l: 'DMT informada (km)', t: 'n', d: 'Em branco: calcula pela estaca de origem e de descarga.' }, { k: 'dt_min', l: 'DT mínimo (km)', t: 'n' }],
-    lin: [{ k: 'saida', l: 'Saída', t: 'h' }, { k: 'chegada', l: 'Chegada', t: 'h' }, { k: 'material', l: 'Material' }, { k: 'estaca', l: 'Descarga (estaca)', t: 'n' }],
-    calc: (c, ls) => { const v = ls.length, vol = v * n(c.capacidade); const dist = ls.filter((l) => l.estaca !== '' && l.estaca != null && c.estaca_origem !== '' && c.estaca_origem != null).map((l) => Math.abs(n(l.estaca) - n(c.estaca_origem)) * 0.02)
+    lin: [{ k: 'saida', l: 'Saída', t: 'h' }, { k: 'chegada', l: 'Chegada', t: 'h' }, { k: 'material', l: 'Material' }, { k: 'origem', l: 'Origem (estaca)', t: 'n' }, { k: 'estaca', l: 'Descarga (estaca)', t: 'n' }],
+    calc: (c, ls) => { const v = ls.length, vol = v * n(c.capacidade); const tem = (x) => x !== '' && x != null; const org = (l) => (tem(l.origem) ? l.origem : c.estaca_origem)   // a origem da viagem vale sobre a do cabeçalho
+      const dist = ls.filter((l) => tem(l.estaca) && tem(org(l))).map((l) => Math.abs(n(l.estaca) - n(org(l))) * 0.02)
       const dmt = Math.max(n(c.dmt) || (dist.length ? soma(dist, (x) => x) / dist.length : 0), n(c.dt_min))
       return { res: [['Viagens', v, ''], ['Volume (viagens × capacidade)', vol, 'm³'], ['DMT', dmt, 'km'], ['Momento de transporte', vol * dmt, 'm³·km'], ...(n(c.h_carga) ? [['Produção do equipamento de carga', vol / n(c.h_carga), 'm³/h']] : [])], qtd: vol, un: 'm³', momento: vol * dmt } } },
   usina: { nome: 'Usina: tickets de pesagem de massa', linhasPapel: 25,
     cab: [{ k: 'faixa', l: 'Faixa do CBUQ' }, { k: 'cap', l: 'CAP consumido no dia (t)', t: 'n' }, { k: 'teor_projeto', l: 'Teor de CAP de projeto (%)', t: 'n' }, { k: 'agregados', l: 'Agregados consumidos (t)', t: 'n' }, { k: 'oleo', l: 'Óleo de queima (L)', t: 'n' }, { k: 'rejeito', l: 'Rejeito (t)', t: 'n' }],
-    lin: [{ k: 'ticket', l: 'Nº do ticket' }, { k: 'placa', l: 'Placa' }, { k: 'hora', l: 'Hora de saída', t: 'h' }, { k: 'bruto', l: 'Bruto (t)', t: 'n' }, { k: 'tara', l: 'Tara (t)', t: 'n' }, { k: 'temp', l: 'Temperatura (°C)', t: 'n' }],
+    lin: [{ k: 'ticket', l: 'Nº do ticket' }, { k: 'placa', l: 'Placa' }, { k: 'faixa', l: 'Faixa' }, { k: 'hora', l: 'Hora de saída', t: 'h' }, { k: 'bruto', l: 'Bruto (t)', t: 'n' }, { k: 'tara', l: 'Tara (t)', t: 'n' }, { k: 'temp', l: 'Temperatura (°C)', t: 'n' }],
     lc: [['Líquido (t)', (l) => n(l.bruto) - n(l.tara)], ['Acumulado (t)', (l, i, ls) => soma(ls.slice(0, i + 1), (x) => n(x.bruto) - n(x.tara))]],
     calc: (c, ls) => { const t = soma(ls, (l) => n(l.bruto) - n(l.tara)); const usinado = t + n(c.rejeito); const teor = usinado && n(c.cap) ? n(c.cap) / usinado * 100 : 0
-      return { mat: [['CAP', n(c.cap), 't'], ['Agregados', n(c.agregados), 't'], ['Óleo de queima', n(c.oleo), 'L']], res: [['Tickets', ls.length, ''], ['Toneladas produzidas no dia', t, 't'], ...(n(c.rejeito) ? [['Rejeito', n(c.rejeito), 't']] : []), ...(teor ? [['Teor de CAP real', teor, '%']] : []), ...(n(c.oleo) && usinado ? [['Óleo de queima', n(c.oleo) / usinado, 'L/t']] : [])], qtd: t, un: 't',
+      return { mat: [['CAP', n(c.cap), 't'], ['Agregados', n(c.agregados), 't'], ['Óleo de queima', n(c.oleo), 'L']], res: [['Tickets', ls.length, ''], ['Toneladas produzidas no dia', t, 't'], ...(() => { const g = {}; for (const l of ls) { const f = String(l.faixa || c.faixa || '').trim(); if (f) g[f] = (g[f] || 0) + n(l.bruto) - n(l.tara) } return Object.keys(g).length > 1 ? Object.entries(g).map(([f, v]) => ['Faixa ' + f, v, 't']) : [] })(), ...(n(c.rejeito) ? [['Rejeito', n(c.rejeito), 't']] : []), ...(teor ? [['Teor de CAP real', teor, '%']] : []), ...(n(c.oleo) && usinado ? [['Óleo de queima', n(c.oleo) / usinado, 'L/t']] : [])], qtd: t, un: 't',
         alerta: teor && n(c.teor_projeto) && Math.abs(teor - n(c.teor_projeto)) > 0.3 ? `Teor de CAP de ${num(teor)}% fora do projeto (${num(c.teor_projeto)}% ± 0,3).` : null } } },
   aplicacao: { nome: 'Aplicação de CBUQ', linhasPapel: 20,
     cab: [{ k: 'densidade', l: 'Densidade (t/m³)', t: 'n', def: 2.375 }, { k: 'esp_projeto', l: 'Espessura de projeto (cm)', t: 'n' }, { k: 'tolerancia', l: 'Tolerância (cm)', t: 'n', def: 0.5 }],
@@ -44,9 +48,9 @@ export const TIPOS = {
       return { mat: [['Brita', b, 'kg'], ['Emulsão', e, 'L']], res: [['Área executada', a, 'm²'], ['Brita aplicada', b, 'kg'], ['Taxa de brita no campo', tb, 'kg/m²'], ...(n(c.taxa_brita) ? [['Brita: diferença para o projeto', tb - n(c.taxa_brita), 'kg/m²']] : []), ['Emulsão aplicada', e, 'L'], ['Taxa de emulsão no campo', te, 'L/m²'], ...(n(c.taxa_emulsao) ? [['Emulsão: diferença para o projeto', te - n(c.taxa_emulsao), 'L/m²']] : [])], qtd: a, un: 'm²',
         alerta: fora(tb, c.taxa_brita) || fora(te, c.taxa_emulsao) ? 'Taxa de campo mais de 10% diferente da taxa de projeto.' : null } } },
   bgs: { nome: 'BGS: base e sub-base de brita graduada', linhasPapel: 15, cab: [{ k: 'capacidade', l: 'Capacidade do caminhão (m³)', t: 'n' }, { k: 'h_trab', l: 'Horas trabalhadas do caminhão (pagamento por hora)', t: 'n' }],
-    lin: [...E, { k: 'lado', l: 'Lado' }, { k: 'largura', l: 'Largura (m)', t: 'n' }, { k: 'espessura', l: 'Espessura (m)', t: 'n' }, { k: 'viagens', l: 'Viagens', t: 'n' }],
-    lc: [['Volume aplicado (m³)', (l) => ext(l) * n(l.largura) * n(l.espessura)]],
-    calc: (c, ls) => { const va = soma(ls, (l) => ext(l) * n(l.largura) * n(l.espessura)), vt = soma(ls, (l) => n(l.viagens)) * n(c.capacidade)
+    lin: [...E, { k: 'lado', l: 'Lado' }, { k: 'largura', l: 'Largura (m)', t: 'n' }, { k: 'espessura', l: 'Espessura (m)', t: 'n' }, { k: 'viagens', l: 'Viagens', t: 'n' }, { k: 'horarios', l: 'Horários das viagens (07:10, 07:55…)' }],
+    lc: [['Volume aplicado (m³)', (l) => ext(l) * n(l.largura) * n(l.espessura)], ['Viagens contadas', (l) => vg(l)]],
+    calc: (c, ls) => { const va = soma(ls, (l) => ext(l) * n(l.largura) * n(l.espessura)), vt = soma(ls, (l) => vg(l)) * n(c.capacidade)
       return { res: [['Volume aplicado (ext. × larg. × esp.)', va, 'm³'], ['Volume transportado (viagens × capacidade)', vt, 'm³'], ['Diferença', vt - va, 'm³']], qtd: va, un: 'm³' } } },
   reciclagem: { nome: 'Reciclagem de base', linhasPapel: 15, cab: [],
     lin: [...E, { k: 'largura', l: 'Largura (m)', t: 'n' }, { k: 'espessura', l: 'Espessura (m)', t: 'n' }, { k: 'cimento', l: 'Cimento (kg)', t: 'n' }, { k: 'brita', l: 'Brita (t)', t: 'n' }],
@@ -157,7 +161,7 @@ function Editor({ id, itens, insumos, depositos, veiculos, onClose }) {
         await q(sb.rpc('ficha_conferir_ext', { p_id: id, p_qtd: semProd ? 0 : Math.round(r.qtd * 10000) / 10000, p_unidade: r.un || 'un', p_obs: `Ficha do apontador: ${T.nome}`, p_extra: extra })); avisar(f.tipo === 'diario_eh' ? 'Ficha conferida e horas lançadas nos equipamentos.' : 'Ficha conferida.', 'ok'); await carregar() }
       else avisar('Ficha salva.', 'ok') } catch (x) { setErr(x.message) } finally { setOcupado(false) } }
   const reabrir = async () => (await confirmar('A conferência será reaberta e o lançamento desta ficha sai da produção.', { titulo: 'Reabrir conferência', ok: 'Reabrir' })) && tentar(() => q(sb.rpc('ficha_reabrir', { p_id: id })), carregar)
-  const excluir = async () => (await confirmar('Esta ficha será excluída.', { titulo: 'Excluir ficha', ok: 'Excluir', perigo: true })) && tentar(() => q(sb.from('fichas').delete().eq('id', id)), () => onClose(true))
+  const excluir = async () => { const m = await pedirMotivo('Esta ficha será excluída.', 'Excluir ficha'); m && tentar(() => excluirMotivo('fichas', id, m), () => onClose(true)) }
   const tipoInput = (c) => (c.t === 'n' ? 'number' : c.t === 'h' ? 'time' : 'text')
   // a foto do papel fica guardada com a ficha; pode ser anexada mesmo depois de conferida
   const anexar = (arq) => arq && tentar(async () => { if (arq.size > 15 * 1024 * 1024) throw new Error('O arquivo passa de 15 MB.')

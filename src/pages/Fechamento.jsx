@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { sb, q } from '../lib/sb'
 import { useDados, Erro, Modal, brl, num, pct, dataBR, dataHora, mesBR, fimDoMes, soma, Selo, tentar, Carregando, avisar, confirmar, perguntar, MESES } from '../lib/util'
 import { useApp } from '../App'
+import { OrigemCustos } from '../lib/Origem'
 import RdGrupos from './RdGrupos'
 import RdAno, { MedicoesDoMes } from './RdAno'
 
@@ -25,6 +26,7 @@ function AjusteJust({ obra, comp, pode }) {
 
 export default function Fechamento() {
   const { obra, eh, servicos, ccs } = useApp()
+  const [orig, setOrig] = useState(null)
   const [mes, setMes] = useState(() => { const d = new Date(); d.setDate(0); return d.toISOString().slice(0, 7) }) // mês anterior
   const [det, setDet] = useState(null); const [txt, setTxt] = useState(''); const [rec, setRec] = useState(null)
   const comp = mes + '-01'; const ano = Number(mes.slice(0, 4))
@@ -211,7 +213,7 @@ export default function Fechamento() {
           <thead><tr><th />{MESES.map((m, i) => <th key={m} className="dir">{m}{mesesAno[i]?.fechado ? <> <Selo tom="ok">fechado</Selo></> : ''}</th>)}<th className="dir">Ano</th></tr></thead>
           <tbody>
             <tr className="nivel1"><td>Faturamento</td>{mesesAno.map((x) => <td key={x.mes} className="dir">{Number(x.faturamento) ? num(x.faturamento, 0) : ''}</td>)}<td className="dir">{num(soma(mesesAno, (x) => x.faturamento), 0)}</td></tr>
-            {servsAno.map((sv) => <tr key={sv}><td style={{ paddingLeft: 22 }}>{sv}</td>{MESES.map((_, i) => <td key={i} className="dir">{custoServ(sv, i + 1) ? num(custoServ(sv, i + 1), 0) : ''}</td>)}<td className="dir">{num(soma(A.servicos.filter((x) => x.servico === sv), (x) => x.valor), 0)}</td></tr>)}
+            {servsAno.map((sv) => <tr key={sv}><td style={{ paddingLeft: 22 }}>{sv}</td>{MESES.map((_, i) => <td key={i} className={'dir' + (custoServ(sv, i + 1) ? ' clicavel' : '')} title={custoServ(sv, i + 1) ? 'Abrir os lançamentos de origem' : undefined} onClick={() => custoServ(sv, i + 1) && setOrig({ titulo: `${sv} · ${MESES[i]} de ${ano}`, servicos: [sv], mes: `${ano}-${String(i + 1).padStart(2, '0')}-01` })}>{custoServ(sv, i + 1) ? num(custoServ(sv, i + 1), 0) : ''}</td>)}<td className="dir">{num(soma(A.servicos.filter((x) => x.servico === sv), (x) => x.valor), 0)}</td></tr>)}
             <tr><td style={{ paddingLeft: 22 }}>Adm. central e impostos</td>{mesesAno.map((x) => <td key={x.mes} className="dir">{Number(x.adm_central) + Number(x.impostos) ? num(Number(x.adm_central) + Number(x.impostos), 0) : ''}</td>)}<td className="dir">{num(soma(mesesAno, (x) => Number(x.adm_central) + Number(x.impostos)), 0)}</td></tr>
             <tr className="nivel1"><td>Custo</td>{mesesAno.map((x) => <td key={x.mes} className="dir">{Number(x.custo) ? num(x.custo, 0) : ''}</td>)}<td className="dir">{num(soma(mesesAno, (x) => x.custo), 0)}</td></tr>
             <tr className="total"><td>Resultado</td>{mesesAno.map((x) => { const r = x.faturamento - x.custo; return <td key={x.mes} className={'dir ' + (r < -0.005 ? 'neg' : '')}>{Number(x.faturamento) || Number(x.custo) ? num(r, 0) : ''}</td> })}<td className="dir">{num(soma(mesesAno, (x) => x.faturamento - x.custo), 0)}</td></tr>
@@ -219,7 +221,8 @@ export default function Fechamento() {
             <tr><td>Resultado acumulado</td>{(() => { let a = 0; return mesesAno.map((x) => { a += x.faturamento - x.custo; return <td key={x.mes} className={'dir ' + (a < -0.005 ? 'neg' : '')}>{num(a, 0)}</td> }) })()}<td /></tr>
           </tbody>
         </table></div>
-        <p className="nota">Valores em reais, sem centavos. O custo de cada mês inclui a taxa de administração central e os impostos sobre o faturamento.</p>
+        <p className="nota">Valores em reais, sem centavos. O custo de cada mês inclui a taxa de administração central e os impostos sobre o faturamento. Clique no valor de um serviço num mês para ver os lançamentos de origem.</p>
+        {orig && <OrigemCustos titulo={orig.titulo} servicos={orig.servicos} obras={[obra.id]} ini={orig.mes} fim={orig.mes} onClose={() => setOrig(null)} />}
       </section>}
 
       {det && <Modal titulo={`${det.servico} · ${det.cc} ${ccs.find((c) => c.codigo === det.cc)?.nome || ''} · ${mesBR(comp)}`} onClose={() => { setDet(null); setRec(null) }} largo>

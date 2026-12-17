@@ -27,5 +27,5 @@ delete from anexos_doc; select pg_temp.confere((select count(*) = 2 from anexos_
 select pg_temp.como('3');
 insert into anexos_doc (obra_id, tipo, ref_id, descricao, path) values ((select id from o), 'medicao', (select id from m), 'Comprovante de entrega da NF', 'x/med/protocolo.pdf');
 select pg_temp.deve_falhar('insert into anexos_doc (obra_id, tipo, ref_id, descricao, path) values ((select id from o), ''planejamento'', (select id from p), ''x'', ''x/y.pdf'')', 'financeiro anexar no planejamento');
-select pg_temp.como('d'); delete from anexos_doc where descricao = 'NF de serviço'; select pg_temp.confere((select count(*) = 2 from anexos_doc), 'só o diretor remove anexo');
+select pg_temp.como('d'); select excluir_com_motivo('anexos_doc', (select id from anexos_doc where descricao = 'NF de serviço'), 'Anexo trocado'); select pg_temp.confere((select count(*) = 2 from anexos_doc), 'só o diretor remove anexo');
 \echo ACEITE ANEXOS DE DOCUMENTOS: TODOS OS TESTES PASSARAM

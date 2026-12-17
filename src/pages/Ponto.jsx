@@ -22,7 +22,7 @@ export default function Ponto() {
     if (!comp) return null
     const per = await q(sb.rpc('ponto_periodo', { p_obra: obra.id, p_comp: comp }))
     const p = Array.isArray(per) ? per[0] : per
-    const [cols, dias, periodo, feriados, equipes, cfg, extras] = await Promise.all([
+    const [cols, dias, periodo, feriados, equipes, cfg, extras, transf, entradas, vig] = await Promise.all([
       q(sb.from('colaboradores').select('*, funcoes(nome)').eq('obra_id', obra.id).in('situacao', ['ativo', 'desligado']).order('nome')),
       q(sb.from('ponto_dias').select('*').eq('obra_id', obra.id).gte('data', p.ini).lte('data', p.fim).limit(5000)),
       q(sb.from('ponto_periodos').select('*').eq('obra_id', obra.id).eq('competencia', comp).maybeSingle()),
@@ -30,8 +30,17 @@ export default function Ponto() {
       q(sb.from('equipes').select('*').eq('obra_id', obra.id).order('nome')),
       q(sb.from('ponto_config').select('*').eq('obra_id', obra.id).single()),
       q(sb.from('ponto_extras').select('*').eq('obra_id', obra.id).eq('competencia', comp)),
+      // quem saiu por transferência continua na lista até a véspera; quem chegou só entra a partir da data da transferência
+      q(sb.rpc('ponto_transferidos', { p_obra: obra.id, p_ini: p.ini, p_fim: p.fim })).catch(() => []),
+      q(sb.from('colab_transferencias').select('colaborador_id, data').eq('para_obra', obra.id).gt('data', p.ini)).catch(() => []),
+      q(sb.from('ponto_config_vig').select('ate, cfg').eq('obra_id', obra.id).gte('ate', p.ini).order('ate')).catch(() => []),
     ])
-    return { ini: p.ini, fim: p.fim, cols: cols.filter((c) => c.admissao <= p.fim && (!c.demissao || c.demissao >= p.ini)), dias, periodo, feriados, equipes, cfg, extras }
+    const vespera = (d) => { const x = new Date(d + 'T12:00:00'); x.setDate(x.getDate() - 1); return x.toISOString().slice(0, 10) }
+    for (const c of cols) { const e = entradas.filter((t) => t.colaborador_id === c.id).map((t) => t.data).sort().pop(); if (e && e > c.admissao) c.admissao = e }
+    for (const t of transf) if (!cols.some((c) => c.id === t.id)) cols.push({ id: t.id, chapa: t.chapa, nome: t.nome, tipo: t.tipo, admissao: t.admissao, demissao: vespera(t.saiu_em), equipe_id: t.equipe_id, situacao: 'ativo', funcoes: { nome: t.funcao }, transferido: t.saiu_em })
+    cols.sort((a, b) => a.nome.localeCompare(b.nome, 'pt'))
+    const cfgAtual = cfg; const cfgDe = (d) => { const v = vig.find((x) => x.ate >= d); return v ? { ...cfgAtual, ...v.cfg } : cfgAtual }
+    return { ini: p.ini, fim: p.fim, cols: cols.filter((c) => c.admissao <= p.fim && (!c.demissao || c.demissao >= p.ini)), dias, periodo, feriados, equipes, cfg, extras, cfgDe }
   }, [obra.id, comp])
 
   const status = dados?.periodo?.status || 'aberto'
@@ -39,10 +48,10 @@ export default function Ponto() {
   const folga = (d) => dow(d) === 0 || dados.feriados.some((f) => f.data === d)
   const ativoEm = (c, d) => c.admissao <= d && (!c.demissao || c.demissao >= d)
   const reg = (c, d) => dados.dias.find((x) => x.colaborador_id === c.id && x.data === d)
-  const padrao = (d) => folga(d) ? { tipo: 'D', entrada: '', saida: '', intervalo_min: 0 }
-    : dados.cfg.horario_dias?.[dow(d)]?.entrada ? { tipo: 'T', entrada: dados.cfg.horario_dias[dow(d)].entrada, saida: dados.cfg.horario_dias[dow(d)].saida || '', intervalo_min: Number(dados.cfg.horario_dias[dow(d)].intervalo) || 0 }   // horário próprio do dia da semana
-    : dow(d) === 6 ? { tipo: 'T', entrada: hm(dados.cfg.entrada_padrao), saida: (() => { const [h, m] = hm(dados.cfg.entrada_padrao).split(':').map(Number); const t = h * 60 + m + dados.cfg.carga_sabado * 60; return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0') })(), intervalo_min: 0 }
-    : { tipo: 'T', entrada: hm(dados.cfg.entrada_padrao), saida: hm(dados.cfg.saida_padrao), intervalo_min: dados.cfg.intervalo_padrao }
+  const padrao = (d) => { const cf = dados.cfgDe(d); return folga(d) ? { tipo: 'D', entrada: '', saida: '', intervalo_min: 0 }
+    : cf.horario_dias?.[dow(d)]?.entrada ? { tipo: 'T', entrada: cf.horario_dias[dow(d)].entrada, saida: cf.horario_dias[dow(d)].saida || '', intervalo_min: Number(cf.horario_dias[dow(d)].intervalo) || 0 }   // horário próprio do dia da semana
+    : dow(d) === 6 ? { tipo: 'T', entrada: hm(cf.entrada_padrao), saida: (() => { const [h, m] = hm(cf.entrada_padrao).split(':').map(Number); const t = h * 60 + m + cf.carga_sabado * 60; return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0') })(), intervalo_min: 0 }
+    : { tipo: 'T', entrada: hm(cf.entrada_padrao), saida: hm(cf.saida_padrao), intervalo_min: cf.intervalo_padrao } }
   const doDia = dados ? dados.cols.filter((c) => ativoEm(c, dia) && (!equipe || c.equipe_id === equipe)) : []
   // monta a grade do dia: o que já foi lançado, ou o padrão da obra para quem ainda não tem
   useEffect(() => {
@@ -113,7 +122,7 @@ export default function Ponto() {
         <div className="rolagem"><table>
           <thead><tr><th>Chapa</th><th>Colaborador</th><th>Tipo do dia</th><th>Entrada</th><th>Saída p/ intervalo</th><th>Volta</th><th>Saída</th><th>Intervalo (min)</th><th>C</th><th>A</th><th>L</th><th>J</th><th className="dir">Trabalhadas</th><th className="dir">Noturnas</th><th className="dir">Extras</th><th className="dir">Acima do limite</th></tr></thead>
           <tbody>{doDia.map((c) => { const e = ed[c.id]; if (!e) return null; const r = reg(c, dia); const trab = ['T', 'DT'].includes(e.tipo); const tr = !(aberto && lanca)
-            return <tr key={c.id} className={r && (r.he50_acima || r.he100_acima) ? 'acima' : ''}><td style={{ whiteSpace: 'nowrap' }}>{c.chapa}</td><td style={{ whiteSpace: 'nowrap' }}>{c.nome}{!e.salvo && <> <Selo tom="alerta">não gravado</Selo></>}</td>
+            return <tr key={c.id} className={r && (r.he50_acima || r.he100_acima) ? 'acima' : ''}><td style={{ whiteSpace: 'nowrap' }}>{c.chapa}</td><td style={{ whiteSpace: 'nowrap' }}>{c.nome}{c.transferido && <> <Selo tom="azul">transferido em {dataBR(c.transferido)}</Selo></>}{!e.salvo && <> <Selo tom="alerta">não gravado</Selo></>}</td>
               <td><select disabled={tr} value={e.tipo} onChange={(x) => set(c.id, 'tipo', x.target.value)} aria-label={'Tipo ' + c.nome}>{Object.entries(TIPOS).filter(([k]) => folga(dia) || dow(dia) === 6 || k !== 'D').map(([k, l]) => <option key={k} value={k}>{k} · {l}</option>)}</select></td>
               <td><input type="time" disabled={tr || !trab} value={trab ? e.entrada : ''} onChange={(x) => set(c.id, 'entrada', x.target.value)} aria-label={'Entrada ' + c.nome} /></td>
               <td><input type="time" disabled={tr || !trab} value={trab ? e.int_saida || '' : ''} onChange={(x) => set(c.id, 'int_saida', x.target.value)} aria-label={'Saída para o intervalo ' + c.nome} /></td>

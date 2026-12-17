@@ -4,6 +4,7 @@ import { Crud } from '../lib/Crud'
 import { useDados, Erro, Modal, Carregando, Selo, brl, dataBR, hojeISO, tentar, avisar, confirmar, perguntar, baixarCSV } from '../lib/util'
 import { useApp } from '../App'
 import { lerCSV, numBR, dataISO } from '../lib/importar'
+import { pedirMotivo, excluirMotivo } from '../lib/Crud'
 
 export const DOCS = ['CPF', 'Título de eleitor', 'Certidão de alistamento militar ou reservista', 'Cartão cidadão, PIS/PASEP ou inscrição no INSS', 'RG',
   'Certidão de nascimento ou de casamento', 'Comprovante de residência', 'Comprovante de escolaridade', 'Dependentes: RG ou certidão e CPF de cada um',
@@ -72,7 +73,7 @@ function Ficha({ col, cad, onClose }) {
   const esocialDeslig = async () => { const r = await perguntar('Rascunho de desligamento para o eSocial', [{ k: 'mot', label: 'Código do motivo de desligamento (tabela 19 do eSocial)', req: true, dica: 'Ex.: 02 sem justa causa por iniciativa do empregador; 07 pedido de demissão.' }], { ok: 'Gerar rascunho' }); if (!r) return
     tentar(async () => { const p = col.priv || {}; const emp = await q(sb.from('empresa').select('cnpj').limit(1)); if (dig(p.cpf).length !== 11 || !c.demissao) throw new Error('Faltam o CPF ou a data de demissão.')
       baixarXml(`esocial_S2299_rascunho_${c.chapa || 'desligamento'}.xml`, `<eSocial>\n  <evtDeslig>\n    <ideEmpregador><tpInsc>1</tpInsc><nrInsc>${dig(emp[0]?.cnpj).slice(0, 8)}</nrInsc></ideEmpregador>\n    <ideVinculo><cpfTrab>${dig(p.cpf)}</cpfTrab><matricula>${esc(c.chapa)}</matricula></ideVinculo>\n    <infoDeslig><mtvDeslig>${esc(r.mot)}</mtvDeslig><dtDeslig>${c.demissao}</dtDeslig></infoDeslig>\n  </evtDeslig>\n</eSocial>\n`) }, null, 'Rascunho de desligamento gerado. As verbas rescisórias saem da tela de férias, 13º e rescisão.') }
-  const excluir = async () => (await confirmar('Esta admissão em levantamento será excluída.', { titulo: 'Excluir admissão', ok: 'Excluir', perigo: true })) && tentar(() => q(sb.from('colaboradores').delete().eq('id', c.id)), () => onClose(true))
+  const excluir = async () => { const m = await pedirMotivo('Esta admissão em levantamento será excluída.', 'Excluir admissão'); m && tentar(() => excluirMotivo('colaboradores', c.id, m), () => onClose(true)) }
 
   return (
     <Modal titulo={novo ? 'Nova admissão' : `${c.chapa ? c.chapa + ' · ' : ''}${c.nome}`} onClose={() => onClose(false)} largo>
@@ -164,7 +165,7 @@ async function importarColab(arq, obra, recarregar) {
 }
 
 export default function Colaboradores() {
-  const { obra, eh } = useApp()
+  const { obra, eh, servicos } = useApp()
   const vePriv = eh('diretor', 'dp', 'adm')
   const [aba, setAba] = useState('col'); const [ficha, setFicha] = useState(null); const [filtro, setFiltro] = useState('')
   const { dados, erro, recarregar } = useDados(async () => {
@@ -216,8 +217,9 @@ export default function Colaboradores() {
           { k: 'data', label: 'Data', type: 'date', req: true }, { k: 'nome', label: 'Feriado', req: true },
           ...(eh('adm') ? [] : [{ k: 'obra_id', label: 'Abrangência', type: 'select', options: [{ v: obra.id, l: 'Só ' + obra.codigo }], fmt: (v) => (v ? 'Só ' + obra.codigo : 'Nacional'), dica: 'Em branco = nacional.' }])]} /></>}
       {aba === 'cfg' && <section className="bloco"><div className="bloco-topo"><h3>Regras do ponto de {obra.codigo}</h3></div>
-        <p className="nota">O ponto registra sempre as horas reais. As extras do dia são separadas em “dentro do limite” e “acima do limite”; nada é cortado. Alterações valem para os lançamentos feitos a partir de agora.</p>
+        <p className="nota">O ponto registra sempre as horas reais. As extras do dia são separadas em “dentro do limite” e “acima do limite”; nada é cortado. As mudanças valem a partir da data abaixo: os dias anteriores continuam com a configuração antiga, mesmo se forem relançados.</p>
         <div className="form">
+          {cfgCampo('vigente_desde', 'As próximas mudanças valem a partir de', 'date', 'Em branco: valem para os períodos de ponto ainda abertos; os já enviados ou fechados seguem a regra antiga. Preencha antes de mudar os campos. O dia de início do período não tem vigência.')}
           {cfgCampo('dia_inicio', 'Dia de início do período', 'number', '26 = período de 26 a 25. Use 1 para mês civil.')}
           {cfgCampo('carga_util', 'Carga em dia útil (h)')}{cfgCampo('carga_sabado', 'Carga no sábado (h)')}
           <label><span>Carga por dia da semana (h)</span><span className="linha">{['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'].map((d, i) => <input key={d + (dados.cfg?.carga_dias?.[i] ?? '')} type="number" step="any" min="0" style={{ width: 62 }} placeholder={d} title={d} aria-label={'Carga de ' + d} disabled={!eh('diretor', 'dp')}

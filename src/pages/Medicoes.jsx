@@ -3,6 +3,7 @@ import { sb, q } from '../lib/sb'
 import { useDados, Erro, brl, num, mesBR, dataBR, hojeISO, soma, Selo, tentar, Carregando, confirmar, perguntar } from '../lib/util'
 import { useApp } from '../App'
 import { Anexos } from '../lib/Anexos'
+import { pedirMotivo, excluirMotivo } from '../lib/Crud'
 
 export default function Medicoes() {
   const { obra, eh } = useApp()
@@ -44,7 +45,7 @@ export default function Medicoes() {
   // depois da emissão, faturamento, impostos e contas a receber seguem o valor da nota
   const valorNF = async (x) => { const r = await perguntar('Valor da NF ' + (x.nf_numero || ''), [{ k: 'valor', label: 'Valor da NF emitida (em branco = valor calculado)', type: 'number', def: x.nf_valor ?? '' }], { msg: 'Use quando a nota saiu com valor diferente do calculado pela medição. O RD, os impostos e o contas a receber passam a usar este valor.', ok: 'Gravar' })
     r && tentar(() => q(sb.rpc('medicao_nf_valor', { p_id: x.id, p_valor: Number(r.valor) > 0 ? Number(r.valor) : null })), recarregar) }
-  const excluir = async () => (await confirmar('Esta prévia de medição será excluída.', { titulo: 'Excluir prévia', ok: 'Excluir', perigo: true })) && tentar(() => q(sb.from('medicoes').delete().eq('id', m.id)), () => { setSel(null); recarregar() })
+  const excluir = async () => { const mo = await pedirMotivo('Esta prévia de medição será excluída.', 'Excluir prévia'); mo && tentar(() => excluirMotivo('medicoes', m.id, mo), () => { setSel(null); recarregar() }) }
 
   // a medição aprovada com a NF deve sair até o dia 15 do mês seguinte ao da competência
   const atrasada = (x) => { const d = new Date(x.competencia + 'T12:00'); d.setMonth(d.getMonth() + 1); d.setDate(15); return new Date() > d }

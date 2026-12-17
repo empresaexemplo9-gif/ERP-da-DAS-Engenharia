@@ -3,6 +3,7 @@ import { sb, q } from '../lib/sb'
 import { Crud } from '../lib/Crud'
 import { useDados, Erro, Modal, Carregando, Selo, brl, num, dataHora, dataBR, hojeISO, tentar, avisar, confirmar, perguntar } from '../lib/util'
 import { useApp } from '../App'
+import { pedirMotivo, excluirMotivo } from '../lib/Crud'
 
 const TIPO = { entrada: 'Entrada na obra', saida: 'Saída da obra', diario: 'Diário' }
 const TANQUE = ['vazio', '1/4', '1/2', '3/4', 'cheio']
@@ -67,7 +68,7 @@ function Ficha({ id, equips, onClose }) {
       const { error } = await sb.storage.from('equip').upload(p, arq); if (error) throw new Error(error.message)
       if (item) { await q(sb.from('chk_respostas').update({ foto_path: p }).eq('chk_id', id).eq('item_id', item)); setResp((rs) => rs.map((r) => (r.item_id === item ? { ...r, foto_path: p } : r))) }
       else { const f = await q(sb.from('chk_fotos').insert({ chk_id: id, tipo, path: p }).select().single()); setFotos((fs) => [...fs, f]) } }) }
-  const excluir = async () => (await confirmar('Este rascunho de checklist será excluído.', { titulo: 'Excluir rascunho', ok: 'Excluir', perigo: true })) && tentar(() => q(sb.from('chk').delete().eq('id', id)), () => onClose(true))
+  const excluir = async () => { const m = await pedirMotivo('Este rascunho de checklist será excluído.', 'Excluir rascunho'); m && tentar(() => excluirMotivo('chk', id, m), () => onClose(true)) }
   const sit = situacaoVal(c, obra.chk_prazo_dias)
   const link = linkValidacao(c)
   const mailto = `mailto:${encodeURIComponent(eq.email_dono || '')}?subject=${encodeURIComponent(`Checklist de ${TIPO[c.tipo].toLowerCase()} · ${eq.codigo} · ${obra.codigo}`)}&body=${encodeURIComponent(`Olá,\n\nO checklist de ${TIPO[c.tipo].toLowerCase()} do equipamento ${eq.codigo} · ${eq.descricao} na obra ${obra.codigo} foi finalizado em ${dataHora(c.finalizado_em)}.\nHorímetro/odômetro: ${c.medidor} · Tanque: ${c.tanque}\n\nPara validar ou contestar, acesse:\n${link}\n\nSem resposta em ${obra.chk_prazo_dias} dias, o checklist é considerado validado.`)}`

@@ -12,8 +12,15 @@ export default function MedLocacao({ comp, mes }) {
   const { obra, eh } = useApp()
   const [ab, setAb] = useState(null)
   const edita = eh('diretor', 'engenheiro', 'adm_equip')
-  const { dados, erro, recarregar } = useDados(() => q(sb.from('equip_medicoes').select('*, equipamentos(codigo, descricao, valor, valor_unidade, locador), ce:chk!equip_medicoes_chk_entrada_fkey(data_hora, medidor, tanque, validacao, enviado_em), cs:chk!equip_medicoes_chk_saida_fkey(data_hora, medidor, tanque, validacao, enviado_em)')
+  const { dados, erro, recarregar } = useDados(() => q(sb.from('equip_medicoes').select('*, equipamentos(codigo, descricao, valor, valor_unidade, locador, tanque_l), ce:chk!equip_medicoes_chk_entrada_fkey(data_hora, medidor, tanque, validacao, enviado_em), cs:chk!equip_medicoes_chk_saida_fkey(data_hora, medidor, tanque, validacao, enviado_em)')
     .eq('obra_id', obra.id).eq('competencia', comp).neq('status', 'cancelada').order('criado_em')), [obra.id, comp])
+  // preço médio do litro nas compras dos últimos 90 dias, para valorizar o acerto de diesel com o locador
+  const { dados: precoDiesel } = useDados(() => q(sb.rpc('diesel_preco', { p_obra: obra.id, p_data: comp.slice(0, 8) + String(new Date(Number(comp.slice(0, 4)), Number(comp.slice(5, 7)), 0).getDate()).padStart(2, '0') })).catch(() => null), [obra.id, comp])
+  const FR = { vazio: 0, '1/4': 0.25, '1/2': 0.5, '3/4': 0.75, cheio: 1 }
+  const acerto = (m) => { if (!m.ce?.tanque || !m.cs?.tanque || m.ce.tanque === m.cs.tanque) return null
+    const cap = Number(m.equipamentos.tanque_l); if (!cap) return <><br /><Selo tom="alerta">acertar diesel com o locador</Selo><br /><small className="nota">informe a capacidade do tanque no cadastro para calcular</small></>
+    const l = (FR[m.cs.tanque] - FR[m.ce.tanque]) * cap; const v = precoDiesel ? Math.abs(l) * Number(precoDiesel) : null
+    return <><br /><Selo tom="alerta">{l > 0 ? 'devolvido com mais diesel' : 'devolvido com menos diesel'}</Selo><br /><small className="nota">{num(Math.abs(l), 0)} L{v != null ? ` × ${brl(precoDiesel)} = ${brl(v)}` : ' (sem compra de diesel nos últimos 90 dias para dar o preço)'} · {l > 0 ? 'a receber do locador' : 'a pagar ao locador'}</small></> }
   const gerar = () => tentar(async () => { const n = await q(sb.rpc('equip_medicao_gerar', { p_obra: obra.id, p_comp: comp })); avisar(n ? `${n} medição(ões) de locação gerada(s) ou atualizada(s).` : 'Nenhum equipamento alugado com custo fechado neste mês. Gere antes o custo do mês.', n ? 'ok' : 'erro') }, recarregar)
   const transicao = async (m, a) => {
     let motivo = null
@@ -36,7 +43,7 @@ export default function MedLocacao({ comp, mes }) {
         <tbody>{dados.map((m) => <tr key={m.id}><td>{m.equipamentos.codigo}<br /><small className="nota">{m.equipamentos.descricao} · {m.equipamentos.locador || 'locador'}</small></td>
           <td>{dataBR(m.ini).slice(0, 5)} a {dataBR(m.fim).slice(0, 5)}<br /><small className="nota">{m.dias_obra} dia(s)</small></td><td>{chk(m.ce)}</td><td>{chk(m.cs)}</td>
           <td className="dir">{num(m.horas)}{Number(m.horas_paradas) > 0 && <><br /><small className="nota">{num(m.horas_paradas)} h paradas</small></>}</td><td className="dir">{brl(m.equipamentos.valor)}<br /><small className="nota">por {m.equipamentos.valor_unidade === 'mes' ? 'mês' : m.equipamentos.valor_unidade}</small></td>
-          <td>{m.ce?.tanque || m.cs?.tanque ? <>{m.ce?.tanque || '—'} → {m.cs?.tanque || '—'}{m.ce?.tanque && m.cs?.tanque && m.ce.tanque !== m.cs.tanque && <><br /><Selo tom="alerta">acertar diesel com o locador</Selo></>}</> : '—'}</td><td className="dir">{brl(m.bruto)}</td>
+          <td>{m.ce?.tanque || m.cs?.tanque ? <>{m.ce?.tanque || '—'} → {m.cs?.tanque || '—'}{acerto(m)}</> : '—'}</td><td className="dir">{brl(m.bruto)}</td>
           <td className="dir">{Number(m.bruto) - Number(m.valor_final) ? brl(m.bruto - m.valor_final) : '—'}{m.obs && <><br /><small className="nota">{m.obs}</small></>}</td><td className="dir"><b>{brl(m.valor_final)}</b></td>
           <td>{m.documento || '—'}{m.anexo_path && <><br /><button className="link" onClick={() => abrir(m)}>Abrir</button></>}</td>
           <td><Selo tom={ST[m.status][1]}>{ST[m.status][0]}</Selo>{m.motivo && aberta(m) && <><br /><small className="nota">{m.motivo}</small></>}{m.aprovado_por && <><br /><small className="nota">{m.aprovado_por} · {dataHora(m.aprovado_em)}</small></>}</td>

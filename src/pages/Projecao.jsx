@@ -4,8 +4,20 @@ import { sb, q } from '../lib/sb'
 import { useDados, Erro, brl, num, pct, soma, Selo, MESES, dataHora, tentar, Carregando, confirmar } from '../lib/util'
 import { useApp } from '../App'
 import { Anexos } from '../lib/Anexos'
+import { pedirMotivo, excluirMotivo } from '../lib/Crud'
 
 // registro automático do que mudou em relação à projeção salva anterior, item a item, com observação
+// diferença do plano de custo (serviços e recursos) entre esta projeção e a anterior salva
+function RecursosMudancas({ pj, anterior }) {
+  const { dados, erro } = useDados(() => q(sb.rpc('projecao_recursos_mudancas', { p_proj: pj.id })).catch((x) => { if (/schema cache|projecao_recursos_mudancas/i.test(x.message)) return []; throw x }), [pj.id, pj.status])
+  const v = (m, x) => (x == null ? '—' : /^-?\d+(\.\d+)?$/.test(x) ? (['preço', 'faturamento', 'recurso incluído', 'recurso retirado'].includes(m.campo) ? brl(x) : num(x, 4)) : x)
+  if (erro) return <Erro msg={erro} />
+  return (<><h4>Serviços e recursos do plano de custo: o que mudou em relação à projeção {anterior.numero}</h4>
+    <table><thead><tr><th>Serviço</th><th>Recurso</th><th>Mudança</th><th className="dir">Antes</th><th className="dir">Agora</th></tr></thead>
+      <tbody>{(dados || []).map((m, i) => <tr key={i}><td>{m.servico}</td><td>{m.recurso || '—'}</td><td>{m.campo}</td><td className="dir">{v(m, m.antes)}</td><td className="dir">{v(m, m.depois)}</td></tr>)}
+        {dados && !dados.length && <tr><td colSpan="5" className="vazio">Nenhum serviço ou recurso mudou em relação à projeção anterior.</td></tr>}</tbody></table></>)
+}
+
 function Mudancas({ pj, anterior, edita }) {
   const { dados, erro, recarregar } = useDados(() => q(sb.rpc('projecao_mudancas', { p_proj: pj.id })), [pj.id, pj.projecao_meses?.length])
   const obs = (m, v) => tentar(() => (v.trim() ? q(sb.from('projecao_mudanca_obs').upsert({ projecao_id: pj.id, item_id: m.item_id, obs: v.trim() })) : q(sb.from('projecao_mudanca_obs').delete().eq('projecao_id', pj.id).eq('item_id', m.item_id))), recarregar)
@@ -16,6 +28,7 @@ function Mudancas({ pj, anterior, edita }) {
         <td className="dir">{m.qtd_antes == null ? '—' : num(m.qtd_antes, 4)}</td><td className="dir">{m.qtd_depois == null ? '—' : num(m.qtd_depois, 4)} {m.unidade}</td><td className="dir">{m.valor_antes == null ? '—' : brl(m.valor_antes)}</td><td className="dir">{m.valor_depois == null ? '—' : brl(m.valor_depois)}</td>
         <td>{edita ? <input defaultValue={m.obs || ''} key={m.item_id + (m.obs || '')} placeholder="Por que mudou" onBlur={(e) => e.target.value !== (m.obs || '') && obs(m, e.target.value)} aria-label={'Observação ' + m.codigo} /> : m.obs || '—'}</td></tr>)}
         {dados && !dados.length && <tr><td colSpan="7" className="vazio">Nenhuma mudança de quantidade, valor ou distribuição em relação à projeção anterior.</td></tr>}</tbody></table>
+    <RecursosMudancas pj={pj} anterior={anterior} />
   </section>)
 }
 
@@ -51,7 +64,7 @@ export default function Projecao() {
   const gravarMes = (mes, campo, v) => tentar(() => q(sb.from('projecao_meses').update({ [campo]: Number(v) || 0 }).eq('projecao_id', pj.id).eq('mes', mes)), recarregar)
   const gravarTxt = (campo, v) => tentar(() => q(sb.from('projecoes').update({ [campo]: v }).eq('id', pj.id)), recarregar)
   const salvar = async () => (await confirmar('Depois de salva, a projeção fica registrada no histórico e não pode mais ser alterada.', { titulo: 'Salvar projeção ' + pj.numero, ok: 'Salvar e congelar' })) && tentar(() => q(sb.rpc('projecao_salvar', { p_id: pj.id })), recarregar)
-  const excluir = async () => (await confirmar('Este rascunho de projeção será descartado.', { titulo: 'Descartar rascunho', ok: 'Descartar', perigo: true })) && tentar(() => q(sb.from('projecoes').delete().eq('id', pj.id)), () => { setSel(null); recarregar() })
+  const excluir = async () => { const m = await pedirMotivo('Este rascunho de projeção será descartado.', 'Descartar rascunho', 'Descartar'); m && tentar(() => excluirMotivo('projecoes', pj.id, m), () => { setSel(null); recarregar() }) }
   const linhaAcum = (ms, f) => { let a = 0; return ms.map((m) => (a += Number(f(m)))) }
   const tp = dados.planMes ? totais(dados.planMes) : null
 

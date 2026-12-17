@@ -2,11 +2,12 @@ import { useState } from 'react'
 import { sb, q } from '../lib/sb'
 import { useDados, Erro, Carregando, brl, num, pct, MESES, soma } from '../lib/util'
 import { useApp } from '../App'
+import { OrigemCustos } from '../lib/Origem'
 
 // Painel executivo: resultado da obra planejado × realizado por mês e acumulado, medido × faturado × recebido e prazo médio de recebimento
 export default function ResultadoObra() {
   const { obra } = useApp()
-  const [ano, setAno] = useState(new Date().getFullYear())
+  const [ano, setAno] = useState(new Date().getFullYear()); const [orig, setOrig] = useState(null)
   const { dados, erro } = useDados(async () => {
     const [meses, prazos] = await Promise.all([q(sb.rpc('obra_resultado', { p_obra: obra.id, p_ano: ano })), q(sb.rpc('prazo_recebimento'))])
     return { meses, prazos, prazo: prazos.find((p) => p.obra_id === obra.id) }
@@ -38,10 +39,12 @@ export default function ResultadoObra() {
       <div className="rolagem"><table>
         <thead><tr><th>R$</th>{MESES.map((m) => <th key={m} className="dir">{m}</th>)}<th className="dir">Ano</th></tr></thead>
         <tbody>{linhas.map(([rot, k, forte]) => <tr key={k} className={k === 'resultado' ? 'total' : ''}><td style={{ whiteSpace: 'nowrap' }}>{forte ? <b>{rot}</b> : rot}</td>
-          {ms.map((m) => <td key={m.mes} className="dir" style={k.endsWith('res') || k === 'resultado' ? { color: m[k] < 0 ? 'var(--ruim)' : undefined } : undefined}>{Number(m[k]) ? num(m[k], 0) : ''}</td>)}<td className="dir"><b>{num(tot(k), 0)}</b></td></tr>)}
+          {ms.map((m) => <td key={m.mes} className={'dir' + (k === 'custo_total' && Number(m.custo) ? ' clicavel' : '')} title={k === 'custo_total' && Number(m.custo) ? 'Abrir os lançamentos de origem' : undefined} onClick={() => k === 'custo_total' && Number(m.custo) && setOrig({ titulo: `Custo lançado · ${MESES[m.mes - 1]} de ${ano}`, mes: `${ano}-${String(m.mes).padStart(2, '0')}-01` })}
+            style={k.endsWith('res') || k === 'resultado' ? { color: m[k] < 0 ? 'var(--ruim)' : undefined } : undefined}>{Number(m[k]) ? num(m[k], 0) : ''}</td>)}<td className="dir"><b>{num(tot(k), 0)}</b></td></tr>)}
           <tr><td>Resultado acumulado</td>{ms.map((m, i) => { const a = soma(ms.slice(0, i + 1), (x) => x.resultado); return <td key={m.mes} className="dir" style={{ color: a < 0 ? 'var(--ruim)' : undefined }}>{a ? num(a, 0) : ''}</td> })}<td /></tr></tbody>
       </table></div>
-      <p className="nota">Planejado: versão aprovada do planejamento do ano (distribuição mensal). Realizado: o mesmo cálculo do RD (faturamento pela medição do mês; custo lançado mais impostos e administração central). NF e recebido entram no mês da nota e no mês do recebimento.</p>
+      <p className="nota">Planejado: versão aprovada do planejamento do ano (distribuição mensal). Realizado: o mesmo cálculo do RD (faturamento pela medição do mês; custo lançado mais impostos e administração central). NF e recebido entram no mês da nota e no mês do recebimento. Clique no custo realizado de um mês para ver os lançamentos de origem (impostos e administração central são calculados sobre o faturamento).</p>
+      {orig && <OrigemCustos titulo={orig.titulo} obras={[obra.id]} ini={orig.mes} fim={orig.mes} onClose={() => setOrig(null)} />}
       {dados.prazos.length > 0 && (() => { const g = {}
         for (const x of dados.prazos) { const k = x.cliente || '(sem cliente)'; const c = (g[k] = g[k] || { n: 0, v: 0, dias: 0, ab: 0, ve: 0, obras: [] }); c.n += Number(x.recebidos); c.v += Number(x.valor_recebido); c.dias += Number(x.prazo_medio || 0) * Number(x.valor_recebido); c.ab += Number(x.em_aberto); c.ve += Number(x.vencido); c.obras.push(x) }
         return <><h4>Prazo médio de recebimento por cliente e obra</h4>

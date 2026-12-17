@@ -37,7 +37,7 @@ select pg_temp.confere(plan_faturamento((select id from r), 'saldo') = 40000, 'd
 update plan_recursos set setor = 'ADM', he_dia = 2, consumo_lh = 18, garantia_h = 200, locacao = 'hora' where plan_servico_id in (select id from plan_servicos where plan_id = (select id from r));
 create temp table r2 as select plan_duplicar((select id from r), 'Cópia com setor') id;
 select pg_temp.confere((select count(*) > 0 and bool_and(pr.setor = 'ADM' and pr.he_dia = 2 and pr.consumo_lh = 18 and pr.garantia_h = 200 and pr.locacao = 'hora') from plan_recursos pr join plan_servicos ps on ps.id = pr.plan_servico_id where ps.plan_id = (select id from r2)), 'duplicar leva setor, horas extras, consumo, garantia e forma de locação dos recursos');
-delete from planejamentos where id = (select id from r2);
+select excluir_com_motivo('planejamentos', (select id from r2), 'Rascunho de teste');
 update plan_servicos set mes_inicio = 11, quantidade = 200 where plan_id = (select id from r) and servico = 'SER.PAV';
 select pg_temp.confere(plan_distribuir((select id from r)) = 1, 'distribuição automática de um serviço com mês de início');
 select pg_temp.confere((select string_agg(mes || ':' || pct_custo || ':' || qtd_fisica || ':' || dias_trab, ' ' order by mes) = '11:60.00:120.00:24.00 12:40.00:80.00:16.00'

@@ -4,6 +4,7 @@ import { Crud } from '../lib/Crud'
 import { useDados, Erro, brl, num, pct, soma, Selo, MESES, tentar, dataHora, Carregando, confirmar, perguntar, avisar } from '../lib/util'
 import { useApp } from '../App'
 import { Anexos } from '../lib/Anexos'
+import { pedirMotivo, excluirMotivo } from '../lib/Crud'
 
 const TOM = { rascunho: 'alerta', enviado: 'azul', aprovado: 'ok' }
 const ROT = { rascunho: 'Rascunho', enviado: 'Aguardando diretor', aprovado: 'Aprovado e congelado' }
@@ -64,7 +65,7 @@ export default function Planejamento() {
   const acao = async (a, msg) => { if (!msg || await confirmar(msg, { titulo: 'Aprovar planejamento', ok: 'Aprovar e congelar' })) tentar(() => q(sb.rpc('plan_transicao', { p_id: pl.id, p_acao: a })), recarregar) }
   const duplicar = async () => { const r = await perguntar('Duplicar versão', [{ k: 'nome', label: 'Nome da nova versão', req: true, def: pl.nome + ' (cópia)' }], { msg: 'A cópia nasce como rascunho editável; a versão original não é alterada.', ok: 'Duplicar' })
     if (r) tentar(async () => { const id = await q(sb.rpc('plan_duplicar', { p_id: pl.id, p_nome: r.nome })); setSel(id) }, recarregar) }
-  const excluir = async () => (await confirmar('Este rascunho de planejamento será excluído com todos os serviços e recursos.', { titulo: 'Excluir rascunho', ok: 'Excluir', perigo: true })) && tentar(() => q(sb.from('planejamentos').delete().eq('id', pl.id)), () => { setSel(null); recarregar() })
+  const excluir = async () => { const m = await pedirMotivo('Este rascunho de planejamento será excluído com todos os serviços e recursos.', 'Excluir rascunho'); m && tentar(() => excluirMotivo('planejamentos', pl.id, m), () => { setSel(null); recarregar() }) }
   const param = (k, v) => tentar(() => q(sb.from('planejamentos').update({ [k]: k === 'nome' ? v : Number(v) }).eq('id', pl.id)), recarregar)
   // faturamento = saldo a medir do contrato × preço reajustado, com os arredondamentos da medição (calculado no banco)
   const puxarFat = async () => { const r = await perguntar('Puxar faturamento do contrato', [{ k: 'base', label: 'Quantidade usada', req: true, def: 'saldo', options: [{ v: 'saldo', l: 'Saldo a medir do contrato' }, { v: 'plano', l: 'Quantidade planejada do serviço' }] }], { msg: 'Preço reajustado, menos o deságio. Pela quantidade planejada vale para serviço com um único item do contrato na mesma unidade; nos demais continua o saldo a medir.', ok: 'Puxar' }); if (!r) return

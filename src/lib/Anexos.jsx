@@ -1,5 +1,6 @@
 import { sb, q } from './sb'
 import { useDados, Erro, dataHora, tentar, confirmar, perguntar } from './util'
+import { pedirMotivo, excluirMotivo } from './Crud'
 
 // Anexos de um documento (medição do cliente, planejamento): entram a qualquer momento, mesmo com o documento já aprovado
 export function Anexos({ tipo, refId, obraId, titulo, podeAnexar, podeRemover, sugestao = '' }) {
@@ -10,7 +11,7 @@ export function Anexos({ tipo, refId, obraId, titulo, podeAnexar, podeRemover, s
       const { error } = await sb.storage.from('anexos').upload(p, arq); if (error) throw new Error(error.message)
       await q(sb.from('anexos_doc').insert({ obra_id: obraId, tipo, ref_id: refId, descricao: r.d, path: p, fonte: r.fonte || null, versao: r.versao || null })) }, recarregar, 'Arquivo anexado.') }
   const abrir = (a) => tentar(async () => { const { data, error } = await sb.storage.from('anexos').createSignedUrl(a.path, 300); if (error) throw new Error(error.message); window.open(data.signedUrl, '_blank', 'noopener') })
-  const remover = async (a) => (await confirmar(`O anexo “${a.descricao}” será removido da lista.`, { titulo: 'Remover anexo', ok: 'Remover', perigo: true })) && tentar(() => q(sb.from('anexos_doc').delete().eq('id', a.id)), recarregar)
+  const remover = async (a) => { const m = await pedirMotivo(`O anexo “${a.descricao}” será removido da lista.`, 'Remover anexo', 'Remover'); m && tentar(() => excluirMotivo('anexos_doc', a.id, m), recarregar) }
   return (<section className="bloco"><div className="bloco-topo"><h3>{titulo}</h3>
     {podeAnexar && <label className="botao sec">Anexar arquivo<input type="file" accept=".pdf,image/*,.xlsx,.xls,.csv,.dwg" hidden onChange={(e) => { subir(e.target.files[0]); e.target.value = '' }} aria-label={'Anexar em ' + titulo} /></label>}</div>
     <Erro msg={erro} />

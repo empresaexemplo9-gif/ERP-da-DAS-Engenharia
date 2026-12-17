@@ -5,10 +5,10 @@ depois da segunda auditoria, feita frase a frase. O histórico do que entrou em 
 
 Legenda: ✅ atendido · ◐ atendido em parte (o texto diz o que falta) · ☐ em aberto · ⏳ depende de definição do cliente
 
-**Resumo.** A segunda auditoria apontou cerca de 150 pontos em aberto além dos que dependem do cliente. Foram resolvidos cerca de 140 em 21 lotes.
-Não há ponto em aberto sem dependência do cliente; 10 estão atendidos em parte, listados abaixo por módulo, e cerca de 25 definições que dependem da DAS.
+**Resumo.** A segunda auditoria apontou cerca de 150 pontos em aberto além dos que dependem do cliente. Foram resolvidos cerca de 140 em 22 lotes.
+Não há ponto em aberto sem dependência do cliente; 2 estão atendidos em parte (fotos na página do dono, à espera de um teste com foto real, e senha forte/2FA, checadas só na tela), e cerca de 25 definições dependem da DAS.
 
-**Como foi conferido.** Cada lote tem teste de aceite no banco (68 roteiros em `tests/`), e as funções em produção foram comparadas com as testadas.
+**Como foi conferido.** Cada lote tem teste de aceite no banco (69 roteiros em `tests/`), e as funções em produção foram comparadas com as testadas.
 As telas foram abertas num navegador local com a obra fictícia DEMO-001; a função das fotos do checklist foi chamada já publicada; o site publicado não foi aberto nesta revisão, e parte das telas só foi conferida por compilação
 (os casos estão indicados em cada lote de `revisao-especificacao.md`).
 
@@ -45,7 +45,7 @@ As telas foram abertas num navegador local com a obra fictícia DEMO-001; a fun�
 - ✅ Executado e não medido: relatório com valor e mês previsto; na projeção entra só como faturamento.
 - ✅ Veículos de terceiros, carreteiro por viagem, diária, hora ou momento de transporte; relatórios por destino e por equipamento de carga; medição do transportador sugerida pelas viagens e pela produção.
 - ✅ Ficha de microrrevestimento; taxa em kg/m² na aplicação de CBUQ; produtividade da equipe por dia e motivo de não produzir.
-- ◐ Fichas no detalhe do papel: faltam a faixa por ticket na ficha da usina, estaca de origem por viagem na terraplenagem e as viagens com horários na ficha de BGS.
+- ✅ Fichas no detalhe do papel: faixa por ticket na usina, estaca de origem por viagem na terraplenagem e horários das viagens na ficha de BGS.
 - ✅ Quantidade calculada pelo trecho na produção diária, por estacas ou por quilômetros.
 - ✅ Taxa do contrato ao lado da taxa do plano e da de campo; distância média real de transporte × distância licitada.
 - ⏳ Liberação de frente pela topografia como condição para produzir: a especificação não diz o que bloquear.
@@ -61,7 +61,7 @@ As telas foram abertas num navegador local com a obra fictícia DEMO-001; a fun�
 - ✅ Medição de locação com valor unitário, tanque na entrada e na saída e aviso de acerto de diesel.
 - ✅ Ocorrências com data e hora reais e total de peças compradas; peça da compra ligada à ocorrência com serviço sugerido.
 - ✅ Cartão combustível com importação, lançamento manual e lançamento no apontamento; diesel comprado direto no consumo do equipamento.
-- ◐ Acerto de diesel com o locador: o sistema sinaliza a diferença de tanque, mas não calcula litros nem valor (a capacidade do tanque não está no cadastro).
+- ✅ Acerto de diesel com o locador: com a capacidade do tanque no cadastro, a medição de locação mostra os litros de diferença entre entrada e saída e o valor pelo preço médio das compras de diesel dos últimos 90 dias. O desconto continua sendo lançado pelo usuário na medição.
 - ◐ Fotos na página de validação do dono: botão na página pública e função no servidor que entrega links temporários a quem tem o link do checklist. Publicado, mas ainda não exercitado de ponta a ponta com um checklist real com fotos.
 - ⏳ Regra do desconto por parada mecânica "conforme o contrato"; e-mail automático ao dono.
 
@@ -84,10 +84,11 @@ As telas foram abertas num navegador local com a obra fictícia DEMO-001; a fun�
 - ✅ Folha com insalubridade, periculosidade, DSR, noturno, guias, 13º com média de variáveis, férias, rescisão, remessa e retorno bancário.
 - ✅ DGP na próxima folha com custo no mês do erro, hora extra com DSR e baixa automática; justificativa do ajuste pós-fechamento.
 - ✅ Quadro de funções previsto × pago, comparativo por colaborador, horas extras previstas × realizadas e estimativa de pessoal antes da folha.
-- ◐ Lista nominal de alimentação sai por equipe para todos; falta a lista separada do escritório.
-- ◐ Transferência: o custo é dividido, mas a obra de origem deixa de listar o colaborador transferido no ponto dos dias anteriores.
+- ✅ Lista nominal de alimentação: o escritório (indiretos) sai numa lista própria, antes das listas por equipe.
+- ✅ Transferência: o custo é dividido, a obra de origem continua listando o colaborador no ponto até a véspera da transferência, e cada dia só pode ser lançado na obra em que ele estava.
 - ✅ Percentual da hora extra configurável por tipo de dia e horário padrão por dia da semana.
-- ◐ Banco de horas por dia da semana e configuração do ponto com vigência: não feitos (o primeiro depende do esclarecimento do banco de 3,5 h).
+- ✅ Configuração do ponto com vigência: a mudança vale a partir de uma data (ou dos períodos ainda abertos) e os dias anteriores seguem a regra antiga. O dia de início do período não tem vigência.
+- ⏳ Banco de horas por dia da semana: depende do esclarecimento do banco de 3,5 h.
 - ✅ Incidências das rubricas (INSS, IRRF, FGTS, DSR, 13º e férias) usadas no cálculo da folha e da média de variáveis.
 - ✅ Nota de alimentação dividida entre os serviços pelas refeições do período, enquanto a compra não seguiu para aprovação.
 - ✅ DP marca a documentação da admissão como conferida (em registro), com aviso à obra.
@@ -104,7 +105,7 @@ As telas foram abertas num navegador local com a obra fictícia DEMO-001; a fun�
 - ✅ RD do ano: acumulado e 12 meses na árvore serviço → grupo → centro de custo; consolidado de várias obras com filtros.
 - ✅ Detalhe com fornecedor e anexo; lista do mês das medições de equipamentos e de terceiros.
 - ✅ Alíquotas de imposto não alcançam mês fechado; diretor grava em mês fechado com justificativa, sem reabrir.
-- ◐ Abertura até o lançamento de origem: existe no RD do mês; falta no RD por grupo, no quadro anual, no resultado da obra e no razão contábil.
+- ✅ Abertura até o lançamento de origem: no RD do mês, no RD por grupo, no quadro anual, no RD do ano (por centro de custo), no resultado da obra e nos lançamentos e razão contábeis (documento de origem).
 - ⏳ Decomposição em Δ quantidade e Δ indefinido; se "projetado" é o plano ou a projeção; validação de Projetado I e II com um exemplo real.
 
 ## 9. Projeção anual (spec 651–680, anexos 12 e 13)
@@ -113,7 +114,7 @@ As telas foram abertas num navegador local com a obra fictícia DEMO-001; a fun�
 - ✅ Cópia editável do planejamento (produção por dia com a média real, preços, recursos, serviços), custo do saldo por ela e registro do que mudou em relação ao plano.
 - ✅ Percentual de custo separado do de faturamento; indireto residual até dezembro; executado e não medido sem custo em dobro.
 - ✅ Registro do que mudou em relação à projeção anterior, com observação; ganhos e perdas com valor; anexos; quadro com acumulados e comparação com o plano.
-- ◐ Comparação detalhada entre duas versões salvas: mostra itens do saldo e lucratividade; não compara recurso a recurso entre duas cópias.
+- ✅ Comparação entre duas versões salvas da projeção: itens do saldo, lucratividade e, serviço a serviço e recurso a recurso, o que foi incluído, retirado ou alterado.
 - ⏳ Regra da simulação de reequilíbrio.
 
 ## 10. Impostos, financeiro e contábil (spec 681–745)
@@ -128,7 +129,7 @@ As telas foram abertas num navegador local com a obra fictícia DEMO-001; a fun�
 
 - ✅ Auditoria de criação, alteração e exclusão; exclusão com motivo em nove tabelas; perfis e acesso por obra em todas as tabelas.
 - ✅ Só dados fictícios no ambiente de demonstração (obra DEMO-001).
-- ◐ Exclusão lógica: compras, lançamentos de custo e títulos são cancelados com motivo; nas nove tabelas a exclusão guarda o registro e o motivo na auditoria; as demais ainda excluem direto.
+- ✅ Exclusão com motivo: compras, lançamentos de custo e títulos são cancelados; nos demais documentos e cadastros (31 tabelas) a exclusão exige motivo e guarda o registro inteiro na auditoria. Linhas de rascunho (recursos do plano, itens de ficha, parâmetros) excluem direto, com registro na auditoria.
 - ◐ Senha forte e verificação em duas etapas: checadas só na tela; a verificação é opcional.
 - ✅ Parâmetros com vigência (leis sociais, lubrificante, densidade do CBUQ), sem alcançar mês fechado; sem cadastro, vale o planejamento do ano.
 - ✅ Arredondamento na gravação: moeda com 2 casas, quantidades e preços unitários com até 4 (vale para o que for gravado daqui em diante).

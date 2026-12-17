@@ -3,12 +3,14 @@ import { sb, q } from '../lib/sb'
 import { Crud } from '../lib/Crud'
 import { useDados, Erro, Carregando, Selo, brl, dataBR, dataHora, mesBR, fimDoMes, soma, tentar, confirmar, baixarCSV } from '../lib/util'
 import { useApp } from '../App'
+import { OrigemContabil } from '../lib/Origem'
 
 const TIPO = { ativo: 'Ativo', passivo: 'Passivo', receita: 'Receita', deducao: 'Dedução da receita', custo: 'Custo', despesa: 'Despesa' }
 const dc = (v) => (Math.abs(v) < 0.005 ? '—' : brl(Math.abs(v)) + (v > 0 ? ' D' : ' C'))
 
 export default function Contabil() {
   const { obra, obras, ccs } = useApp()
+  const [origem, setOrigem] = useState(null)
   const [aba, setAba] = useState('bal'); const [todas, setTodas] = useState(true); const [conta, setConta] = useState('')
   const [mes, setMes] = useState(() => { const d = new Date(); d.setDate(0); return d.toISOString().slice(0, 7) })
   const ini = mes + '-01'; const fim = fimDoMes(ini); const pObra = todas ? null : obra.id
@@ -58,7 +60,7 @@ export default function Contabil() {
             {!dados.bal.length && <tr><td colSpan="7" className="vazio">Sem movimento até este mês.</td></tr>}
             {dados.bal.length > 0 && <tr className="total"><td colSpan="4">Totais do mês {Math.abs(tD - tC) < 0.005 ? <Selo tom="ok">débitos = créditos</Selo> : <Selo tom="ruim">não fecha</Selo>}</td><td className="dir">{brl(tD)}</td><td className="dir">{brl(tC)}</td><td /></tr>}</tbody>
         </table></div>
-        <p className="nota">D = saldo devedor, C = saldo credor. Clique numa conta para abrir o razão. A obra é o centro de custo contábil: desmarque “todas as obras” para o balancete de uma obra.</p>
+        <p className="nota">D = saldo devedor, C = saldo credor. Clique numa conta para abrir o razão. No razão, clique num lançamento para abrir o documento de origem. A obra é o centro de custo contábil: desmarque “todas as obras” para o balancete de uma obra.</p>
       </section>}
 
       {aba === 'raz' && <section className="bloco">
@@ -67,20 +69,21 @@ export default function Contabil() {
         <div className="rolagem"><table>
           <thead><tr><th>Data</th><th>Evento</th><th>Histórico</th><th>Obra</th><th>Contrapartida</th><th className="dir">Débito</th><th className="dir">Crédito</th><th className="dir">Saldo</th></tr></thead>
           <tbody><tr className="nivel1"><td colSpan="7">Saldo anterior</td><td className="dir">{dc(Number(bSel?.saldo_anterior || 0))}</td></tr>
-            {razao.map((r, i) => <tr key={i}><td>{dataBR(r.data)}</td><td>{r.evento}</td><td style={{ maxWidth: 360 }}>{r.historico}</td><td>{cod(r.obra_id)}</td><td>{r.contra} · {nome(r.contra)}</td>
+            {razao.map((r, i) => <tr key={i} className="clicavel" title="Abrir o documento de origem" onClick={() => setOrigem(r)}><td>{dataBR(r.data)}</td><td>{r.evento}</td><td style={{ maxWidth: 360 }}>{r.historico}</td><td>{cod(r.obra_id)}</td><td>{r.contra} · {nome(r.contra)}</td>
               <td className="dir">{r.d ? brl(r.d) : ''}</td><td className="dir">{r.c ? brl(r.c) : ''}</td><td className="dir">{dc(r.corr)}</td></tr>)}
             {!razao.length && <tr><td colSpan="8" className="vazio">Sem movimento nesta conta no mês.</td></tr>}
             <tr className="total"><td colSpan="5">Saldo final</td><td className="dir">{brl(soma(razao, (r) => r.d))}</td><td className="dir">{brl(soma(razao, (r) => r.c))}</td><td className="dir">{dc(corr)}</td></tr></tbody>
         </table></div>
       </section>}
 
+      {origem && <OrigemContabil l={origem} onClose={() => setOrigem(null)} />}
       {aba === 'lan' && <section className="bloco">
         <div className="bloco-topo"><h3>Lançamentos de {mesBR(ini)} {todas ? '· consolidado' : '· ' + obra.codigo}</h3><button className="sec" onClick={expLan}>Exportar CSV para a contabilidade</button></div>
-        <p className="nota">Gerados automaticamente dos eventos das outras telas; nada é digitado aqui. Para corrigir um lançamento, corrija o evento de origem (ou o de-para). O arquivo exportado traz data, conta débito, conta crédito, valor e histórico; o leiaute do software do contador ainda precisa ser confirmado com ele.</p>
+        <p className="nota">Gerados automaticamente dos eventos das outras telas; nada é digitado aqui. Clique num lançamento para abrir o documento de origem. Para corrigir um lançamento, corrija o evento de origem (ou o de-para). O arquivo exportado traz data, conta débito, conta crédito, valor e histórico; o leiaute do software do contador ainda precisa ser confirmado com ele.</p>
         {semClasse.length > 0 && <p className="aviso">{semClasse.length} lançamento(s) passam pela conta transitória (ajustes, transferências, aportes ou centro de custo sem de-para). Classifique antes de fechar com a contabilidade.</p>}
         <div className="rolagem"><table>
           <thead><tr><th>Data</th><th>Evento</th><th>Histórico</th><th>Obra</th><th>Débito</th><th>Crédito</th><th className="dir">Valor</th></tr></thead>
-          <tbody>{dados.lan.map((l, i) => <tr key={i}><td>{dataBR(l.data)}</td><td>{l.evento}</td><td style={{ maxWidth: 380 }}>{l.historico}</td><td>{cod(l.obra_id)}</td><td>{l.debito}<br /><small className="nota">{nome(l.debito)}</small></td><td>{l.credito}<br /><small className="nota">{nome(l.credito)}</small></td><td className="dir">{brl(l.valor)}</td></tr>)}
+          <tbody>{dados.lan.map((l, i) => <tr key={i} className="clicavel" title="Abrir o documento de origem" onClick={() => setOrigem(l)}><td>{dataBR(l.data)}</td><td>{l.evento}</td><td style={{ maxWidth: 380 }}>{l.historico}</td><td>{cod(l.obra_id)}</td><td>{l.debito}<br /><small className="nota">{nome(l.debito)}</small></td><td>{l.credito}<br /><small className="nota">{nome(l.credito)}</small></td><td className="dir">{brl(l.valor)}</td></tr>)}
             {!dados.lan.length && <tr><td colSpan="7" className="vazio">Nenhum lançamento no mês.</td></tr>}
             {dados.lan.length > 0 && <tr className="total"><td colSpan="6">{dados.lan.length} lançamento(s)</td><td className="dir">{brl(soma(dados.lan, (l) => l.valor))}</td></tr>}</tbody>
         </table></div>
