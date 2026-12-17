@@ -60,6 +60,8 @@ select pg_temp.como('1');
 select pg_temp.confere((select demissao_pedida_motivo = 'Fim da frente de serviço' and demissao_pedida_por = 'ADM Teste' and situacao = 'ativo' from colaboradores where chapa = 'EX-02')
   and (select count(*) = 1 from notificacoes where titulo = 'Demissão pedida pela obra'), 'obra pede a demissão com motivo; o DP é avisado e o colaborador segue ativo');
 select pg_temp.deve_falhar('select colaborador_transicao((select id from ids where chapa = ''EX-01''), ''transferir'', ''{"obra_id":"0b0a0000-0000-0000-0000-000000000002","data":"2026-12-10"}'')', 'transferir com ponto lançado depois da data');
+select pg_temp.deve_falhar('select colaborador_transicao((select id from ids where chapa = ''EX-01''), ''transferir'', jsonb_build_object(''obra_id'', ''0b0a0000-0000-0000-0000-000000000002'', ''data'', current_date + 5))', 'transferir com data futura');
+select pg_temp.deve_falhar('select colaborador_transicao((select id from ids where chapa = ''EX-01''), ''transferir'', jsonb_build_object(''obra_id'', ''0b0a0000-0000-0000-0000-000000000002'', ''data'', ''2026-12-16'', ''equipe_id'', (select id from equipes limit 1)))', 'transferir para equipe que não é da obra de destino');
 select colaborador_transicao((select id from ids where chapa = 'EX-01'), 'transferir', '{"obra_id":"0b0a0000-0000-0000-0000-000000000002","data":"2026-12-16"}');
 select pg_temp.confere((select obra_id = '0b0a0000-0000-0000-0000-000000000002' from colaboradores where chapa = 'EX-01')
   and (select count(*) = 1 and bool_and(data = '2026-12-16' and por = 'DP Teste') from colab_transferencias), 'transferência com data e histórico (de, para, quando, quem)');

@@ -14,10 +14,21 @@ create temp table o as select id from obras where codigo = 'DEMO-001'; grant sel
 insert into fin_contas (id, nome, saldo_inicial, data_saldo) values ('44444444-4444-4444-4444-444444444444', 'Conta movimento', 100000, '2026-11-01');
 insert into fornecedores (id, razao, prazo_dias) values ('55555555-5555-5555-5555-555555555555', 'Subempreiteiro de exemplo', 20), ('66666666-6666-6666-6666-666666666666', 'Locadora de exemplo', 15);
 
+create or replace function pg_temp.deve_falhar(q text, rotulo text) returns void language plpgsql as $$
+begin
+  begin execute q; exception when others then raise notice 'OK  bloqueado: % → %', rotulo, sqlerrm; return; end;
+  raise exception 'FALHA: "%" deveria ter sido bloqueado', rotulo;
+end $$;
 -- medição de terceiro vira título a pagar
 select pg_temp.como('e');
 insert into lancamentos_custo (id, obra_id, data, servico, cc, origem, descricao, valor, ref, fornecedor_id)
   values ('88888888-8888-8888-8888-888888888881', (select id from o), current_date, 'SER.PAV', 'CC0047', 'terceiro', 'Medição de dezembro', 5000, 'MED-T 01', '55555555-5555-5555-5555-555555555555');
+select pg_temp.como('3');
+select pg_temp.confere((select situacao = 'pendente_aprovacao' from fin_titulos() where origem = 'terceiro'), 'custo de terceiro lançado pelo engenheiro aguarda o diretor antes de ser liberado para pagamento');
+select pg_temp.deve_falhar('select fin_baixar(''terceiro'', ''88888888-8888-8888-8888-888888888881'', current_date, ''44444444-4444-4444-4444-444444444444'', 5000, 0, 0, 0, ''PIX'')', 'pagar custo de terceiro ainda não aprovado');
+select pg_temp.como('e'); select pg_temp.deve_falhar('select custo_terceiro_aprovar(''88888888-8888-8888-8888-888888888881'')', 'engenheiro aprovar o próprio nível do diretor');
+select pg_temp.deve_falhar('update lancamentos_custo set aprovacao = ''aprovada'' where id = ''88888888-8888-8888-8888-888888888881''', 'aprovar direto na tabela');
+select pg_temp.como('d'); select custo_terceiro_aprovar('88888888-8888-8888-8888-888888888881');
 select pg_temp.como('3');
 select pg_temp.confere((select valor = 5000 and favorecido = 'Subempreiteiro de exemplo' and vencimento = current_date + 20 and situacao = 'aberto' and documento = 'MED-T 01'
   from fin_titulos() where origem = 'terceiro'), 'medição de terceiro vira conta a pagar, com o prazo do fornecedor');

@@ -34,19 +34,21 @@ export default function OutrosCustos() {
         { k: 'contrato_path', label: 'Contrato', type: 'file', bucket: 'anexos', pasta: `${obra.id}/alojamentos` }, { k: 'obs', label: 'Observação', hide: true }]} />}
       {eh('diretor', 'engenheiro', 'controller') && <p className="linha"><span className="nota">Aluguel dos imóveis vigentes em</span> <input type="month" value={mesAloj} onChange={(e) => e.target.value && setMesAloj(e.target.value)} aria-label="Mês do aluguel" />
         <button className="sec" onClick={gerarAloj}>Lançar aluguel do mês</button><span className="nota">Vai para o custo (centro de custo de aluguéis) e vira conta a pagar ao locador; contrato que começa ou termina no mês entra proporcional.</span></p>}
-      <Crud key={v} table="lancamentos_custo" titulo="Lançamentos de custo" filter={{ obra_id: obra.id }} order="data" asc={false} podeExcluir={false} aoMudar={recx} cols={[
+      <Crud key={v} table="lancamentos_custo" titulo="Lançamentos de custo" acoes={(r, rec) => r.origem === 'terceiro' && !r.cancelado && ((r.aprovacao === 'aguardando_engenheiro' && eh('engenheiro', 'diretor')) || (r.aprovacao === 'aguardando_diretor' && eh('diretor')))
+        && <button className="link" onClick={() => tentar(() => q(sb.rpc('custo_terceiro_aprovar', { p_id: r.id })), () => { rec(); recx && recx() }, 'Custo de terceiro aprovado.')}>Aprovar</button>} filter={{ obra_id: obra.id }} order="data" asc={false} podeExcluir={false} aoMudar={recx} cols={[
         { k: 'data', label: 'Data', type: 'date', req: true, def: hojeISO },
         { k: 'origem', label: 'Origem', type: 'select', req: true, def: soCaixa ? 'caixa' : undefined, options: soCaixa ? [{ v: 'caixa', l: 'Caixa da obra' }] : [{ v: 'folha', l: 'Folha' }, { v: 'terceiro', l: 'Terceiro / subempreiteiro' }, { v: 'caixa', l: 'Caixa da obra' }, { v: 'ajuste', l: 'Ajuste' }],
           fmt: (v) => v },
         { k: 'servico', label: 'Serviço', type: 'select', req: true, options: servicos.map((s) => ({ v: s.codigo, l: s.codigo })) },
         { k: 'cc', label: 'CC', type: 'select', req: true, options: ccs.map((c) => ({ v: c.codigo, l: `${c.codigo} · ${c.nome}` })), fmt: (v) => v },
         { k: 'descricao', label: 'Descrição', req: true }, { k: 'ref', label: 'Documento / referência' },
-        { k: 'fornecedor_id', label: 'Terceiro (fornecedor)', type: 'select', hide: true, options: (forn || []).map((f) => ({ v: f.id, l: f.razao })), dica: 'Medição de terceiro com fornecedor vira conta a pagar no financeiro.' },
+        { k: 'fornecedor_id', label: 'Terceiro (fornecedor)', type: 'select', hide: true, options: (forn || []).map((f) => ({ v: f.id, l: f.razao })), dica: 'Custo de terceiro vira conta a pagar no financeiro depois de aprovado pelo engenheiro e pelo diretor.' },
         { k: 'vencimento', label: 'Vencimento', type: 'date', hide: true, dica: 'Só para medição de terceiro. Em branco = data + prazo do fornecedor (ou 30 dias).', fmt: (v) => dataBR(v) },
         { k: 'quantidade', label: 'Quantidade', type: 'number', hide: true }, { k: 'valor_unit', label: 'Valor unitário', type: 'money', hide: true },
         { k: 'valor', label: 'Valor', type: 'money', req: true }, { k: 'anexo_path', label: 'Comprovante', type: 'file', bucket: 'anexos', pasta: `${obra.id}/custos`, dica: 'Obrigatório no caixa da obra (nota, cupom ou recibo).' },
         { k: 'responsavel', label: 'Responsável (caixa)', hide: true },
         { k: 'cancelado', label: 'Cancelado', type: 'bool' }, { k: 'cancelado_motivo', label: 'Motivo do cancelamento', hide: true, dica: 'Obrigatório ao cancelar. Fica registrado com o seu nome e a data.' },
+        { k: 'aprovacao', label: 'Aprovação (terceiro)', ro: true, fmt: (v, r) => (r.origem !== 'terceiro' || !v ? '—' : v === 'aprovada' ? `aprovado por ${r.aprovado_por || '—'}` : v === 'aguardando_engenheiro' ? 'aguardando engenheiro' : 'aguardando diretor') },
         { k: 'criado_por_nome', label: 'Lançado por', ro: true },
       ]} />
     </>
