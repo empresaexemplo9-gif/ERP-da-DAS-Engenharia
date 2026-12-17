@@ -5,6 +5,15 @@ depois da segunda auditoria, feita frase a frase. O histórico do que entrou em 
 
 Legenda: ✅ atendido · ◐ atendido em parte (o texto diz o que falta) · ☐ em aberto · ⏳ depende de definição do cliente
 
+**Posição em 17/12/2026, depois do lote 22 (migração 0096 em produção).**
+
+| Situação | Linhas deste comparativo |
+|---|---|
+| ✅ Atendido | 76 |
+| ◐ Atendido em parte | 2 |
+| ☐ Em aberto | 0 |
+| ⏳ Depende de definição da DAS | 12 (cerca de 25 definições) |
+
 **Resumo.** A segunda auditoria apontou cerca de 150 pontos em aberto além dos que dependem do cliente. Foram resolvidos cerca de 140 em 22 lotes.
 Não há ponto em aberto sem dependência do cliente; 2 estão atendidos em parte (fotos na página do dono, à espera de um teste com foto real, e senha forte/2FA, checadas só na tela), e cerca de 25 definições dependem da DAS.
 
