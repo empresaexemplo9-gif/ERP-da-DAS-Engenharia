@@ -140,6 +140,7 @@ export default function Ponto() {
       </Modal>}
       {aba === 'acima' && <Acima obra={obra} ini={dados.ini} fim={dados.fim} cfg={dados.cfg} comp={comp} define={eh('dp', 'diretor')} />}
 
+      {aba === 'dia' && <EquipeDia obra={obra} dia={dia} equipes={(equipe ? dados.equipes.filter((x) => x.id === equipe) : dados.equipes).filter((x) => x.ativo !== false)} edita={eh('adm', 'dp', 'diretor', 'engenheiro')} />}
       {aba === 'dia' && <FolhasPapel obra={obra} dia={dia} equipe={equipe} equipes={dados.equipes} envia={eh('adm', 'dp', 'diretor')} confere={eh('dp', 'engenheiro', 'diretor')} />}
 
       {aba === 'mapa' && <section className="bloco"><div className="bloco-topo"><h3>Mapa de apontamentos</h3></div>
@@ -208,6 +209,21 @@ function Acima({ obra, ini, fim, cfg, comp, define }) {
 }
 
 // foto da folha de ponto em papel do dia, guardada junto do lançamento e conferida pelo DP ou pelo engenheiro
+// produtividade da equipe no dia (início e fim do trabalho produtivo, como na folha de ponto) e motivo de não produzir
+function EquipeDia({ obra, dia, equipes, edita }) {
+  const { dados, erro, recarregar } = useDados(() => q(sb.from('equipe_dia').select('*').eq('obra_id', obra.id).eq('data', dia)), [obra.id, dia])
+  if (!equipes.length) return null
+  const reg = (e) => (dados || []).find((x) => x.equipe_id === e.id) || {}
+  const gravar = (e, campo, v) => tentar(() => q(sb.from('equipe_dia').upsert({ obra_id: obra.id, equipe_id: e.id, data: dia, prod_ini: reg(e).prod_ini || null, prod_fim: reg(e).prod_fim || null, motivo_sem_producao: reg(e).motivo_sem_producao || null, [campo]: v || null })), recarregar)
+  return (<section className="bloco"><div className="bloco-topo"><h3>Produtividade das equipes em {dataBR(dia)}</h3></div>
+    <Erro msg={erro} />
+    <table><thead><tr><th>Equipe</th><th>Início do trabalho produtivo</th><th>Fim</th><th>Motivo de não produzir (usina parada, chuva, domingo…)</th></tr></thead>
+      <tbody>{equipes.map((e) => { const r = reg(e); return <tr key={e.id}><td>{e.nome}</td>
+        {['prod_ini', 'prod_fim'].map((k) => <td key={k}>{edita ? <input type="time" defaultValue={(r[k] || '').slice(0, 5)} key={e.id + k + (r[k] || '')} onBlur={(ev) => ev.target.value !== (r[k] || '').slice(0, 5) && gravar(e, k, ev.target.value)} aria-label={`${k === 'prod_ini' ? 'Início' : 'Fim'} ${e.nome}`} /> : (r[k] || '—').slice(0, 5)}</td>)}
+        <td>{edita ? <input style={{ width: '100%' }} defaultValue={r.motivo_sem_producao || ''} key={e.id + 'm' + (r.motivo_sem_producao || '')} onBlur={(ev) => ev.target.value !== (r.motivo_sem_producao || '') && gravar(e, 'motivo_sem_producao', ev.target.value)} aria-label={'Motivo ' + e.nome} /> : r.motivo_sem_producao || '—'}</td></tr> })}</tbody></table>
+    <p className="nota">Como vem na folha de ponto preenchida pelo apontador. Aparece no relatório de produção × horas extras, ao lado da produção do dia.</p></section>)
+}
+
 function FolhasPapel({ obra, dia, equipe, equipes, envia, confere }) {
   const { dados, erro, recarregar } = useDados(() => q(sb.from('ponto_folhas').select('*').eq('obra_id', obra.id).eq('data', dia).order('enviado_em')), [obra.id, dia])
   const subir = (arq) => arq && tentar(async () => { const p = `${obra.id}/ponto/${dia}/${Date.now()}-${arq.name.replace(/[^\w.\-]/g, '_')}`

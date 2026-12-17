@@ -24,6 +24,12 @@ select pg_temp.confere((select count(*) = 0 from ponto_dias where equipe_id = 'e
 select pg_temp.confere((select count(*) = 0 from alim_mapa((select id from o), '2026-11-01', '2026-12-31') m full join antes a on a.equipe = m.equipe where a.equipe is null or m.equipe is null), 'mapa de alimentação de datas passadas continua na equipe da época');
 select pg_temp.confere((select count(*) = 0 from he_acima_painel((select id from o), '2026-11-01', '2026-12-31') where equipe = 'Equipe nova'), 'painel de horas extras continua na equipe da época');
 
+-- 1b. produtividade da equipe no dia e motivo de não produzir
+reset role; create temp table pdx as select equipe_id, data from ponto_dias where tipo = 'T' and equipe_id is not null order by data limit 1; grant select on pdx to authenticated;
+select pg_temp.como('c');
+insert into equipe_dia (obra_id, equipe_id, data, prod_ini, prod_fim, motivo_sem_producao) select (select id from o), equipe_id, data, '07:30', '16:00', 'Usina parada' from pdx;
+select pg_temp.confere((select count(*) = 1 and bool_and(horas_produtivas = 8.5 and motivo_sem_producao = 'Usina parada') from prod_he((select id from o), '2026-11-01', '2026-12-31') where horas_produtivas is not null), 'relatório produção × horas extras traz as horas produtivas da equipe e o motivo de não produzir');
+select pg_temp.deve_falhar('insert into equipe_dia (obra_id, equipe_id, data) values ((select id from o), ''eeeeeeee-0000-0000-0000-000000000002'', ''2026-11-10''), ((select id from o), gen_random_uuid(), ''2026-11-10'')', 'equipe inexistente');
 -- 2. valor da NF emitida
 select pg_temp.como('c');
 select pg_temp.deve_falhar('select medicao_nf_valor((select id from medicoes), 59000)', 'controller informar o valor da NF');
