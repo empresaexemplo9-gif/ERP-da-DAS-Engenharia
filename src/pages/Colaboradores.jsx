@@ -238,5 +238,36 @@ function PrevistoPago({ obra }) {
         <td className="dir">{Number(x.acima_h) ? <Selo tom="ruim">{Number(x.acima_h).toLocaleString('pt-BR')} h</Selo> : ''}</td></tr>)}
         {!dados.length && <tr><td colSpan="9" className="vazio">Sem planejamento aprovado nem folha calculada para este mês.</td></tr>}
         {dados.length > 1 && <tr className="total"><td colSpan="2">Total</td><td className="dir">{tot('pessoas')}</td><td className="dir">{brl(tot('previsto'))}</td><td className="dir">{brl(tot('pago'))}</td><td className="dir">{brl(tot('diferenca'))}</td><td className="dir">{tot('he_horas').toLocaleString('pt-BR')} h</td><td className="dir">{brl(tot('he_valor'))}</td><td className="dir">{tot('acima_h') ? tot('acima_h').toLocaleString('pt-BR') + ' h' : ''}</td></tr>}</tbody></table></div>}
+    <QuadrosPessoal obra={obra} mes={mes} />
   </section>)
+}
+
+// quadro por função (previsto × pago), comparativo por colaborador e horas extras previstas × realizadas
+function QuadrosPessoal({ obra, mes }) {
+  const { eh } = useApp(); const ano = Number(mes.slice(0, 4)); const n2 = (v) => Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 1 })
+  const { dados } = useDados(async () => {
+    const [fn, col, he] = await Promise.all([eh('diretor', 'dp') ? sb.rpc('pessoal_quadro_funcao', { p_obra: obra.id, p_comp: mes + '-01' }).then((r) => r.data || []) : [],
+      sb.rpc('pessoal_colaborador_mes', { p_obra: obra.id, p_comp: mes + '-01' }).then((r) => r.data || []), sb.rpc('he_prevista_real', { p_obra: obra.id, p_ano: ano }).then((r) => r.data || [])])
+    return { fn, col, he }
+  }, [obra.id, mes])
+  if (!dados) return null
+  const dif = (a, b) => <td className={'dir ' + (a - b > 0.005 ? 'neg' : a - b < -0.005 ? 'pos' : '')}>{brl(a)}</td>
+  const MES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez']
+  return (<>
+    {dados.fn.length > 0 && <><h4 style={{ margin: '16px 0 6px' }}>Quadro de funções: previsto × pago</h4>
+      <div className="rolagem"><table><thead><tr><th rowSpan="2">Função</th><th colSpan="2" className="dir">Pessoas</th><th colSpan="2" className="dir">Salário e adicionais</th><th colSpan="2" className="dir">Horas extras</th><th colSpan="2" className="dir">Encargos</th><th colSpan="2" className="dir">Total</th></tr>
+        <tr>{Array.from({ length: 5 }, (_, i) => [<th key={'p' + i} className="dir">previsto</th>, <th key={'g' + i} className="dir">pago</th>])}</tr></thead>
+        <tbody>{dados.fn.map((x) => <tr key={x.funcao}><td>{x.funcao}</td><td className="dir">{n2(x.prev_pessoas)}</td><td className="dir">{x.pago_pessoas}</td><td className="dir">{brl(x.prev_salario)}</td>{dif(Number(x.pago_salario), Number(x.prev_salario))}
+          <td className="dir">{brl(x.prev_he)}</td>{dif(Number(x.pago_he), Number(x.prev_he))}<td className="dir">{brl(x.prev_encargos)}</td>{dif(Number(x.pago_encargos), Number(x.prev_encargos))}<td className="dir">{brl(x.prev_total)}</td>{dif(Number(x.pago_total), Number(x.prev_total))}</tr>)}</tbody></table></div>
+      <p className="nota">Só o diretor e o DP veem este quadro. Previsto: linhas de mão de obra do planejamento aprovado em um mês cheio, pela função vinculada à linha ou pelo nome depois de “·” na descrição. Pago: folha do mês, pela função do cadastro. Função com uma só pessoa mostra o valor dela.</p></>}
+    {dados.col.length > 0 && <><h4 style={{ margin: '16px 0 6px' }}>Por colaborador no período de ponto: serviço, dias e horas extras</h4>
+      <div className="rolagem" style={{ maxHeight: 380 }}><table><thead><tr><th>Chapa</th><th>Colaborador</th><th>Função</th><th>Tipo</th><th>Serviço</th><th className="dir">Dias trabalhados</th><th className="dir">Faltas</th><th className="dir">HE 50%</th><th className="dir">HE 100%</th><th className="dir">Acima do limite</th></tr></thead>
+        <tbody>{dados.col.map((x) => <tr key={x.colaborador_id}><td>{x.chapa}</td><td>{x.nome}</td><td>{x.funcao || '—'}</td><td>{x.tipo === 'indireto' ? 'Indireta' : 'Direta'}</td><td>{x.servicos}</td><td className="dir">{x.dias}</td><td className="dir">{x.faltas || ''}</td>
+          <td className="dir">{Number(x.he50) ? n2(x.he50) : ''}</td><td className="dir">{Number(x.he100) ? n2(x.he100) : ''}</td><td className="dir">{Number(x.acima) ? <Selo tom="ruim">{n2(x.acima)} h</Selo> : ''}</td></tr>)}</tbody></table></div></>}
+    {dados.he.length > 0 && <><h4 style={{ margin: '16px 0 6px' }}>Horas extras previstas no plano × realizadas em {ano}</h4>
+      <table style={{ width: 'auto' }}><thead><tr><th>Mês</th><th className="dir">Previstas</th><th className="dir">Realizadas</th><th className="dir">Diferença</th><th className="dir">Acima do limite</th></tr></thead>
+        <tbody>{dados.he.map((x) => { const d = Number(x.realizadas) - Number(x.previstas); return <tr key={x.mes}><td>{MES[x.mes - 1]}</td><td className="dir">{n2(x.previstas)} h</td><td className="dir">{n2(x.realizadas)} h</td>
+          <td className={'dir ' + (d > 0.05 ? 'neg' : d < -0.05 ? 'pos' : '')}>{Number(x.previstas) ? n2(d) + ' h' : '—'}</td><td className="dir">{Number(x.acima) ? <Selo tom="ruim">{n2(x.acima)} h</Selo> : ''}</td></tr> })}</tbody></table>
+      <p className="nota">Previstas: “horas extras previstas por pessoa por dia” das linhas de mão de obra do planejamento aprovado × dias trabalhados do mês no plano. Sem esse campo preenchido, a previsão fica zerada.</p></>}
+  </>)
 }

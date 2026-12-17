@@ -113,13 +113,19 @@ cerca de 150 pontos em aberto, além dos que dependem de definição do cliente.
 - Exclusão com motivo também em itens do contrato, alojamentos, reposições de caixa, movimentos financeiros, transações do cartão, contratos de terceiros em rascunho e taxas de entrega.
 - Relatório de impostos retidos por NF de medição, na aba de apoio da contabilidade, com exportação.
 
+**Pessoal e folha (lote 17)**
+- Quadro de funções previsto × pago: pessoas, salário e adicionais, horas extras, encargos e total (diretor e DP).
+- Comparativo por colaborador no período de ponto: serviço, dias trabalhados, faltas, horas extras a 50% e a 100% e acima do limite, sem valores em reais.
+- Horas extras previstas no plano × realizadas, mês a mês.
+- Enquanto a folha do mês não fecha, o fechamento mostra a estimativa do custo de pessoal (salários, horas extras do ponto e leis sociais do plano).
+
 ## Em aberto, implementável sem depender do cliente
 
 **Planejamento e produção (cerca de 35 pontos)**: quantidade calculada por km; taxa de projeto × plano × campo; fonte e versão do levantamento.
 
 **Equipamentos, diesel e compras (cerca de 18 pontos)**: fotos na página do dono; frete por distância.
 
-**Pessoal, ponto e alimentação (cerca de 24 pontos)**: horários, percentual de hora extra e banco por dia da semana; incidências das rubricas usadas no cálculo; rateio aplicado na nota; estimativa de encargos antes da folha; quadros previsto × pago por função e por colaborador; horas extras realizadas × previstas.
+**Pessoal, ponto e alimentação (cerca de 24 pontos)**: horários, percentual de hora extra e banco por dia da semana; incidências das rubricas usadas no cálculo; rateio aplicado na nota; .
 
 **Fechamento, projeção, financeiro e regras gerais (cerca de 25 pontos)**:  restrição do título avulso do financeiro; abertura até a origem em todos os quadros; parâmetros com vigência; arredondamento padronizado; importação de colaboradores; consulta de custos e alojamento para o ADM.
 

@@ -112,6 +112,21 @@ select pg_temp.como('e');
 select pg_temp.confere((select bool_and(data = '2026-11-30') and sum(valor) = 46.87 from lancamentos_custo where ref like 'DGP %'), 'custo do DGP (R$ 30,00 + R$ 16,87 de encargos) entra em novembro, mês do erro, mesmo já fechado');
 select pg_temp.confere((select (snapshot->>'custo')::numeric + 46.87 = (resultado_mes(obra_id, competencia)->>'custo')::numeric from fechamentos), 'RD guarda a versão fechada original e mostra a diferença do ajuste');
 reset role;
+-- quadros de pessoal
+select pg_temp.como('1');
+select pg_temp.confere((select sum(pago_pessoas) = (select count(*) from folha_itens where competencia = '2026-12-01') and sum(pago_total) = (select round(sum(v_salario + v_insalubridade + v_periculosidade + v_gratificacao + v_he50 + v_he100 + v_noturno + v_dsr + encargos), 2) from folha_itens where competencia = '2026-12-01')
+  and sum(prev_pessoas) > 0 from pessoal_quadro_funcao((select id from obras), '2026-12-01')), 'quadro por função: pago fecha com a folha do mês e o previsto vem do plano');
+select pg_temp.confere((select count(*) = (select count(distinct pd.colaborador_id) from ponto_dias pd, ponto_periodo((select id from obras), '2026-12-01') pr where pd.data between pr.ini and pr.fim) and sum(he50) = (select sum(pd.he50) from ponto_dias pd, ponto_periodo((select id from obras), '2026-12-01') pr where pd.data between pr.ini and pr.fim) and bool_and(servicos is not null)
+  from pessoal_colaborador_mes((select id from obras), '2026-12-01')), 'comparativo por colaborador: serviço, dias e horas extras do período');
+select pg_temp.confere((select sum(realizadas) = (select sum(he50 + he100) from ponto_dias where extract(year from data) = 2026) from he_prevista_real((select id from obras), 2026)), 'horas extras realizadas por mês fecham com o ponto');
+select pg_temp.como('e');
+select pg_temp.confere((select count(*) = 0 from pessoal_quadro_funcao((select id from obras), '2026-12-01')), 'engenheiro não vê o quadro com valores por função');
+select pg_temp.confere((folha_estimativa((select id from obras), '2026-12-01')->>'folha_fechada')::boolean, 'mês com folha fechada não tem estimativa');
+reset role;
+create temp table est as select (select sum(cp.salario) from colaboradores co join colaborador_privado cp on cp.colaborador_id = co.id where co.situacao = 'ativo') sal, (select leis_sociais_pct from planejamentos where status = 'aprovado' and ano = 2027) pct; grant select on est to authenticated;
+select pg_temp.como('e');
+select pg_temp.confere((select (j->>'folha_fechada')::boolean = false and (j->>'salarios')::numeric = (select sal from est) and (j->>'total')::numeric = round(((j->>'salarios')::numeric + (j->>'horas_extras')::numeric) * (1 + coalesce((select pct from est), 0) / 100), 2)
+  from (select folha_estimativa((select id from obras), '2027-02-01') j) x), 'mês sem folha: estimativa = salários + horas extras do ponto + leis sociais do plano');
 -- média de variáveis para 13º, férias e rescisão
 select pg_temp.como('1');
 select pg_temp.confere((select bool_and(media_variaveis(fi.colaborador_id, '2026-12-31') = round(fi.v_he50 + fi.v_he100 + fi.v_noturno + fi.v_dsr, 2)) and sum(fi.v_he50 + fi.v_he100) > 0 from folha_itens fi where fi.competencia = '2026-12-01'), 'média de variáveis = horas extras, noturno e DSR das folhas fechadas (um mês fechado: o próprio valor)');

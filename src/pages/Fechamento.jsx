@@ -5,6 +5,13 @@ import { useApp } from '../App'
 import RdGrupos from './RdGrupos'
 import RdAno, { MedicoesDoMes } from './RdAno'
 
+// enquanto a folha do mês não fecha, mostra a estimativa do custo de pessoal que ainda vai entrar
+function EstimativaFolha({ obra, comp }) {
+  const { dados } = useDados(() => sb.rpc('folha_estimativa', { p_obra: obra.id, p_comp: comp }).then((r) => r.data), [obra.id, comp])
+  if (!dados || dados.folha_fechada || !Number(dados.total)) return null
+  return <p className="aviso">A folha deste mês ainda não foi fechada: o custo de pessoal não está no realizado. Estimativa: <b>{brl(dados.total)}</b> ({dados.pessoas} pessoa(s): salários {brl(dados.salarios)} + horas extras do ponto {brl(dados.horas_extras)} + leis sociais de {num(dados.leis_sociais_pct)}% do planejamento, {brl(dados.encargos)}). O valor definitivo entra quando o DP fechar a folha.</p>
+}
+
 // justificativa do engenheiro para o ajuste que entrou depois do fechamento do mês
 function AjusteJust({ obra, comp, pode }) {
   const { dados, recarregar } = useDados(() => q(sb.from('fechamento_ajuste_just').select('*').eq('obra_id', obra.id).eq('competencia', comp).order('em')), [obra.id, comp])
@@ -121,6 +128,7 @@ export default function Fechamento() {
           {fechado && eh('diretor') && <button className="sec" onClick={reabrir}>Reabrir (diretor)</button>}
           <button className="sec" onClick={() => window.print()}>Imprimir / PDF</button>
         </div>
+        {!fechado && <EstimativaFolha obra={obra} comp={comp} />}
         {!plano && <p className="aviso">Não há planejamento aprovado para {ano}: o relatório mostra só o realizado.</p>}
         {fech?.motivo_reabertura && <p className="aviso">Reabertura em {dataHora(fech.reaberto_em)}: {fech.motivo_reabertura}</p>}
         {snap && Math.abs(Number(snap.custo) - custoAtual) > 0.005 && <p className="aviso">Versão fechada original: custo de {brl(snap.custo)}. Versão atual: {brl(custoAtual)} (ajuste pós-fechamento de {brl(custoAtual - snap.custo)}). O detalhe está na auditoria.</p>}
