@@ -40,6 +40,7 @@ export default function Ponto() {
   const ativoEm = (c, d) => c.admissao <= d && (!c.demissao || c.demissao >= d)
   const reg = (c, d) => dados.dias.find((x) => x.colaborador_id === c.id && x.data === d)
   const padrao = (d) => folga(d) ? { tipo: 'D', entrada: '', saida: '', intervalo_min: 0 }
+    : dados.cfg.horario_dias?.[dow(d)]?.entrada ? { tipo: 'T', entrada: dados.cfg.horario_dias[dow(d)].entrada, saida: dados.cfg.horario_dias[dow(d)].saida || '', intervalo_min: Number(dados.cfg.horario_dias[dow(d)].intervalo) || 0 }   // horário próprio do dia da semana
     : dow(d) === 6 ? { tipo: 'T', entrada: hm(dados.cfg.entrada_padrao), saida: (() => { const [h, m] = hm(dados.cfg.entrada_padrao).split(':').map(Number); const t = h * 60 + m + dados.cfg.carga_sabado * 60; return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0') })(), intervalo_min: 0 }
     : { tipo: 'T', entrada: hm(dados.cfg.entrada_padrao), saida: hm(dados.cfg.saida_padrao), intervalo_min: dados.cfg.intervalo_padrao }
   const doDia = dados ? dados.cols.filter((c) => ativoEm(c, dia) && (!equipe || c.equipe_id === equipe)) : []

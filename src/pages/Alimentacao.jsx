@@ -80,7 +80,7 @@ export default function Alimentacao() {
             <tbody>{linhas.map((l) => <tr key={l.id || 'sem'}>
               <td>{l.nome || <Selo tom="alerta">Sem fornecedor definido</Selo>}</td>{ORD.map((r) => <td key={r} className="dir">{l.qtd[r] || ''}</td>)}
               <td className="dir">{l.id ? brl(l.esperado) : '—'}</td>
-              <td>{l.nfs.length ? l.nfs.map((n) => <div key={n.compra_id}>{n.documento} <small className="nota">({dataBR(n.ini).slice(0, 5)} a {dataBR(n.fim).slice(0, 5)})</small>{edita && <> <button className="link" onClick={() => desvincular(n)}>desfazer</button> <button className="link" onClick={() => justificar(n)}>{n.justificativa ? 'justificada' : 'justificar'}</button></>}{n.justificativa && <><br /><small className="nota">{n.justificativa}</small></>}</div>) : l.id ? <small className="nota">nenhuma nota vinculada</small> : ''}</td>
+              <td>{l.nfs.length ? l.nfs.map((n) => <div key={n.compra_id}>{n.documento} <small className="nota">({dataBR(n.ini).slice(0, 5)} a {dataBR(n.fim).slice(0, 5)})</small>{edita && <> <button className="link" onClick={() => desvincular(n)}>desfazer</button> <button className="link" title="Divide os itens da nota entre os serviços pelas refeições do período. Só enquanto a compra não seguiu para aprovação." onClick={() => tentar(async () => { const k = await q(sb.rpc('alim_ratear_nota', { p_compra: n.compra_id })); return k }, recarregar, 'Nota dividida entre os serviços pelas refeições do período.')}>ratear por serviço</button> <button className="link" onClick={() => justificar(n)}>{n.justificativa ? 'justificada' : 'justificar'}</button></>}{n.justificativa && <><br /><small className="nota">{n.justificativa}</small></>}</div>) : l.id ? <small className="nota">nenhuma nota vinculada</small> : ''}</td>
               <td className="dir">{l.nfs.length ? brl(l.nf) : '—'}</td>
               <td className="dir">{l.nfs.length ? (Math.abs(l.dif) < 0.005 ? <Selo tom="ok">confere</Selo> : <Selo tom={l.dif > 0 ? 'ruim' : 'alerta'}>{l.dif > 0 ? '+' : '−'}{brl(Math.abs(l.dif))}</Selo>) : '—'}</td>
               <td className="acoes"><button className="link" onClick={() => setDet(l)}>Dia a dia</button></td></tr>)}
@@ -102,7 +102,7 @@ export default function Alimentacao() {
           <div className="rolagem"><table><thead><tr><th>Serviço</th><th className="dir">Refeições</th><th className="dir">Valor</th><th className="dir">% do período</th></tr></thead>
             <tbody>{dados.rateio.map((r) => <tr key={r.servico}><td>{r.servico}</td><td className="dir">{r.qtd}</td><td className="dir">{brl(r.valor)}</td><td className="dir">{pct(r.pct)}</td></tr>)}
               {!dados.rateio.length && <tr><td colSpan="4" className="vazio">Nenhuma refeição marcada no período.</td></tr>}</tbody></table></div>
-          <p className="nota">Use estes percentuais para dividir a nota do fornecedor entre os serviços ao lançar a compra (o serviço é aquele em que cada colaborador trabalhou no dia).</p>
+          <p className="nota">O serviço é aquele em que cada colaborador trabalhou no dia. Na nota vinculada ao período, “ratear por serviço” aplica estes percentuais aos itens da compra enquanto ela ainda não seguiu para aprovação.</p>
         </section>
         <section className="bloco"><div className="bloco-topo"><h3>Notas de alimentação ainda sem período</h3></div>
           <div className="rolagem"><table>

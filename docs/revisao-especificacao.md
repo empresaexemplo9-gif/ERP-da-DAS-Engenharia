@@ -129,6 +129,12 @@ além dos que dependem de definição do cliente. Este documento registra, lote 
 - Carga inicial de colaboradores por planilha, com validação linha a linha; ou entra tudo, ou nada.
 - Taxa do contrato ao lado da taxa do plano e da de campo; distância média real de transporte × distância licitada.
 
+**Folha e ponto configuráveis, vigências, arredondamento, rateio e frete (lote 20)**
+- Percentual da hora extra por tipo de dia e horário padrão por dia da semana.
+- Incidências das rubricas usadas no cálculo; com os valores iniciais, a folha dá o mesmo resultado de antes.
+- Parâmetros com vigência; arredondamento na gravação.
+- Nota de alimentação rateada pelos serviços; rotas de frete e frete esperado pela distância.
+
 ## O que segue em aberto
 
 A lista atual do que falta e do que depende de definição da DAS, por módulo, está em `comparativo-especificacao.md`.

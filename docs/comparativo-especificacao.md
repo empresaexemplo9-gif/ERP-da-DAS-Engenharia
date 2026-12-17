@@ -6,7 +6,7 @@ depois da segunda auditoria, feita frase a frase. O histórico do que entrou em 
 Legenda: ✅ atendido · ◐ atendido em parte (o texto diz o que falta) · ☐ em aberto · ⏳ depende de definição do cliente
 
 **Resumo.** A segunda auditoria apontou cerca de 150 pontos em aberto além dos que dependem do cliente. Foram resolvidos cerca de 125 em 17 lotes.
-Ficam cerca de 15 em aberto, listados abaixo por módulo, e cerca de 25 definições que dependem da DAS.
+Fica 1 ponto em aberto (as fotos na página do dono) e 9 atendidos em parte, listados abaixo por módulo, e cerca de 25 definições que dependem da DAS.
 
 **Como foi conferido.** Cada lote tem teste de aceite no banco (66 roteiros em `tests/`), e as funções em produção foram comparadas com as testadas.
 As telas foram abertas num navegador local com a obra fictícia DEMO-001; o site publicado não foi aberto nesta revisão, e parte das telas só foi conferida por compilação
@@ -48,7 +48,7 @@ As telas foram abertas num navegador local com a obra fictícia DEMO-001; o site
 - ◐ Fichas no detalhe do papel: faltam a faixa por ticket na ficha da usina, estaca de origem por viagem na terraplenagem e as viagens com horários na ficha de BGS.
 - ✅ Quantidade calculada pelo trecho na produção diária, por estacas ou por quilômetros.
 - ✅ Taxa do contrato ao lado da taxa do plano e da de campo; distância média real de transporte × distância licitada.
-- ☐ Liberação de frente pela topografia como condição para produzir.
+- ⏳ Liberação de frente pela topografia como condição para produzir: a especificação não diz o que bloquear.
 - ⏳ Fórmula do indicador produção × hora extra; layout final das fichas dos anexos 21 a 23.
 
 ## 4. Equipamentos, checklists e diesel (spec 283–360, anexos 6, 11 e 24–29)
@@ -70,7 +70,7 @@ As telas foram abertas num navegador local com a obra fictícia DEMO-001; o site
 - ✅ Compra com dois níveis de aprovação, parcelas, anexo obrigatório, mês de custo, importação de XML, reclassificação e cancelamento com motivo.
 - ✅ Estoque por depósito com saldo, transferências, inventário e justificativa; insumo de estoque só segue com destino físico.
 - ✅ Custo posto obra com frete marcado no item.
-- ☐ Frete calculado pela distância entre fornecedor e depósito, com DT fixa.
+- ✅ Rotas de frete (fornecedor → depósito, distância, DT fixa, preço por km) e frete esperado ao lado do frete lançado.
 - ⏳ Custo da compra antes do envio para aprovação; nota que chega depois do fechamento (hoje entra pelo mês de custo em aberto).
 
 ## 6. Pessoal, ponto, alimentação e folha (spec 406–576, anexos 9, 15–20 e 23)
@@ -86,9 +86,10 @@ As telas foram abertas num navegador local com a obra fictícia DEMO-001; o site
 - ✅ Quadro de funções previsto × pago, comparativo por colaborador, horas extras previstas × realizadas e estimativa de pessoal antes da folha.
 - ◐ Lista nominal de alimentação sai por equipe para todos; falta a lista separada do escritório.
 - ◐ Transferência: o custo é dividido, mas a obra de origem deixa de listar o colaborador transferido no ponto dos dias anteriores.
-- ☐ Horários, percentual de hora extra e banco de horas por dia da semana na configuração do ponto, e configuração com vigência.
-- ☐ Incidências das rubricas (INSS, FGTS, IRRF, DSR, 13º, férias) usadas de fato no cálculo; hoje são informativas.
-- ☐ Rateio por serviço aplicado automaticamente na nota de alimentação.
+- ✅ Percentual da hora extra configurável por tipo de dia e horário padrão por dia da semana.
+- ◐ Banco de horas por dia da semana e configuração do ponto com vigência: não feitos (o primeiro depende do esclarecimento do banco de 3,5 h).
+- ✅ Incidências das rubricas (INSS, IRRF, FGTS, DSR, 13º e férias) usadas no cálculo da folha e da média de variáveis.
+- ✅ Nota de alimentação dividida entre os serviços pelas refeições do período, enquanto a compra não seguiu para aprovação.
 - ✅ DP marca a documentação da admissão como conferida (em registro), com aviso à obra.
 - ⏳ Quem marca "não se aplica" no checklist admissional; regra noturna da vigilância; tipos de dia permitidos; banco de 3,5 h no sábado; elegibilidade e teto de alimentação.
 
@@ -129,8 +130,8 @@ As telas foram abertas num navegador local com a obra fictícia DEMO-001; o site
 - ✅ Só dados fictícios no ambiente de demonstração (obra DEMO-001).
 - ◐ Exclusão lógica: compras, lançamentos de custo e títulos são cancelados com motivo; nas nove tabelas a exclusão guarda o registro e o motivo na auditoria; as demais ainda excluem direto.
 - ◐ Senha forte e verificação em duas etapas: checadas só na tela; a verificação é opcional.
-- ☐ Parâmetros com vigência (leis sociais, lubrificante, densidade): hoje valem por planejamento anual.
-- ☐ Arredondamento padronizado no banco (moeda com 2 casas, fatores com 4, quantidades até 4).
+- ✅ Parâmetros com vigência (leis sociais, lubrificante, densidade do CBUQ), sem alcançar mês fechado; sem cadastro, vale o planejamento do ano.
+- ✅ Arredondamento na gravação: moeda com 2 casas, quantidades e preços unitários com até 4 (vale para o que for gravado daqui em diante).
 - ⏳ E-mail automático; backup e política de senha do serviço de banco; aplicativo offline (fase posterior).
 
 ## Limites conhecidos, já informados

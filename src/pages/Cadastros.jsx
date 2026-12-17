@@ -32,7 +32,7 @@ export default function Cadastros() {
   const abas = [
     eh('diretor', 'financeiro') && ['empresa', 'Empresa'],
     eh('diretor') && ['obras', 'Obras'],
-    ['servicos', 'Serviços'], ['ccs', 'Centros de custo'], eh('diretor') && ['gcc', 'Grupos (GCC)'], ['insumos', 'Insumos'], ['fornecedores', 'Fornecedores'],
+    ['servicos', 'Serviços'], ['ccs', 'Centros de custo'], eh('diretor') && ['gcc', 'Grupos (GCC)'], eh('diretor') && ['param', 'Parâmetros com vigência'], ['insumos', 'Insumos'], ['fornecedores', 'Fornecedores'],
     eh('diretor', 'engenheiro', 'dp') && ['funcoes', 'Funções'],
     eh('diretor', 'financeiro', 'engenheiro', 'controller') && ['indices', 'Índices de reajuste'],
   ].filter(Boolean)
@@ -102,6 +102,11 @@ export default function Cadastros() {
         { k: 'pix_chave', label: 'Chave PIX', hide: true, dica: 'Deixe em branco quando a chave é o próprio CPF/CNPJ.' },
       ]} />}
       {aba === 'fornecedores' && <VeiculosTerceiros edita={eh('diretor', 'engenheiro', 'controller', 'adm_equip')} />}
+      {aba === 'param' && <><p className="nota">Percentuais e parâmetros que mudam com o tempo. Cada linha vale a partir da sua data; a anterior é encerrada, nunca alterada, para não mexer em meses fechados. Sem linha vigente, vale o valor do planejamento aprovado do ano. A obra em branco vale para todas.</p>
+        <Crud table="parametros_vigencia" titulo="Parâmetros com vigência" order="vigencia_ini" asc={false} podeEditar={eh('diretor')} cols={[
+          { k: 'chave', label: 'Parâmetro', type: 'select', req: true, options: [['leis_sociais_pct', 'Leis sociais (% sobre salário e horas extras)'], ['lubrificante_pct', 'Lubrificante (% do diesel)'], ['densidade_cbuq', 'Densidade do CBUQ (t/m³)']].map(([v, l]) => ({ v, l })), fmt: (v) => ({ leis_sociais_pct: 'Leis sociais (%)', lubrificante_pct: 'Lubrificante (%)', densidade_cbuq: 'Densidade do CBUQ' }[v] || v) },
+          { k: 'obra_id', label: 'Obra', type: 'select', options: obras.map((o) => ({ v: o.id, l: o.codigo })), fmt: (v) => obras.find((o) => o.id === v)?.codigo || 'todas' },
+          { k: 'valor', label: 'Valor', type: 'number', req: true }, { k: 'vigencia_ini', label: 'Vale a partir de', type: 'date', req: true }, { k: 'vigencia_fim', label: 'Até', type: 'date', fmt: (v) => (v ? dataBR(v) : 'em vigor') }]} /></>}
       {aba === 'indices' && <Indices />}
       {aba === 'funcoes' && <Crud table="funcoes" importavel titulo="Funções e salário de referência" order="nome" podeEditar={eh('diretor', 'dp')} cols={[
         { k: 'nome', label: 'Função', req: true }, { k: 'salario_ref', label: 'Salário base de referência', type: 'money' },

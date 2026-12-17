@@ -105,13 +105,21 @@ export default function Estoque() {
 
 // custo do material posto na obra no mês: preço de compra mais o frete lançado como item “frete de” do material
 function CustoPosto({ obra, ini, fim }) {
+  const { eh } = useApp(); const [v, setV] = useState(0)
   const { dados, erro } = useDados(() => q(sb.rpc('insumo_custo_posto', { p_obra: obra.id, p_ini: ini, p_fim: fim })), [obra.id, ini])
+  const { dados: esp } = useDados(async () => { const [e, forn, deps] = await Promise.all([sb.rpc('frete_esperado', { p_obra: obra.id, p_ini: ini, p_fim: fim }).then((r) => r.data || []), sb.from('fornecedores').select('id, razao').order('razao').then((r) => r.data || []), sb.from('depositos').select('id, nome').eq('obra_id', obra.id).order('nome').then((r) => r.data || [])]); return { e, forn, deps } }, [obra.id, ini, v])
   return (<section className="bloco"><div className="bloco-topo"><h3>Custo do material posto na obra</h3></div>
     <p className="nota">Compras do mês pela data do documento. O frete entra quando o item da compra (da mesma nota ou do conhecimento de transporte) é marcado como “Frete de” um material em “Compras e NF”.</p>
     <Erro msg={erro} />{!dados && !erro && <Carregando />}
-    {dados && <table><thead><tr><th>Material</th><th>Un</th><th className="dir">Quantidade comprada</th><th className="dir">Material</th><th className="dir">Frete</th><th className="dir">Preço por unidade</th><th className="dir">Frete por unidade</th><th className="dir">Custo posto na obra</th><th className="dir">Frete sobre o material</th></tr></thead>
-      <tbody>{dados.map((x) => <tr key={x.insumo_id}><td>{x.insumo}</td><td>{x.unidade}</td><td className="dir">{num(x.quantidade, 4)}</td><td className="dir">{brl(x.valor_material)}</td><td className="dir">{Number(x.valor_frete) ? brl(x.valor_frete) : '—'}</td>
+    {dados && <table><thead><tr><th>Material</th><th>Un</th><th className="dir">Quantidade comprada</th><th className="dir">Material</th><th className="dir">Frete</th><th className="dir">Frete esperado pela distância</th><th className="dir">Preço por unidade</th><th className="dir">Frete por unidade</th><th className="dir">Custo posto na obra</th><th className="dir">Frete sobre o material</th></tr></thead>
+      <tbody>{dados.map((x) => <tr key={x.insumo_id}><td>{x.insumo}</td><td>{x.unidade}</td><td className="dir">{num(x.quantidade, 4)}</td><td className="dir">{brl(x.valor_material)}</td><td className="dir">{Number(x.valor_frete) ? brl(x.valor_frete) : '—'}</td><td className="dir">{(() => { const f = (esp?.e || []).find((y) => y.insumo_id === x.insumo_id); return f ? <span className={Number(x.valor_frete) > Number(f.frete) * 1.05 ? 'neg' : ''}>{brl(f.frete)}</span> : '—' })()}</td>
         <td className="dir">{x.preco_unit == null ? '—' : brl(x.preco_unit)}</td><td className="dir">{Number(x.frete_unit) ? brl(x.frete_unit) : '—'}</td><td className="dir"><b>{x.custo_posto == null ? '—' : brl(x.custo_posto)}</b></td><td className="dir">{x.frete_pct == null ? '—' : pct(x.frete_pct)}</td></tr>)}
-        {!dados.length && <tr><td colSpan="9" className="vazio">Nenhuma compra de material neste mês.</td></tr>}</tbody></table>}
+        {!dados.length && <tr><td colSpan="10" className="vazio">Nenhuma compra de material neste mês.</td></tr>}</tbody></table>}
+    {esp && <Crud key={v} table="frete_rotas" titulo="Rotas de frete: fornecedor → depósito" filter={{ obra_id: obra.id }} order="distancia_km" podeEditar={eh('diretor', 'engenheiro', 'controller')} aoMudar={() => setV((n) => n + 1)} cols={[
+      { k: 'fornecedor_id', label: 'Fornecedor', type: 'select', req: true, options: esp.forn.map((f) => ({ v: f.id, l: f.razao })), fmt: (x) => esp.forn.find((f) => f.id === x)?.razao || '—' },
+      { k: 'deposito_id', label: 'Depósito', type: 'select', req: true, options: esp.deps.map((d) => ({ v: d.id, l: d.nome })), fmt: (x) => esp.deps.find((d) => d.id === x)?.nome || '—' },
+      { k: 'distancia_km', label: 'Distância (km)', type: 'number', req: true }, { k: 'dt_fixa_km', label: 'DT fixa mínima (km)', type: 'number', def: 0 },
+      { k: 'preco_km', label: 'Preço do frete (R$ por unidade × km)', type: 'number', req: true, dica: 'Preço negociado com o transportador, por unidade de consumo do material e por km.' }]} />}
+    <p className="nota">Frete esperado = quantidade comprada × a maior entre a distância e a DT fixa × o preço do frete da rota. Fica em vermelho quando o frete lançado passa do esperado em mais de 5%.</p>
   </section>)
 }

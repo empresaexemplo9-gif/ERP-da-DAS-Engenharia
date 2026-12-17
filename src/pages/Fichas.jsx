@@ -233,6 +233,8 @@ export default function Fichas() {
     const MAPA = { aplicacao: { densidade: 'densidade_cbuq', esp_projeto: 'esp_cbuq_cm', tolerancia: 'tol_esp_cm' }, usina: { teor_projeto: 'teor_cap_pct' }, imprimacao: { taxa_projeto: 'taxa_imprimacao' },
       tsd: { taxa_brita: 'taxa_brita_tsd', taxa_emulsao: 'taxa_emulsao_tsd' }, micro: { densidade: 'densidade_micro', esp_projeto: 'esp_micro_mm' } }[r.tipo] || {}
     for (const [campo, chave] of Object.entries(MAPA)) if (pp[chave] != null && pp[chave] !== '') cab[campo] = pp[chave]
+    // densidade do CBUQ com vigência (Cadastros → Parâmetros com vigência) tem prioridade sobre a do plano
+    if (r.tipo === 'aplicacao') { const d = (await sb.rpc('parametro_vigente', { p_obra: obra.id, p_chave: 'densidade_cbuq', p_data: r.data })).data; if (d != null) cab.densidade = Number(d) }
     tentar(async () => setEd((await q(sb.from('fichas').insert({ obra_id: obra.id, tipo: r.tipo, data: r.data, servico: r.servico, frente: r.frente || null, cabecalho: cab }).select().single())).id), recarregar) }
   const lista = dados.fichas.filter((f) => !filtro || f.tipo === filtro)
   return (<>
