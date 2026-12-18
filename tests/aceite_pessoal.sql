@@ -110,6 +110,7 @@ select pg_temp.como('e'); select dgp_transicao('33333333-3333-3333-3333-33333333
 select pg_temp.como('1'); select dgp_transicao('33333333-3333-3333-3333-333333333333', 'programar');
 select pg_temp.confere((select valor_calculado = 34.44 and status = 'programado' from dgp), 'DGP de 2 h a 50% calculado como na folha: R$ 30,00 mais o DSR (R$ 34,44)');
 select pg_temp.como('e');
+select pg_temp.confere((select bool_and(l.servico = coalesce((select pd.servico from ponto_dias pd where pd.colaborador_id = (select id from colaboradores where chapa = 'EX-01') and pd.data between '2026-11-01' and '2026-11-30' and pd.servico is not null group by pd.servico order by count(*) desc, pd.servico limit 1), (select servico from colaboradores where chapa = 'EX-01'))) from lancamentos_custo l where l.ref like 'DGP %'), 'o custo do DGP vai para o serviço do mês do erro (pelo ponto) ou, sem ponto, o do cadastro');
 select pg_temp.confere((select bool_and(data = '2026-11-30') and sum(valor) = 53.81 from lancamentos_custo where ref like 'DGP %'), 'custo do DGP (R$ 34,44 + R$ 19,37 de encargos) entra em novembro, mês do erro, mesmo já fechado');
 select pg_temp.confere((select (snapshot->>'custo')::numeric + 53.81 = (resultado_mes(obra_id, competencia)->>'custo')::numeric from fechamentos), 'RD guarda a versão fechada original e mostra a diferença do ajuste');
 reset role;

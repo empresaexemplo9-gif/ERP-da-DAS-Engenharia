@@ -204,6 +204,12 @@ As definições que aguardavam a DAS foram implantadas como opções, cada uma c
 - O caixa da obra continua por obra.
 - Conferência: teste de banco novo no roteiro financeiro (a soma por empresa fecha com o consolidado; 70 roteiros passando) e tela aberta no navegador local com um consórcio fictício, sem erro. Baixa, programação e remessa com a empresa selecionada não foram exercitadas.
 
+**Lote 29 (migração 0106): negociações com aprovação e aplicação; DGP no serviço do mês do erro**
+
+- Negociação de preço: o engenheiro aplica o preço negociado a um recurso do planejamento ou da projeção em rascunho; a negociação guarda onde foi aplicada e o preço anterior, e não pode ser aplicada duas vezes. Regra nova: exigir a aprovação do diretor antes de aplicar (padrão: não exige). Plano aprovado continua congelado.
+- DGP: o custo do mês de referência vai para o serviço em que o colaborador mais trabalhou naquele mês, pelo ponto; sem ponto, o do cadastro.
+- Conferência: testes de banco novos (70 roteiros passando) e funções de produção iguais às testadas. No navegador local, de ponta a ponta: registrar e aplicar uma negociação (o preço do recurso mudou de R$ 100 para R$ 85) e a regra que impede o diretor de aprovar o nível do engenheiro numa compra (o sistema recusou com a mensagem da regra).
+
 ## O que segue em aberto
 
 A lista atual do que falta e do que depende de definição da DAS, por módulo, está em `comparativo-especificacao.md`.

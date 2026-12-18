@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { sb, q } from '../lib/sb'
 import { Crud } from '../lib/Crud'
-import { useDados, brl, num, dataBR } from '../lib/util'
+import { useDados, Erro, brl, num, dataBR, tentar, avisar, perguntar } from '../lib/util'
 import { useApp } from '../App'
 import Indices from './Indices'
 
@@ -23,6 +23,7 @@ function VeiculosTerceiros({ edita }) {
 
 export default function Cadastros() {
   const { eh, servicos, ccs, obras, obra, recarregarApp } = useApp()
+  const [negN, setNegN] = useState(0)
   const { dados: emps } = useDados(() => sb.from('empresas_cnpj').select('id, razao, cnpj').eq('ativo', true).order('razao').then((r) => r.data || []), [])
   const [insumoHist, setInsumoHist] = useState('')
   // listas de apoio dos formulários: grupos de CC, grupos de reajuste em uso e quem pode ser engenheiro responsável
@@ -57,12 +58,13 @@ export default function Cadastros() {
         <Crud table="empresas_cnpj" importavel={false} titulo="Empresas e CNPJs" order="razao" podeExcluir={false} cols={[
           { k: 'razao', label: 'Razão social', req: true }, { k: 'cnpj', label: 'CNPJ', req: true }, { k: 'tipo', label: 'Tipo', type: 'select', req: true, def: 'filial', options: [['matriz', 'Matriz'], ['filial', 'Filial'], ['consorcio', 'Consórcio'], ['spe', 'SPE']].map(([v, l]) => ({ v, l })) },
           { k: 'regime', label: 'Regime tributário', type: 'select', options: REGIMES }, { k: 'obs', label: 'Observação', hide: true }, { k: 'ativo', label: 'Ativa', type: 'bool', def: true }]} /></>}
-      {aba === 'neg' && obra && <><p className="nota">Histórico das negociações de preço com fornecedores e subempreiteiros em {obra.codigo}. O registro não muda sozinho o planejamento nem a projeção: “onde se aplica” indica onde o engenheiro deve usar o preço novo.</p>
+      {aba === 'neg' && obra && <><p className="nota">Histórico das negociações de preço com fornecedores e subempreiteiros em {obra.codigo}. Para levar o preço novo a um recurso do planejamento ou da projeção em rascunho, use “Aplicar” no quadro abaixo; a regra da empresa define se antes é preciso a aprovação do diretor.</p>
         <Crud table="negociacoes_preco" importavel={false} titulo="Negociações de preço" filter={{ obra_id: obra.id }} defaults={{ obra_id: obra.id }} order="data" asc={false} podeEditar={eh('diretor', 'engenheiro')} cols={[
           { k: 'data', label: 'Data', type: 'date', req: true }, { k: 'descricao', label: 'Item negociado', req: true }, { k: 'unidade', label: 'Un.' },
           { k: 'preco_anterior', label: 'Preço anterior (R$)', type: 'number' }, { k: 'preco_negociado', label: 'Preço negociado (R$)', type: 'number', req: true }, { k: 'validade', label: 'Válido até', type: 'date' },
           { k: 'aplica', label: 'Onde se aplica', type: 'select', req: true, def: 'historico', options: [['historico', 'Só histórico'], ['planejamento', 'Planejamento'], ['projecao', 'Projeção']].map(([v, l]) => ({ v, l })) },
-          { k: 'obs', label: 'Observação', hide: true }, { k: 'por', label: 'Registrado por', ro: true }]} /></>}
+          { k: 'obs', label: 'Observação', hide: true }, { k: 'por', label: 'Registrado por', ro: true }, { k: 'aprovada_por', label: 'Aprovada por', ro: true }, { k: 'aplicada_onde', label: 'Aplicada em', ro: true }]} aoMudar={() => setNegN((x) => x + 1)} />
+        <NegAcoes obra={obra} eh={eh} n={negN} /></>}
       {aba === 'obras' && <Crud table="obras" titulo="Obras" order="codigo" podeExcluir={false} aoMudar={recarregarApp} cols={[
         { k: 'codigo', label: 'Código', req: true }, { k: 'nome', label: 'Nome', req: true }, { k: 'rodovia', label: 'Rodovia', hide: true },
         { k: 'trecho', label: 'Trecho', hide: true }, { k: 'extensao_km', label: 'Extensão (km)', type: 'number', hide: true },
@@ -130,4 +132,24 @@ export default function Cadastros() {
       ]} />}
     </>
   )
+}
+
+// negociações ainda não aplicadas: aprovação do diretor e aplicação do preço a um recurso do plano ou da projeção em rascunho
+function NegAcoes({ obra, eh, n }) {
+  const { dados, erro, recarregar } = useDados(() => q(sb.from('negociacoes_preco').select('*').eq('obra_id', obra.id).is('aplicada_em', null).neq('aplica', 'historico').order('data', { ascending: false })), [obra.id, n])
+  if (erro) return <Erro msg={erro} />
+  if (!dados || !dados.length) return null
+  const aprovar = (x) => tentar(() => q(sb.rpc('negociacao_aprovar', { p_id: x.id })), recarregar, 'Negociação aprovada.')
+  const aplicar = (x) => tentar(async () => {
+    const recs = x.aplica === 'planejamento'
+      ? (await q(sb.from('plan_recursos').select('id, descricao, preco, plan_servicos!inner(servico, planejamentos!inner(obra_id, status, ano, versao))').eq('plan_servicos.planejamentos.obra_id', obra.id).eq('plan_servicos.planejamentos.status', 'rascunho'))).map((r) => ({ v: r.id, l: `${r.plan_servicos.planejamentos.ano} v${r.plan_servicos.planejamentos.versao} · ${r.plan_servicos.servico} · ${r.descricao} (${brl(r.preco)})` }))
+      : (await q(sb.from('projecao_recursos').select('id, descricao, preco, projecao_servicos!inner(servico, projecoes!inner(obra_id, status, ano, numero))').eq('projecao_servicos.projecoes.obra_id', obra.id).eq('projecao_servicos.projecoes.status', 'rascunho'))).map((r) => ({ v: r.id, l: `Projeção ${r.projecao_servicos.projecoes.numero} · ${r.projecao_servicos.servico} · ${r.descricao} (${brl(r.preco)})` }))
+    if (!recs.length) throw new Error(x.aplica === 'planejamento' ? 'Não há planejamento em rascunho nesta obra. O plano aprovado é congelado: crie uma nova versão para aplicar o preço.' : 'Não há projeção em rascunho com a cópia do plano nesta obra.')
+    const r = await perguntar('Aplicar o preço negociado', [{ k: 'rec', label: 'Recurso que recebe o preço de ' + brl(x.preco_negociado), req: true, options: recs.sort((a, b) => a.l.localeCompare(b.l)) }], { msg: `“${x.descricao}”. O preço do recurso escolhido passa a ser o negociado, e a negociação guarda onde foi aplicada.`, ok: 'Aplicar' }); if (!r) return
+    const onde = await q(sb.rpc('negociacao_aplicar', { p_id: x.id, p_recurso: r.rec })); avisar('Preço aplicado em ' + onde + '.', 'ok') }, recarregar)
+  return (<><h4 style={{ margin: '14px 0 6px' }}>Negociações a aplicar</h4>
+    <table><thead><tr><th>Data</th><th>Item</th><th className="dir">Preço negociado</th><th>Aplica em</th><th>Aprovação</th><th /></tr></thead>
+      <tbody>{dados.map((x) => <tr key={x.id}><td>{dataBR(x.data)}</td><td>{x.descricao}</td><td className="dir">{brl(x.preco_negociado)}</td><td>{x.aplica === 'planejamento' ? 'Planejamento' : 'Projeção'}</td>
+        <td>{x.aprovada_em ? `${x.aprovada_por} · ${dataBR(x.aprovada_em.slice(0, 10))}` : '—'}</td>
+        <td className="acoes">{!x.aprovada_em && eh('diretor') && <button className="link" onClick={() => aprovar(x)}>Aprovar</button>}{eh('diretor', 'engenheiro') && <button className="link" onClick={() => aplicar(x)}>Aplicar…</button>}</td></tr>)}</tbody></table></>)
 }

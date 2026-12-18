@@ -20,7 +20,7 @@ As definições que o sistema EAR aguardava da DAS foram implantadas como **regr
 ## 2. Planejamento e produção
 
 7. **(A) Imposto do planejado.** Padrão: o percentual digitado no planejamento. Opção: sempre o percentual do módulo de impostos. Qual a DAS quer?
-8. **(B) Negociações de preço.** Implantado como histórico por obra: item, preço anterior, preço negociado, validade e onde se aplica (só histórico, planejamento ou projeção). O registro não altera sozinho o plano nem a projeção. Atende, ou a negociação precisa de aprovação e efeito automático?
+8. **(B) Negociações de preço.** Registro por obra: item, preço anterior, preço negociado, validade e onde se aplica. O engenheiro aplica o preço a um recurso do planejamento ou da projeção em rascunho. Padrão: sem aprovação. Opção: exigir a aprovação do diretor antes de aplicar. Qual a DAS quer?
 9. **(C) Cubação por estaca e cronograma.** Implantados em forma simples: ficha de cubação pelas áreas de seção e cronograma dos serviços do plano pela data de início. Atendem, ou a DAS tem um modelo a seguir?
 10. **(B) Liberação de frente pela topografia.** Padrão: sem controle. Opções: só avisar na tela de produção, ou bloquear a produção sem liberação registrada por serviço e frente. Qual a DAS quer, e em quais obras?
 11. **(A) Indicador produção × hora extra.** O sistema mostra a hora extra por unidade produzida, por equipe e mês. Padrão: sem alerta. A partir de quantas horas extras por unidade o sistema deve destacar a equipe?

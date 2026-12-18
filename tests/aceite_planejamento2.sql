@@ -60,4 +60,20 @@ update plan_recursos set garantia_h = null where id = '9a9a9a9a-0000-0000-0000-0
 select pg_temp.confere((select v.custo_30d = round(2 * 100 * 30 / p.fator_dias, 2) from v_plan_recursos v join planejamentos p on p.id = v.plan_id where v.id = '9a9a9a9a-0000-0000-0000-000000000001'), 'sem garantia, valem as horas previstas');
 select pg_temp.confere((select count(*) > 0 and bool_and(preco >= 0) from plan_precos_itens((select id from n))), 'preço reajustado e com deságio por item do contrato');
 select pg_temp.confere((select count(*) >= 0 from rd_precos((select id from o), '2026-12-01')) and (select count(*) = 0 from projecao_precos_hist(gen_random_uuid())), 'análise de preço e histórico da projeção respondem');
+-- negociações de preço: aplicação ao plano em rascunho e aprovação quando a regra exige
+select pg_temp.como('e');
+insert into negociacoes_preco (id, obra_id, descricao, preco_negociado, aplica) values ('ae000000-0000-0000-0000-000000000001', (select id from o), 'Locação do rolo', 77, 'planejamento'), ('ae000000-0000-0000-0000-000000000002', (select id from o), 'Brita', 60, 'historico'), ('ae000000-0000-0000-0000-000000000003', (select id from o), 'Locação do rolo, 2ª rodada', 70, 'planejamento');
+select pg_temp.deve_falhar('select negociacao_aplicar(''ae000000-0000-0000-0000-000000000002'', ''9a9a9a9a-0000-0000-0000-000000000001'')', 'aplicar negociação que é só histórico');
+select pg_temp.deve_falhar('update negociacoes_preco set aplicada_em = now() where id = ''ae000000-0000-0000-0000-000000000001''', 'marcar como aplicada direto na tabela');
+select pg_temp.confere(negociacao_aplicar('ae000000-0000-0000-0000-000000000001', '9a9a9a9a-0000-0000-0000-000000000001') like 'planejamento%', 'negociação aplicada ao recurso do plano em rascunho');
+select pg_temp.confere((select preco = 77 from plan_recursos where id = '9a9a9a9a-0000-0000-0000-000000000001') and (select aplicada_em is not null and preco_anterior = 100 and aplicada_onde like '%de 100 para 77%' from negociacoes_preco where id = 'ae000000-0000-0000-0000-000000000001'), 'o preço do recurso muda e a negociação guarda onde foi aplicada e o preço anterior');
+select pg_temp.deve_falhar('select negociacao_aplicar(''ae000000-0000-0000-0000-000000000001'', ''9a9a9a9a-0000-0000-0000-000000000001'')', 'aplicar a mesma negociação duas vezes');
+select pg_temp.deve_falhar('select negociacao_aplicar(''ae000000-0000-0000-0000-000000000003'', (select r.id from plan_recursos r join plan_servicos s on s.id = r.plan_servico_id join planejamentos p on p.id = s.plan_id where p.status = ''aprovado'' limit 1))', 'aplicar negociação a plano aprovado (congelado)');
+select pg_temp.como('d'); insert into regras (chave, valor) values ('negociacao_exige_aprovacao', 'true');
+select pg_temp.como('e');
+select pg_temp.deve_falhar('select negociacao_aplicar(''ae000000-0000-0000-0000-000000000003'', ''9a9a9a9a-0000-0000-0000-000000000001'')', 'aplicar sem a aprovação do diretor quando a regra exige');
+select pg_temp.deve_falhar('select negociacao_aprovar(''ae000000-0000-0000-0000-000000000003'')', 'engenheiro aprovar a própria negociação');
+select pg_temp.como('d'); select negociacao_aprovar('ae000000-0000-0000-0000-000000000003');
+select pg_temp.como('e'); select negociacao_aplicar('ae000000-0000-0000-0000-000000000003', '9a9a9a9a-0000-0000-0000-000000000001');
+select pg_temp.confere((select preco = 70 from plan_recursos where id = '9a9a9a9a-0000-0000-0000-000000000001'), 'com a aprovação do diretor, a segunda negociação é aplicada');
 \echo ACEITE PLANEJAMENTO (COMPLEMENTOS): TODOS OS TESTES PASSARAM

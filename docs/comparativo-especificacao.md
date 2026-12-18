@@ -46,7 +46,7 @@ As telas foram abertas num navegador local com a obra fictícia DEMO-001; a fun�
 - ✅ Quadro de pessoal por função e mês com horas extras previstas; indireto por setor e por centro de custo.
 - ✅ Faturamento pelo saldo a medir ou pela quantidade planejada; resultado por item do contrato; rentabilidade por serviço na comparação de versões.
 - ✅ Setor também no cadastro das equipes.
-- ⚙ Configurável: imposto do planejado (digitado ou pelo módulo de impostos); negociações de preço registradas como histórico; cronograma dos serviços do plano por data de início; cubação por estaca como ficha (áreas de seção).
+- ⚙ Configurável: imposto do planejado (digitado ou pelo módulo de impostos); negociações de preço registradas por obra, com aprovação do diretor (se a regra exigir) e aplicação do preço a um recurso do planejamento ou da projeção em rascunho; cronograma dos serviços do plano por data de início; cubação por estaca como ficha (áreas de seção).
 
 ## 3. Produção e fichas do apontador (spec 216–282, anexos 2–8 e 21–23)
 
@@ -145,7 +145,7 @@ As telas foram abertas num navegador local com a obra fictícia DEMO-001; a fun�
 - ✅ Auditoria de criação, alteração e exclusão; exclusão com motivo em nove tabelas; perfis e acesso por obra em todas as tabelas.
 - ✅ Só dados fictícios no ambiente de demonstração (obra DEMO-001).
 - ✅ Exclusão com motivo: compras, lançamentos de custo e títulos são cancelados; nos demais documentos e cadastros (31 tabelas) a exclusão exige motivo e guarda o registro inteiro na auditoria. Linhas de rascunho (recursos do plano, itens de ficha, parâmetros) excluem direto, com registro na auditoria.
-- ◐ Senha forte e verificação em duas etapas: checadas só na tela; a verificação é opcional.
+- ◐ Senha forte: checada só na tela (a política de senha do serviço de banco depende da empresa). A verificação em duas etapas pode ser tornada obrigatória por perfil e é imposta no banco.
 - ✅ Parâmetros com vigência (leis sociais, lubrificante, densidade do CBUQ), sem alcançar mês fechado; sem cadastro, vale o planejamento do ano.
 - ✅ Arredondamento na gravação: moeda com 2 casas, quantidades e preços unitários com até 4 (vale para o que for gravado daqui em diante).
 - ⏳ Backup e política de senha do serviço de banco; contratação do serviço de e-mail; aplicativo offline (fase posterior).
