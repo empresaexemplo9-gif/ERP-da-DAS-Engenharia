@@ -21,21 +21,25 @@ export const lerOFX = (txt) => [...txt.matchAll(/<STMTTRN>([\s\S]*?)(?=<STMTTRN>
 
 export default function Financeiro() {
   const { obra, obras } = useApp()
-  const [aba, setAba] = useState('pagar'); const [todas, setTodas] = useState(true); const [filtro, setFiltro] = useState('abertos'); const [sel, setSel] = useState({})
+  const [aba, setAba] = useState('pagar'); const [todas, setTodas] = useState(true); const [filtro, setFiltro] = useState('abertos'); const [sel, setSel] = useState({}); const [emp, setEmp] = useState('')   // empresa do grupo (CNPJ): '' = por obra ou todas
   const [gran, setGran] = useState('semana'); const [mesBanco, setMesBanco] = useState(hojeISO().slice(0, 7)); const [contaExt, setContaExt] = useState(''); const [comProj, setComProj] = useState(true); const [rem, setRem] = useState(null); const [ret, setRet] = useState(null)
   const { dados, erro, recarregar } = useDados(async () => {
-    const [comps, tit, contas, movs, meds, extrato, caixa, repor] = await Promise.all([
+    const pEmp = emp === 'principal' ? null : emp
+    const [comps, tit, contasTodas, movs, meds, extrato, caixa, repor, emps] = await Promise.all([
       sb.from('fin_comprovantes').select('origem, origem_id, path').then((r) => r.data || []),
-      q(sb.rpc('fin_titulos', { p_obra: todas ? null : obra.id })), q(sb.from('fin_contas').select('*').order('nome')), q(sb.from('fin_movimentos').select('*').order('data', { ascending: false }).limit(2000)),
+      emp ? q(sb.rpc('fin_titulos_cnpj', { p_empresa: pEmp })) : q(sb.rpc('fin_titulos', { p_obra: todas ? null : obra.id })), q(sb.from('fin_contas').select('*').order('nome')), q(sb.from('fin_movimentos').select('*').order('data', { ascending: false }).limit(2000)),
       q(sb.from('medicoes').select('id, nf_data, medicao_nf(*)')), q(sb.from('fin_extrato').select('*').order('data', { ascending: false }).limit(2000)),
       q(sb.from('lancamentos_custo').select('*').eq('obra_id', obra.id).eq('origem', 'caixa').eq('cancelado', false).order('data', { ascending: false })),
       q(sb.rpc('caixa_a_repor', { p_obra: obra.id })),
+      sb.from('empresas_cnpj').select('id, razao, cnpj').eq('ativo', true).order('razao').then((r) => r.data || []),
     ])
-    return { tit, contas, movs, meds, extrato, caixa, repor: Number(repor) || 0, comps }
-  }, [obra.id, todas])
+    // com a empresa escolhida, bancos e conciliação mostram só as contas dela (a principal fica com as contas sem empresa)
+    const contas = emp ? contasTodas.filter((c) => (emp === 'principal' ? !c.empresa_cnpj_id : c.empresa_cnpj_id === emp)) : contasTodas
+    return { tit, contas, movs, meds, extrato, caixa, repor: Number(repor) || 0, comps, emps }
+  }, [obra.id, todas, emp])
   if (erro) return <Erro msg={erro} />
   if (!dados) return <Carregando />
-  const hoje = hojeISO()
+  const hoje = hojeISO(); const nomeEmp = emp === 'principal' ? 'empresa principal' : dados.emps.find((x) => x.id === emp)?.razao || 'empresa'
   const cod = (id) => obras.find((o) => o.id === id)?.codigo || '—'
   const optContas = dados.contas.filter((c) => c.ativo).map((c) => ({ v: c.id, l: c.nome }))
   const nomeConta = (id) => dados.contas.find((c) => c.id === id)?.nome || '—'
@@ -184,10 +188,11 @@ export default function Financeiro() {
   return (
     <>
       <div className="linha"><div className="abas">{[['pagar', 'Contas a pagar'], ['receber', 'Contas a receber'], ['fluxo', 'Fluxo de caixa'], ['bancos', 'Bancos e conciliação'], ['caixa', 'Caixa da obra']].map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => { setAba(id); setFiltro('abertos') }}>{l}</button>)}</div>
-        {aba !== 'caixa' && aba !== 'bancos' && <label className="linha"><input type="checkbox" checked={todas} onChange={(e) => setTodas(e.target.checked)} /> Todas as obras</label>}</div>
+        {aba !== 'caixa' && aba !== 'bancos' && !emp && <label className="linha"><input type="checkbox" checked={todas} onChange={(e) => setTodas(e.target.checked)} /> Todas as obras</label>}
+        {aba !== 'caixa' && dados.emps.length > 0 && <label className="linha">Empresa <select value={emp} onChange={(e) => { setEmp(e.target.value); setSel({}) }} aria-label="Empresa do grupo"><option value="">por obra ou todas</option><option value="principal">Empresa principal (obras sem CNPJ próprio)</option>{dados.emps.map((x) => <option key={x.id} value={x.id}>{x.razao} · {x.cnpj}</option>)}</select></label>}</div>
 
       {aba === 'pagar' && <section className="bloco">
-        <div className="bloco-topo"><h3>Contas a pagar {todas ? '· todas as obras' : '· ' + obra.codigo}</h3>
+        <div className="bloco-topo"><h3>Contas a pagar {emp ? '· ' + nomeEmp : todas ? '· todas as obras' : '· ' + obra.codigo}</h3>
           <SelFiltro opcoes={[['abertos', 'Em aberto e programados'], ['programado', 'Só programados'], ['pendente_aprovacao', 'Pendentes de aprovação'], ['projetado', 'Custo projetado'], ['pago', 'Pagos'], ['todos', 'Todos']]} />
           <button className="sec" onClick={novoAvulso}>+ Guia / título avulso</button><button className="sec" onClick={remessa}>Arquivo para o banco</button><label className="botao sec" style={{ cursor: 'pointer' }}>Ler retorno do banco<input type="file" accept=".ret,.rem,.txt" hidden onChange={abrirRetorno} aria-label="Arquivo de retorno do banco" /></label><button disabled={!selecionados.length} onClick={programar}>Programar {selecionados.length || ''} selecionado(s)</button></div>
         <div className="cartoes">
@@ -201,7 +206,7 @@ export default function Financeiro() {
       </section>}
 
       {aba === 'receber' && <section className="bloco">
-        <div className="bloco-topo"><h3>Contas a receber {todas ? '· todas as obras' : '· ' + obra.codigo}</h3><SelFiltro opcoes={[['abertos', 'Em aberto'], ['previsto', 'Previsões (prévias)'], ['projetado', 'Faturamento projetado'], ['pago', 'Recebidos'], ['todos', 'Todos']]} /></div>
+        <div className="bloco-topo"><h3>Contas a receber {emp ? '· ' + nomeEmp : todas ? '· todas as obras' : '· ' + obra.codigo}</h3><SelFiltro opcoes={[['abertos', 'Em aberto'], ['previsto', 'Previsões (prévias)'], ['projetado', 'Faturamento projetado'], ['pago', 'Recebidos'], ['todos', 'Todos']]} /></div>
         <div className="cartoes">
           <div className="kpi"><span>NF emitidas a receber</span><b>{brl(soma(receber.filter((t) => t.situacao === 'aberto'), (t) => t.valor))}</b></div>
           <div className={'kpi' + (receber.some((t) => t.situacao === 'aberto' && t.vencimento < hoje) ? ' destaque' : '')}><span>Em atraso</span><b>{brl(soma(receber.filter((t) => t.situacao === 'aberto' && t.vencimento < hoje), (t) => t.valor))}</b></div>
@@ -213,7 +218,7 @@ export default function Financeiro() {
       </section>}
 
       {aba === 'fluxo' && <section className="bloco">
-        <div className="bloco-topo"><h3>Fluxo de caixa previsto {todas ? '· consolidado' : '· ' + obra.codigo}</h3>
+        <div className="bloco-topo"><h3>Fluxo de caixa previsto {emp ? '· ' + nomeEmp : todas ? '· consolidado' : '· ' + obra.codigo}</h3>
           <label className="linha"><input type="checkbox" checked={comProj} onChange={(e) => setComProj(e.target.checked)} aria-label="Incluir o projetado no saldo" /> Contar o projetado (faturamento e custo) no saldo</label>
           <select value={gran} onChange={(e) => setGran(e.target.value)} aria-label="Visão">{[['dia', 'Diário'], ['semana', 'Semanal'], ['mes', 'Mensal']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
           <button className="sec" onClick={() => window.print()}>Imprimir</button></div>
@@ -246,6 +251,7 @@ export default function Financeiro() {
           <p className="nota">Realizado: pagamentos e recebimentos baixados em cada conta no mês, mais tarifas e transferências. Projetado: o saldo do fim do mês menos o que está programado para pagar (e mais o programado para receber) naquela conta até o fim do mês. Título em aberto sem conta programada não entra aqui; aparece no fluxo de caixa.{todas ? '' : ' Mostrando só os títulos de ' + obra.codigo + '; marque “todas as obras” para o saldo completo do banco.'}</p>
         </section>
         <Crud table="fin_contas" titulo="Contas bancárias" order="nome" podeExcluir={false} aoMudar={recarregar} cols={[{ k: 'nome', label: 'Nome da conta', req: true }, { k: 'banco', label: 'Banco' }, { k: 'banco_codigo', label: 'Código do banco (3 dígitos)', hide: true, dica: 'Ex.: 001, 237, 341. Necessário para o arquivo de pagamento.' }, { k: 'agencia', label: 'Agência (sem dígito)', hide: true }, { k: 'agencia_dv', label: 'Dígito da agência', hide: true }, { k: 'conta', label: 'Conta (sem dígito)', hide: true }, { k: 'conta_dv', label: 'Dígito da conta', hide: true },
+          { k: 'empresa_cnpj_id', label: 'Empresa da conta (CNPJ)', type: 'select', hide: true, options: dados.emps.map((x) => ({ v: x.id, l: `${x.razao} · ${x.cnpj}` })), dica: 'Em branco = empresa principal. Usada no financeiro por empresa.' },
           { k: 'convenio', label: 'Convênio de pagamentos', hide: true, dica: 'Código informado pelo banco na contratação do serviço de pagamentos.' }, { k: 'titular_nome', label: 'Titular (razão social)', hide: true }, { k: 'titular_cnpj', label: 'CNPJ do titular', hide: true },
           { k: 'saldo_inicial', label: 'Saldo inicial', type: 'money', req: true, def: 0 }, { k: 'data_saldo', label: 'Data do saldo inicial', type: 'date', req: true, def: hojeISO, dica: 'O sistema soma pagamentos e recebimentos a partir desta data.' }, { k: 'ativo', label: 'Ativa', type: 'bool', def: true }]} />
         <section className="bloco">

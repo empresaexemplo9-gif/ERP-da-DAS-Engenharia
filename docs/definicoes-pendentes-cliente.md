@@ -54,7 +54,7 @@ As definições que o sistema EAR aguardava da DAS foram implantadas como **regr
 
 25. **(A) ISS.** Padrão: a alíquota dos municípios da obra. Opções: percentual fixo (4% por padrão) ou a média do ISS retido nos 3 meses anteriores. Qual vale, e em que situação?
 26. **(A) Alíquota por tipo de cliente.** Cada obra pode ter uma alíquota total de impostos própria, que vale sobre o módulo. Padrão: não usa. Quais obras ou clientes têm alíquota diferente, e qual é?
-27. **(B) Mais de um CNPJ.** Há o cadastro das empresas do grupo (matriz, filial, consórcio, SPE), a empresa que fatura cada obra, e balancete, razão e lançamentos por CNPJ. O financeiro continua por obra ou consolidado. A DAS precisa também do financeiro por CNPJ?
+27. **(B) Mais de um CNPJ.** Há o cadastro das empresas do grupo (matriz, filial, consórcio, SPE), a empresa que fatura cada obra, e a contabilidade e o financeiro por CNPJ (contas a pagar e a receber, fluxo de caixa e bancos). Quais são as empresas do grupo e qual fatura cada obra?
 28. **(B) Exportação para o contador.** O arquivo de lançamentos tem separador, decimal, formato de data e cabeçalho configuráveis. Padrão: ponto e vírgula, vírgula decimal, data dd/mm/aaaa, com cabeçalho. Qual é o software do contador e o layout que ele aceita?
 
 ## 8. Infraestrutura

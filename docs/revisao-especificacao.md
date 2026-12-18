@@ -198,6 +198,12 @@ As definições que aguardavam a DAS foram implantadas como opções, cada uma c
 - Correção de informação: o "projetado pela projeção" já valia também no RD do ano, que é montado mês a mês pela mesma função; o texto da regra e dos documentos foi corrigido.
 - Conferência: teste de banco novo no roteiro contábil (70 roteiros passando) e tela aberta no navegador local com um consórcio fictício.
 
+**Lote 28 (migração 0105): financeiro por CNPJ**
+
+- Contas a pagar e a receber, fluxo de caixa e bancos por empresa do grupo: os títulos das obras que o CNPJ fatura e as contas bancárias da empresa (campo novo no cadastro da conta). A empresa principal fica com os títulos sem obra, as obras sem CNPJ próprio e as contas sem empresa.
+- O caixa da obra continua por obra.
+- Conferência: teste de banco novo no roteiro financeiro (a soma por empresa fecha com o consolidado; 70 roteiros passando) e tela aberta no navegador local com um consórcio fictício, sem erro. Baixa, programação e remessa com a empresa selecionada não foram exercitadas.
+
 ## O que segue em aberto
 
 A lista atual do que falta e do que depende de definição da DAS, por módulo, está em `comparativo-especificacao.md`.

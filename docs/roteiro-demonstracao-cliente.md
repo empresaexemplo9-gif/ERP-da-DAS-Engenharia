@@ -114,7 +114,6 @@ Para que a avaliação seja feita sobre o que existe de fato:
 - **Arquivo de pagamento ao banco** (remessa e retorno): está pronto, mas precisa ser homologado com o banco antes do uso real.
 - **Avisos** são feitos dentro do sistema. O envio automático de e-mail do checklist está pronto, mas só funciona depois de a DAS contratar um serviço de envio.
 - **Banco de horas por dia da semana:** foi implantado numa forma geral (as primeiras horas extras do dia vão para o banco); a regra exata do banco de 3,5 horas precisa ser confirmada.
-- **Mais de um CNPJ:** a contabilidade (balancete, razão e lançamentos) sai por empresa do grupo; o financeiro continua por obra ou consolidado.
 - **Tabelas da folha, rubricas e plano de contas** vêm com valores de exemplo e precisam ser conferidas pelo departamento pessoal e pela contabilidade antes do uso.
 
 ## O que precisamos de vocês

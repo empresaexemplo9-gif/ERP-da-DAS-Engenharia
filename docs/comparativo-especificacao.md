@@ -137,7 +137,7 @@ As telas foram abertas num navegador local com a obra fictícia DEMO-001; a fun�
 - ✅ Contabilidade: plano de contas, lançamentos, balancete, razão, de-para, depreciação, apoio e retenções por NF.
 - ✅ Título avulso cancelado com motivo; prazo médio de recebimento por cliente e obra.
 - ✅ Financeiro só lança título avulso de guia, reposição de caixa ou adiantamento; outra natureza, só o diretor.
-- ⚙ Configurável: ISS pelos municípios, fixo (4% por padrão) ou pela média retida em 3 meses; alíquota total própria da obra; layout do arquivo do contador; empresas e CNPJs do grupo, com a empresa que fatura cada obra, e balancete, razão e lançamentos por CNPJ (o financeiro continua por obra ou consolidado).
+- ⚙ Configurável: ISS pelos municípios, fixo (4% por padrão) ou pela média retida em 3 meses; alíquota total própria da obra; layout do arquivo do contador; empresas e CNPJs do grupo, com a empresa que fatura cada obra, e contabilidade (balancete, razão e lançamentos) e financeiro (contas a pagar e a receber, fluxo de caixa e bancos) por CNPJ.
 - ⏳ Validação do plano de contas pelo contador.
 
 ## 11. Regras gerais e requisitos não funcionais (spec 746–790)

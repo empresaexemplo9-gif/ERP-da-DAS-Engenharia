@@ -68,5 +68,16 @@ select pg_temp.como('c'); insert into lancamentos_custo (obra_id, data, servico,
 select pg_temp.como('3'); select pg_temp.confere(caixa_a_repor((select id from obras)) = 180, 'despesa do caixa da obra aparece como valor a repor');
 insert into fin_avulsos (obra_id, categoria, descricao, vencimento, valor) select id, 'reposicao_caixa', 'Reposição do caixa da obra', '2026-12-15', 180 from obras;
 select pg_temp.confere(caixa_a_repor((select id from obras)) = 0, 'reposição gerada zera o valor a repor');
+-- por empresa do grupo (CNPJ)
+select pg_temp.como('d');
+select pg_temp.confere((select count(*) from fin_titulos_cnpj()) = (select count(*) from fin_titulos()) and (select count(*) > 0 from fin_titulos()), 'sem empresas cadastradas, a empresa principal reúne todos os títulos');
+insert into empresas_cnpj (id, razao, cnpj, tipo) values ('e1e1e1e1-0000-0000-0000-000000000001', 'Consórcio de exemplo', '00.000.000/0001-00', 'consorcio');
+update obras set empresa_cnpj_id = 'e1e1e1e1-0000-0000-0000-000000000001';
+select pg_temp.confere((select count(*) from fin_titulos_cnpj('e1e1e1e1-0000-0000-0000-000000000001')) = (select count(*) from fin_titulos() where obra_id is not null)
+  and (select count(*) from fin_titulos_cnpj()) = (select count(*) from fin_titulos() where obra_id is null)
+  and (select coalesce(sum(valor), 0) from fin_titulos_cnpj('e1e1e1e1-0000-0000-0000-000000000001')) + (select coalesce(sum(valor), 0) from fin_titulos_cnpj()) = (select coalesce(sum(valor), 0) from fin_titulos()),
+  'os títulos das obras passam para o CNPJ que as fatura; os sem obra ficam na empresa principal; a soma fecha com o consolidado');
+select pg_temp.como('c'); select pg_temp.confere((select count(*) = 0 from fin_titulos_cnpj('e1e1e1e1-0000-0000-0000-000000000001')), 'controller não enxerga os títulos por CNPJ');
 reset role;
+select pg_temp.confere(not has_function_privilege('anon', 'fin_titulos_cnpj(uuid)', 'execute'), 'função por CNPJ fechada a quem não entrou');
 select 'ACEITE FINANCEIRO: TODOS OS TESTES PASSARAM' as resultado;

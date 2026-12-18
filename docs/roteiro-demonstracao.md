@@ -193,7 +193,7 @@ Volte ao **Painel da obra** e feche o raciocínio: o resultado de novembro que a
 - **eSocial**: o sistema gera rascunhos de admissão, remuneração e desligamento para conferência. Não transmite.
 - **Arquivo de pagamento ao banco** (remessa e retorno): está pronto, mas precisa de homologação com o banco antes do uso real.
 - **Avisos** são pelo sino dentro do sistema. O envio automático de e-mail do checklist já está pronto, mas só funciona depois de a DAS contratar um serviço de envio e informar a chave e o remetente.
-- **Regras configuráveis**: o banco de horas por dia da semana é uma forma geral (as primeiras horas extras do dia vão para o banco); a regra exata do banco de 3,5 h precisa ser confirmada. Com mais de um CNPJ, a contabilidade (balancete, razão e lançamentos) sai por empresa; o financeiro continua por obra ou consolidado.
+- **Regras configuráveis**: o banco de horas por dia da semana é uma forma geral (as primeiras horas extras do dia vão para o banco); a regra exata do banco de 3,5 h precisa ser confirmada. Com mais de um CNPJ, a contabilidade e o financeiro saem por empresa do grupo; o caixa da obra continua por obra.
 - **Tabelas da folha, rubricas e plano de contas** vêm como exemplo e precisam ser conferidas pelo DP e pelo contador.
 
 ### O que o cliente decide na tela e o que ainda precisamos dele
