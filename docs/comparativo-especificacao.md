@@ -5,17 +5,17 @@ depois da segunda auditoria, feita frase a frase. O histórico do que entrou em 
 
 Legenda: ✅ atendido · ◐ atendido em parte (o texto diz o que falta) · ☐ em aberto · ⏳ depende de definição do cliente
 
-**Posição em 17/12/2026, depois da terceira auditoria (lotes 23 e 24, migrações 0097 a 0099 em produção).**
+**Posição em 18/12/2026, depois da terceira auditoria (lotes 23 a 25, migrações 0097 a 0100 em produção).**
 
 | Situação | Linhas deste comparativo |
 |---|---|
 | ✅ Atendido | 76 |
-| ◐ Atendido em parte | 6 |
+| ◐ Atendido em parte | 2 |
 | ☐ Em aberto | 0 |
 | ⏳ Depende de definição da DAS | 12 (cerca de 25 definições) |
 
 **Resumo.** A segunda auditoria apontou cerca de 150 pontos em aberto além dos que dependem do cliente. Foram resolvidos cerca de 140 em 22 lotes.
-Uma terceira auditoria, com cinco leitores independentes cobrindo as 1.084 linhas e os anexos, apontou mais 45 lacunas (nenhuma estava nesta lista). Foram fechadas 41; as 4 restantes estão abaixo como atendidas em parte.
+Uma terceira auditoria, com cinco leitores independentes cobrindo as 1.084 linhas e os anexos, apontou mais 45 lacunas (nenhuma estava nesta lista). As 45 foram fechadas (lotes 23 a 25).
 Não há ponto em aberto sem dependência do cliente; 2 estão atendidos em parte (fotos na página do dono, à espera de um teste com foto real, e senha forte/2FA, checadas só na tela), e cerca de 25 definições dependem da DAS.
 
 **Como foi conferido.** Cada lote tem teste de aceite no banco (69 roteiros em `tests/`), e as funções em produção foram comparadas com as testadas.
@@ -145,12 +145,12 @@ As telas foram abertas num navegador local com a obra fictícia DEMO-001; a fun�
 - ✅ Arredondamento na gravação: moeda com 2 casas, quantidades e preços unitários com até 4 (vale para o que for gravado daqui em diante).
 - ⏳ E-mail automático; backup e política de senha do serviço de banco; aplicativo offline (fase posterior).
 
-## Terceira auditoria: o que ficou em parte
+## Terceira auditoria: pontos fechados por último (lote 25)
 
-- ◐ Lista diária de alimentação por fornecedor: a lista sai por equipe (escritório à parte), com uma assinatura por refeição; não há uma lista separada para cada fornecedor.
-- ◐ Transporte de massa em t·km: entra no resumo de carreteiros e na medição sugerida; o relatório detalhado de viagens ainda traz só as fichas de viagem.
-- ◐ DGP avulso de hora extra: usa o percentual de hora extra da obra, mas a base não inclui insalubridade ou periculosidade nem DSR (a forma "na próxima folha" calcula como a folha). O serviço do custo é o do cadastro atual do colaborador.
-- ◐ Marmitas: há o mapa do mês por fornecedor, mas a diferença para o ponto não entra na trava da nota (a nota é conferida pelo valor do ponto).
+- ✅ Lista diária de alimentação por fornecedor: uma lista para cada fornecedor, só com as refeições que ele fornece e o preço combinado; escritório nominal à parte e campo por equipe, com assinatura por refeição.
+- ✅ Transporte de massa em t·km no resumo de carreteiros, na medição sugerida e no relatório de viagens (por faixa).
+- ✅ DGP de hora extra calculado como a folha: salário mais insalubridade ou periculosidade, percentual da obra e DSR do período de referência. O serviço do custo continua sendo o do cadastro atual do colaborador.
+- ✅ Marmitas: mapa do mês por fornecedor; quando o valor das marmitas difere do ponto além da tolerância, a nota do período não é aprovada sem acerto ou justificativa.
 
 ## Limites conhecidos, já informados
 

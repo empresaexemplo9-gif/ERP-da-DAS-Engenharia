@@ -108,10 +108,10 @@ select pg_temp.deve_falhar('select dgp_transicao(''33333333-3333-3333-3333-33333
 select pg_temp.como('1'); select pg_temp.deve_falhar('select dgp_transicao(''33333333-3333-3333-3333-333333333333'', ''programar'')', 'DP programar DGP sem aprovação do engenheiro');
 select pg_temp.como('e'); select dgp_transicao('33333333-3333-3333-3333-333333333333', 'aprovar');
 select pg_temp.como('1'); select dgp_transicao('33333333-3333-3333-3333-333333333333', 'programar');
-select pg_temp.confere((select valor_calculado = 30 and status = 'programado' from dgp), 'DGP de 2 h a 50% calculado sobre o salário (R$ 30,00)');
+select pg_temp.confere((select valor_calculado = 34.44 and status = 'programado' from dgp), 'DGP de 2 h a 50% calculado como na folha: R$ 30,00 mais o DSR (R$ 34,44)');
 select pg_temp.como('e');
-select pg_temp.confere((select bool_and(data = '2026-11-30') and sum(valor) = 46.87 from lancamentos_custo where ref like 'DGP %'), 'custo do DGP (R$ 30,00 + R$ 16,87 de encargos) entra em novembro, mês do erro, mesmo já fechado');
-select pg_temp.confere((select (snapshot->>'custo')::numeric + 46.87 = (resultado_mes(obra_id, competencia)->>'custo')::numeric from fechamentos), 'RD guarda a versão fechada original e mostra a diferença do ajuste');
+select pg_temp.confere((select bool_and(data = '2026-11-30') and sum(valor) = 53.81 from lancamentos_custo where ref like 'DGP %'), 'custo do DGP (R$ 34,44 + R$ 19,37 de encargos) entra em novembro, mês do erro, mesmo já fechado');
+select pg_temp.confere((select (snapshot->>'custo')::numeric + 53.81 = (resultado_mes(obra_id, competencia)->>'custo')::numeric from fechamentos), 'RD guarda a versão fechada original e mostra a diferença do ajuste');
 reset role;
 -- quadros de pessoal
 select pg_temp.como('1');

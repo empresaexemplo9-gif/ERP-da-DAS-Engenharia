@@ -151,21 +151,26 @@ function Pedido({ obra, edita }) {
     const [ls, ps] = await Promise.all([q(sb.rpc('alim_lista', { p_obra: obra.id, p_data: dia })), q(sb.rpc('alim_pedido', { p_obra: obra.id, p_data: dia }))])
     if (!ls.length) throw new Error('Nenhum colaborador ativo nesta data.')
     const esc = (x) => String(x ?? '').replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]))
-    // escritório (indiretos) sai numa lista própria, antes das equipes de campo
+    // uma lista por fornecedor, só com as refeições que ele fornece: escritório (indiretos) nominal à parte e campo por equipe
     const ESC = 'Escritório'; const grupo = (l) => (l.tipo === 'indireto' ? ESC : l.equipe)
-    const eqs = [...new Set(ls.map(grupo))].sort((a, b) => (a === ESC ? -1 : b === ESC ? 1 : 0))
-    const preco = (eq) => ORD.map((r) => { const x = ps.find((p) => (p.equipe || 'Sem equipe') === eq && p.refeicao === r); return x ? `${REF[r]} ${brl(x.preco)} (${esc(x.fornecedor)})` : null }).filter(Boolean).join(' · ')
+    const regra = (eq, r) => ps.find((p) => (p.equipe || 'Sem equipe') === eq && p.refeicao === r)
+    const forns = [...new Set(ps.map((p) => p.fornecedor))].sort(); if (ls.some((l) => !ORD.some((r) => regra(l.equipe, r)))) forns.push(null)
+    const paginas = []
+    for (const fo of forns) { const serve = (l) => (fo == null ? !ORD.some((r) => regra(l.equipe, r)) : ORD.some((r) => regra(l.equipe, r)?.fornecedor === fo))
+      const gente = ls.filter(serve); const grupos = [...new Set(gente.map(grupo))].sort((a, b) => (a === ESC ? -1 : b === ESC ? 1 : a.localeCompare(b)))
+      for (const g of grupos) { const pes = gente.filter((l) => grupo(l) === g); const refs = fo == null ? ORD : ORD.filter((r) => pes.some((l) => regra(l.equipe, r)?.fornecedor === fo))
+        paginas.push({ fo, g, pes, refs, preco: refs.map((r) => { const x = pes.map((l) => regra(l.equipe, r)).find((y) => y && (fo == null || y.fornecedor === fo)); return x ? `${REF[r]} ${brl(x.preco)}` : null }).filter(Boolean).join(' · ') }) } }
     const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Lista de alimentação</title><style>
       body{font:12px Arial,sans-serif;margin:18px;color:#000} h1{font-size:15px;margin:0 0 2px} h2{font-size:13px;margin:0 0 4px} .pg{page-break-after:always;margin-bottom:24px}
-      table{width:100%;border-collapse:collapse;margin-top:6px} th,td{border:1px solid #000;padding:4px;height:24px} th{background:#eee;font-size:11px} td.s{width:105px}
+      table{width:100%;border-collapse:collapse;margin-top:6px} th,td{border:1px solid #000;padding:4px;height:24px} th{background:#eee;font-size:11px} td.s{width:120px}
       .av{border:1px solid #000;padding:6px;margin-top:8px;font-weight:bold} .ass{display:grid;grid-template-columns:repeat(2,1fr);gap:40px;margin-top:36px;text-align:center} .ass div{border-top:1px solid #000;padding-top:4px}
-    </style></head><body>${eqs.map((eq) => { const g = ls.filter((l) => grupo(l) === eq); const eqsG = eq === ESC ? [...new Set(g.map((l) => l.equipe))] : [eq]; return `<div class="pg"><h1>EAR · DAS Engenharia · Lista diária de alimentação</h1>
-      <h2>${esc(obra.codigo)} · ${esc(obra.nome)} · ${dataBR(dia)} · ${eq === ESC ? 'Escritório (indiretos)' : 'Equipe: ' + esc(eq) + (g[0].encarregado ? ' · Encarregado: ' + esc(g[0].encarregado) : '')}</h2>
-      <div>Preço combinado: ${[...new Set(eqsG.map(preco).filter(Boolean))].join(' | ') || 'sem fornecedor definido para o dia'}</div>
-      <table><thead><tr><th>Chapa</th><th>Colaborador</th><th>Função</th>${ORD.map((r) => `<th>${REF[r]}<br>(assinatura)</th>`).join('')}</tr></thead><tbody>
-      ${g.map((l) => `<tr><td>${esc(l.chapa)}</td><td>${esc(l.nome)}</td><td>${esc(l.funcao || '')}</td>${ORD.map(() => '<td class="s"></td>').join('')}</tr>`).join('')}</tbody></table>
+    </style></head><body>${paginas.map(({ fo, g, pes, refs, preco }) => `<div class="pg"><h1>EAR · DAS Engenharia · Lista diária de alimentação · ${fo == null ? 'sem fornecedor definido' : 'Fornecedor: ' + esc(fo)}</h1>
+      <h2>${esc(obra.codigo)} · ${esc(obra.nome)} · ${dataBR(dia)} · ${g === ESC ? 'Escritório (indiretos)' : 'Equipe: ' + esc(g) + (pes[0].encarregado ? ' · Encarregado: ' + esc(pes[0].encarregado) : '')}</h2>
+      <div>Item fornecido e preço combinado: ${preco || 'sem preço combinado para o dia'}</div>
+      <table><thead><tr><th>Chapa</th><th>Colaborador</th><th>Função</th>${refs.map((r) => `<th>${REF[r]}<br>(assinatura)</th>`).join('')}</tr></thead><tbody>
+      ${pes.map((l) => `<tr><td>${esc(l.chapa)}</td><td>${esc(l.nome)}</td><td>${esc(l.funcao || '')}</td>${refs.map(() => '<td class="s"></td>').join('')}</tr>`).join('')}</tbody></table>
       <div class="av">Atenção: consumo sem o nome e a assinatura do colaborador nesta lista não será pago ao fornecedor. Taxa de entrega só com autorização do ADM da obra.</div>
-      <div class="ass"><div>${eq === ESC ? 'Responsável do escritório' : 'Encarregado'}</div><div>Fornecedor</div></div></div>` }).join('')}<script>window.onload=()=>window.print()</script></body></html>`
+      <div class="ass"><div>${g === ESC ? 'Responsável do escritório' : 'Encarregado'}</div><div>Fornecedor</div></div></div>`).join('')}<script>window.onload=()=>window.print()</script></body></html>`
     const w = window.open('', '_blank'); if (!w) throw new Error('O navegador bloqueou a janela de impressão. Permita pop-ups para este site.')
     w.document.write(html); w.document.close() })
   const forn = dados ? [...new Set(dados.map((p) => p.fornecedor_id))] : []
@@ -214,6 +219,6 @@ function MapaMarmitas({ obra, dia }) {
     <table><thead><tr><th>Fornecedor</th><th>Refeição</th><th className="dir">Marmitas entregues</th><th className="dir">Marcadas no ponto</th><th className="dir">Diferença</th><th className="dir">Valor das marmitas</th><th className="dir">Valor pelo ponto</th></tr></thead>
       <tbody>{dados.map((r, i) => <tr key={i} className={r.marmitas !== r.pelo_ponto ? 'acima' : ''}><td>{r.fornecedor}</td><td>{REF[r.refeicao]}</td><td className="dir">{r.marmitas}</td><td className="dir">{r.pelo_ponto}</td><td className="dir">{r.marmitas - r.pelo_ponto || ''}</td><td className="dir">{brl(r.valor_marmitas)}</td><td className="dir">{brl(r.valor_ponto)}</td></tr>)}
         <tr className="total"><td colSpan="2">Total</td><td className="dir">{soma(dados, (r) => r.marmitas)}</td><td className="dir">{soma(dados, (r) => r.pelo_ponto)}</td><td /><td className="dir">{brl(soma(dados, (r) => r.valor_marmitas))}</td><td className="dir">{brl(soma(dados, (r) => r.valor_ponto))}</td></tr></tbody></table>
-    <p className="nota">A nota do fornecedor é conferida pelo valor do ponto (com a tolerância da obra). Este mapa mostra onde as marmitas entregues diferem das refeições marcadas, para explicar antes de aprovar a nota.</p></>)
+    <p className="nota">A nota do fornecedor é conferida pelo valor do ponto (com a tolerância da obra). Quando há marmitas lançadas e o valor delas difere do ponto além da tolerância, a nota do período não é aprovada até o acerto ou a justificativa.</p></>)
 }
 

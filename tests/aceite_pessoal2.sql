@@ -37,9 +37,9 @@ select pg_temp.deve_falhar('insert into dgp (obra_id, colaborador_id, competenci
 insert into dgp (id, obra_id, colaborador_id, competencia_ref, tipo, quantidade, motivo, anexo_path) select '33333333-3333-3333-3333-333333333333', obra_id, id, '2026-11-01', 'he50', 2, '2 h não digitadas', 'x/dgp/ponto.pdf' from ids where chapa = 'EX-01';
 select pg_temp.como('e'); select dgp_transicao('33333333-3333-3333-3333-333333333333', 'aprovar');
 select pg_temp.como('1'); select dgp_transicao('33333333-3333-3333-3333-333333333333', 'programar');
-select pg_temp.confere((select valor_calculado = 30 and encargos_calculado = 16.87 from dgp), 'DGP de 2 h a 50% = R$ 30,00, mais R$ 16,87 de encargos e provisões (56,24%)');
+select pg_temp.confere((select valor_calculado = 34.44 and encargos_calculado = 19.37 from dgp), 'DGP de 2 h a 50% = R$ 34,44 com DSR, mais R$ 19,37 de encargos e provisões (56,24%)');
 reset role;
-select pg_temp.confere((select count(*) = 2 and sum(valor) = 46.87 and bool_or(cc = 'CC0032') from lancamentos_custo where ref like 'DGP %'), 'custo do DGP no mês do erro: valor na mão de obra e encargos no centro de custo de encargos');
+select pg_temp.confere((select count(*) = 2 and sum(valor) = 53.81 and bool_or(cc = 'CC0032') from lancamentos_custo where ref like 'DGP %'), 'custo do DGP no mês do erro: valor na mão de obra e encargos no centro de custo de encargos');
 
 -- admissão: CPF e CNH
 insert into funcoes (id, nome, exige_cnh) values ('f0000000-0000-0000-0000-000000000001', 'Motorista (exemplo)', true);

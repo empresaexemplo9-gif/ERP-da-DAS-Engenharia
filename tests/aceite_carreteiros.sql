@@ -38,5 +38,6 @@ set session_replication_role = origin;
 select pg_temp.como('d');
 select pg_temp.confere((select count(*) = 1 and bool_and(viagens = 2 and volume = 38 and momento = 380 and valor = 760) from carreteiros_resumo((select id from o), '2026-12-01', '2026-12-31') where unidade = 't·km'),
   'tickets da usina com caminhão de terceiro: 2 viagens, 38 t, 380 t·km a R$ 2,00; caminhão sem cadastro de terceiro fica fora');
+select pg_temp.confere((select count(*) = 1 and bool_and(viagens = 3 and volume = 56 and momento = 560) from viagens_relatorio((select id from o), '2026-12-01', '2026-12-31') where grupo = 'massa'), 'relatório de viagens traz o transporte de massa: 3 tickets, 56 t e 560 t·km');
 reset role;
 \echo ACEITE CARRETEIROS: TODOS OS TESTES PASSARAM

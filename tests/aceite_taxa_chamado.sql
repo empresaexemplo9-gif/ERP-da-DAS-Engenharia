@@ -50,6 +50,19 @@ select pg_temp.como('3'); select pg_temp.deve_falhar('select alim_taxa_autorizar
 select pg_temp.como('d');
 select pg_temp.deve_falhar('select compra_transicao(''77777777-7777-7777-7777-777777777777'', ''aprovar'')', 'taxa ainda não autorizada não entra no valor esperado da nota');
 select alim_taxa_autorizar('99999999-0000-0000-0000-000000000001');
+-- marmitas lançadas muito acima das refeições do ponto seguram a nota
+reset role;
+create temp table mm as select coalesce(pd.equipe_id, c.equipe_id) eq, pd.data from ponto_dias pd join colaboradores c on c.id = pd.colaborador_id join alim_nf n on n.compra_id = '77777777-7777-7777-7777-777777777777' and pd.data between n.ini and n.fim
+  cross join lateral alim_regra(pd.obra_id, pd.data, 'almoco', coalesce(pd.equipe_id, c.equipe_id)) k where pd.almoco and k.fornecedor_id = '55555555-5555-5555-5555-555555555555' and coalesce(pd.equipe_id, c.equipe_id) is not null limit 1;
+select pg_temp.confere((select count(*) = 1 from mm), 'cenário tem almoço do fornecedor marcado no ponto para uma equipe');
+set session_replication_role = replica; insert into alim_marmitas (obra_id, equipe_id, data, almoco) select (select id from o), eq, data, 500 from mm; set session_replication_role = origin;
+select pg_temp.como('d');
+do $$ begin
+  begin perform compra_transicao('77777777-7777-7777-7777-777777777777', 'aprovar'); exception when others then
+    if sqlerrm like 'As marmitas lançadas%' then raise notice 'OK  marmitas diferentes do ponto seguram a aprovação da nota'; return; end if; raise; end;
+  raise exception 'FALHA: marmitas divergentes deveriam segurar a nota';
+end $$;
+reset role; set session_replication_role = replica; delete from alim_marmitas; set session_replication_role = origin; select pg_temp.como('d');
 select pg_temp.confere(compra_transicao('77777777-7777-7777-7777-777777777777', 'aprovar') = 'aprovada', 'com a taxa de R$ 30 autorizada, a nota de R$ 130 (R$ 100 de refeições + taxa) é aprovada sem justificativa');
 select pg_temp.como('2'); delete from alim_taxas; reset role;
 select pg_temp.confere((select count(*) = 1 from alim_taxas), 'taxa autorizada não pode ser apagada pela obra');

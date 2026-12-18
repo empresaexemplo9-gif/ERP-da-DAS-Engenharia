@@ -172,6 +172,14 @@ A terceira auditoria releu as 1.084 linhas com cinco leitores independentes e ap
 - Conferência: 69 roteiros de banco passando; funções de produção iguais às testadas; todas as telas alteradas nos lotes 23 e 24 abertas no navegador local sem erro (20 telas e abas). Não foram exercitados cliques de gravação nas telas novas, e o site publicado não foi aberto.
 - Ficou de fora, de propósito: lista de alimentação separada por fornecedor (hoje sai por equipe, com assinatura por refeição); viagens de massa no relatório detalhado de viagens (entram só no resumo); base do DGP avulso com insalubridade e DSR.
 
+**Terceira auditoria, lote 25 (migração 0100): os quatro pontos que tinham ficado em parte**
+
+- Lista de alimentação: uma por fornecedor, só com as refeições que ele fornece; conferida no navegador local com dois fornecedores fictícios (padaria com café e lanche, restaurante com almoço e jantar).
+- Marmitas divergentes do ponto seguram a aprovação da nota do período.
+- DGP de hora extra com a base e o DSR da folha: 2 h a 50% sobre R$ 2.200 passam de R$ 30,00 para R$ 34,44 (DSR de 4 descansos em 27 dias úteis). DGP já programado não é recalculado.
+- Transporte de massa no relatório de viagens, por faixa.
+- Conferência: 69 roteiros de banco passando; funções de produção iguais às testadas. A tela do relatório de viagens foi só compilada.
+
 ## O que segue em aberto
 
 A lista atual do que falta e do que depende de definição da DAS, por módulo, está em `comparativo-especificacao.md`.
