@@ -166,7 +166,7 @@ Objetivo: mostrar que as definições que a especificação deixou em aberto vir
 2. **Demonstração ao vivo, só na obra de demonstração.** Na linha **Liberação de frente pela topografia**, coluna "Só em DEMO-001", escolha **Bloqueia a produção sem liberação**.
 3. Abra **Produção diária** e tente lançar uma produção (serviço SER.PAV, frente "Frente A", quantidade 10). O sistema recusa: "A topografia ainda não liberou esta frente…".
 4. Na mesma tela, em **Frentes liberadas pela topografia**, registre a liberação de SER.PAV na "Frente A" com a data de hoje. Lance a produção de novo: agora é aceita.
-5. Volte a **Regras da empresa** e devolva a regra para **seguir a regra geral**. Exclua a produção e a liberação de teste (o sistema pede o motivo).
+5. Ainda em **Produção diária**, exclua a liberação e a produção de teste (o sistema pede o motivo). Só depois volte a **Regras da empresa** e devolva a regra para **seguir a regra geral**: com a regra no padrão, o quadro das liberações deixa de aparecer.
    - Fala sugerida: "Foi a empresa que mudou a regra, na tela, em segundos. Nenhuma linha de programa foi alterada."
 6. Passe os olhos, sem alterar, por outras regras que respondem às perguntas da especificação:
    - **Verificação em duas etapas obrigatória** por perfil. Não ative na reunião: quem está no perfil exigido e entrou sem o código fica sem ver dados.
@@ -207,6 +207,16 @@ O que continua dependendo de informação ou de terceiros:
 3. **Modelos em branco das fichas** dos anexos 21 a 23, se o impresso precisa seguir o papel atual.
 4. **Serviço de e-mail**: se querem contratar, para ligar o envio automático.
 5. **Conferências**: tabelas da folha (DP), plano de contas (contador) e arquivo de pagamento (banco).
+
+---
+
+## Ensaio feito em 18/12/2026
+
+O roteiro foi ensaiado passo a passo num navegador local, com os mesmos dados de demonstração e os quatro perfis (diretor, engenheiro, controller e ADM de equipamentos).
+
+- **Conferiu:** todos os números das Partes 1, 2, 4 e 5; o plano congelado sem botão de edição; a recusa do fechamento sem justificativa e o fechamento depois dela; a reabertura só pelo diretor e o registro na auditoria; o menu do perfil de campo e o retorno ao painel ao abrir `#folha`; as telas da Parte 8; e a Parte 9 inteira (regra ligada, produção recusada, liberação, produção aceita, regra devolvida, exclusão com motivo).
+- **Não coberto pelo ensaio:** o botão **Segurança** e a criação de contas, que só existem com login real; o passo 1 da Parte 6 (compra de novembro recusada para o controller) foi só até abrir o formulário, e a recusa está coberta pelos testes do banco; os anexos de arquivo.
+- **No site publicado**, vale repetir ao menos as Partes 5, 6 e 9 antes da reunião, porque elas alteram dados: ao final, novembro deve ficar fechado ou aberto conforme o item 4 de "Antes da reunião".
 
 ---
 
