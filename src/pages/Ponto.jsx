@@ -227,14 +227,15 @@ function Acima({ obra, ini, fim, cfg, comp, define }) {
 // foto da folha de ponto em papel do dia, guardada junto do lançamento e conferida pelo DP ou pelo engenheiro
 // horas extras e horas acima do limite por equipe, mês a mês, ao lado da produção da frente
 function AcimaMensal({ obra, ano }) {
+  const { regra } = useApp(); const lim = Number(regra ? regra('he_prod_limite', null) : null) || null   // alerta de hora extra por unidade produzida (regra da empresa)
   const { dados, erro } = useDados(() => q(sb.rpc('he_acima_mensal', { p_obras: [obra.id], p_ano: ano })), [obra.id, ano])
   if (erro) return <Erro msg={erro} />
   if (!dados || !dados.length) return null
   return (<><h4 style={{ margin: '16px 0 6px' }}>Por equipe, mês a mês, em {ano}</h4>
-    <div className="rolagem"><table><thead><tr><th>Mês</th><th>Equipe</th><th className="dir">Pessoas</th><th className="dir">Pessoas acima do limite</th><th className="dir">Horas extras</th><th className="dir">Horas acima do limite</th><th className="dir">Produção da frente</th></tr></thead>
-      <tbody>{dados.map((r, i) => <tr key={i} className={Number(r.horas_acima) > 0 && !Number(r.producao) ? 'acima' : ''}><td>{mesBR(`${ano}-${String(r.mes).padStart(2, '0')}-01`)}</td><td>{r.equipe}</td><td className="dir">{r.pessoas}</td><td className="dir">{r.pessoas_acima || ''}</td>
-        <td className="dir">{num(r.horas_extras)} h</td><td className="dir">{Number(r.horas_acima) ? <b>{num(r.horas_acima)} h</b> : '0'}</td><td className="dir">{Number(r.producao) ? `${num(r.producao)} ${r.unidades || ''}` : '—'}</td></tr>)}</tbody></table></div>
-    <p className="nota">A produção é a lançada com a frente igual ao nome da equipe. Em destaque: equipe com horas acima do limite e sem produção lançada no mês.</p>
+    <div className="rolagem"><table><thead><tr><th>Mês</th><th>Equipe</th><th className="dir">Pessoas</th><th className="dir">Pessoas acima do limite</th><th className="dir">Horas extras</th><th className="dir">Horas acima do limite</th><th className="dir">Produção da frente</th><th className="dir">Hora extra por unidade</th></tr></thead>
+      <tbody>{dados.map((r, i) => <tr key={i} className={(Number(r.horas_acima) > 0 && !Number(r.producao)) || (lim && Number(r.producao) && r.horas_extras / r.producao > lim) ? 'acima' : ''}><td>{mesBR(`${ano}-${String(r.mes).padStart(2, '0')}-01`)}</td><td>{r.equipe}</td><td className="dir">{r.pessoas}</td><td className="dir">{r.pessoas_acima || ''}</td>
+        <td className="dir">{num(r.horas_extras)} h</td><td className="dir">{Number(r.horas_acima) ? <b>{num(r.horas_acima)} h</b> : '0'}</td><td className="dir">{Number(r.producao) ? `${num(r.producao)} ${r.unidades || ''}` : '—'}</td><td className="dir">{Number(r.producao) ? <>{num(r.horas_extras / r.producao, 3)} h{lim && r.horas_extras / r.producao > lim ? <> <Selo tom="ruim">acima de {num(lim, 3)}</Selo></> : ''}</> : '—'}</td></tr>)}</tbody></table></div>
+    <p className="nota">A produção é a lançada com a frente igual ao nome da equipe. Em destaque: equipe com horas acima do limite e sem produção lançada no mês{lim ? `, ou com mais de ${num(lim, 3)} h extras por unidade produzida (limite definido em “Regras da empresa”)` : ''}. Hora extra por unidade = horas extras da equipe ÷ produção da frente no mês.</p>
     <AcimaColab obra={obra} ano={ano} /></>)
 }
 

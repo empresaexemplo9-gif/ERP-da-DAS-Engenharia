@@ -6,13 +6,15 @@ import { useApp } from '../App'
 export default function Usuarios() {
   const { obras } = useApp()
   const { dados, erro, recarregar } = useDados(async () => {
-    const [perfis, uo] = await Promise.all([q(sb.from('perfis').select('*').order('criado_em')), q(sb.from('usuario_obras').select('*'))])
-    return perfis.map((p) => ({ ...p, obras: uo.filter((x) => x.user_id === p.user_id).map((x) => x.obra_id) }))
+    const [perfis, uo, cols] = await Promise.all([q(sb.from('perfis').select('*').order('criado_em')), q(sb.from('usuario_obras').select('*')), sb.from('colaboradores').select('id, chapa, nome, situacao').order('nome').then((r) => r.data || [])])
+    return Object.assign(perfis.map((p) => ({ ...p, obras: uo.filter((x) => x.user_id === p.user_id).map((x) => x.obra_id) })), { cols })
   }, [])
   const [ed, setEd] = useState(null); const [err, setErr] = useState(null)
   const salvar = async (e) => {
     e.preventDefault(); setErr(null)
-    try { await q(sb.rpc('usuario_definir', { p_user: ed.user_id, p_perfil: ed.perfil, p_nome: ed.nome, p_obras: ed.obras })); setEd(null); recarregar() }
+    try { await q(sb.rpc('usuario_definir', { p_user: ed.user_id, p_perfil: ed.perfil, p_nome: ed.nome, p_obras: ed.obras }))
+      if ((ed.colaborador_id || null) !== (dados.find((u) => u.user_id === ed.user_id)?.colaborador_id || null)) await q(sb.rpc('usuario_vincular', { p_user: ed.user_id, p_colab: ed.colaborador_id || null }))
+      setEd(null); recarregar() }
     catch (x) { setErr(x.message) }
   }
   return (
@@ -31,6 +33,8 @@ export default function Usuarios() {
           <label><span>Nome</span><input value={ed.nome || ''} onChange={(e) => setEd({ ...ed, nome: e.target.value })} /></label>
           <label><span>Perfil</span><select value={ed.perfil} onChange={(e) => setEd({ ...ed, perfil: e.target.value })}>
             {Object.entries(PERFIS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+          <label className="cheio"><span>Funcionário (cadastro de pessoal)</span><select value={ed.colaborador_id || ''} onChange={(e) => setEd({ ...ed, colaborador_id: e.target.value || null })}><option value="">— sem vínculo —</option>{(dados.cols || []).map((c) => <option key={c.id} value={c.id}>{c.chapa ? c.chapa + ' · ' : ''}{c.nome}{c.situacao === 'desligado' ? ' (desligado)' : ''}</option>)}</select>
+            <small>Liga o usuário à pessoa do cadastro. Com a regra “tirar o acesso quando o funcionário é desligado”, o desligamento bloqueia este usuário.</small></label>
           <fieldset className="cheio"><legend>Obras com acesso</legend>
             {obras.map((o) => <label key={o.id} style={{ flexDirection: 'row', gap: 6 }}>
               <input type="checkbox" checked={ed.obras.includes(o.id)} onChange={(e) => setEd({ ...ed, obras: e.target.checked ? [...ed.obras, o.id] : ed.obras.filter((x) => x !== o.id) })} />

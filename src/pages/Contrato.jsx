@@ -56,6 +56,22 @@ export default function Contrato() {
           </tbody>
         </table></div>
       </section>
+      <Reequilibrio obra={obra} />
     </>
   )
+}
+
+// simulação de reequilíbrio: o saldo a medir pelo fator de reajuste de uma data futura, contra o fator de hoje
+function Reequilibrio({ obra }) {
+  const [data, setData] = useState('')
+  const { dados, erro } = useDados(() => (data ? q(sb.rpc('reequilibrio_simular', { p_obra: obra.id, p_data: data })) : Promise.resolve(null)), [obra.id, data])
+  const t = (k) => (dados || []).reduce((a, x) => a + Number(x[k] || 0), 0)
+  return (<section className="bloco"><div className="bloco-topo"><h3>Simulação de reequilíbrio do saldo</h3><label className="linha">Reajustar pelos índices de <input type="date" value={data} onChange={(e) => setData(e.target.value)} aria-label="Data da simulação" /></label></div>
+    <p className="nota">Aplica ao saldo a medir de cada item o fator de reajuste da data escolhida (pelos índices e grupos cadastrados) e compara com o fator de hoje. É uma simulação: não altera o contrato nem as medições.</p>
+    <Erro msg={erro} />
+    {dados && <div className="rolagem" style={{ maxHeight: 420 }}><table><thead><tr><th>Item</th><th>Grupo</th><th className="dir">Saldo a medir</th><th className="dir">Preço do contrato</th><th className="dir">Fator hoje</th><th className="dir">Fator na data</th><th className="dir">Saldo hoje</th><th className="dir">Saldo reajustado</th><th className="dir">Diferença</th></tr></thead>
+      <tbody>{dados.map((x) => <tr key={x.item_id}><td>{x.codigo} · {x.descricao}</td><td>{x.grupo || '—'}</td><td className="dir">{num(x.saldo)} {x.unidade}</td><td className="dir">{brl(x.preco)}</td><td className="dir">{num(x.fator_atual, 4)}</td><td className="dir">{num(x.fator_novo, 4)}</td><td className="dir">{brl(x.valor_atual)}</td><td className="dir">{brl(x.valor_novo)}</td><td className={'dir ' + (x.diferenca > 0 ? 'pos' : x.diferenca < 0 ? 'neg' : '')}>{brl(x.diferenca)}</td></tr>)}
+        {dados.length > 0 && <tr className="total"><td colSpan="6">Total</td><td className="dir">{brl(t('valor_atual'))}</td><td className="dir">{brl(t('valor_novo'))}</td><td className="dir">{brl(t('diferenca'))}</td></tr>}
+        {!dados.length && <tr><td colSpan="9" className="vazio">Nenhum item com saldo a medir.</td></tr>}</tbody></table></div>}
+  </section>)
 }

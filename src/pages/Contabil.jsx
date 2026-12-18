@@ -9,7 +9,7 @@ const TIPO = { ativo: 'Ativo', passivo: 'Passivo', receita: 'Receita', deducao: 
 const dc = (v) => (Math.abs(v) < 0.005 ? '—' : brl(Math.abs(v)) + (v > 0 ? ' D' : ' C'))
 
 export default function Contabil() {
-  const { obra, obras, ccs } = useApp()
+  const { obra, obras, ccs, regra } = useApp()
   const [origem, setOrigem] = useState(null)
   const [aba, setAba] = useState('bal'); const [todas, setTodas] = useState(true); const [conta, setConta] = useState('')
   const [mes, setMes] = useState(() => { const d = new Date(); d.setDate(0); return d.toISOString().slice(0, 7) })
@@ -32,7 +32,14 @@ export default function Contabil() {
     : 'O plano volta a ser tratado como não conferido, e as telas e exportações voltam a mostrar o aviso.', { titulo: v ? 'Marcar plano como validado pelo contador' : 'Desmarcar validação', ok: v ? 'Marcar como validado' : 'Desmarcar' })) &&
     tentar(() => q(sb.from('ctb_config').update({ validado: v }).eq('id', true)), recarregar)
   const expBal = () => baixarCSV(`balancete-${sufixo}.csv`, ['Conta', 'Nome', 'Tipo', 'Saldo anterior', 'Débitos', 'Créditos', 'Saldo final'], dados.bal.map((b) => [b.conta, b.nome, TIPO[b.tipo], Number(b.saldo_anterior), Number(b.debitos), Number(b.creditos), Number(b.saldo_final)]))
-  const expLan = () => baixarCSV(`lancamentos-${sufixo}.csv`, ['Data', 'Conta débito', 'Conta crédito', 'Valor', 'Histórico', 'Evento', 'Obra'], dados.lan.map((l) => [dataBR(l.data), l.debito, l.credito, Number(l.valor), l.historico, l.evento, cod(l.obra_id)]))
+  // arquivo para o contador no layout definido em “Regras da empresa” (separador, decimal, data e cabeçalho)
+  const expLan = () => { const L = { sep: ';', decimal: ',', data: 'dd/mm/aaaa', cabecalho: true, ...((regra && regra('ctb_export', null)) || {}) }
+    const dt = (d) => (L.data === 'aaaa-mm-dd' ? d : L.data === 'ddmmaaaa' ? d.slice(8, 10) + d.slice(5, 7) + d.slice(0, 4) : dataBR(d)); const vl = (v) => Number(v).toFixed(2).replace('.', L.decimal)
+    const cel = (v) => { const s = String(v ?? ''); return s.includes(L.sep) || /["\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s }
+    const linhas = dados.lan.map((l) => [dt(l.data), l.debito, l.credito, vl(l.valor), l.historico, l.evento, cod(l.obra_id)])
+    const txt = '\ufeff' + [...(L.cabecalho ? [['Data', 'Conta débito', 'Conta crédito', 'Valor', 'Histórico', 'Evento', 'Obra']] : []), ...linhas].map((l) => l.map(cel).join(L.sep)).join('\r\n')
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'text/csv;charset=utf-8' })); a.download = `lancamentos-${sufixo}.${L.sep === '\t' ? 'txt' : 'csv'}`
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000) }
   const tD = soma(dados.bal, (b) => b.debitos), tC = soma(dados.bal, (b) => b.creditos)
   const semClasse = dados.lan.filter((l) => [l.debito, l.credito].includes(dados.contas.find((c) => c.nome.startsWith('Conta transitória'))?.codigo))
   // razão da conta escolhida
@@ -79,7 +86,7 @@ export default function Contabil() {
       {origem && <OrigemContabil l={origem} onClose={() => setOrigem(null)} />}
       {aba === 'lan' && <section className="bloco">
         <div className="bloco-topo"><h3>Lançamentos de {mesBR(ini)} {todas ? '· consolidado' : '· ' + obra.codigo}</h3><button className="sec" onClick={expLan}>Exportar CSV para a contabilidade</button></div>
-        <p className="nota">Gerados automaticamente dos eventos das outras telas; nada é digitado aqui. Clique num lançamento para abrir o documento de origem. Para corrigir um lançamento, corrija o evento de origem (ou o de-para). O arquivo exportado traz data, conta débito, conta crédito, valor e histórico; o leiaute do software do contador ainda precisa ser confirmado com ele.</p>
+        <p className="nota">Gerados automaticamente dos eventos das outras telas; nada é digitado aqui. Clique num lançamento para abrir o documento de origem. Para corrigir um lançamento, corrija o evento de origem (ou o de-para). O arquivo exportado traz data, conta débito, conta crédito, valor e histórico; o leiaute (separador, decimal, formato da data e cabeçalho) é ajustado em “Regras da empresa” conforme o software do contador.</p>
         {semClasse.length > 0 && <p className="aviso">{semClasse.length} lançamento(s) passam pela conta transitória (ajustes, transferências, aportes ou centro de custo sem de-para). Classifique antes de fechar com a contabilidade.</p>}
         <div className="rolagem"><table>
           <thead><tr><th>Data</th><th>Evento</th><th>Histórico</th><th>Obra</th><th>Débito</th><th>Crédito</th><th className="dir">Valor</th></tr></thead>

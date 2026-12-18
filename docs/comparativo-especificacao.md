@@ -3,16 +3,17 @@
 Situação do sistema frente ao documento "Especificação funcional e roteiro de demonstração" (1.084 linhas, 12 módulos, 29 anexos),
 depois da segunda auditoria, feita frase a frase. O histórico do que entrou em cada lote está em `revisao-especificacao.md`.
 
-Legenda: ✅ atendido · ◐ atendido em parte (o texto diz o que falta) · ☐ em aberto · ⏳ depende de definição do cliente
+Legenda: ✅ atendido · ⚙ atendido como regra configurável (padrão igual ao comportamento de antes; a empresa muda em “Regras da empresa” ou no cadastro indicado) · ◐ atendido em parte (o texto diz o que falta) · ☐ em aberto · ⏳ depende do cliente ou de terceiros
 
-**Posição em 18/12/2026, depois da terceira auditoria (lotes 23 a 25, migrações 0097 a 0100 em produção).**
+**Posição em 18/12/2026, depois do lote 26 (regras configuráveis, migrações 0101 a 0103 em produção).**
 
 | Situação | Linhas deste comparativo |
 |---|---|
-| ✅ Atendido | 76 |
-| ◐ Atendido em parte | 2 |
+| ✅ Atendido | 80 |
+| ⚙ Atendido como regra configurável | 11 |
+| ◐ Atendido em parte | 3 |
 | ☐ Em aberto | 0 |
-| ⏳ Depende de definição da DAS | 12 (cerca de 25 definições) |
+| ⏳ Depende do cliente ou de terceiros | 4 |
 
 **Resumo.** A segunda auditoria apontou cerca de 150 pontos em aberto além dos que dependem do cliente. Foram resolvidos cerca de 140 em 22 lotes.
 Uma terceira auditoria, com cinco leitores independentes cobrindo as 1.084 linhas e os anexos, apontou mais 45 lacunas (nenhuma estava nesta lista). As 45 foram fechadas (lotes 23 a 25).
@@ -33,7 +34,7 @@ As telas foram abertas num navegador local com a obra fictícia DEMO-001; a fun�
 - ✅ Importação por planilha de serviços, centros de custo, insumos, fornecedores, funções e frota.
 - ✅ ADM consulta os custos da sua obra por serviço e centro de custo (sem a folha), cadastra alojamentos e escolhe o alojamento do colaborador.
 - ✅ Carga inicial de colaboradores por planilha (entram ativos; só DP ou diretor).
-- ⏳ Numeração definitiva e grupo de cada centro de custo (inclusive avarias e desgaste); o que o controller enxerga de pessoal; se o diretor pode aprovar os dois níveis sozinho; ligação do usuário ao cadastro de funcionário; 2FA obrigatória.
+- ⚙ Configurável: centros de custo (numeração, nome e grupo editáveis no cadastro); controller vê pessoal ou não; diretor aprova ou não o nível do engenheiro; usuário ligado ao funcionário, com bloqueio opcional no desligamento; verificação em duas etapas obrigatória por perfil, imposta no banco.
 
 ## 2. Planejamento (spec 174–215)
 
@@ -45,7 +46,7 @@ As telas foram abertas num navegador local com a obra fictícia DEMO-001; a fun�
 - ✅ Quadro de pessoal por função e mês com horas extras previstas; indireto por setor e por centro de custo.
 - ✅ Faturamento pelo saldo a medir ou pela quantidade planejada; resultado por item do contrato; rentabilidade por serviço na comparação de versões.
 - ✅ Setor também no cadastro das equipes.
-- ⏳ Negociações de preço; "imposto do planejado"; cubação por estaca e cronograma diário (a especificação os trata como desejáveis).
+- ⚙ Configurável: imposto do planejado (digitado ou pelo módulo de impostos); negociações de preço registradas como histórico; cronograma dos serviços do plano por data de início; cubação por estaca como ficha (áreas de seção).
 
 ## 3. Produção e fichas do apontador (spec 216–282, anexos 2–8 e 21–23)
 
@@ -58,8 +59,9 @@ As telas foram abertas num navegador local com a obra fictícia DEMO-001; a fun�
 - ✅ Fichas no detalhe do papel: faixa por ticket na usina, estaca de origem por viagem na terraplenagem e horários das viagens na ficha de BGS.
 - ✅ Quantidade calculada pelo trecho na produção diária, por estacas ou por quilômetros.
 - ✅ Taxa do contrato ao lado da taxa do plano e da de campo; distância média real de transporte × distância licitada.
-- ⏳ Liberação de frente pela topografia como condição para produzir: a especificação não diz o que bloquear.
-- ⏳ Fórmula do indicador produção × hora extra; layout final das fichas dos anexos 21 a 23.
+- ⚙ Configurável: liberação de frente pela topografia sem controle, só com aviso ou bloqueando a produção, com o registro das liberações por serviço e frente.
+- ⚙ Configurável: hora extra por unidade produzida, por equipe e mês, com limite de alerta definido pela empresa.
+- ⏳ Layout final das fichas dos anexos 21 a 23: depende dos modelos em branco da DAS.
 
 ## 4. Equipamentos, checklists e diesel (spec 283–360, anexos 6, 11 e 24–29)
 
@@ -73,7 +75,8 @@ As telas foram abertas num navegador local com a obra fictícia DEMO-001; a fun�
 - ✅ Cartão combustível com importação, lançamento manual e lançamento no apontamento; diesel comprado direto no consumo do equipamento.
 - ✅ Acerto de diesel com o locador: com a capacidade do tanque no cadastro, a medição de locação mostra os litros de diferença entre entrada e saída e o valor pelo preço médio das compras de diesel dos últimos 90 dias. O desconto continua sendo lançado pelo usuário na medição.
 - ◐ Fotos na página de validação do dono: botão na página pública e função no servidor que entrega links temporários a quem tem o link do checklist. Publicado, mas ainda não exercitado de ponta a ponta com um checklist real com fotos.
-- ⏳ Regra do desconto por parada mecânica "conforme o contrato"; e-mail automático ao dono.
+- ⚙ Configurável: desconto por parada mecânica por equipamento (franquia de horas e percentual da hora); a medição já sugere o desconto.
+- ◐ E-mail automático ao dono: função de envio publicada e botão na tela, mas só envia depois de a empresa contratar o serviço de e-mail e informar a chave e o remetente; até lá continua o e-mail manual.
 
 ## 5. Compras e estoque (spec 361–405)
 
@@ -81,7 +84,7 @@ As telas foram abertas num navegador local com a obra fictícia DEMO-001; a fun�
 - ✅ Estoque por depósito com saldo, transferências, inventário e justificativa; insumo de estoque só segue com destino físico.
 - ✅ Custo posto obra com frete marcado no item.
 - ✅ Rotas de frete (fornecedor → depósito, distância, DT fixa, preço por km) e frete esperado ao lado do frete lançado.
-- ⏳ Custo da compra antes do envio para aprovação; nota que chega depois do fechamento (hoje entra pelo mês de custo em aberto).
+- ⚙ Configurável: compra vira custo pendente já no lançamento ou só no envio; nota de mês fechado entra no mês aberto ou exige reabertura pelo diretor.
 
 ## 6. Pessoal, ponto, alimentação e folha (spec 406–576, anexos 9, 15–20 e 23)
 
@@ -98,11 +101,11 @@ As telas foram abertas num navegador local com a obra fictícia DEMO-001; a fun�
 - ✅ Transferência: o custo é dividido, a obra de origem continua listando o colaborador no ponto até a véspera da transferência, e cada dia só pode ser lançado na obra em que ele estava.
 - ✅ Percentual da hora extra configurável por tipo de dia e horário padrão por dia da semana.
 - ✅ Configuração do ponto com vigência: a mudança vale a partir de uma data (ou dos períodos ainda abertos) e os dias anteriores seguem a regra antiga. O dia de início do período não tem vigência.
-- ⏳ Banco de horas por dia da semana: depende do esclarecimento do banco de 3,5 h.
+- ⚙ Configurável: banco de horas por dia da semana (as primeiras horas extras do dia vão para o banco). A regra exata do banco de 3,5 h da DAS ainda precisa ser confirmada; o que existe é esta forma geral.
 - ✅ Incidências das rubricas (INSS, IRRF, FGTS, DSR, 13º e férias) usadas no cálculo da folha e da média de variáveis.
 - ✅ Nota de alimentação dividida entre os serviços pelas refeições do período, enquanto a compra não seguiu para aprovação.
 - ✅ DP marca a documentação da admissão como conferida (em registro), com aviso à obra.
-- ⏳ Quem marca "não se aplica" no checklist admissional; regra noturna da vigilância; tipos de dia permitidos; banco de 3,5 h no sábado; elegibilidade e teto de alimentação.
+- ⚙ Configurável: quem marca “não se aplica” no checklist admissional; adicional noturno próprio por equipe (vigilância); tipos de dia restritos a perfis; refeições a que cada grupo tem direito e teto de refeições por dia.
 
 ## 7. Medições e terceiros (spec 577–599)
 
@@ -116,7 +119,8 @@ As telas foram abertas num navegador local com a obra fictícia DEMO-001; a fun�
 - ✅ Detalhe com fornecedor e anexo; lista do mês das medições de equipamentos e de terceiros.
 - ✅ Alíquotas de imposto não alcançam mês fechado; diretor grava em mês fechado com justificativa, sem reabrir.
 - ✅ Abertura até o lançamento de origem: no RD do mês, no RD por grupo, no quadro anual, no RD do ano (por centro de custo), no resultado da obra e nos lançamentos e razão contábeis (documento de origem).
-- ⏳ Decomposição em Δ quantidade e Δ indefinido; se "projetado" é o plano ou a projeção; validação de Projetado I e II com um exemplo real.
+- ⚙ Configurável: “projetado” do RD do mês pelo planejamento ou pela última projeção salva (o RD do ano segue pelo planejamento). O RD mostra o efeito de quantidade (Projetado II − I) e o restante (realizado − Projetado II: preço, consumo e indefinido).
+- ⏳ Validação de Projetado I e II com um mês real fechado pela DAS.
 
 ## 9. Projeção anual (spec 651–680, anexos 12 e 13)
 
@@ -125,7 +129,7 @@ As telas foram abertas num navegador local com a obra fictícia DEMO-001; a fun�
 - ✅ Percentual de custo separado do de faturamento; indireto residual até dezembro; executado e não medido sem custo em dobro.
 - ✅ Registro do que mudou em relação à projeção anterior, com observação; ganhos e perdas com valor; anexos; quadro com acumulados e comparação com o plano.
 - ✅ Comparação entre duas versões salvas da projeção: itens do saldo, lucratividade e, serviço a serviço e recurso a recurso, o que foi incluído, retirado ou alterado.
-- ⏳ Regra da simulação de reequilíbrio.
+- ⚙ Simulação de reequilíbrio: saldo a medir pelo fator de reajuste de uma data escolhida contra o fator de hoje, pelos índices cadastrados. Outra regra de reequilíbrio depende da DAS.
 
 ## 10. Impostos, financeiro e contábil (spec 681–745)
 
@@ -133,7 +137,8 @@ As telas foram abertas num navegador local com a obra fictícia DEMO-001; a fun�
 - ✅ Contabilidade: plano de contas, lançamentos, balancete, razão, de-para, depreciação, apoio e retenções por NF.
 - ✅ Título avulso cancelado com motivo; prazo médio de recebimento por cliente e obra.
 - ✅ Financeiro só lança título avulso de guia, reposição de caixa ou adiantamento; outra natureza, só o diretor.
-- ⏳ Média do ISS de 3 meses ou 4%; alíquota por tipo de cliente; layout de exportação do contador; validação do plano de contas; mais de um CNPJ.
+- ⚙ Configurável: ISS pelos municípios, fixo (4% por padrão) ou pela média retida em 3 meses; alíquota total própria da obra; layout do arquivo do contador; empresas e CNPJs do grupo, com a empresa que fatura cada obra (os relatórios contábeis ainda não se separam por CNPJ).
+- ⏳ Validação do plano de contas pelo contador.
 
 ## 11. Regras gerais e requisitos não funcionais (spec 746–790)
 
@@ -143,7 +148,7 @@ As telas foram abertas num navegador local com a obra fictícia DEMO-001; a fun�
 - ◐ Senha forte e verificação em duas etapas: checadas só na tela; a verificação é opcional.
 - ✅ Parâmetros com vigência (leis sociais, lubrificante, densidade do CBUQ), sem alcançar mês fechado; sem cadastro, vale o planejamento do ano.
 - ✅ Arredondamento na gravação: moeda com 2 casas, quantidades e preços unitários com até 4 (vale para o que for gravado daqui em diante).
-- ⏳ E-mail automático; backup e política de senha do serviço de banco; aplicativo offline (fase posterior).
+- ⏳ Backup e política de senha do serviço de banco; contratação do serviço de e-mail; aplicativo offline (fase posterior).
 
 ## Terceira auditoria: pontos fechados por último (lote 25)
 

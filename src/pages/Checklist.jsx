@@ -75,6 +75,10 @@ function Ficha({ id, equips, onClose }) {
   const link = linkValidacao(c)
   const destino = eq.propriedade === 'proprio' ? (sede?.email_equipamentos || eq.email_dono || '') : (eq.email_dono || '')
   const enviou = () => sb.rpc('chk_registrar_envio', { p_id: c.id }).then(() => {}, () => {})   // guarda a data do envio; o prazo de resposta conta dela
+  // envio pelo servidor: só funciona depois de a empresa configurar o serviço de e-mail; sem isso, cai no e-mail manual
+  const emailAuto = () => tentar(async () => { const { data, error } = await sb.functions.invoke('chk-email', { body: { id: c.id, link } }); if (error) throw new Error('Não foi possível chamar o envio automático. Use “Abrir e-mail”.')
+    if (data?.erro === 'nao_configurado') throw new Error('O envio automático ainda não foi configurado pela empresa (serviço de e-mail e remetente). Use “Abrir e-mail” ou “Copiar link”.'); if (data?.erro) throw new Error(data.erro)
+    avisar('E-mail enviado para ' + data.enviado + '. O envio ficou registrado.', 'ok') })
   const mailto = `mailto:${encodeURIComponent(destino)}?subject=${encodeURIComponent(`Checklist de ${TIPO[c.tipo].toLowerCase()} · ${eq.codigo} · ${obra.codigo}`)}&body=${encodeURIComponent(`Olá,\n\nO checklist de ${TIPO[c.tipo].toLowerCase()} do equipamento ${eq.codigo} · ${eq.descricao} na obra ${obra.codigo} foi finalizado em ${dataHora(c.finalizado_em)}.\nHorímetro/odômetro: ${c.medidor} · Tanque: ${c.tanque}\n\nPara validar ou contestar, acesse:\n${link}\n\nSem resposta em ${obra.chk_prazo_dias} dias, o checklist é considerado validado.`)}`
   const faltaFoto = OBRIG.filter((t) => !fotos.some((f) => f.tipo === t))
 
@@ -87,7 +91,7 @@ function Ficha({ id, equips, onClose }) {
       {c.validacao_comentario && <p className={c.validacao === 'contestado' ? 'erro' : 'aviso'}>Dono do equipamento em {dataHora(c.respondido_em)}: {c.validacao_comentario}</p>}
       {c.status === 'finalizado' && c.tipo !== 'diario' && <div className="aviso"><b>Validação pelo dono do equipamento.</b> Envie este link a ele; a página abre sem senha e registra a leitura e a resposta{c.lido_em ? ` (lido em ${dataHora(c.lido_em)})` : ' (ainda não lido)'}.
         <div className="linha" style={{ marginTop: 6 }}><input readOnly value={link} style={{ flex: 1, minWidth: 220 }} aria-label="Link de validação" onFocus={(e) => e.target.select()} />
-          <button className="sec" onClick={() => { enviou(); navigator.clipboard?.writeText(link).then(() => avisar('Link copiado. O envio ficou registrado.', 'ok')) }}>Copiar link</button><a className="botao" href={mailto} onClick={enviou}>Abrir e-mail{destino ? ' para ' + destino : ''}</a></div></div>}
+          <button className="sec" onClick={() => { enviou(); navigator.clipboard?.writeText(link).then(() => avisar('Link copiado. O envio ficou registrado.', 'ok')) }}>Copiar link</button><a className="botao" href={mailto} onClick={enviou}>Abrir e-mail{destino ? ' para ' + destino : ''}</a><button className="sec" onClick={emailAuto} title="Envia pelo servidor, quando o serviço de e-mail da empresa estiver configurado">Enviar e-mail automático</button></div></div>}
       {ent && <p className="aviso">Comparação com a entrada de {dataBR(ent.data_hora)}: horímetro {num(ent.medidor)} → {c.medidor ?? '?'}{c.medidor != null && c.medidor !== '' ? ` (${num(c.medidor - ent.medidor)} h ou km)` : ''} · tanque {ent.tanque} → {c.tanque || '?'}. Avarias novas viram ocorrência.</p>}
       <div className="form">
         <label><span>Horímetro / odômetro *</span><input type="number" step="any" disabled={!edita} value={c.medidor ?? ''} onChange={(e) => setC({ ...c, medidor: e.target.value })} /></label>

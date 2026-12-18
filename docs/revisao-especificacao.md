@@ -180,6 +180,18 @@ A terceira auditoria releu as 1.084 linhas com cinco leitores independentes e ap
 - Transporte de massa no relatório de viagens, por faixa.
 - Conferência: 69 roteiros de banco passando; funções de produção iguais às testadas. A tela do relatório de viagens foi só compilada.
 
+**Lote 26 (migrações 0101 a 0103): definições do cliente como regras configuráveis**
+
+As definições que aguardavam a DAS foram implantadas como opções, cada uma com o padrão igual ao comportamento de antes. Nada muda até o diretor alterar a regra na tela “Regras da empresa” (menu Sistema) ou no cadastro indicado; toda alteração fica na auditoria.
+
+- Tela “Regras da empresa”: 18 regras, com valor geral e, quando faz sentido, valor próprio da obra.
+- Acesso: segunda etapa obrigatória por perfil (imposta no banco), diretor no nível do engenheiro, usuário ligado ao funcionário, controller com pessoal, “não se aplica” na admissão.
+- Operação: topografia (sem controle, aviso ou bloqueio) com registro das liberações, custo desde o lançamento, nota de mês fechado, projetado do RD, alerta de hora extra por produção, parada mecânica por equipamento, banco de horas por dia da semana, noturno por equipe, tipos de dia e refeições.
+- Impostos e contabilidade: modo do ISS, alíquota própria da obra, layout do arquivo do contador, empresas e CNPJs.
+- Ferramentas novas: simulação de reequilíbrio, negociações de preço, cronograma do plano, ficha de cubação por estaca, envio automático de e-mail (aguarda a contratação do serviço).
+- Conferência: 70 roteiros de banco passando (um novo, só das regras); funções de produção iguais às testadas; telas abertas no navegador local como diretor e como controller, com duas regras gravadas pela tela. Não exercitados: a segunda etapa obrigatória com login real, o envio de e-mail (sem serviço contratado) e os efeitos de cada regra na tela (só no banco).
+- Limites: a regra do banco de 3,5 h é uma forma geral, a confirmar; “projetado pela projeção” vale no RD do mês, não no do ano; os CNPJs são cadastro e vínculo, sem separar relatórios; o desconto por parada usa 8 h por dia e 220 h por mês para locação diária e mensal.
+
 ## O que segue em aberto
 
 A lista atual do que falta e do que depende de definição da DAS, por módulo, está em `comparativo-especificacao.md`.

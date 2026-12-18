@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { sb, q } from '../lib/sb'
 import { Crud } from '../lib/Crud'
-import { useDados, Erro, brl, num, pct, soma, Selo, MESES, tentar, dataHora, Carregando, confirmar, perguntar, avisar } from '../lib/util'
+import { useDados, Erro, brl, num, pct, soma, Selo, MESES, tentar, dataHora, dataBR, Carregando, confirmar, perguntar, avisar } from '../lib/util'
 import { useApp } from '../App'
 import { Anexos } from '../lib/Anexos'
 import { pedirMotivo, excluirMotivo } from '../lib/Crud'
@@ -165,7 +165,7 @@ export default function Planejamento() {
               { k: 'servico', label: 'Serviço', type: 'select', req: true, options: servicos.map((s) => ({ v: s.codigo, l: `${s.codigo} · ${s.nome}` })), fmt: (v) => v },
               { k: 'unidade', label: 'Un', def: 'un', req: true }, { k: 'quantidade', label: 'Quantidade', type: 'number', def: 0 },
               { k: 'producao_dia', label: 'Produção por dia', type: 'number', def: 0 }, { k: 'faturamento', label: 'Faturamento', type: 'money', def: 0 },
-              { k: 'mes_inicio', label: 'Mês de início (1 a 12)', type: 'number', dica: 'Em branco = mês de início do plano. Usado em “Distribuir pelos meses”.' }, { k: 'ordem', label: 'Ordem de ataque', type: 'number', def: 0 },
+              { k: 'mes_inicio', label: 'Mês de início (1 a 12)', type: 'number', dica: 'Em branco = mês de início do plano. Usado em “Distribuir pelos meses”.' }, { k: 'inicio', label: 'Data de início (cronograma)', type: 'date', hide: true, dica: 'Opcional: com a data, o cronograma mostra início e fim de cada serviço.' }, { k: 'ordem', label: 'Ordem de ataque', type: 'number', def: 0 },
             ]} />}
           <table><thead><tr><th>Serviço</th><th className="dir">Dias trabalhados</th><th className="dir">Dias corridos</th><th className="dir">Produção em 30 dias</th><th className="dir">Custo direto</th><th className="dir">Custo unitário</th><th className="dir">Faturamento</th><th className="dir">Resultado direto</th><th className="dir">%</th></tr></thead><tbody>
             {servs.map((s) => <tr key={s.id} className="clicavel" onClick={() => setServSel(s.id)}><td>{s.id === servSel ? '▸ ' : ''}{s.servico}</td><td className="dir">{num(s.dias_trab, 1)}</td><td className="dir">{num(s.dias_corridos, 0)}</td>
@@ -233,6 +233,7 @@ export default function Planejamento() {
         <Anexos key={pl.id} tipo="planejamento" refId={pl.id} obraId={obra.id} titulo={`Anexos do planejamento v${pl.versao} (cubação, levantamentos, cotações)`} podeAnexar={eh('diretor', 'engenheiro', 'controller')} podeRemover={eh('diretor')} sugestao="Memória de cubação" />
 
         <Quadros servs={servs} recs={recs} distDe={distDe} ccs={ccs} fator={pl.fator_dias || 1} />
+        <Cronograma pl={pl} servs={servs} />
 
         <section className="bloco">
           <div className="bloco-topo"><h3>Resumo de custos por serviço e CC</h3>
@@ -307,6 +308,22 @@ function Quadros({ servs, recs, distDe, ccs, fator }) {
 }
 
 // custo unitário completo × preço de cada item do contrato (o custo do serviço é dividido entre os seus itens pelo valor do saldo)
+// cronograma do plano: início de cada serviço e fim pela quantidade ÷ produção por dia, em dias corridos (fator de chuva e folgas)
+function Cronograma({ pl, servs }) {
+  const { dados } = useDados(() => sb.from('plan_servicos').select('id, inicio, mes_inicio').eq('plan_id', pl.id).then((r) => r.data || []), [pl.id, servs.length, soma(servs, (s) => Number(s.quantidade) + Number(s.producao_dia))])
+  if (!dados) return null
+  const iso = (d) => d.toISOString().slice(0, 10); const dia0 = new Date(pl.ano + '-01-01T12:00:00'), dias = (new Date(pl.ano + '-12-31T12:00:00') - dia0) / 864e5 + 1
+  const ls = servs.filter((s) => Number(s.producao_dia) > 0 && Number(s.quantidade) > 0 && s.servico !== 'C.INDIRETO').map((s) => { const x = dados.find((d) => d.id === s.id) || {}
+    const ini = new Date((x.inicio || `${pl.ano}-${String(x.mes_inicio || pl.mes_inicio || 1).padStart(2, '0')}-01`) + 'T12:00:00'); const uteis = Math.ceil(s.quantidade / s.producao_dia), corr = Math.max(1, Math.ceil(uteis * (pl.fator_dias || 1)))
+    const fim = new Date(ini); fim.setDate(fim.getDate() + corr - 1); return { s, ini, fim, uteis, corr, comData: !!x.inicio } }).sort((a, b) => a.ini - b.ini)
+  if (!ls.length) return null
+  return (<><h4 style={{ marginTop: 18 }}>Cronograma dos serviços</h4>
+    <div className="rolagem"><table><thead><tr><th>Serviço</th><th>Início</th><th>Fim previsto</th><th className="dir">Dias trabalhados</th><th className="dir">Dias corridos</th><th style={{ width: '38%' }}>{pl.ano}</th></tr></thead>
+      <tbody>{ls.map(({ s, ini, fim, uteis, corr, comData }) => <tr key={s.id}><td>{s.servico}</td><td>{dataBR(iso(ini))}{!comData && <small className="nota"> · pelo mês de início</small>}</td><td>{dataBR(iso(fim))}{fim.getFullYear() > pl.ano && <> <Selo tom="alerta">passa do ano</Selo></>}</td><td className="dir">{uteis}</td><td className="dir">{corr}</td>
+        <td><div style={{ position: 'relative', height: 12, background: 'var(--linha, #e5e0d5)', borderRadius: 3 }}><div style={{ position: 'absolute', left: `${Math.max(0, (ini - dia0) / 864e5 / dias * 100)}%`, width: `${Math.max(1, Math.min(100 - Math.max(0, (ini - dia0) / 864e5 / dias * 100), corr / dias * 100))}%`, top: 0, bottom: 0, background: 'var(--destaque, #f2a900)', borderRadius: 3 }} /></div></td></tr>)}</tbody></table></div>
+    <p className="nota">Fim = início + (quantidade ÷ produção por dia) × fator de dias corridos. Informe a data de início de cada serviço no cadastro do serviço do plano; sem ela, vale o primeiro dia do mês de início.</p></>)
+}
+
 function ItensCusto({ obra, servs, indPct, planId, recs }) {
   const { dados, erro } = useDados(async () => { const [itens, precos] = await Promise.all([q(sb.from('v_saldo_itens').select('*').eq('obra_id', obra.id).order('codigo')), sb.rpc('plan_precos_itens', { p_plan: planId }).then((r) => r.data || [])])
     return itens.map((i) => ({ ...i, preco: Number(precos.find((p) => p.item_id === i.item_id)?.preco ?? i.preco_unit) })) }, [obra.id, planId])   // preço reajustado e com deságio, como no faturamento do plano

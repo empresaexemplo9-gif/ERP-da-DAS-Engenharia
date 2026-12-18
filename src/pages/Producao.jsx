@@ -6,7 +6,8 @@ import { useApp } from '../App'
 import { Anexos } from '../lib/Anexos'
 
 export default function Producao() {
-  const { obra, servicos, eh } = useApp()
+  const { obra, servicos, eh, regra } = useApp()
+  const topo = regra ? regra('topografia_modo', 'nenhum') : 'nenhum'
   const eng = eh('engenheiro', 'diretor')   // conferência e mês previsto de medição são do engenheiro
   const { dados: frentes } = useDados(() => q(sb.from('equipes').select('nome, servico').eq('obra_id', obra.id).eq('ativo', true).order('nome')), [obra.id])
   const { dados: itens } = useDados(() => q(sb.from('contrato_itens').select('*').eq('obra_id', obra.id).order('codigo')), [obra.id])
@@ -99,6 +100,11 @@ export default function Producao() {
       <ResumoMes obra={obra} mes={mes} n={n} />
       <FisicoAno obra={obra} ano={Number(mes.slice(0, 4))} mes={Number(mes.slice(5, 7))} />
       <NaoMedido obra={obra} />
+      {topo !== 'nenhum' && <><p className={topo === 'bloqueia' ? 'aviso' : 'nota'}>Liberação de frente pela topografia: {topo === 'bloqueia' ? 'a produção só é aceita em serviço e frente com liberação registrada até a data do lançamento.' : 'a regra da empresa pede a liberação antes de produzir; o sistema só avisa.'} A regra é alterada em “Regras da empresa”.</p>
+        <Crud table="frente_liberacoes" importavel={false} titulo="Frentes liberadas pela topografia" filter={{ obra_id: obra.id }} defaults={{ obra_id: obra.id }} order="data" asc={false} podeEditar={eh('diretor', 'engenheiro')} cols={[
+          { k: 'data', label: 'Liberada em', type: 'date', req: true, def: hojeISO }, { k: 'servico', label: 'Serviço', type: 'select', req: true, options: servicos.map((s) => ({ v: s.codigo, l: s.codigo })) },
+          { k: 'frente', label: 'Frente / equipe', lista: (frentes || []).map((f) => f.nome), dica: 'Em branco: vale para todas as frentes do serviço.' }, { k: 'estaca_ini', label: 'Estaca inicial', type: 'number' }, { k: 'estaca_fim', label: 'Estaca final', type: 'number' },
+          { k: 'obs', label: 'Observação' }, { k: 'liberado_por', label: 'Liberada por', ro: true }]} /></>}
       <Anexos tipo="producao" refId={obra.id} obraId={obra.id} titulo="Levantamentos e cubações da produção (com fonte e versão)" podeAnexar={eh('diretor', 'engenheiro', 'controller')} podeRemover={eh('diretor')} />
     </>
   )

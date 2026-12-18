@@ -23,6 +23,7 @@ function VeiculosTerceiros({ edita }) {
 
 export default function Cadastros() {
   const { eh, servicos, ccs, obras, obra, recarregarApp } = useApp()
+  const { dados: emps } = useDados(() => sb.from('empresas_cnpj').select('id, razao, cnpj').eq('ativo', true).order('razao').then((r) => r.data || []), [])
   const [insumoHist, setInsumoHist] = useState('')
   // listas de apoio dos formulários: grupos de CC, grupos de reajuste em uso e quem pode ser engenheiro responsável
   const { dados: ap } = useDados(async () => { const [gcc, ind, perfis, insumos] = await Promise.all([q(sb.from('gcc').select('*').order('ordem')), q(sb.from('indices').select('grupo')),
@@ -33,6 +34,8 @@ export default function Cadastros() {
   const abas = [
     eh('diretor', 'financeiro') && ['empresa', 'Empresa'],
     eh('diretor') && ['obras', 'Obras'],
+    eh('diretor') && ['cnpj', 'Empresas e CNPJs'],
+    eh('diretor', 'engenheiro', 'controller', 'adm') && ['neg', 'Negociações de preço'],
     ['servicos', 'Serviços'], ['ccs', 'Centros de custo'], eh('diretor') && ['gcc', 'Grupos (GCC)'], eh('diretor') && ['param', 'Parâmetros com vigência'], ['insumos', 'Insumos'], ['fornecedores', 'Fornecedores'],
     eh('diretor', 'engenheiro', 'dp') && ['funcoes', 'Funções'],
     eh('diretor', 'financeiro', 'engenheiro', 'controller') && ['indices', 'Índices de reajuste'],
@@ -50,10 +53,20 @@ export default function Cadastros() {
           { k: 'email_equipamentos', label: 'E-mail do responsável de equipamentos (sede)', dica: 'Recebe o checklist de entrada e de saída dos equipamentos próprios.' }]} /></>}
       {aba === 'gcc' && <><p className="nota">Grupos em que os centros de custo são reunidos nos relatórios. Só o diretor altera.</p>
         <Crud table="gcc" pk="nome" titulo="Grupos de centros de custo (GCC)" order="ordem" podeExcluir={false} aoMudar={recarregarApp} cols={[{ k: 'nome', label: 'Grupo', req: true }, { k: 'ordem', label: 'Ordem nos relatórios', type: 'number', def: 0 }]} /></>}
+      {aba === 'cnpj' && <><p className="nota">Empresas do grupo que faturam obras: matriz, filiais, consórcios e SPEs. A empresa de cada obra é escolhida no cadastro da obra.</p>
+        <Crud table="empresas_cnpj" importavel={false} titulo="Empresas e CNPJs" order="razao" podeExcluir={false} cols={[
+          { k: 'razao', label: 'Razão social', req: true }, { k: 'cnpj', label: 'CNPJ', req: true }, { k: 'tipo', label: 'Tipo', type: 'select', req: true, def: 'filial', options: [['matriz', 'Matriz'], ['filial', 'Filial'], ['consorcio', 'Consórcio'], ['spe', 'SPE']].map(([v, l]) => ({ v, l })) },
+          { k: 'regime', label: 'Regime tributário', type: 'select', options: REGIMES }, { k: 'obs', label: 'Observação', hide: true }, { k: 'ativo', label: 'Ativa', type: 'bool', def: true }]} /></>}
+      {aba === 'neg' && obra && <><p className="nota">Histórico das negociações de preço com fornecedores e subempreiteiros em {obra.codigo}. O registro não muda sozinho o planejamento nem a projeção: “onde se aplica” indica onde o engenheiro deve usar o preço novo.</p>
+        <Crud table="negociacoes_preco" importavel={false} titulo="Negociações de preço" filter={{ obra_id: obra.id }} defaults={{ obra_id: obra.id }} order="data" asc={false} podeEditar={eh('diretor', 'engenheiro')} cols={[
+          { k: 'data', label: 'Data', type: 'date', req: true }, { k: 'descricao', label: 'Item negociado', req: true }, { k: 'unidade', label: 'Un.' },
+          { k: 'preco_anterior', label: 'Preço anterior (R$)', type: 'number' }, { k: 'preco_negociado', label: 'Preço negociado (R$)', type: 'number', req: true }, { k: 'validade', label: 'Válido até', type: 'date' },
+          { k: 'aplica', label: 'Onde se aplica', type: 'select', req: true, def: 'historico', options: [['historico', 'Só histórico'], ['planejamento', 'Planejamento'], ['projecao', 'Projeção']].map(([v, l]) => ({ v, l })) },
+          { k: 'obs', label: 'Observação', hide: true }, { k: 'por', label: 'Registrado por', ro: true }]} /></>}
       {aba === 'obras' && <Crud table="obras" titulo="Obras" order="codigo" podeExcluir={false} aoMudar={recarregarApp} cols={[
         { k: 'codigo', label: 'Código', req: true }, { k: 'nome', label: 'Nome', req: true }, { k: 'rodovia', label: 'Rodovia', hide: true },
         { k: 'trecho', label: 'Trecho', hide: true }, { k: 'extensao_km', label: 'Extensão (km)', type: 'number', hide: true },
-        { k: 'municipio', label: 'Município(s)', hide: true }, { k: 'cliente', label: 'Cliente' }, { k: 'contrato', label: 'Nº do contrato' }, { k: 'processo', label: 'Nº do processo', hide: true },
+        { k: 'municipio', label: 'Município(s)', hide: true }, { k: 'cliente', label: 'Cliente' }, { k: 'empresa_cnpj_id', label: 'Empresa que fatura (CNPJ)', type: 'select', hide: true, options: (emps || []).map((e) => ({ v: e.id, l: `${e.razao} · ${e.cnpj}` })), dica: 'Em branco = a empresa principal. Cadastre filiais, consórcios e SPEs em “Empresas e CNPJs”.' }, { k: 'contrato', label: 'Nº do contrato' }, { k: 'processo', label: 'Nº do processo', hide: true },
         { k: 'engenheiro_id', label: 'Engenheiro responsável', type: 'select', hide: true, options: (ap?.perfis || []).map((p) => ({ v: p.user_id, l: p.nome || p.user_id })) },
         { k: 'data_inicio', label: 'Início', type: 'date' }, { k: 'prazo_dias', label: 'Prazo (dias)', type: 'number', hide: true },
         { k: 'tipo', label: 'Tipo', type: 'select', def: 'obra', req: true, options: [{ v: 'obra', l: 'Obra' }, { v: 'projeto', l: 'Projeto' }] },

@@ -12,6 +12,7 @@ import Compras from './pages/Compras'
 import Medicoes from './pages/Medicoes'
 import OutrosCustos from './pages/OutrosCustos'
 import { PortaDuasEtapas, DuasEtapas } from './lib/DuasEtapas'
+import Regras from './pages/Regras'
 import Terceiros from './pages/Terceiros'
 import Fechamento from './pages/Fechamento'
 import Projecao from './pages/Projecao'
@@ -58,6 +59,7 @@ const TELAS = [
   { id: 'contabil', grupo: 'Gestão', nome: 'Contábil', C: Contabil, perfis: ['diretor', 'financeiro'] },
   { id: 'cadastros', grupo: 'Sistema', nome: 'Cadastros', C: Cadastros, perfis: null },
   { id: 'usuarios', grupo: 'Sistema', nome: 'Usuários e acessos', C: Usuarios, perfis: ['diretor'] },
+  { id: 'regras', grupo: 'Sistema', nome: 'Regras da empresa', C: Regras, perfis: ['diretor', 'engenheiro', 'controller', 'dp', 'financeiro'] },
   { id: 'auditoria', grupo: 'Sistema', nome: 'Auditoria', C: Auditoria, perfis: ['diretor', 'engenheiro'] },
 ]
 
@@ -188,7 +190,10 @@ export default function App() {
       let eu
       if (modoTeste) { const p = await q(sb.rpc('meu_perfil')); eu = perfis.find((x) => x.perfil === p) || { perfil: p, nome: 'Teste' } }
       else eu = perfis.find((p) => p.user_id === sessao.user.id) || { perfil: 'pendente', nome: '' }
-      setApp({ eu, obras, servicos, ccs })
+      // regras configuráveis da empresa e nível de autenticação da sessão (segunda etapa)
+      const regras = await sb.from('regras').select('chave, obra_id, valor').then((r) => r.data || [])
+      const aal = modoTeste ? 'aal2' : await sb.auth.mfa.getAuthenticatorAssuranceLevel().then((r) => r.data?.currentLevel || 'aal1', () => 'aal1')
+      setApp({ eu, obras, servicos, ccs, regras, aal })
     } catch (e) { setErro(e.message) }
   }
   useEffect(() => { if (sessao) carregar(); else { setApp(null); setPassou2(false) } /* eslint-disable-next-line */ }, [sessao?.user?.id, sessao?.teste])
@@ -214,11 +219,23 @@ export default function App() {
   )
 
   const p = app.eu.perfil
-  const telas = TELAS.filter((t) => !t.perfis || t.perfis.includes(p))
+  const regraDe = (chave, padrao, obraRef) => { const rs = app.regras || []; const r = rs.find((x) => x.chave === chave && obraRef && x.obra_id === obraRef) || rs.find((x) => x.chave === chave && x.obra_id == null); return r ? r.valor : padrao }
+  // perfil com segunda etapa obrigatória e sessão sem ela: o banco não entrega dados; a tela leva a ativar
+  if ((regraDe('mfa_perfis', []) || []).includes(p) && app.aal !== 'aal2') return (
+    <div className="login"><div className="cartao">
+      <Marca /><div className="faixa" />
+      <h1>Verificação em duas etapas obrigatória</h1>
+      <p>A empresa exige a verificação em duas etapas para o seu perfil. Ative-a com um aplicativo autenticador, saia e entre de novo informando o código.</p>
+      <button onClick={() => setSeg(true)}>Ativar a verificação em duas etapas</button><button className="link" onClick={sair}>Sair</button>
+      {seg && <DuasEtapas onClose={() => { setSeg(false); carregar() }} />}
+    </div></div>
+  )
+  const veExtra = p === 'controller' && regraDe('controller_ve_pessoal', false, (app.obras.find((o) => o.id === obraId) || app.obras[0])?.id) === true ? ['colaboradores', 'ponto'] : []
+  const telas = TELAS.filter((t) => !t.perfis || t.perfis.includes(p) || veExtra.includes(t.id))
   const atual = telas.find((t) => t.id === tela) || telas[0]
   const obra = app.obras.find((o) => o.id === obraId) || app.obras[0] || null
   const escolherObra = (id) => { setObraId(id); localStorage.setItem('obra', id) }
-  const ctx = { ...app, perfil: p, obra, eh: (...ps) => ps.includes(p), recarregarApp: carregar }
+  const ctx = { ...app, perfil: p, obra, eh: (...ps) => ps.includes(p), recarregarApp: carregar, regra: (chave, padrao) => regraDe(chave, padrao, obra?.id) }
   const C = atual.C
 
   const gruposNav = [...new Set(telas.map((t) => t.grupo))]
