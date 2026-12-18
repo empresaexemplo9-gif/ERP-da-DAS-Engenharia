@@ -210,6 +210,25 @@ As definições que aguardavam a DAS foram implantadas como opções, cada uma c
 - DGP: o custo do mês de referência vai para o serviço em que o colaborador mais trabalhou naquele mês, pelo ponto; sem ponto, o do cadastro.
 - Conferência: testes de banco novos (70 roteiros passando) e funções de produção iguais às testadas. No navegador local, de ponta a ponta: registrar e aplicar uma negociação (o preço do recurso mudou de R$ 100 para R$ 85) e a regra que impede o diretor de aprovar o nível do engenheiro numa compra (o sistema recusou com a mensagem da regra).
 
+**Lote 30 (migração 0107): correções de uma revisão independente dos lotes 23 a 29**
+
+Uma revisão independente do código dos últimos lotes encontrou 11 defeitos, todos corrigidos:
+
+- **Fechamento:** a checagem da folha usava um valor de situação que não existe; com a folha fechada, o mês só fecharia "com ressalva". Corrigido; a ressalva antiga também deixa de ficar no mês fechado de novo.
+- **Segunda etapa obrigatória:** sem o código, o perfil virava pendente, mas o acesso pela obra continuava aberto em algumas consultas (horas extras, pendências do ponto). Agora o acesso pela obra também fecha.
+- **Horas acima do limite:** as consultas por equipe e por colaborador passavam para qualquer perfil com a obra; restritas a diretor, DP, ADM, engenheiro e controller.
+- **Projetado pela projeção:** a administração central e os impostos eram somados duas vezes, e meses sem custo na projeção ficavam quase vazios. Agora valem os da projeção, uma vez só, e mês sem projeção segue pelo planejamento.
+- **Garantia de horas:** entrava no custo do plano e sumia na cópia dentro da projeção; a cópia passou a levar a garantia.
+- **Prazo do checklist:** contava da finalização mesmo sem o link ter sido enviado; passa a contar do primeiro envio registrado.
+- **Desconto por parada mecânica:** não era refeito ao gerar a medição de novo.
+- **Diária dividida entre serviços:** os centavos não fechavam com dias × diária; a maior parcela fecha o total.
+- **Carreteiro por diária** com terra e massa no mesmo dia recebia duas diárias; agora é uma linha só.
+- **Saldo dos bancos** mudava com o filtro de obra ou de empresa; passa a usar todos os títulos pagos na conta.
+
+Também neste lote: erros de integridade do banco que chegavam em inglês viram frases em português, e o quadro de liberações da topografia continua visível enquanto houver liberações, mesmo com a regra desligada.
+
+Conferência: 70 roteiros de banco passando, com testes novos para os três defeitos mais sérios; funções de produção iguais às testadas. As telas alteradas foram só compiladas. Nenhum desses defeitos tinha efeito nos dados de demonstração (não há folha fechada, regra alterada nem carreteiro por diária em produção).
+
 ## O que segue em aberto
 
 A lista atual do que falta e do que depende de definição da DAS, por módulo, está em `comparativo-especificacao.md`.

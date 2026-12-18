@@ -13,6 +13,8 @@ export default function Producao() {
   const { dados: itens } = useDados(() => q(sb.from('contrato_itens').select('*').eq('obra_id', obra.id).order('codigo')), [obra.id])
   const { dados: mat } = useDados(async () => { const [ins, deps, eqs] = await Promise.all([q(sb.from('insumos').select('*').eq('estoque', true).order('descricao')), q(sb.from('depositos').select('*').eq('obra_id', obra.id).eq('ativo', true).order('nome')), sb.from('equipamentos').select('id, codigo, descricao').eq('ativo', true).order('codigo').then((r) => r.data || [])]); return { ins, deps, eqs } }, [obra.id])
   const [mes, setMes] = useState(hojeISO().slice(0, 7)); const [n, setN] = useState(0)
+  const [libN, setLibN] = useState(0)
+  const { dados: nLibDados } = useDados(() => sb.from('frente_liberacoes').select('id', { count: 'exact', head: true }).eq('obra_id', obra.id).then((r) => r.count || 0, () => 0), [obra.id, libN]); const nLib = nLibDados || 0
   // relatórios do mês: produção lançada, meta do plano aprovado, horas extras por equipe e consumo de materiais
   const { dados: rel } = useDados(async () => { const ini = mes + '-01', fim = fimDoMes(mes + '-01')
     const [prod, plano, he, cons] = await Promise.all([q(sb.from('producao').select('data, servico, frente, lado, estaca_ini, estaca_fim, km_ini, km_fim, quantidade, unidade, momento, item_id').eq('obra_id', obra.id).gte('data', ini).lte('data', fim).order('data')),
@@ -100,8 +102,8 @@ export default function Producao() {
       <ResumoMes obra={obra} mes={mes} n={n} />
       <FisicoAno obra={obra} ano={Number(mes.slice(0, 4))} mes={Number(mes.slice(5, 7))} />
       <NaoMedido obra={obra} />
-      {topo !== 'nenhum' && <><p className={topo === 'bloqueia' ? 'aviso' : 'nota'}>Liberação de frente pela topografia: {topo === 'bloqueia' ? 'a produção só é aceita em serviço e frente com liberação registrada até a data do lançamento.' : 'a regra da empresa pede a liberação antes de produzir; o sistema só avisa.'} A regra é alterada em “Regras da empresa”.</p>
-        <Crud table="frente_liberacoes" importavel={false} titulo="Frentes liberadas pela topografia" filter={{ obra_id: obra.id }} defaults={{ obra_id: obra.id }} order="data" asc={false} podeEditar={eh('diretor', 'engenheiro')} cols={[
+      {(topo !== 'nenhum' || nLib > 0) && <><p className={topo === 'bloqueia' ? 'aviso' : 'nota'}>Liberação de frente pela topografia: {topo === 'bloqueia' ? 'a produção só é aceita em serviço e frente com liberação registrada até a data do lançamento.' : topo === 'aviso' ? 'a regra da empresa pede a liberação antes de produzir; o sistema só avisa.' : 'a regra está desligada; as liberações já registradas continuam aqui para consulta e exclusão.'} A regra é alterada em “Regras da empresa”.</p>
+        <Crud table="frente_liberacoes" importavel={false} titulo="Frentes liberadas pela topografia" aoMudar={() => setLibN((x) => x + 1)} filter={{ obra_id: obra.id }} defaults={{ obra_id: obra.id }} order="data" asc={false} podeEditar={eh('diretor', 'engenheiro')} cols={[
           { k: 'data', label: 'Liberada em', type: 'date', req: true, def: hojeISO }, { k: 'servico', label: 'Serviço', type: 'select', req: true, options: servicos.map((s) => ({ v: s.codigo, l: s.codigo })) },
           { k: 'frente', label: 'Frente / equipe', lista: (frentes || []).map((f) => f.nome), dica: 'Em branco: vale para todas as frentes do serviço.' }, { k: 'estaca_ini', label: 'Estaca inicial', type: 'number' }, { k: 'estaca_fim', label: 'Estaca final', type: 'number' },
           { k: 'obs', label: 'Observação' }, { k: 'liberado_por', label: 'Liberada por', ro: true }]} /></>}

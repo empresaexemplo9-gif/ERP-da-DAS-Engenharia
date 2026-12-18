@@ -66,7 +66,10 @@ insert into equip_apontamentos (obra_id, equipamento_id, data, servico, horas_tr
 -- prazo do checklist
 reset role; create temp table ck as select c.id, c.token from chk c join equipamentos e on e.id = c.equipamento_id where e.codigo = 'DIA-T1'; grant select on ck to authenticated, anon;
 select pg_temp.como('a');
-select pg_temp.confere(chk_registrar_envio((select id from ck)) < now() - interval '20 days', 'prazo já vencido: reenviar não reabre o prazo');
+select pg_temp.confere(chk_registrar_envio((select id from ck)) > now() - interval '1 minute', 'finalizado há 30 dias sem o link ter sido enviado: o primeiro envio registrado inicia o prazo');
+reset role; set session_replication_role = replica; update chk set enviado_em = now() - interval '30 days' where id = (select id from ck); set session_replication_role = origin;
+select pg_temp.como('a');
+select pg_temp.confere(chk_registrar_envio((select id from ck)) < now() - interval '20 days', 'link já enviado e prazo vencido: reenviar não reabre o prazo');
 select pg_temp.deve_falhar('select chk_responder((select token from ck), true, null)', 'responder o checklist depois do prazo');
 reset role; set session_replication_role = replica; update chk set enviado_em = now() - interval '2 days' where id = (select id from ck); set session_replication_role = origin;
 select pg_temp.como('a');

@@ -13,6 +13,23 @@ export const sb = configurado
 // lança erro legível em português
 export async function q(promise) {
   const { data, error } = await promise
-  if (error) throw new Error(error.message || String(error))
+  if (error) throw new Error(traduzir(error))
   return data
+}
+
+// erros do banco que chegam em inglês (integridade e permissão) viram frases que o usuário entende;
+// as mensagens das regras do sistema já vêm em português e passam como estão
+export function traduzir(error) {
+  const m = error?.message || String(error); const tab = (re) => (m.match(re) || [])[1]
+  switch (error?.code) {
+    case '23503': return /is still referenced|on table/.test(m) && !/is not present/.test(error.details || '')
+      ? `Não é possível excluir ou alterar este registro: ele está em uso${tab(/on table "([^"]+)"\s*$/) ? ' em “' + tab(/on table "([^"]+)"\s*$/) + '”' : ''}. Retire o vínculo antes, ou marque como inativo.`
+      : 'O registro relacionado não existe mais. Atualize a tela e escolha de novo.'
+    case '23505': return 'Já existe um registro com estes dados (um campo que não pode repetir está repetido).'
+    case '23502': return `Preencha o campo obrigatório${tab(/column "([^"]+)"/) ? ' “' + tab(/column "([^"]+)"/) + '”' : ''}.`
+    case '23514': return `Valor fora do permitido${tab(/constraint "([^"]+)"/) ? ' (regra ' + tab(/constraint "([^"]+)"/) + ')' : ''}. Confira os campos.`
+    case '22P02': return 'Valor em formato inválido. Confira números e datas.'
+    case '42501': return 'O seu perfil não tem permissão para esta operação.'
+    default: return m
+  }
 }

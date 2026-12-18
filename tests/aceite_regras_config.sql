@@ -12,6 +12,7 @@ select pg_temp.deve_falhar('insert into regras (chave, valor) values (''mfa_perf
 insert into regras (chave, valor) values ('mfa_perfis', '["engenheiro"]');
 select pg_temp.como('e');
 select pg_temp.confere(meu_perfil() = 'pendente' and (select count(*) = 0 from producao), 'engenheiro sem a segunda etapa fica sem acesso aos dados');
+select pg_temp.confere(not acesso_obra((select id from o)) and not acesso_pessoal((select id from o)) and (select count(*) = 0 from he_acima_colab_mensal(array[(select id from o)], 2026)) and (select count(*) = 0 from ponto_dias) and (select count(*) = 0 from colaboradores), 'sem a segunda etapa, o acesso pela obra também fecha (ponto, pessoal e horas extras)');
 select set_config('request.jwt.claims', '{"aal":"aal2"}', false);
 select pg_temp.confere(meu_perfil() = 'engenheiro', 'com a segunda etapa feita, o perfil volta');
 select set_config('request.jwt.claims', '', false);
@@ -77,6 +78,15 @@ select pg_temp.como('c'); select pg_temp.confere((select count(*) > 0 from colab
 select pg_temp.confere((select count(*) >= 0 from rd_mes((select id from o), '2026-12-01')) and (select count(*) >= 0 from reequilibrio_simular((select id from o), '2027-06-01')), 'RD com projetado pela projeção e simulação de reequilíbrio respondem');
 select pg_temp.como('3'); select pg_temp.deve_falhar('insert into negociacoes_preco (obra_id, descricao, preco_negociado) values ((select id from o), ''Brita'', 80)', 'financeiro registrar negociação de preço');
 select pg_temp.como('e'); insert into negociacoes_preco (obra_id, descricao, preco_anterior, preco_negociado) values ((select id from o), 'Brita 1', 95, 88);
+-- 7. fechamento: com a folha fechada, a pendência da folha some
+select pg_temp.como('d');
+select pg_temp.confere(array_to_string(fechar_pendencias((select id from o), '2026-12-01'), ' ') like '%folha%', 'ponto lançado e folha aberta: o fechamento aponta a folha');
+reset role; set session_replication_role = replica;
+insert into ponto_periodos (obra_id, competencia, status) values ((select id from o), '2026-12-01', 'folha_fechada') on conflict (obra_id, competencia) do update set status = 'folha_fechada';
+set session_replication_role = origin;
+select pg_temp.como('d');
+select pg_temp.confere(coalesce(array_to_string(fechar_pendencias((select id from o), '2026-12-01'), ' '), '') not like '%folha%', 'folha fechada: o fechamento não pede mais ressalva por causa dela');
+select pg_temp.como('a'); select pg_temp.confere((select count(*) = 0 from he_acima_colab_mensal(array[(select id from o)], 2026)) and (select count(*) = 0 from he_acima_mensal(array[(select id from o)], 2026)), 'perfil de equipamentos não vê horas extras por colaborador nem por equipe');
 reset role;
 select pg_temp.confere((select count(*) = 0 from pg_proc p where p.pronamespace = 'public'::regnamespace and (p.proname like 'regra%' or p.proname in ('frente_liberada','fn_ponto_regras','fn_nivel_engenheiro')) and has_function_privilege('anon', p.oid, 'execute'))
   and (select count(*) = 0 from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and not c.relrowsecurity), 'regras fechadas a quem não entrou; toda tabela com controle de acesso');

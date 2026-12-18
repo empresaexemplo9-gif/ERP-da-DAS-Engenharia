@@ -52,4 +52,18 @@ select pg_temp.confere((select count(*) = 1 from mx where campo = 'preço' and r
   and (select count(*) = 1 from mx where campo = 'recurso incluído' and recurso = 'Rolo extra de exemplo' and depois::numeric = 500) and (select count(*) = 1 from mx where campo = 'recurso retirado') and (select count(*) = 4 from mx),
   'a comparação lista preço alterado, produção alterada, recurso incluído e recurso retirado, e nada além disso');
 select pg_temp.como('3'); select pg_temp.confere((select count(*) = 0 from projecao_recursos_mudancas((select id from pj3))), 'financeiro não vê a comparação');
+-- RD com "projetado pela projeção": adm. central e impostos vêm da projeção, sem somar os do plano; mês sem custo na projeção segue pelo plano
+reset role;
+create temp table pm (mes int, adm numeric, tot numeric); create temp table rd0 (p1 numeric); grant all on pm, rd0 to authenticated;
+select pg_temp.como('d');
+insert into pm select x.mes, sum(x.custo) filter (where x.cc = 'CC0028'), sum(x.custo) from projecao_custo_cc((select id from projecoes where status = 'salva' order by numero desc limit 1)) x group by 1 order by 1 limit 1;
+select pg_temp.confere((select count(*) = 1 from pm), 'cenário tem mês com custo na projeção salva');
+insert into rd0 select coalesce(sum(projetado1), 0) from rd_mes((select id from o), make_date(2026, (select mes from pm), 1));
+insert into regras (chave, valor) values ('rd_projetado', '"projecao"');
+select pg_temp.confere((select coalesce(sum(projetado1), 0) from rd_mes((select id from o), make_date(2026, (select mes from pm), 1))) = (select tot from pm)
+  and (select coalesce(sum(projetado1), 0) from rd_mes((select id from o), make_date(2026, (select mes from pm), 1)) where cc = 'CC0028') = (select coalesce(adm, 0) from pm), 'com a regra, o projetado do mês é o custo da projeção, com a adm. central contada uma vez só');
+select pg_temp.confere(not rd_usa_projecao((select id from o), '2025-01-01'), 'ano sem projeção salva segue pelo planejamento');
+delete from regras where chave = 'rd_projetado';
+select pg_temp.confere((select coalesce(sum(projetado1), 0) from rd_mes((select id from o), make_date(2026, (select mes from pm), 1))) = (select p1 from rd0), 'sem a regra, volta o projetado do planejamento');
+reset role;
 \echo ACEITE PROJEÇÃO EDITÁVEL: TODOS OS TESTES PASSARAM

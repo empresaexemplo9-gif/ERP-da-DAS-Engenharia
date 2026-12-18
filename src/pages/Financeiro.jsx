@@ -34,8 +34,10 @@ export default function Financeiro() {
       sb.from('empresas_cnpj').select('id, razao, cnpj').eq('ativo', true).order('razao').then((r) => r.data || []),
     ])
     // com a empresa escolhida, bancos e conciliação mostram só as contas dela (a principal fica com as contas sem empresa)
+    // o saldo de uma conta bancária não depende do filtro: usa todos os títulos pagos nela, de qualquer obra ou empresa
+    const titBanco = emp || !todas ? await q(sb.rpc('fin_titulos', { p_obra: null })) : tit
     const contas = emp ? contasTodas.filter((c) => (emp === 'principal' ? !c.empresa_cnpj_id : c.empresa_cnpj_id === emp)) : contasTodas
-    return { tit, contas, movs, meds, extrato, caixa, repor: Number(repor) || 0, comps, emps }
+    return { tit, titBanco, contas, movs, meds, extrato, caixa, repor: Number(repor) || 0, comps, emps }
   }, [obra.id, todas, emp])
   if (erro) return <Erro msg={erro} />
   if (!dados) return <Carregando />
@@ -114,17 +116,17 @@ export default function Financeiro() {
     await q(sb.rpc('fin_comprovante', { p_origem: t.origem, p_id: t.origem_id, p_path: p })) }, recarregar, 'Comprovante anexado.')
   const abrirComp = (t) => tentar(async () => { const { data, error } = await sb.storage.from('anexos').createSignedUrl(compDe(t), 300); if (error) throw new Error(error.message); window.open(data.signedUrl, '_blank', 'noopener') })
   // ---------- saldos por conta
-  const saldo = (c) => Number(c.saldo_inicial) + soma(dados.tit.filter((t) => t.situacao === 'pago' && t.conta_id === c.id && t.pago_em >= c.data_saldo), (t) => (t.tipo === 'receber' ? 1 : -1) * t.valor_pago)
+  const saldo = (c) => Number(c.saldo_inicial) + soma(dados.titBanco.filter((t) => t.situacao === 'pago' && t.conta_id === c.id && t.pago_em >= c.data_saldo), (t) => (t.tipo === 'receber' ? 1 : -1) * t.valor_pago)
     + soma(dados.movs.filter((m) => m.conta_id === c.id && m.data >= c.data_saldo), (m) => m.valor)
   const saldoTotal = soma(dados.contas.filter((c) => c.ativo), saldo)
   // ---------- realizado e projetado por banco no mês escolhido
   const porBanco = dados.contas.filter((c) => c.ativo).map((c) => { const ini = mesBanco + '-01', fim = fimDoMes(mesBanco + '-01')
-    const pg = dados.tit.filter((t) => t.situacao === 'pago' && t.conta_id === c.id && t.pago_em >= c.data_saldo); const mv = dados.movs.filter((m) => m.conta_id === c.id && m.data >= c.data_saldo)
+    const pg = dados.titBanco.filter((t) => t.situacao === 'pago' && t.conta_id === c.id && t.pago_em >= c.data_saldo); const mv = dados.movs.filter((m) => m.conta_id === c.id && m.data >= c.data_saldo)
     const sinal = (t) => (t.tipo === 'receber' ? 1 : -1) * t.valor_pago
     const abre = Number(c.saldo_inicial) + soma(pg.filter((t) => t.pago_em < ini), sinal) + soma(mv.filter((m) => m.data < ini), (m) => m.valor)
     const noMes = pg.filter((t) => t.pago_em >= ini && t.pago_em <= fim); const mvMes = soma(mv.filter((m) => m.data >= ini && m.data <= fim), (m) => m.valor)
     const ent = soma(noMes.filter((t) => t.tipo === 'receber'), (t) => t.valor_pago), sai = soma(noMes.filter((t) => t.tipo === 'pagar'), (t) => t.valor_pago)
-    const prog = dados.tit.filter((t) => t.situacao === 'programado' && t.conta_id === c.id && t.programado_para <= fim)
+    const prog = dados.titBanco.filter((t) => t.situacao === 'programado' && t.conta_id === c.id && t.programado_para <= fim)
     const progSai = soma(prog.filter((t) => t.tipo === 'pagar'), (t) => t.valor), progEnt = soma(prog.filter((t) => t.tipo === 'receber'), (t) => t.valor)
     const fecha = abre + ent - sai + mvMes
     return { c, abre, ent, sai, mvMes, fecha, progSai, progEnt, proj: fecha - progSai + progEnt } })
