@@ -119,7 +119,7 @@ As telas foram abertas num navegador local com a obra fictícia DEMO-001; a fun�
 - ✅ Detalhe com fornecedor e anexo; lista do mês das medições de equipamentos e de terceiros.
 - ✅ Alíquotas de imposto não alcançam mês fechado; diretor grava em mês fechado com justificativa, sem reabrir.
 - ✅ Abertura até o lançamento de origem: no RD do mês, no RD por grupo, no quadro anual, no RD do ano (por centro de custo), no resultado da obra e nos lançamentos e razão contábeis (documento de origem).
-- ⚙ Configurável: “projetado” do RD do mês pelo planejamento ou pela última projeção salva (o RD do ano segue pelo planejamento). O RD mostra o efeito de quantidade (Projetado II − I) e o restante (realizado − Projetado II: preço, consumo e indefinido).
+- ⚙ Configurável: “projetado” do RD (mês e ano) pelo planejamento ou pela última projeção salva. O RD mostra o efeito de quantidade (Projetado II − I) e o restante (realizado − Projetado II: preço, consumo e indefinido).
 - ⏳ Validação de Projetado I e II com um mês real fechado pela DAS.
 
 ## 9. Projeção anual (spec 651–680, anexos 12 e 13)
@@ -137,7 +137,7 @@ As telas foram abertas num navegador local com a obra fictícia DEMO-001; a fun�
 - ✅ Contabilidade: plano de contas, lançamentos, balancete, razão, de-para, depreciação, apoio e retenções por NF.
 - ✅ Título avulso cancelado com motivo; prazo médio de recebimento por cliente e obra.
 - ✅ Financeiro só lança título avulso de guia, reposição de caixa ou adiantamento; outra natureza, só o diretor.
-- ⚙ Configurável: ISS pelos municípios, fixo (4% por padrão) ou pela média retida em 3 meses; alíquota total própria da obra; layout do arquivo do contador; empresas e CNPJs do grupo, com a empresa que fatura cada obra (os relatórios contábeis ainda não se separam por CNPJ).
+- ⚙ Configurável: ISS pelos municípios, fixo (4% por padrão) ou pela média retida em 3 meses; alíquota total própria da obra; layout do arquivo do contador; empresas e CNPJs do grupo, com a empresa que fatura cada obra, e balancete, razão e lançamentos por CNPJ (o financeiro continua por obra ou consolidado).
 - ⏳ Validação do plano de contas pelo contador.
 
 ## 11. Regras gerais e requisitos não funcionais (spec 746–790)

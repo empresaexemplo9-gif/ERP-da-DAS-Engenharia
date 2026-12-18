@@ -47,4 +47,15 @@ select pg_temp.confere((select credito = '1.1.02.01' from ctb_lancamentos('2026-
 update ctb_config set validado = true;
 select pg_temp.confere((select validado and validado_por = 'Fin Teste' from ctb_config), 'validação do plano registra quem validou');
 reset role;
+-- por empresa do grupo (CNPJ)
+set role postgres; reset role;
+select pg_temp.como('d');
+select pg_temp.confere((select coalesce(sum(valor), 0) from ctb_lancamentos_cnpj('2026-11-01', '2026-11-30')) = (select coalesce(sum(valor), 0) from ctb_lancamentos('2026-11-01', '2026-11-30')), 'sem empresas cadastradas, a empresa principal reúne todos os lançamentos');
+insert into empresas_cnpj (id, razao, cnpj, tipo) values ('e1e1e1e1-0000-0000-0000-000000000001', 'Consórcio de exemplo', '00.000.000/0001-00', 'consorcio');
+update obras set empresa_cnpj_id = 'e1e1e1e1-0000-0000-0000-000000000001' where codigo = 'DEMO-001';
+select pg_temp.confere((select coalesce(sum(valor), 0) from ctb_lancamentos_cnpj('2026-11-01', '2026-11-30', 'e1e1e1e1-0000-0000-0000-000000000001')) = (select coalesce(sum(valor), 0) from ctb_lancamentos('2026-11-01', '2026-11-30', (select id from obras where codigo = 'DEMO-001')))
+  and (select count(*) = 0 from ctb_lancamentos_cnpj('2026-11-01', '2026-11-30') l where l.obra_id = (select id from obras where codigo = 'DEMO-001')), 'a obra passa para o CNPJ que a fatura e sai da empresa principal');
+select pg_temp.confere((select coalesce(sum(debitos), 0) = coalesce(sum(creditos), 0) and count(*) > 0 from ctb_balancete_cnpj('2026-11-01', '2026-11-30', 'e1e1e1e1-0000-0000-0000-000000000001')), 'balancete por CNPJ fecha débitos e créditos');
+select pg_temp.como('c'); select pg_temp.confere((select count(*) = 0 from ctb_balancete_cnpj('2026-11-01', '2026-11-30', 'e1e1e1e1-0000-0000-0000-000000000001')) and (select count(*) = 0 from ctb_lancamentos_cnpj('2026-11-01', '2026-11-30', 'e1e1e1e1-0000-0000-0000-000000000001')), 'controller não vê a contabilidade por CNPJ');
+reset role;
 select 'ACEITE CONTÁBIL: TODOS OS TESTES PASSARAM' as resultado;

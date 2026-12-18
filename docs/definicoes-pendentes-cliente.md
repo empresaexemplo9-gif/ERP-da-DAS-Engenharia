@@ -45,7 +45,7 @@ As definições que o sistema EAR aguardava da DAS foram implantadas como **regr
 
 ## 6. Fechamento mensal e projeção
 
-21. **(A) "Projetado".** Padrão: o planejamento aprovado. Opção: a última projeção salva do ano (vale no RD do mês; o RD do ano segue pelo planejamento). Qual a DAS quer?
+21. **(A) "Projetado".** Padrão: o planejamento aprovado. Opção: a última projeção salva do ano. Qual a DAS quer?
 22. **(A) Validação de Projetado I e II.** Pendente: precisamos de um mês real já fechado pela DAS (Projetado I, Projetado II e realizado) para conferir se o sistema chega aos mesmos números.
 23. **(A) Diferença por quantidade e "indefinido".** O RD mostra o efeito de quantidade (Projetado II − Projetado I) e o restante (realizado − Projetado II: preço, consumo e o que não se explica). Atende, ou a DAS separa de outra forma? Um exemplo calculado resolve.
 24. **(B) Simulação de reequilíbrio.** Implantada assim: o saldo a medir de cada item pelo fator de reajuste de uma data escolhida, contra o fator de hoje, pelos índices cadastrados. Atende, ou a regra de reequilíbrio da DAS é outra?
@@ -54,7 +54,7 @@ As definições que o sistema EAR aguardava da DAS foram implantadas como **regr
 
 25. **(A) ISS.** Padrão: a alíquota dos municípios da obra. Opções: percentual fixo (4% por padrão) ou a média do ISS retido nos 3 meses anteriores. Qual vale, e em que situação?
 26. **(A) Alíquota por tipo de cliente.** Cada obra pode ter uma alíquota total de impostos própria, que vale sobre o módulo. Padrão: não usa. Quais obras ou clientes têm alíquota diferente, e qual é?
-27. **(B) Mais de um CNPJ.** Há o cadastro das empresas do grupo (matriz, filial, consórcio, SPE) e a empresa que fatura cada obra. Os relatórios ainda não se separam por CNPJ. A DAS precisa de relatórios contábeis e financeiros por CNPJ?
+27. **(B) Mais de um CNPJ.** Há o cadastro das empresas do grupo (matriz, filial, consórcio, SPE), a empresa que fatura cada obra, e balancete, razão e lançamentos por CNPJ. O financeiro continua por obra ou consolidado. A DAS precisa também do financeiro por CNPJ?
 28. **(B) Exportação para o contador.** O arquivo de lançamentos tem separador, decimal, formato de data e cabeçalho configuráveis. Padrão: ponto e vírgula, vírgula decimal, data dd/mm/aaaa, com cabeçalho. Qual é o software do contador e o layout que ele aceita?
 
 ## 8. Infraestrutura
