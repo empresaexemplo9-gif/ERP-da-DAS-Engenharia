@@ -1,6 +1,6 @@
 # Roteiro de demonstração · EAR (DAS Engenharia)
 
-Roteiro para apresentar o sistema ao cliente em cerca de **60 minutos**, usando só a obra fictícia `DEMO-001`.
+Roteiro para apresentar o sistema ao cliente em cerca de **65 minutos**, usando só a obra fictícia `DEMO-001`.
 Endereço: https://erp-das-engenharia.onrender.com
 
 O fio condutor são os quatro cenários que a própria especificação pede para demonstrar:
@@ -26,7 +26,8 @@ O fio condutor são os quatro cenários que a própria especificação pede para
 3. **Confira os dados de demonstração.** Entre como diretor, abra o **Painel da obra**, ano 2026, e veja se aparecem: faturamento de R$ 60.000,00 em novembro, e no quadro de saldos do contrato o item 1.1 com 100 / 80 / 60. Se alguém já mexeu nos dados, os números das falas abaixo mudam.
 4. **Novembro de 2026 precisa estar aberto** (sem fechamento). A parte 5 fecha o mês ao vivo.
 5. **Um arquivo PDF qualquer à mão** (fictício), para os pontos em que o sistema exige anexo.
-6. Não use nomes, salários ou planilhas reais em nenhum momento. Tudo o que for digitado ao vivo deve ser fictício.
+6. **Regras da empresa no padrão.** Como diretor, abra **Regras da empresa** e confira que nenhuma regra está alterada (as linhas alteradas mostram "Alterada por…"). A Parte 9 liga uma regra ao vivo e a devolve ao padrão.
+7. Não use nomes, salários ou planilhas reais em nenhum momento. Tudo o que for digitado ao vivo deve ser fictício.
 
 ---
 
@@ -140,7 +141,7 @@ Continue em **Fechamento mensal (RD)**, novembro já fechado.
 **Perfil: diretor**
 
 4. Abra **Usuários e acessos** e mostre que o perfil e as obras de cada pessoa são definidos ali, e que conta nova entra sem acesso nenhum até ser liberada.
-5. Mostre o botão **Segurança**, ao lado de "Sair": verificação em duas etapas por aplicativo autenticador, ativada por cada usuário.
+5. Mostre o botão **Segurança**, ao lado de "Sair": verificação em duas etapas por aplicativo autenticador, ativada por cada usuário. Adiante que a empresa pode torná-la obrigatória por perfil (Parte 9).
 
 ---
 
@@ -156,6 +157,32 @@ Mostre só as telas; não é preciso lançar nada.
 
 ---
 
+## Parte 9 · Regras da empresa: o que muda sem programação (5 min) — perfil: diretor
+
+Objetivo: mostrar que as definições que a especificação deixou em aberto viraram opções que a própria DAS decide e muda quando quiser.
+
+1. Abra **Regras da empresa** (menu Sistema). Mostre os cinco grupos: acesso e alçadas, planejamento e produção, compras e fechamento, pessoal e alimentação, impostos e contabilidade.
+   - Fala sugerida: "Cada regra começa no padrão, que é como o sistema sempre funcionou. Há um valor geral e, onde faz sentido, um valor só desta obra. Só o diretor altera, e a alteração fica na auditoria com nome e hora."
+2. **Demonstração ao vivo, só na obra de demonstração.** Na linha **Liberação de frente pela topografia**, coluna "Só em DEMO-001", escolha **Bloqueia a produção sem liberação**.
+3. Abra **Produção diária** e tente lançar uma produção (serviço SER.PAV, frente "Frente A", quantidade 10). O sistema recusa: "A topografia ainda não liberou esta frente…".
+4. Na mesma tela, em **Frentes liberadas pela topografia**, registre a liberação de SER.PAV na "Frente A" com a data de hoje. Lance a produção de novo: agora é aceita.
+5. Volte a **Regras da empresa** e devolva a regra para **seguir a regra geral**. Exclua a produção e a liberação de teste (o sistema pede o motivo).
+   - Fala sugerida: "Foi a empresa que mudou a regra, na tela, em segundos. Nenhuma linha de programa foi alterada."
+6. Passe os olhos, sem alterar, por outras regras que respondem às perguntas da especificação:
+   - **Verificação em duas etapas obrigatória** por perfil. Não ative na reunião: quem está no perfil exigido e entrou sem o código fica sem ver dados.
+   - **Diretor pode aprovar o nível do engenheiro**; **controller vê pessoal** (sem salário).
+   - **Nota que chega com o mês fechado** e **compra vira custo no lançamento ou no envio**.
+   - **"Projetado" do RD** pelo planejamento ou pela última projeção.
+   - **ISS** pelo município, fixo ou pela média de 3 meses; **layout do arquivo do contador**.
+7. Mostre onde ficam as regras que são de cadastro, não desta tela:
+   - **Equipamentos → Cadastro de frota**: franquia e percentual do desconto por parada mecânica.
+   - **Colaboradores → Configuração do ponto**: banco de horas por dia da semana. **Equipes**: adicional noturno próprio (vigilância).
+   - **Contrato e RPFO**: simulação de reequilíbrio do saldo. **Cadastros**: negociações de preço e empresas/CNPJs.
+
+Se sobrar tempo, abra **Planejamento** e mostre o **cronograma dos serviços**.
+
+---
+
 ## Encerramento (3 min)
 
 Volte ao **Painel da obra** e feche o raciocínio: o resultado de novembro que abriu a reunião agora tem origem, justificativa e responsável.
@@ -165,16 +192,21 @@ Volte ao **Painel da obra** e feche o raciocínio: o resultado de novembro que a
 - **Guias de imposto e de folha são estimativas** para o fluxo de caixa. O valor oficial é o da DCTFWeb e do FGTS Digital.
 - **eSocial**: o sistema gera rascunhos de admissão, remuneração e desligamento para conferência. Não transmite.
 - **Arquivo de pagamento ao banco** (remessa e retorno): está pronto, mas precisa de homologação com o banco antes do uso real.
-- **Avisos** são pelo sino dentro do sistema. E-mail automático depende de contratar um serviço de envio.
+- **Avisos** são pelo sino dentro do sistema. O envio automático de e-mail do checklist já está pronto, mas só funciona depois de a DAS contratar um serviço de envio e informar a chave e o remetente.
+- **Regras configuráveis**: o banco de horas por dia da semana é uma forma geral (as primeiras horas extras do dia vão para o banco); a regra exata do banco de 3,5 h precisa ser confirmada. O "projetado pela projeção" vale no RD do mês, não no do ano. Os CNPJs são cadastro e vínculo com a obra; os relatórios ainda não se separam por CNPJ.
 - **Tabelas da folha, rubricas e plano de contas** vêm como exemplo e precisam ser conferidas pelo DP e pelo contador.
 
-### Definições que precisamos do cliente
+### O que o cliente decide na tela e o que ainda precisamos dele
 
-1. **"Negociações" de preço**: como é o fluxo hoje (quem propõe, quem aprova, o que fica registrado).
-2. **"Média do ISS de 3 meses ou 4%"**: em que cálculo essa regra entra.
-3. **"Imposto do planejado"**: o que deve ser calculado e onde aparece.
-4. **Checklist admissional**: se "não se aplica" pode ser marcado só pelo DP ou também pela obra.
-5. **E-mail automático**: se querem contratar um serviço de envio.
+As definições da especificação viraram regras configuráveis (Parte 9). Na reunião, basta combinar **qual valor a DAS quer em cada regra**; o documento "Definições pendentes para a DAS Engenharia" serve de lista.
+
+O que continua dependendo de informação ou de terceiros:
+
+1. **Banco de 3,5 horas**: confirmar se a forma geral implantada atende ou qual é a regra exata.
+2. **Um mês real já fechado** (Projetado I, Projetado II e realizado), para conferir se o sistema chega aos mesmos números.
+3. **Modelos em branco das fichas** dos anexos 21 a 23, se o impresso precisa seguir o papel atual.
+4. **Serviço de e-mail**: se querem contratar, para ligar o envio automático.
+5. **Conferências**: tabelas da folha (DP), plano de contas (contador) e arquivo de pagamento (banco).
 
 ---
 
@@ -183,6 +215,9 @@ Volte ao **Painel da obra** e feche o raciocínio: o resultado de novembro que a
 - **Tela demora a abrir na primeira vez**: o serviço de hospedagem pode estar "acordando". Abra o sistema alguns minutos antes da reunião.
 - **Números diferentes dos deste roteiro**: alguém alterou os dados de demonstração. Siga o roteiro pelos conceitos e leia os valores da tela.
 - **O mês não fecha mesmo com a justificativa**: há outra linha com desvio. A mensagem do sistema diz qual; justifique-a também.
+- **Ao fechar, o sistema pede uma ressalva**: há ponto lançado sem a folha fechada, ou produção sem medição aprovada no mês. Explique que o fechamento vem depois da folha e da medição, e feche com a ressalva escrita (ela fica gravada).
 - **Conta nova não entra**: falta confirmar o e-mail ou falta o diretor liberar o perfil em **Usuários e acessos**.
+- **A produção é recusada com aviso de topografia**: a regra da Parte 9 ficou ligada. Volte a **Regras da empresa** e devolva para "seguir a regra geral".
+- **Alguém entra e não vê dado nenhum**: a regra de verificação em duas etapas obrigatória foi ligada para o perfil. Desmarque o perfil em **Regras da empresa** ou peça à pessoa para ativar a segunda etapa em **Segurança**.
 
 O estado de cada requisito da especificação, item por item, está em [`comparativo-especificacao.md`](comparativo-especificacao.md).

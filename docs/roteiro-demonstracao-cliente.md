@@ -2,7 +2,7 @@
 
 Este documento apresenta o que será mostrado na demonstração do **EAR**, o sistema de gestão de obras da DAS Engenharia, e o que precisamos definir juntos na reunião.
 
-- **Duração:** cerca de 60 minutos, mais o tempo de perguntas.
+- **Duração:** cerca de 65 minutos, mais o tempo de perguntas.
 - **Dados:** toda a demonstração usa uma obra fictícia (`DEMO-001`). Nenhum nome, salário ou planilha real aparece.
 - **Quem convém participar:** diretoria, engenharia da obra, controladoria, departamento pessoal e financeiro.
 
@@ -29,6 +29,7 @@ A especificação pede que quatro situações sejam demonstradas. Elas são o fi
 | 6 | Correção depois do fechamento (situação 3) | 7 min |
 | 7 | Perfis e acessos (situação 4) | 5 min |
 | 8 | Pessoal e financeiro, em visão geral | 7 min |
+| 9 | Regras da empresa: o que muda sem programação | 5 min |
 | | Encerramento e definições | 3 min |
 
 ## O que será mostrado em cada parte
@@ -76,7 +77,7 @@ Cada informação é apontada uma única vez e segue para o custo, o contrato e 
 
 - O mesmo sistema visto por um usuário de campo: ele vê equipamentos, compras e estoque, e não vê pessoal, folha, medição, fechamento nem financeiro.
 - A diretoria define o perfil e as obras de cada pessoa. Uma conta nova não acessa nada até ser liberada.
-- A verificação em duas etapas, disponível para cada usuário.
+- A verificação em duas etapas, disponível para cada usuário e, se a empresa quiser, obrigatória por perfil.
 
 ### Parte 8 · Pessoal e financeiro
 
@@ -86,6 +87,24 @@ Cada informação é apontada uma única vez e segue para o custo, o contrato e 
 - **Financeiro:** contas a pagar e a receber geradas a partir das compras, da folha e das medições; fluxo de caixa e posição por banco.
 - **Projeção anual:** versões numeradas, saldo do contrato distribuído pelos meses.
 
+### Parte 9 · Regras da empresa
+
+Vários pontos da especificação dependiam de definição da DAS. Eles foram implantados como **regras que a própria empresa escolhe e muda quando quiser**, sem programação. Cada regra começa no padrão; só a diretoria altera, e cada alteração fica registrada com nome e hora.
+
+- Demonstração ao vivo: ligamos, só na obra fictícia, a regra que exige a liberação da frente pela topografia. O sistema passa a recusar a produção sem liberação; registrada a liberação, aceita. Depois devolvemos a regra ao padrão.
+- Visão das demais regras, por assunto:
+
+| Assunto | O que a empresa escolhe |
+|---|---|
+| Acesso e alçadas | Verificação em duas etapas obrigatória por perfil; se a diretoria aprova o nível do engenheiro; se a controladoria vê pessoal (sem salário); quem marca "não se aplica" na admissão; bloqueio do usuário no desligamento |
+| Planejamento e produção | Imposto do planejado; liberação de frente pela topografia; alerta de hora extra por unidade produzida |
+| Compras e fechamento | Compra vira custo no lançamento ou no envio; nota que chega com o mês fechado; "projetado" pelo planejamento ou pela projeção |
+| Pessoal e alimentação | Banco de horas por dia da semana; adicional noturno por equipe; tipos de dia por perfil; refeições por grupo e teto por dia |
+| Equipamentos | Desconto por parada mecânica por equipamento (franquia de horas e percentual) |
+| Impostos e contabilidade | ISS pelo município, fixo ou pela média de 3 meses; alíquota própria da obra; layout do arquivo do contador; empresas e CNPJs do grupo |
+
+- Ferramentas que acompanham: simulação de reequilíbrio do saldo do contrato, registro das negociações de preço, cronograma dos serviços do planejamento e ficha de cubação por estaca.
+
 ## O que o sistema ainda não faz
 
 Para que a avaliação seja feita sobre o que existe de fato:
@@ -93,19 +112,23 @@ Para que a avaliação seja feita sobre o que existe de fato:
 - **Guias de impostos e da folha** são estimativas para o fluxo de caixa. O valor oficial continua sendo o da DCTFWeb e do FGTS Digital.
 - **eSocial:** o sistema gera rascunhos de admissão, remuneração e desligamento para conferência. Não transmite.
 - **Arquivo de pagamento ao banco** (remessa e retorno): está pronto, mas precisa ser homologado com o banco antes do uso real.
-- **Avisos** são feitos dentro do sistema. O envio automático de e-mail depende de contratar um serviço de envio.
+- **Avisos** são feitos dentro do sistema. O envio automático de e-mail do checklist está pronto, mas só funciona depois de a DAS contratar um serviço de envio.
+- **Banco de horas por dia da semana:** foi implantado numa forma geral (as primeiras horas extras do dia vão para o banco); a regra exata do banco de 3,5 horas precisa ser confirmada.
+- **Mais de um CNPJ:** há o cadastro das empresas e o vínculo com cada obra; os relatórios ainda não se separam por CNPJ.
 - **Tabelas da folha, rubricas e plano de contas** vêm com valores de exemplo e precisam ser conferidas pelo departamento pessoal e pela contabilidade antes do uso.
 
-## Definições que precisamos de vocês
+## O que precisamos de vocês
 
-Estes pontos da especificação dependem de informação da DAS para serem concluídos:
+Com as regras configuráveis, a maior parte das definições deixou de travar o sistema: na reunião, combinamos **o valor que a DAS quer em cada regra**, usando como lista o documento "Definições pendentes para a DAS Engenharia".
 
-1. **Negociações de preço:** como é o fluxo hoje — quem propõe, quem aprova e o que precisa ficar registrado.
-2. **"Média do ISS de 3 meses ou 4%":** em que cálculo essa regra deve ser aplicada.
-3. **"Imposto do planejado":** o que deve ser calculado e onde deve aparecer.
-4. **Checklist admissional:** se a opção "não se aplica" pode ser marcada só pelo departamento pessoal ou também pela obra.
-5. **E-mail automático:** se há interesse em contratar um serviço de envio.
+Continuam dependendo de informação da DAS ou de terceiros:
+
+1. **Banco de 3,5 horas:** confirmar se a forma implantada atende ou qual é a regra exata.
+2. **Um mês real já fechado** (Projetado I, Projetado II e realizado), para conferir os números do sistema.
+3. **Modelos em branco das fichas de campo**, se o impresso precisa seguir o papel atual.
+4. **Serviço de e-mail:** se há interesse em contratar, para ligar o envio automático.
+5. **Conferências:** tabelas da folha (departamento pessoal), plano de contas (contador) e arquivo de pagamento (banco).
 
 ## Depois da reunião
 
-Sairemos com a lista dos módulos aprovados para uso, os ajustes pedidos, as definições acima respondidas ou com responsável e prazo, e os próximos passos.
+Sairemos com a lista dos módulos aprovados para uso, os ajustes pedidos, o valor escolhido para cada regra, os itens acima com responsável e prazo, e os próximos passos.
