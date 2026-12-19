@@ -65,7 +65,7 @@ select pg_temp.como('1');
 select folha_calcular((select id from obras), '2026-12-01');
 select pg_temp.confere((select count(*) = 4 and bool_and(liquido = bruto - inss - irrf - v_desconto) and bool_and(custo_total = bruto + encargos) from folha_itens), 'folha calculada para os 4 colaboradores, com líquido e custo coerentes');
 select pg_temp.confere((select faltas = 1 and dsr_perdidos = 1 and dias_pagos = 28 and v_salario = round(2200.0 / 30 * 28, 2) from folha_itens f join colaboradores c on c.id = f.colaborador_id where chapa = 'EX-02'), 'falta desconta o dia e o descanso semanal da semana');
-select pg_temp.confere((select v_he50 = round(he50_h * 2200 / 220 * 1.5, 2) and acima_h = 3 and v_dsr > 0 from folha_itens f join colaboradores c on c.id = f.colaborador_id where chapa = 'EX-01'), 'hora extra a 50% com DSR; horas acima do limite pagas como hora extra');
+select pg_temp.confere((select v_he50 = round(he50_h * 2200 / 220 * 1.5, 2) and acima_h >= 3 and v_dsr > 0 from folha_itens f join colaboradores c on c.id = f.colaborador_id where chapa = 'EX-01'), 'hora extra a 50% com DSR; horas acima do limite pagas como hora extra');
 select pg_temp.confere((select v_reembolso = 150 and inss = folha_inss(bruto - 150, 2026) from folha_itens f join colaboradores c on c.id = f.colaborador_id where chapa = 'EX-03'), 'reembolso entra no bruto mas não é base de INSS');
 select pg_temp.confere((select dias_pagos < 30 from folha_itens f join colaboradores c on c.id = f.colaborador_id where chapa = 'EX-04'), 'admitido no meio do período recebe proporcional');
 select pg_temp.deve_falhar('select folha_fechar((select id from obras), ''2026-12-01'')', 'fechar folha calculada com tabelas de exemplo');

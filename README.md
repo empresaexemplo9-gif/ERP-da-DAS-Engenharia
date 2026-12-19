@@ -100,3 +100,4 @@ O primeiro usuário que criar conta vira diretor. Os demais ficam pendentes até
 ## Dados
 
 A obra `DEMO-001` é fictícia (contrato de 100 un, 80 executadas, 60 medidas). Não usar planilhas reais como dados de desenvolvimento.
+- [Guia de primeiro uso](docs/guia-primeiro-uso.md): o que decidir e cadastrar antes de usar com dados reais.

@@ -229,6 +229,15 @@ Também neste lote: erros de integridade do banco que chegavam em inglês viram 
 
 Conferência: 70 roteiros de banco passando, com testes novos para os três defeitos mais sérios; funções de produção iguais às testadas. As telas alteradas foram só compiladas. Nenhum desses defeitos tinha efeito nos dados de demonstração (não há folha fechada, regra alterada nem carreteiro por diária em produção).
 
+**Lote 31 (migração 0108): preparação para o primeiro uso real**
+
+- **Site publicado aberto pela primeira vez num navegador:** carregou em cerca de 2 segundos, mostra a tela de entrada, responde "E-mail ou senha incorretos" a credencial errada, e a página pública do checklist abre com o link real e recusa link inexistente. Não foi possível entrar (não tenho credenciais), então as telas internas do site publicado seguem sem conferência direta.
+- **Varredura local completa:** as 26 telas e todas as abas, com os sete perfis: 390 verificações, nenhum erro.
+- **Avisos do banco de produção:** quatro funções sem caminho de busca fixo, corrigidas; cinco regras de acesso que reavaliavam o usuário a cada linha, corrigidas; 149 índices criados nas chaves estrangeiras. Continuam, por desenho, as duas funções públicas da página do dono. Fica para a DAS ligar no painel a proteção contra senha vazada.
+- **Guia de primeiro uso** (`guia-primeiro-uso.md` e PDF): decisões de infraestrutura, contas, ordem dos cadastros, rotina do primeiro mês, conferências e o que fazer com a obra de demonstração.
+- **Ponto de atenção:** a conta do banco de dados está no plano gratuito, que pode pausar o projeto sem uso e não garante cópia de segurança automática. Para uso real, é preciso plano pago.
+- Um teste de aceite dependia da data do dia (gerava ponto "até hoje") e foi tornado estável. Os roteiros usam datas de dezembro de 2026 e podem precisar de ajuste quando o período virar.
+
 ## O que segue em aberto
 
 A lista atual do que falta e do que depende de definição da DAS, por módulo, está em `comparativo-especificacao.md`.
