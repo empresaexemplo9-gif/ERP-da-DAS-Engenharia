@@ -4,7 +4,7 @@ Posição em 19/12/2026. Plataforma publicada em https://erp-das-engenharia.onre
 
 ## 1. Resumo
 
-O EAR foi construído a partir do documento "Especificação funcional e roteiro de demonstração" da DAS Engenharia (12 módulos, 29 anexos). Tudo o que dependia apenas de desenvolvimento está pronto e publicado. O que falta para 100% depende de informações, documentos, contratações e conferências que só a DAS, o contador e o banco podem fornecer.
+O EAR foi desenvolvido pela Drap Softwarehouse & Business para a DAS Engenharia, a partir do documento "Especificação funcional e roteiro de demonstração" (12 módulos, 29 anexos). Tudo o que dependia apenas de desenvolvimento está pronto e publicado. O que falta para 100% depende de informações, documentos, contratações e conferências que só a DAS, o contador e o banco podem fornecer.
 
 | Situação frente à especificação | Itens do comparativo |
 |---|---|
@@ -45,9 +45,9 @@ Nenhum destes pontos se resolve só com programação. Em cada um, o sistema já
 | eSocial e guias | Arquivos do eSocial são rascunhos e as guias são estimativas | Decidir se o envio oficial sai do EAR ou do sistema do contador; se for do EAR, certificado digital e acesso ao ambiente de testes do governo | A folha serve para gestão, mas a obrigação legal continua fora do sistema |
 | Tabelas da folha | Faixas, percentuais e rubricas cadastrados como exemplo | Uma folha real fechada (sem necessidade de nomes) e a convenção coletiva, para o DP conferir | Valores de folha podem divergir dos oficiais |
 | Plano de contas | Plano e classificação dos centros de custo cadastrados como exemplo | Plano de contas do contador, o software que ele usa e o layout de importação | Exportação contábil pode não entrar no sistema do contador |
-| Fichas dos anexos 21 a 23 | Fichas funcionam, com layout nosso | Os modelos em branco usados hoje em campo | A impressão não fica igual à ficha que a equipe conhece |
+| Fichas dos anexos 21 a 23 | Fichas funcionam, com layout da Drap | Os modelos em branco usados hoje em campo | A impressão não fica igual à ficha que a equipe conhece |
 | Projetado I e II | Cálculo pronto, validado só com dados fictícios | Um mês real já fechado pela DAS, com os números de conferência | Não há como garantir que o resultado bate com o controle atual |
-| 29 definições de regra | Todas implementadas com um padrão e ajustáveis | Responder o documento "Definições pendentes" (já enviado em PDF e Word) | O sistema opera com o nosso padrão, que pode não ser o da empresa |
+| 29 definições de regra | Todas implementadas com um padrão e ajustáveis | Responder o documento "Definições pendentes" (já enviado em PDF e Word) | O sistema opera com o padrão da Drap, que pode não ser o da empresa |
 | Aplicativo offline | Não iniciado; a especificação o coloca em fase posterior | Confirmar se entra nesta fase e em quais telas de campo | O campo depende de internet |
 | Carga inicial | Só dados de demonstração | Cadastros reais: obras, centros de custo, colaboradores, equipamentos, fornecedores, saldos iniciais | O sistema não entra em uso |
 
@@ -75,6 +75,6 @@ Os itens 1 a 3 liberam o uso com dados reais. Os itens 4 a 8 completam as integr
 
 ## 6. Documentos de apoio
 
-- Comparativo item a item com a especificação: `comparativo-especificacao.md`
-- Definições pendentes para a DAS responder: `definicoes-pendentes-cliente` (PDF e Word)
+- Comparativo item a item com a especificação
+- Definições pendentes para a DAS responder (PDF e Word)
 - Roteiro de demonstração e guia de primeiro uso
