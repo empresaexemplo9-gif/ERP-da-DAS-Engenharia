@@ -238,6 +238,13 @@ Conferência: 70 roteiros de banco passando, com testes novos para os três defe
 - **Ponto de atenção:** a conta do banco de dados está no plano gratuito, que pode pausar o projeto sem uso e não garante cópia de segurança automática. Para uso real, é preciso plano pago.
 - Um teste de aceite dependia da data do dia (gerava ponto "até hoje") e foi tornado estável. Os roteiros usam datas de dezembro de 2026 e podem precisar de ajuste quando o período virar.
 
+**Lote 32: site publicado conferido com login real**
+
+- Criadas três contas de demonstração (engenheiro, controller e ADM de equipamentos), só com acesso à obra `DEMO-001`. As senhas foram entregues fora do repositório. A conta que estava pendente foi liberada como engenheiro, só na obra de demonstração.
+- **Site publicado, com as três contas:** entrada, menu de cada perfil, as 26 telas e todas as abas, botão Segurança e saída: 150 verificações, nenhuma falha. Os números do painel publicado conferem com o roteiro.
+- **Fotos na página do dono, de ponta a ponta:** uma imagem de teste foi enviada pela conta de campo, a função devolveu o link temporário, o arquivo baixado é idêntico ao enviado e a miniatura abriu na página pública. O registro da foto foi retirado em seguida; o arquivo de teste (202 bytes) ficou no armazenamento, sem vínculo, porque o perfil de campo não exclui arquivos e o serviço não permite a exclusão direta. Pode ser apagado pelo painel.
+- Não conferido com login real: o perfil de diretor (não tenho a senha), e portanto as ações só dele (reabrir mês, regras, usuários) no site publicado; estas foram ensaiadas no ambiente local.
+
 ## O que segue em aberto
 
 A lista atual do que falta e do que depende de definição da DAS, por módulo, está em `comparativo-especificacao.md`.

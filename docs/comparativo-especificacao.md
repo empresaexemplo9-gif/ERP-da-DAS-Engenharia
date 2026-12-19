@@ -5,13 +5,13 @@ depois da segunda auditoria, feita frase a frase. O histórico do que entrou em 
 
 Legenda: ✅ atendido · ⚙ atendido como regra configurável (padrão igual ao comportamento de antes; a empresa muda em “Regras da empresa” ou no cadastro indicado) · ◐ atendido em parte (o texto diz o que falta) · ☐ em aberto · ⏳ depende do cliente ou de terceiros
 
-**Posição em 18/12/2026, depois do lote 26 (regras configuráveis, migrações 0101 a 0103 em produção).**
+**Posição em 19/12/2026, depois do lote 32 (site publicado conferido com login real; migrações 0101 a 0108 em produção).**
 
 | Situação | Linhas deste comparativo |
 |---|---|
-| ✅ Atendido | 80 |
+| ✅ Atendido | 81 |
 | ⚙ Atendido como regra configurável | 11 |
-| ◐ Atendido em parte | 3 |
+| ◐ Atendido em parte | 2 |
 | ☐ Em aberto | 0 |
 | ⏳ Depende do cliente ou de terceiros | 4 |
 
@@ -74,7 +74,7 @@ As telas foram abertas num navegador local com a obra fictícia DEMO-001; a fun�
 - ✅ Ocorrências com data e hora reais e total de peças compradas; peça da compra ligada à ocorrência com serviço sugerido.
 - ✅ Cartão combustível com importação, lançamento manual e lançamento no apontamento; diesel comprado direto no consumo do equipamento.
 - ✅ Acerto de diesel com o locador: com a capacidade do tanque no cadastro, a medição de locação mostra os litros de diferença entre entrada e saída e o valor pelo preço médio das compras de diesel dos últimos 90 dias. O desconto continua sendo lançado pelo usuário na medição.
-- ◐ Fotos na página de validação do dono: botão na página pública e função no servidor que entrega links temporários a quem tem o link do checklist. Publicado, mas ainda não exercitado de ponta a ponta com um checklist real com fotos.
+- ✅ Fotos na página de validação do dono: botão na página pública e função no servidor que entrega links temporários a quem tem o link do checklist. Testado no site publicado com uma foto real (enviada, exibida e depois retirada).
 - ⚙ Configurável: desconto por parada mecânica por equipamento (franquia de horas e percentual da hora); a medição já sugere o desconto.
 - ◐ E-mail automático ao dono: função de envio publicada e botão na tela, mas só envia depois de a empresa contratar o serviço de e-mail e informar a chave e o remetente; até lá continua o e-mail manual.
 

@@ -16,12 +16,12 @@ O fio condutor são os quatro cenários que a própria especificação pede para
 
 ## Antes da reunião (30 minutos, na véspera)
 
-1. **Contas de acesso.** A primeira conta criada no sistema é o diretor. Para mostrar as alçadas, crie mais três contas e libere o perfil de cada uma em **Usuários e acessos**, ligando todas à obra `DEMO-001`:
+1. **Contas de acesso.** A primeira conta criada no sistema é o diretor. As três contas de demonstração já existem, ligadas só à obra `DEMO-001`: `engenheiro@demo.ear`, `controller@demo.ear` e `campo@demo.ear` (ADM de equipamentos). As senhas foram entregues em separado; troque-as depois da reunião. Se preferir contas próprias, crie-as e libere o perfil de cada uma em **Usuários e acessos**:
    - engenheiro
    - controller
    - ADM de equipamentos (é o perfil de campo usado no cenário 4)
 
-   Cada conta nova precisa confirmar o e-mail pelo link recebido, então use caixas de e-mail a que você tenha acesso.
+   Conta criada pela tela precisa confirmar o e-mail pelo link recebido, então use caixas de e-mail a que você tenha acesso. As contas de demonstração não têm caixa de e-mail: não servem para recuperar senha.
 2. **Dois navegadores abertos** (ou uma janela normal e uma anônima): um com o diretor, outro para trocar entre os demais perfis. Evita sair e entrar na frente do cliente.
 3. **Confira os dados de demonstração.** Entre como diretor, abra o **Painel da obra**, ano 2026, e veja se aparecem: faturamento de R$ 60.000,00 em novembro, e no quadro de saldos do contrato o item 1.1 com 100 / 80 / 60. Se alguém já mexeu nos dados, os números das falas abaixo mudam.
 4. **Novembro de 2026 precisa estar aberto** (sem fechamento). A parte 5 fecha o mês ao vivo.
@@ -215,7 +215,8 @@ O que continua dependendo de informação ou de terceiros:
 O roteiro foi ensaiado passo a passo num navegador local, com os mesmos dados de demonstração e os quatro perfis (diretor, engenheiro, controller e ADM de equipamentos).
 
 - **Conferiu:** todos os números das Partes 1, 2, 4 e 5; o plano congelado sem botão de edição; a recusa do fechamento sem justificativa e o fechamento depois dela; a reabertura só pelo diretor e o registro na auditoria; o menu do perfil de campo e o retorno ao painel ao abrir `#folha`; as telas da Parte 8; e a Parte 9 inteira (regra ligada, produção recusada, liberação, produção aceita, regra devolvida, exclusão com motivo).
-- **Não coberto pelo ensaio:** o botão **Segurança** e a criação de contas, que só existem com login real; o passo 1 da Parte 6 (compra de novembro recusada para o controller) foi só até abrir o formulário, e a recusa está coberta pelos testes do banco; os anexos de arquivo.
+- **No site publicado, em 19/12/2026:** com as três contas de demonstração, entrada, menus, todas as telas e abas, o botão **Segurança** e a saída funcionaram sem erro, e os números do painel conferem. A página pública do dono foi testada com uma foto real.
+- **Não coberto pelo ensaio:** a criação de contas pela tela e as ações do diretor no site publicado; o passo 1 da Parte 6 (compra de novembro recusada para o controller) foi só até abrir o formulário, e a recusa está coberta pelos testes do banco; os anexos de arquivo.
 - **No site publicado**, vale repetir ao menos as Partes 5, 6 e 9 antes da reunião, porque elas alteram dados: ao final, novembro deve ficar fechado ou aberto conforme o item 4 de "Antes da reunião".
 
 ---

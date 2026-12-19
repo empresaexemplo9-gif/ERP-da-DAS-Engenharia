@@ -82,7 +82,7 @@ Cada cadastro depende dos anteriores. Vários aceitam carga por planilha (botão
 - Guias de impostos e da folha são **estimativas** para o fluxo de caixa.
 - Não há uso sem internet.
 - A regra do banco de horas por dia da semana é uma forma geral; a regra exata do banco de 3,5 horas precisa ser confirmada antes de ser ligada.
-- As fotos do checklist na página do dono foram publicadas, mas ainda não foram vistas com um checklist real com foto: faça esse teste no primeiro checklist.
+- As fotos do checklist na página do dono foram testadas no site publicado com uma imagem de teste; confirme no primeiro checklist real, com as fotos tiradas pelo celular.
 
 ## 8. Se algo não funcionar
 
