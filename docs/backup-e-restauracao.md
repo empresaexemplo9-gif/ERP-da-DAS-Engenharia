@@ -25,11 +25,26 @@ arquivos/<bucket>/<caminho do arquivo>       anexos, com o mesmo caminho do sist
 
 Em **Usuários e acessos**, o bloco **Cópia de segurança** mostra o último backup concluído, as dez últimas execuções (tabelas, linhas, arquivos, tamanho) e quantos anexos aguardam cópia. Se o último backup concluído tiver mais de 36 horas, aparece um aviso. Só o diretor vê esse bloco.
 
+## Backup no computador do diretor
+
+Além da cópia externa, o diretor pode manter uma cópia numa pasta do próprio computador, de um disco externo ou de uma pasta sincronizada.
+
+- **Onde:** Usuários e acessos › Cópia de segurança › **Backup neste computador**.
+- **Vincular:** "Vincular uma pasta deste computador" abre a janela do navegador para escolher a pasta. O sistema cria dentro dela a pasta `EAR-backup` e lembra da escolha neste navegador.
+- **Copiar:** "Copiar agora" grava os dados de todas as tabelas (`dados/AAAA-MM-DD/`), a lista de usuários e os anexos que ainda não estão na pasta (`arquivos/`). Ficam as cópias dos últimos 30 dias e a do dia 1º de cada mês.
+- **Sozinho:** com a opção marcada, ao abrir o sistema nesse computador a cópia roda sozinha quando a última tem mais de 20 horas, desde que o navegador ainda tenha a permissão da pasta. Se ele pedir a permissão de novo, use "Copiar agora".
+- **Conferir:** "Conferir a cópia" lê a cópia mais recente da pasta e confirma que cada tabela tem os arquivos e as linhas do índice e que os anexos estão lá.
+- **Navegadores:** gravar em pasta funciona no Chrome e no Edge do computador. Nos demais (Firefox, Safari, celular), o botão baixa um arquivo `.zip` só com os dados, sem os anexos.
+- **Logins:** a cópia no computador leva só o identificador e o e-mail de cada usuário, sem as senhas. Restaurando a partir dela, cada pessoa redefine a senha. O backup externo guarda os logins completos.
+- **Registro:** cada cópia aparece no histórico como "No computador", com o nome de quem fez.
+- **Restaurar:** a pasta `dados/AAAA-MM-DD/` tem o mesmo formato do backup externo e serve ao roteiro `scripts/restaurar-backup.sh` (use só o esquema `public`). O sistema não restaura por dentro da tela: sobrescrever o banco em uso pela tela seria arriscado demais.
+- **Cuidado:** a pasta contém dados pessoais e financeiros. Mantenha-a em computador com senha e, de preferência, disco criptografado.
+
 ## Peças
 
 | Peça | Onde | Papel |
 |---|---|---|
-| Rotinas SQL | `supabase/migrations/0116_backup_externo.sql` | Lista das tabelas, leitura em trechos, fila de arquivos, agendamento diário (pg_cron) e chamada da função (pg_net). |
+| Rotinas SQL | `supabase/migrations/0116_backup_externo.sql` e `0117_backup_no_computador.sql` | Lista das tabelas, leitura em trechos, fila de arquivos, agendamento diário (pg_cron) e chamada da função (pg_net). |
 | Função `backup` | `supabase/functions/backup/` | Lê os dados e os arquivos e envia ao armazenamento. Se passar de 100 segundos, chama a si mesma e continua de onde parou. |
 | Função `backup-autoteste` | `supabase/functions/backup-autoteste/` | Diagnóstico: envia um arquivo de 5 MB, confere e apaga. |
 | Porta do armazenamento | `backup-vercel/` (projeto `ear-backup` na Vercel) | Recebe as cópias e grava no Blob privado. Só atende com a chave. |
@@ -60,6 +75,7 @@ A restauração é manual e deve ser feita por quem administra o sistema.
 
 - **Testado em produção:** backup completo (122 tabelas, 810 linhas, 1 anexo) em 39 segundos; leitura de volta de uma tabela idêntica ao banco; envio direto de arquivo de 5 MB; acesso sem chave recusado.
 - **Testado no banco de teste:** restauração de todas as tabelas num banco vazio, com conteúdo idêntico ao original em 120 tabelas; permissões (só o diretor consulta e pede; ninguém lê tabela pelas rotinas do backup).
+- **Backup no computador, testado no navegador de teste com uma pasta simulada:** vincular, copiar (119 tabelas e 2 anexos), conferir, segunda cópia sem repetir anexos, e recusa para quem não é diretor. Não foi testado numa pasta real do Windows nem a cópia automática ao abrir o sistema.
 - **Não testado:** o roteiro `baixar-backup.mjs` (o ambiente de desenvolvimento não alcança o armazenamento); a continuação automática de um backup com mais de 100 segundos (o banco atual é pequeno); a restauração num projeto Supabase de verdade, com reenvio dos arquivos. Vale fazer um ensaio de restauração completo antes de o sistema entrar em uso real.
 
 ## Limites

@@ -60,5 +60,21 @@ select pg_temp.confere((select count(*) = 2 from backup_pendentes(10) where nome
 insert into backup_arquivos (bucket, nome, versao, bytes, erro, tentativas) select bucket_id, name, coalesce(updated_at, created_at)::text, 20, 'falha', 5 from storage.objects where name = 'teste/b.pdf';
 select pg_temp.confere((select count(*) = 1 from backup_pendentes(10) where nome like 'teste/%'), 'arquivo que falhou 5 vezes sai da fila até mudar');
 
+-- backup no computador: só o diretor lê; os logins vão sem senha; a cópia fica registrada
+select pg_temp.como('e');
+select pg_temp.deve_falhar('select * from backup_local_tabelas()', 'engenheiro listar as tabelas do backup no computador');
+select pg_temp.deve_falhar($q$select backup_local_dump('public', 'colaborador_privado', 0, 10)$q$, 'engenheiro ler tabela pelo backup no computador');
+select pg_temp.deve_falhar('select * from backup_local_arquivos()', 'engenheiro listar os anexos');
+select pg_temp.deve_falhar($q$select backup_local_registrar(1, 1, 0, 0, 1, 'x')$q$, 'engenheiro registrar uma cópia');
+select pg_temp.como('d');
+select pg_temp.confere((select count(*) > 100 and count(*) filter (where esquema = 'auth') = 1 and count(*) filter (where esquema = 'storage') = 0 from backup_local_tabelas()), 'diretor lista as tabelas do sistema e os logins');
+select pg_temp.confere((select backup_local_dump('public', 'obras', 0, 10) like '%DEMO-001%'), 'diretor lê os dados de uma tabela');
+select pg_temp.confere((select backup_local_dump('auth', 'users', 0, 100) like '%diretor@teste%' and backup_local_dump('auth', 'users', 0, 100) not like '%password%'), 'logins vão com e-mail e sem senha');
+select pg_temp.deve_falhar($q$select backup_local_dump('auth', 'identities', 0, 10)$q$, 'tabela fora do backup no computador');
+select pg_temp.confere((select count(*) >= 2 from backup_local_arquivos()), 'diretor lista os anexos de todos os buckets');
+select backup_local_registrar(119, 795, 2, 1, 123456, 'Computador · pasta Teste/EAR-backup');
+select pg_temp.confere((select tipo = 'local' and status = 'ok' and pedido_por = 'Dir Teste' and linhas = 795 and erro like '1 anexo%' from backup_execucoes order by inicio desc limit 1), 'a cópia no computador fica no histórico, com quem fez');
+select pg_temp.confere((select (backup_situacao()->>'ultimo_local') is not null and (backup_situacao()->>'ultimo_ok') is null), 'a cópia no computador não conta como backup externo em dia');
+
 rollback;
 \echo TODOS OS TESTES PASSARAM

@@ -92,3 +92,4 @@ export function tabelasParaExcel(raiz, nome) {
   if (!abas.length) return false
   baixar(nome, montarXlsx(abas)); return true
 }
+export const zipTexto = zip

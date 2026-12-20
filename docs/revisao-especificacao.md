@@ -270,6 +270,7 @@ Seis revisores independentes, um por grupo de frentes, leram o código e reprodu
 - **Listas grandes:** as consultas que podiam passar de 1.000 linhas (financeiro, contábil, custos, produção, estoque, apontamentos, checklists, contrato, planejamento, projeção, RD) passaram a ler tudo em páginas.
 - **Financeiro:** botão "Fatura do locador" nos títulos de locação.
 - **Backup externo:** cópia diária de todas as tabelas, dos logins e dos anexos para um armazenamento privado na Vercel, sem plano pago do Supabase; painel do diretor em "Usuários e acessos"; roteiro de restauração. Detalhes e limites em `docs/backup-e-restauracao.md`.
+- **Backup no computador do diretor (migração 0117):** pasta do computador vinculada ao navegador, cópia de dados e anexos com um clique ou sozinha ao abrir o sistema, conferência da cópia e registro no histórico; em navegador sem acesso a pastas, arquivo .zip só com os dados.
 - **Conferência:** 78 testes de aceite; 390 verificações de tela com sete perfis, nenhuma falha; backup real executado em produção e lido de volta; restauração conferida no banco de teste.
 - **Não conferido:** a produção lançada por ficha conferida continua mostrando "Editar" (o banco recusa a alteração dos campos protegidos); o botão da fatura do locador não foi exercitado com um título real de locação; download do backup e restauração num projeto Supabase de verdade.
 

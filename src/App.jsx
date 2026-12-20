@@ -203,6 +203,8 @@ export default function App() {
       const regras = await sb.from('regras').select('chave, obra_id, valor').then((r) => r.data || [])
       const aal = modoTeste ? 'aal2' : await sb.auth.mfa.getAuthenticatorAssuranceLevel().then((r) => r.data?.currentLevel || 'aal1', () => 'aal1')
       setApp({ eu, obras, servicos, ccs, regras, aal })
+      // diretor com pasta de backup vinculada neste computador: a cópia do dia roda sozinha, sem travar a tela
+      if (eu?.perfil === 'diretor' && !modoTeste) setTimeout(() => import('./lib/backupLocal').then((m) => m.backupAutomatico(avisar)), 8000)
     } catch (e) { setErro(e.message) }
   }
   useEffect(() => { if (sessao) carregar(); else { setApp(null); setPassou2(false) } /* eslint-disable-next-line */ }, [sessao?.user?.id, sessao?.teste])
