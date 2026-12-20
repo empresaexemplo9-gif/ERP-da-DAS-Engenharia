@@ -22,7 +22,7 @@ export const lerOFX = (txt) => [...txt.matchAll(/<STMTTRN>([\s\S]*?)(?=<STMTTRN>
 export default function Financeiro() {
   const { obra, obras } = useApp()
   const [aba, setAba] = useState('pagar'); const [todas, setTodas] = useState(true); const [filtro, setFiltro] = useState('abertos'); const [sel, setSel] = useState({}); const [emp, setEmp] = useState('')   // empresa do grupo (CNPJ): '' = por obra ou todas
-  const [gran, setGran] = useState('semana'); const [mesBanco, setMesBanco] = useState(hojeISO().slice(0, 7)); const [contaExt, setContaExt] = useState(''); const [comProj, setComProj] = useState(true); const [rem, setRem] = useState(null); const [ret, setRet] = useState(null)
+  const [gran, setGran] = useState('semana'); const [mesBanco, setMesBanco] = useState(hojeISO().slice(0, 7)); const [contaExt, setContaExt] = useState(''); const [comProj, setComProj] = useState(true); const [rem, setRem] = useState(null); const [ret, setRet] = useState(null); const [bx, setBx] = useState(null)   // bx: baixa em preenchimento
   const { dados, erro, recarregar } = useDados(async () => {
     const pEmp = emp === 'principal' ? null : emp
     const [comps, tit, contasTodas, movs, meds, extrato, caixa, repor, emps] = await Promise.all([
@@ -50,14 +50,18 @@ export default function Financeiro() {
   const emAberto = (t) => ['aberto', 'programado'].includes(t.situacao)
   const ord = (a, b) => (a.vencimento < b.vencimento ? -1 : 1)
 
-  const baixar = async (t) => { if (semConta()) return
-    const rec = t.tipo === 'receber'
-    const r = await perguntar(rec ? 'Registrar recebimento' : 'Registrar pagamento', [
-      { k: 'data', label: rec ? 'Data do crédito' : 'Data do pagamento', type: 'date', req: true, def: hoje }, { k: 'conta', label: 'Conta bancária', req: true, options: optContas, def: t.conta_id || (optContas.length === 1 ? optContas[0].v : '') },
-      { k: 'valor', label: rec ? 'Valor recebido (R$)' : 'Valor pago (R$)', type: 'number', req: true, def: String(t.valor) },
-      ...(rec ? [{ k: 'desconto', label: 'Diferença / glosa no recebimento (R$)', type: 'number', def: '' }] : [{ k: 'juros', label: 'Juros (R$)', type: 'number', def: '' }, { k: 'multa', label: 'Multa (R$)', type: 'number', def: '' }, { k: 'desconto', label: 'Desconto (R$)', type: 'number', def: '' }]),
-      { k: 'forma', label: 'Forma', options: FORMAS, def: t.forma || '' }], { msg: `${t.favorecido || ''} · ${t.documento || t.descricao} · ${brl(t.valor)} · vencimento ${dataBR(t.vencimento)}`, ok: rec ? 'Registrar recebimento' : 'Registrar pagamento' })
-    r && tentar(() => q(sb.rpc('fin_baixar', { p_origem: t.origem, p_id: t.origem_id, p_data: r.data, p_conta: r.conta, p_valor: Number(r.valor), p_juros: Number(r.juros) || 0, p_multa: Number(r.multa) || 0, p_desconto: Number(r.desconto) || 0, p_forma: r.forma || null })), recarregar, rec ? 'Recebimento registrado.' : 'Pagamento registrado.') }
+  // baixa: o valor pago tem de fechar com o título (saldo + juros + multa − desconto); o formulário refaz a conta a cada campo
+  const n2 = (x) => Math.round((Number(x) || 0) * 100) / 100
+  const baixar = (t) => { if (semConta()) return
+    setBx({ t, data: hoje, conta: t.conta_id || (optContas.length === 1 ? optContas[0].v : ''), valor: String(t.valor), juros: '', multa: '', desconto: '', forma: t.forma || '' }) }
+  const bxEsperado = (b) => n2(Number(b.t.valor) + n2(b.juros) + n2(b.multa) - n2(b.desconto))
+  const bxMuda = (k, v) => setBx((b) => { const x = { ...b, [k]: v }
+    if (['juros', 'multa', 'desconto'].includes(k)) x.valor = String(bxEsperado(x))
+    else if (k === 'valor' && b.t.tipo === 'receber') x.desconto = n2(v) > 0 && n2(v) < Number(b.t.valor) ? String(n2(Number(b.t.valor) - n2(v))) : ''   // recebeu menos: a diferença vai para a glosa
+    return x })
+  const bxSalvar = (e) => { e.preventDefault(); const b = bx; const rec = b.t.tipo === 'receber'
+    tentar(async () => { await q(sb.rpc('fin_baixar', { p_origem: b.t.origem, p_id: b.t.origem_id, p_data: b.data, p_conta: b.conta, p_valor: n2(b.valor), p_juros: n2(b.juros), p_multa: n2(b.multa), p_desconto: n2(b.desconto), p_forma: b.forma || null })); setBx(null) },
+      recarregar, rec ? 'Recebimento registrado.' : 'Pagamento registrado.') }
   const parcial = async (t) => { if (semConta()) return
     const rec = t.tipo === 'receber'
     const r = await perguntar(rec ? 'Recebimento parcial' : 'Pagamento parcial', [
@@ -76,15 +80,15 @@ export default function Financeiro() {
   const remessa = async () => { if (semConta()) return
     const prox = pagar.filter((t) => t.situacao === 'programado').map((t) => t.programado_para).sort()[0]
     const r = await perguntar('Arquivo de pagamento ao banco', [{ k: 'data', label: 'Pagamentos programados para', type: 'date', req: true, def: prox || hoje }, { k: 'conta', label: 'Conta que paga', req: true, options: optContas, def: optContas.length === 1 ? optContas[0].v : '' }],
-      { msg: 'Gera a remessa CNAB 240 (padrão FEBRABAN) com os pagamentos programados para a data, por PIX (favorecido com chave cadastrada), crédito em conta ou TED: fornecedores, férias, 13º, rescisão e DGP. Guias e boletos não entram. Os títulos continuam programados: dê a baixa depois que o banco confirmar.', ok: 'Gerar arquivo' })
-    if (!r) return
-    tentar(async () => {
-      const d = await q(sb.rpc('fin_remessa_gerar', { p_conta: r.conta, p_data: r.data }))
-      let arq = null
-      if (d.linhas.length) { arq = montarCnab240(d); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([arq.texto], { type: 'text/plain;charset=us-ascii' })); a.download = arq.nome
-        document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000) }
-      setRem({ ...d, arq })
-    }) }
+      { msg: 'Gera a remessa CNAB 240 (padrão FEBRABAN) com os pagamentos programados para a data, por PIX (favorecido com chave cadastrada), crédito em conta ou TED: fornecedores, férias, 13º, rescisão e DGP. Guias, boletos e o que foi programado como boleto, dinheiro ou débito em conta não entram. O que já foi em um arquivo anterior, sem rejeição do banco, também fica fora (a tela seguinte permite reenviar). Os títulos continuam programados: dê a baixa depois que o banco confirmar.', ok: 'Gerar arquivo' })
+    if (r) gerarRemessa(r.conta, r.data, false) }
+  const gerarRemessa = (conta, data, reenviar) => tentar(async () => {
+    const d = await q(sb.rpc('fin_remessa_gerar', { p_conta: conta, p_data: data, p_reenviar: reenviar }))
+    let arq = null
+    if (d.linhas.length) { arq = montarCnab240(d); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([arq.texto], { type: 'text/plain;charset=us-ascii' })); a.download = arq.nome
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000) }
+    setRem({ ...d, arq, contaId: conta })
+  })
   // retorno do banco: lê o arquivo, mostra o que o banco informou e só então aplica as baixas
   const abrirRetorno = async (e) => { const f = e.target.files[0]; e.target.value = ''
     if (!f || semConta()) return
@@ -107,11 +111,11 @@ export default function Financeiro() {
     const sug = a ? null : await q(sb.rpc('imp_retencoes_sugeridas', { p_medicao: t.origem_id })).catch(() => null)
     const ini = (k) => String(a?.[k] ?? sug?.[k.replace('_ret', '')] ?? 0)
     const r = await perguntar('Retenções e vencimento da NF', [['iss_ret', 'ISS retido'], ['inss_ret', 'INSS retido'], ['ir_ret', 'IR retido'], ['pcc_ret', 'PIS/COFINS/CSLL retidos'], ['glosa', 'Glosas'], ['material_aplicado', 'Material aplicado destacado na NF']].map(([k, l]) => ({ k, label: l + ' (R$)', type: 'number', def: k === 'glosa' || k === 'material_aplicado' ? String(a?.[k] ?? 0) : ini(k) }))
-      .concat([{ k: 'vencimento', label: 'Vencimento (em branco = data da NF + prazo da obra)', type: 'date', def: a?.vencimento || '' }]), { msg: 'O título a receber fica pelo valor líquido das retenções e glosas.' + (sug && Object.values(sug).some(Number) ? ' Os valores abaixo são a sugestão pelas alíquotas cadastradas em Impostos; confira com a NF.' : ''), ok: 'Salvar' })
+      .concat([{ k: 'vencimento', label: 'Vencimento (em branco = data da NF + prazo da obra)', type: 'date', def: a?.vencimento || '' }]), { msg: 'O título a receber fica pelo valor líquido das retenções e glosas, que não podem passar do valor da NF. O material aplicado não muda o título: quando informado, a base do ISS na apuração de impostos passa a ser o valor da NF menos o material.' + (sug && Object.values(sug).some(Number) ? ' Os valores abaixo são a sugestão pelas alíquotas cadastradas em Impostos; confira com a NF.' : ''), ok: 'Salvar' })
     r && tentar(() => q(sb.from('medicao_nf').upsert({ medicao_id: t.origem_id, iss_ret: Number(r.iss_ret) || 0, inss_ret: Number(r.inss_ret) || 0, ir_ret: Number(r.ir_ret) || 0, pcc_ret: Number(r.pcc_ret) || 0, glosa: Number(r.glosa) || 0, material_aplicado: Number(r.material_aplicado) || 0, vencimento: r.vencimento || null })), recarregar) }
 
   const compDe = (t) => dados.comps.find((c) => c.origem === t.origem && c.origem_id === t.origem_id)?.path
-  const anexarComp = (t, arq) => arq && tentar(async () => { const p = `${t.obra_id}/financeiro/${Date.now()}-${arq.name.replace(/[^\w.\-]/g, '_')}`
+  const anexarComp = (t, arq) => arq && tentar(async () => { const p = `${t.obra_id || '00000000-0000-0000-0000-000000000000'}/financeiro/${Date.now()}-${arq.name.replace(/[^\w.\-]/g, '_')}`
     const { error } = await sb.storage.from('anexos').upload(p, arq); if (error) throw new Error(error.message)
     await q(sb.rpc('fin_comprovante', { p_origem: t.origem, p_id: t.origem_id, p_path: p })) }, recarregar, 'Comprovante anexado.')
   const abrirComp = (t) => tentar(async () => { const { data, error } = await sb.storage.from('anexos').createSignedUrl(compDe(t), 300); if (error) throw new Error(error.message); window.open(data.signedUrl, '_blank', 'noopener') })
@@ -169,7 +173,7 @@ export default function Financeiro() {
   // ---------- conciliação
   const linhasExt = dados.extrato.filter((e) => e.conta_id === contaExt)
   const usados = new Set(dados.extrato.filter((e) => e.conciliado).map((e) => e.ref_tipo + '|' + e.ref_id))
-  const sugestao = (e) => { const t = dados.tit.find((t) => t.situacao === 'pago' && t.conta_id === e.conta_id && Math.abs((t.tipo === 'receber' ? 1 : -1) * t.valor_pago - e.valor) < 0.005 && Math.abs(dias(t.pago_em, e.data)) <= 3 && !usados.has('titulo|' + chave(t)))
+  const sugestao = (e) => { const t = dados.titBanco.find((t) => t.situacao === 'pago' && t.conta_id === e.conta_id && Math.abs((t.tipo === 'receber' ? 1 : -1) * t.valor_pago - e.valor) < 0.005 && Math.abs(dias(t.pago_em, e.data)) <= 3 && !usados.has('titulo|' + chave(t)))
     if (t) return { tipo: 'titulo', id: chave(t), txt: `${t.tipo === 'receber' ? 'Recebimento' : 'Pagamento'}: ${t.favorecido || ''} · ${t.documento || t.descricao} (${dataBR(t.pago_em)})` }
     const m = dados.movs.find((m) => m.conta_id === e.conta_id && Math.abs(m.valor - e.valor) < 0.005 && Math.abs(dias(m.data, e.data)) <= 3 && !usados.has('movimento|' + m.id))
     return m ? { tipo: 'movimento', id: m.id, txt: `Movimento: ${m.descricao} (${dataBR(m.data)})` } : null }
@@ -184,6 +188,9 @@ export default function Financeiro() {
     tentar(() => q(sb.from('fin_avulsos').insert({ obra_id: obra.id, categoria: 'reposicao_caixa', descricao: 'Reposição do caixa da obra ' + obra.codigo, favorecido: 'Caixa da obra', vencimento: hoje, valor: dados.repor })), recarregar, 'Reposição lançada em contas a pagar.')
   const recebidos = receber.filter((t) => t.situacao === 'pago' && t.origem === 'medicao').map((t) => ({ t, nf: dados.meds.find((m) => m.id === t.origem_id)?.nf_data })).filter((x) => x.nf)
   const prazoMedio = recebidos.length ? soma(recebidos, (x) => dias(x.t.pago_em, x.nf)) / recebidos.length : null
+  const prazoDe = (l) => ({ n: l.length, media: soma(l, (x) => dias(x.t.pago_em, x.nf)) / l.length, maior: Math.max(...l.map((x) => dias(x.t.pago_em, x.nf))), valor: soma(l, (x) => x.t.valor_pago) })
+  const prazos = [...new Set(recebidos.map((x) => x.t.favorecido || '—'))].sort().map((cli) => { const l = recebidos.filter((x) => (x.t.favorecido || '—') === cli)
+    return { cli, ...prazoDe(l), obras: [...new Set(l.map((x) => x.t.obra_id))].map((o) => ({ o, ...prazoDe(l.filter((x) => x.t.obra_id === o)) })).sort((a, b) => cod(a.o).localeCompare(cod(b.o))) } })
   const selecionados = pagar.filter((t) => sel[chave(t)] && emAberto(t))
   const SelFiltro = ({ opcoes }) => <select value={filtro} onChange={(e) => setFiltro(e.target.value)} aria-label="Situação">{opcoes.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
 
@@ -217,6 +224,11 @@ export default function Financeiro() {
         </div>
         <p className="nota">A prévia do dia 1º entra como previsão. Com a NF emitida, vira título pelo valor líquido das retenções; informe-as em “Retenções”.</p>
         <Linhas lista={filtrar(receber)} rec />
+        {prazos.length > 0 && <><h4>Prazo médio de recebimento por cliente e por obra</h4>
+          <div className="rolagem"><table><thead><tr><th>Cliente</th><th>Obra</th><th className="dir">NF recebidas</th><th className="dir">Valor recebido</th><th className="dir">Prazo médio</th><th className="dir">Maior prazo</th></tr></thead>
+            <tbody>{prazos.flatMap((p) => [<tr key={p.cli} className="nivel1"><td colSpan="2">{p.cli}</td><td className="dir">{p.n}</td><td className="dir">{brl(p.valor)}</td><td className="dir">{num(p.media, 0)} dias</td><td className="dir">{num(p.maior, 0)} dias</td></tr>,
+              ...p.obras.map((x) => <tr key={p.cli + x.o}><td /><td>{cod(x.o)}</td><td className="dir">{x.n}</td><td className="dir">{brl(x.valor)}</td><td className="dir">{num(x.media, 0)} dias</td><td className="dir">{num(x.maior, 0)} dias</td></tr>)])}</tbody></table></div>
+          <p className="nota">Dias entre a data da NF e o crédito, das medições já recebidas por inteiro{emp || !todas ? ' no filtro escolhido' : ''}. Recebimentos parciais não entram na conta.</p></>}
       </section>}
 
       {aba === 'fluxo' && <section className="bloco">
@@ -250,7 +262,7 @@ export default function Financeiro() {
               <td className={'dir ' + (b.fecha < 0 ? 'neg' : '')}><b>{brl(b.fecha)}</b></td><td className="dir neg">{b.progSai ? brl(b.progSai) : ''}</td><td className="dir pos">{b.progEnt ? brl(b.progEnt) : ''}</td><td className={'dir ' + (b.proj < 0 ? 'neg' : '')}><b>{brl(b.proj)}</b></td></tr>)}
               {porBanco.length > 1 && <tr className="total"><td>Total</td>{['abre', 'ent', 'sai', 'mvMes', 'fecha', 'progSai', 'progEnt', 'proj'].map((k) => <td key={k} className="dir">{brl(soma(porBanco, (b) => b[k]))}</td>)}</tr>}
               {!porBanco.length && <tr><td colSpan="9" className="vazio">Nenhuma conta ativa.</td></tr>}</tbody></table></div>
-          <p className="nota">Realizado: pagamentos e recebimentos baixados em cada conta no mês, mais tarifas e transferências. Projetado: o saldo do fim do mês menos o que está programado para pagar (e mais o programado para receber) naquela conta até o fim do mês. Título em aberto sem conta programada não entra aqui; aparece no fluxo de caixa.{todas ? '' : ' Mostrando só os títulos de ' + obra.codigo + '; marque “todas as obras” para o saldo completo do banco.'}</p>
+          <p className="nota">Realizado: pagamentos e recebimentos baixados em cada conta no mês, mais tarifas e transferências. Projetado: o saldo do fim do mês menos o que está programado para pagar (e mais o programado para receber) naquela conta até o fim do mês. Título em aberto sem conta programada não entra aqui; aparece no fluxo de caixa. Os saldos e a conciliação consideram os títulos de todas as obras pagos ou programados em cada conta, qualquer que seja o filtro de obra.</p>
         </section>
         <Crud table="fin_contas" titulo="Contas bancárias" order="nome" podeExcluir={false} aoMudar={recarregar} cols={[{ k: 'nome', label: 'Nome da conta', req: true }, { k: 'banco', label: 'Banco' }, { k: 'banco_codigo', label: 'Código do banco (3 dígitos)', hide: true, dica: 'Ex.: 001, 237, 341. Necessário para o arquivo de pagamento.' }, { k: 'agencia', label: 'Agência (sem dígito)', hide: true }, { k: 'agencia_dv', label: 'Dígito da agência', hide: true }, { k: 'conta', label: 'Conta (sem dígito)', hide: true }, { k: 'conta_dv', label: 'Dígito da conta', hide: true },
           { k: 'empresa_cnpj_id', label: 'Empresa da conta (CNPJ)', type: 'select', hide: true, options: dados.emps.map((x) => ({ v: x.id, l: `${x.razao} · ${x.cnpj}` })), dica: 'Em branco = empresa principal. Usada no financeiro por empresa.' },
@@ -287,6 +299,23 @@ export default function Financeiro() {
           {dados.caixa.map((l) => <tr key={l.id}><td>{dataBR(l.data)}</td><td>{l.descricao}</td><td>{l.servico}</td><td>{l.cc}</td><td>{l.ref || '—'}</td><td className="dir">{brl(l.valor)}</td><td>{l.criado_por_nome || '—'}</td></tr>)}
           {!dados.caixa.length && <tr><td colSpan="7" className="vazio">Nenhuma despesa de caixa lançada nesta obra.</td></tr>}</tbody></table></div>
       </section>}
+      {bx && (() => { const rec = bx.t.tipo === 'receber'; const esp = bxEsperado(bx); const fecha = Math.abs(n2(bx.valor) - esp) <= 0.01
+        const campo = (k, label, extra = {}) => <label><span>{label}</span><input type="number" step="any" min="0" value={bx[k]} onChange={(e) => bxMuda(k, e.target.value)} {...extra} /></label>
+        return <Modal titulo={rec ? 'Registrar recebimento' : 'Registrar pagamento'} onClose={() => setBx(null)}>
+          <form className="dialogo" style={{ width: 'auto' }} onSubmit={bxSalvar}>
+            <p className="dialogo-msg">{bx.t.favorecido || ''} · {bx.t.documento || bx.t.descricao} · {brl(bx.t.valor)} · vencimento {dataBR(bx.t.vencimento)}</p>
+            <div className="form" style={{ gridTemplateColumns: '1fr 1fr' }}>
+              <label><span>{rec ? 'Data do crédito' : 'Data do pagamento'} *</span><input type="date" required max={hoje} value={bx.data} onChange={(e) => bxMuda('data', e.target.value)} /></label>
+              <label><span>Conta bancária *</span><select required value={bx.conta} onChange={(e) => bxMuda('conta', e.target.value)}><option value="">—</option>{optContas.map((c) => <option key={c.v} value={c.v}>{c.l}</option>)}</select></label>
+              {!rec && campo('juros', 'Juros (R$)')}{!rec && campo('multa', 'Multa (R$)')}
+              {campo('desconto', rec ? 'Diferença / glosa no recebimento (R$)' : 'Desconto (R$)')}
+              {campo('valor', (rec ? 'Valor recebido (R$)' : 'Valor pago (R$)') + ' *', { required: true })}
+              <label><span>Forma</span><select value={bx.forma} onChange={(e) => bxMuda('forma', e.target.value)}><option value="">—</option>{[...FORMAS, ...(bx.forma && !FORMAS.some((f) => f.v === bx.forma) ? [{ v: bx.forma, l: bx.forma }] : [])].map((f) => <option key={f.v} value={f.v}>{f.l}</option>)}</select></label>
+            </div>
+            <p className={fecha ? 'nota' : 'erro'}>{rec ? `Título de ${brl(bx.t.valor)} − diferença = ${brl(esp)}.` : `Título de ${brl(bx.t.valor)} + juros e multa − desconto = ${brl(esp)}.`}
+              {fecha ? ' O valor é recalculado quando você informa ' + (rec ? 'a diferença.' : 'juros, multa ou desconto.') : ` O valor informado não fecha com essa conta. Para ${rec ? 'receber' : 'pagar'} só uma parte, use “Parcial”.`}</p>
+            <div className="form-acoes"><button type="button" className="sec" onClick={() => setBx(null)}>Cancelar</button><button className="confirma" disabled={!fecha}>{rec ? 'Registrar recebimento' : 'Registrar pagamento'}</button></div>
+          </form></Modal> })()}
       {rem && <Modal titulo="Arquivo de pagamento ao banco" onClose={() => setRem(null)} largo>
         {rem.arq ? <p><b>{rem.arq.nome}</b> baixado · arquivo nº {rem.sequencial} da conta {rem.conta.nome} · {rem.arq.pagamentos} pagamento(s) em {rem.arq.lotes} lote(s) · <b>{brl(rem.arq.total)}</b> · pagamento em {dataBR(rem.data)}</p>
           : <p className="erro">Nenhum pagamento pôde entrar no arquivo para {dataBR(rem.data)} nesta conta. Nada foi gerado.</p>}
@@ -295,7 +324,9 @@ export default function Financeiro() {
           <p className="aviso">Envie o arquivo pelo internet banking da empresa. O layout é o padrão FEBRABAN (CNAB 240); cada banco homologa o arquivo antes do primeiro uso e pode pedir ajustes. Depois que o banco confirmar os pagamentos, dê a baixa dos títulos aqui.</p></>}
         {rem.fora.length > 0 && <><h4>Ficaram fora do arquivo</h4>
           <table><thead><tr><th>Título</th><th className="dir">Valor</th><th>Motivo</th></tr></thead>
-            <tbody>{rem.fora.map((f, i) => <tr key={i}><td>{f.descricao}</td><td className="dir">{brl(f.valor)}</td><td>{f.motivo}</td></tr>)}</tbody></table></>}
+            <tbody>{rem.fora.map((f, i) => <tr key={i}><td>{f.descricao}</td><td className="dir">{brl(f.valor)}</td><td>{f.motivo}</td></tr>)}</tbody></table>
+          {rem.fora.some((f) => f.reenviar) && <p className="aviso">Há pagamento que já foi em um arquivo anterior e o banco não rejeitou. Reenvie só se o arquivo anterior não chegou a ser transmitido ao banco, para não pagar duas vezes.{' '}
+            <button className="link" onClick={async () => (await confirmar(`Gerar um novo arquivo incluindo de novo ${rem.fora.filter((f) => f.reenviar).length} pagamento(s) já enviado(s)? Se o arquivo anterior foi transmitido, o banco pode pagar em dobro.`, { titulo: 'Reenviar pagamentos', ok: 'Reenviar', perigo: true })) && gerarRemessa(rem.contaId, rem.data, true)}>Reenviar os já enviados</button></p>}</>}
         <div className="form-acoes"><button onClick={() => setRem(null)}>Fechar</button></div>
       </Modal>}
       {ret && <Modal titulo={'Retorno do banco · ' + ret.nome} onClose={() => setRet(null)} largo>

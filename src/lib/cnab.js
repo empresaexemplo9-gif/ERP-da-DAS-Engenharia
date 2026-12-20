@@ -7,6 +7,8 @@ const V = (v, n) => N(Math.round(Number(v) * 100), n)                           
 const B = (n) => ' '.repeat(n)
 const K = (v, n) => String(v ?? '').replace(/[^\x21-\x7e]/g, '').slice(0, n).padEnd(n, ' ')   // chave PIX: como foi cadastrada (e-mail em minúsculas, +55 no telefone)
 const PIX = { telefone: '01', email: '02', cpf_cnpj: '03', aleatoria: '04' }
+// telefone da chave PIX com o código do país: DDD + número tem 10 ou 11 dígitos (o DDD 55 existe, no RS); só com 12 ou 13 o 55 inicial já é o do país
+export const foneE164 = (v) => { const d = String(v ?? '').replace(/\D/g, '').replace(/^0+/, ''); return '+' + (d.length >= 12 && d.startsWith('55') ? d : '55' + d) }
 export const formaDe = (l, bancoEmpresa) => (l.pix_tipo ? '45' : N(l.banco, 3) === N(bancoEmpresa, 3) ? '01' : '41')
 const dv = (v) => { const s = limpa(v).trim(); return s ? s.slice(0, 1) : ' ' }
 const dma = (iso) => iso.slice(8, 10) + iso.slice(5, 7) + iso.slice(0, 4)
@@ -30,7 +32,7 @@ export function montarCnab240(r, agora = new Date()) {
       out.push(reg([empresa[0], lote, '3', N(++seq, 5), 'A', '0', '00', pix ? '009' : ted ? '018' : '000', N(l.banco, 3), N(l.agencia, 5), ' ', N(l.conta, 12), dv(l.conta_dv), ' ', A(l.nome, 30),
         A((l.origem + l.origem_id).replace(/[^A-Za-z0-9]/g, '').slice(-20), 20), dma(r.data), 'BRL', N(0, 15), V(l.valor, 15), B(20), N(0, 8), N(0, 15), A(l.ref, 40), B(2), ted ? (g.servico === '30' ? '00004' : '00005') : B(5), B(2), B(3), '0', B(10)], 'segmento A'))
       if (pix) {   // segmento B do PIX: forma de iniciação e chave (com chave CPF/CNPJ, vale a inscrição do favorecido)
-        const fone = l.pix_tipo === 'telefone' ? '+' + String(l.pix_chave).replace(/\D/g, '').replace(/^(?!55)/, '55') : null
+        const fone = l.pix_tipo === 'telefone' ? foneE164(l.pix_chave) : null
         out.push(reg([empresa[0], lote, '3', N(++seq, 5), 'B', PIX[l.pix_tipo] + ' ', doc.length === 14 ? '2' : '1', N(doc, 14), B(35), B(60), K(l.pix_tipo === 'cpf_cnpj' ? '' : fone || (l.pix_tipo === 'email' ? String(l.pix_chave).toLowerCase() : l.pix_chave), 99), N(0, 6), N(0, 8)], 'segmento B (PIX)'))
       } else
       out.push(reg([empresa[0], lote, '3', N(++seq, 5), 'B', B(3), doc.length === 14 ? '2' : '1', N(doc, 14), B(30), N(0, 5), B(15), B(15), B(20), N(0, 5), B(3), B(2), dma(r.data), V(l.valor, 15), N(0, 15), N(0, 15), N(0, 15), N(0, 15), B(15), '0', N(0, 6), N(0, 8)], 'segmento B'))

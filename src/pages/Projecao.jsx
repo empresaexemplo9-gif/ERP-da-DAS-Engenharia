@@ -8,14 +8,17 @@ import { pedirMotivo, excluirMotivo } from '../lib/Crud'
 
 // registro automático do que mudou em relação à projeção salva anterior, item a item, com observação
 // diferença do plano de custo (serviços e recursos) entre esta projeção e a anterior salva
-function RecursosMudancas({ pj, anterior }) {
-  const { dados, erro } = useDados(() => q(sb.rpc('projecao_recursos_mudancas', { p_proj: pj.id })).catch((x) => { if (/schema cache|projecao_recursos_mudancas/i.test(x.message)) return []; throw x }), [pj.id, pj.status])
+function RecursosMudancas({ pj, anterior, edita }) {
+  const { dados, erro, recarregar } = useDados(() => q(sb.rpc('projecao_recursos_mudancas', { p_proj: pj.id })).catch((x) => { if (/schema cache|projecao_recursos_mudancas/i.test(x.message)) return []; throw x }), [pj.id, pj.status])
   const v = (m, x) => (x == null ? '—' : /^-?\d+(\.\d+)?$/.test(x) ? (['preço', 'faturamento', 'recurso incluído', 'recurso retirado'].includes(m.campo) ? brl(x) : num(x, 4)) : x)
+  const chave = (m) => ({ projecao_id: pj.id, servico: m.servico, recurso: m.recurso || '', campo: m.campo })
+  const obs = (m, t) => tentar(() => (t.trim() ? q(sb.from('projecao_recurso_obs').upsert({ ...chave(m), obs: t.trim() })) : q(sb.from('projecao_recurso_obs').delete().match(chave(m)))), recarregar)
   if (erro) return <Erro msg={erro} />
   return (<><h4>Serviços e recursos do plano de custo: o que mudou em relação à projeção {anterior.numero}</h4>
-    <table><thead><tr><th>Serviço</th><th>Recurso</th><th>Mudança</th><th className="dir">Antes</th><th className="dir">Agora</th></tr></thead>
-      <tbody>{(dados || []).map((m, i) => <tr key={i}><td>{m.servico}</td><td>{m.recurso || '—'}</td><td>{m.campo}</td><td className="dir">{v(m, m.antes)}</td><td className="dir">{v(m, m.depois)}</td></tr>)}
-        {dados && !dados.length && <tr><td colSpan="5" className="vazio">Nenhum serviço ou recurso mudou em relação à projeção anterior.</td></tr>}</tbody></table></>)
+    <table><thead><tr><th>Serviço</th><th>Recurso</th><th>Mudança</th><th className="dir">Antes</th><th className="dir">Agora</th><th>Observação</th></tr></thead>
+      <tbody>{(dados || []).map((m, i) => <tr key={i}><td>{m.servico}</td><td>{m.recurso || '—'}</td><td>{m.campo}</td><td className="dir">{v(m, m.antes)}</td><td className="dir">{v(m, m.depois)}</td>
+        <td>{edita ? <input defaultValue={m.obs || ''} key={m.servico + (m.recurso || '') + m.campo + (m.obs || '')} placeholder="Por que mudou" onBlur={(e) => e.target.value !== (m.obs || '') && obs(m, e.target.value)} aria-label={`Observação ${m.servico} ${m.recurso || ''} ${m.campo}`} /> : m.obs || '—'}</td></tr>)}
+        {dados && !dados.length && <tr><td colSpan="6" className="vazio">Nenhum serviço ou recurso mudou em relação à projeção anterior.</td></tr>}</tbody></table></>)
 }
 
 function Mudancas({ pj, anterior, edita }) {
@@ -28,7 +31,7 @@ function Mudancas({ pj, anterior, edita }) {
         <td className="dir">{m.qtd_antes == null ? '—' : num(m.qtd_antes, 4)}</td><td className="dir">{m.qtd_depois == null ? '—' : num(m.qtd_depois, 4)} {m.unidade}</td><td className="dir">{m.valor_antes == null ? '—' : brl(m.valor_antes)}</td><td className="dir">{m.valor_depois == null ? '—' : brl(m.valor_depois)}</td>
         <td>{edita ? <input defaultValue={m.obs || ''} key={m.item_id + (m.obs || '')} placeholder="Por que mudou" onBlur={(e) => e.target.value !== (m.obs || '') && obs(m, e.target.value)} aria-label={'Observação ' + m.codigo} /> : m.obs || '—'}</td></tr>)}
         {dados && !dados.length && <tr><td colSpan="7" className="vazio">Nenhuma mudança de quantidade, valor ou distribuição em relação à projeção anterior.</td></tr>}</tbody></table>
-    <RecursosMudancas pj={pj} anterior={anterior} />
+    <RecursosMudancas pj={pj} anterior={anterior} edita={edita} />
   </section>)
 }
 

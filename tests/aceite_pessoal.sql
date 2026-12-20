@@ -14,6 +14,7 @@ begin
 end $$;
 create or replace function pg_temp.confere(cond boolean, rotulo text) returns void language plpgsql as $$
 begin if cond is not true then raise exception 'FALHA: %', rotulo; end if; raise notice 'OK  %', rotulo; end $$;
+insert into regras (chave, valor) values ('ponto_antecipado', 'true'::jsonb) on conflict do nothing;   -- o cenário envia o ponto de dezembro antes de 25/12 (revisão 4: por padrão, só depois do fim do período)
 
 select pg_temp.como('d');
 select usuario_definir('00000000-0000-0000-0000-00000000000e','engenheiro','Eng Teste', array(select id from obras));

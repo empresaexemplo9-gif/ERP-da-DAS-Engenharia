@@ -7,7 +7,10 @@ export const dataBR = (d) => (d ? String(d).slice(0, 10).split('-').reverse().jo
 export const dataHora = (d) => (d ? new Date(d).toLocaleString('pt-BR') : '—')
 export const MESES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez']
 export const mesBR = (c) => (c ? `${MESES[Number(String(c).slice(5, 7)) - 1]}/${String(c).slice(0, 4)}` : '—')
-export const hojeISO = () => new Date().toISOString().slice(0, 10)
+// data de hoje no fuso de quem digita (o ISO direto é UTC: depois das 21h de Brasília já daria o dia seguinte)
+export const hojeISO = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10) }
+// senha forte: a mesma regra na criação da conta, na troca e na redefinição
+export const senhaFraca = (s) => (String(s || '').length < 10 || !/[A-Za-zÀ-ÿ]/.test(s) || !/\d/.test(s) ? 'A senha precisa ter ao menos 10 caracteres, com letras e números.' : null)
 export const fimDoMes = (comp) => { const [a, m] = comp.split('-').map(Number); return new Date(Date.UTC(a, m, 0)).toISOString().slice(0, 10) }
 export const soma = (arr, f) => arr.reduce((s, x) => s + (Number(f(x)) || 0), 0)
 

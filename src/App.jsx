@@ -1,6 +1,6 @@
 import { useEffect, useState, createContext, useContext } from 'react'
 import { sb, q, configurado, modoTeste } from './lib/sb'
-import { PERFIS, Erro, Avisos, Dialogos, Limite, Carregando, avisar } from './lib/util'
+import { PERFIS, Erro, Avisos, Dialogos, Limite, Carregando, avisar, senhaFraca } from './lib/util'
 import { tabelasParaExcel } from './lib/xlsx'
 import Painel from './pages/Painel'
 import Cadastros from './pages/Cadastros'
@@ -11,7 +11,7 @@ import Equipamentos from './pages/Equipamentos'
 import Compras from './pages/Compras'
 import Medicoes from './pages/Medicoes'
 import OutrosCustos from './pages/OutrosCustos'
-import { PortaDuasEtapas, DuasEtapas } from './lib/DuasEtapas'
+import { PortaDuasEtapas, DuasEtapas, NovaSenha } from './lib/DuasEtapas'
 import Regras from './pages/Regras'
 import Terceiros from './pages/Terceiros'
 import Fechamento from './pages/Fechamento'
@@ -30,6 +30,9 @@ import Impostos from './pages/Impostos'
 import Validar from './pages/Validar'
 import Usuarios from './pages/Usuarios'
 import Auditoria from './pages/Auditoria'
+
+// quem chega pelo link de redefinição de senha do e-mail (o endereço traz a marca antes de a sessão ser montada)
+const veioRedefinir = typeof window !== 'undefined' && /type=recovery/.test(window.location.hash + window.location.search)
 
 export const Ctx = createContext(null)
 export const useApp = () => useContext(Ctx)
@@ -127,12 +130,16 @@ function Login() {
   const enviar = async (e) => {
     e.preventDefault(); setErro(null); setAviso(null); setOcupado(true)
     try {
-      if (modo === 'entrar') {
+      if (modo === 'esqueci') {
+        const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin })
+        if (error) throw new Error(/rate limit|security purposes/i.test(error.message) ? 'Aguarde um minuto antes de pedir outro e-mail.' : error.message)
+        setAviso('Se este e-mail tiver conta, enviamos um link para criar uma nova senha. Abra-o neste aparelho.'); setModo('entrar')
+      } else if (modo === 'entrar') {
         const { error } = await sb.auth.signInWithPassword({ email, password: senha })
         if (error) throw new Error(error.message === 'Invalid login credentials' ? 'E-mail ou senha incorretos.'
           : error.message === 'Email not confirmed' ? 'Confirme o seu e-mail pelo link enviado antes de entrar.' : error.message)
       } else {
-        if (senha.length < 10 || !/[A-Za-zÀ-ÿ]/.test(senha) || !/\d/.test(senha)) throw new Error('A senha precisa ter ao menos 10 caracteres, com letras e números.')
+        const fraca = senhaFraca(senha); if (fraca) throw new Error(fraca)
         const { data, error } = await sb.auth.signUp({ email, password: senha, options: { data: { nome }, emailRedirectTo: window.location.origin } })
         if (error) throw new Error(error.message)
         if (!data.session) { setAviso('Conta criada. Confirme pelo link enviado ao seu e-mail e depois entre.'); setModo('entrar') }
@@ -144,16 +151,18 @@ function Login() {
       <form onSubmit={enviar} className="cartao">
         <Marca />
         <div className="faixa" />
-        <h1>{modo === 'entrar' ? 'Entrar' : 'Criar conta'}</h1>
+        <h1>{modo === 'entrar' ? 'Entrar' : modo === 'esqueci' ? 'Esqueci a senha' : 'Criar conta'}</h1>
         <p className="sub">Planejamento, campo, medição e fechamento num sistema só.</p>
         {modo === 'criar' && <label><span>Nome</span><input value={nome} onChange={(e) => setNome(e.target.value)} required /></label>}
         <label><span>E-mail</span><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="username" /></label>
-        <label><span>Senha</span><input type="password" value={senha} onChange={(e) => setSenha(e.target.value)} required minLength={8}
-          autoComplete={modo === 'entrar' ? 'current-password' : 'new-password'} /></label>
+        {modo !== 'esqueci' && <label><span>Senha</span><input type="password" value={senha} onChange={(e) => setSenha(e.target.value)} required minLength={modo === 'criar' ? 10 : 1}
+          autoComplete={modo === 'entrar' ? 'current-password' : 'new-password'} /></label>}
+        {modo === 'esqueci' && <p className="nota">Informe o e-mail da sua conta. Você recebe um link para criar uma nova senha.</p>}
         <Erro msg={erro} />{aviso && <div className="aviso">{aviso}</div>}
-        <button disabled={ocupado}>{ocupado ? 'Aguarde…' : modo === 'entrar' ? 'Entrar' : 'Criar conta'}</button>
+        <button disabled={ocupado}>{ocupado ? 'Aguarde…' : modo === 'entrar' ? 'Entrar' : modo === 'esqueci' ? 'Enviar o link' : 'Criar conta'}</button>
+        {modo === 'entrar' && <button type="button" className="link" onClick={() => { setModo('esqueci'); setErro(null); setAviso(null) }}>Esqueci a senha</button>}
         <button type="button" className="link" onClick={() => { setModo(modo === 'entrar' ? 'criar' : 'entrar'); setErro(null) }}>
-          {modo === 'entrar' ? 'Primeiro acesso? Criar conta' : 'Já tenho conta'}
+          {modo === 'entrar' ? 'Primeiro acesso? Criar conta' : modo === 'esqueci' ? 'Voltar para a entrada' : 'Já tenho conta'}
         </button>
         <small>Contas novas ficam sem acesso até o diretor liberar o perfil e as obras.</small>
       </form>
@@ -170,13 +179,13 @@ export default function App() {
   const [tela, setTela] = useState(() => location.hash.slice(1) || 'painel')
   const [obraId, setObraId] = useState(() => localStorage.getItem('obra') || '')
   const [menu, setMenu] = useState(false); const [seg, setSeg] = useState(false)
-  const online = useOnline(); const [passou2, setPassou2] = useState(false)
+  const online = useOnline(); const [passou2, setPassou2] = useState(false); const [redefinir, setRedefinir] = useState(veioRedefinir)
 
   useEffect(() => {
     if (!configurado) return
     if (modoTeste) { setSessao({ teste: true }); return }
     sb.auth.getSession().then(({ data }) => setSessao(data.session))
-    const { data: sub } = sb.auth.onAuthStateChange((_e, s) => setSessao(s))
+    const { data: sub } = sb.auth.onAuthStateChange((e, s) => { if (e === 'PASSWORD_RECOVERY') setRedefinir(true); setSessao(s) })
     return () => sub.subscription.unsubscribe()
   }, [])
   useEffect(() => { const f = () => setTela(location.hash.slice(1) || 'painel'); window.addEventListener('hashchange', f); return () => window.removeEventListener('hashchange', f) }, [])
@@ -204,6 +213,16 @@ export default function App() {
   if (sessao === undefined) return <div className="login"><Carregando /></div>
   if (!sessao) return <Login />
   if (!modoTeste && !passou2) return <PortaDuasEtapas key={sessao.user.id} marca={<Marca />}><Liberar ok={() => setPassou2(true)} /></PortaDuasEtapas>
+  // chegou pelo link do e-mail: antes de qualquer tela, define a nova senha
+  if (redefinir) return (
+    <div className="login"><div className="cartao">
+      <Marca /><div className="faixa" />
+      <h1>Nova senha</h1><p className="sub">Defina a nova senha da sua conta para continuar.</p>
+      <NovaSenha aoGravar={() => { setRedefinir(false); window.location.hash = 'painel' }} />
+      <button className="link" onClick={() => { setRedefinir(false); sb.auth.signOut() }}>Sair sem trocar</button>
+      <Avisos />
+    </div></div>
+  )
   if (erro) return <div className="login"><div className="cartao"><Marca /><Erro msg={/Failed to fetch|NetworkError|Load failed/i.test(erro) ? 'Sem conexão com o servidor. Verifique a internet.' : erro} />
     <button onClick={() => { setErro(null); carregar() }}>Tentar de novo</button><button className="link" onClick={() => sb.auth.signOut()}>Sair</button></div></div>
   if (!app) return <div className="login"><Carregando /></div>

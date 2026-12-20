@@ -3,6 +3,7 @@ import { sb, q } from '../lib/sb'
 import { Crud } from '../lib/Crud'
 import { useDados, Erro, Carregando, Selo, Modal, brl, num, dataBR, mesBR, hojeISO, soma, tentar, avisar, confirmar, perguntar } from '../lib/util'
 import { useApp } from '../App'
+import { todos } from './Colaboradores'
 
 export const TIPOS = { T: 'Trabalhado', DT: 'Folga trabalhada', F: 'Falta', A: 'Atestado médico', AB: 'Abonado', B: 'Banco de folga', D: 'Descanso', FE: 'Férias', P: 'Previdência (INSS)', VF: 'Visita familiar', C: 'Transferido para outra obra' }
 const ST = { aberto: ['Aberto para lançamento', ''], enviado: ['Aguardando aprovação do engenheiro', 'alerta'], aprovado: ['Aprovado · aguardando a folha', 'azul'], folha_fechada: ['Folha fechada', 'ok'] }
@@ -12,7 +13,8 @@ const dow = (d) => new Date(d + 'T12:00').getDay()
 const hm = (t) => (t ? String(t).slice(0, 5) : '')
 
 export default function Ponto() {
-  const { obra, eh } = useApp()
+  const { obra, eh, regra } = useApp()
+  const antecipado = regra('ponto_antecipado', false) === true   // regra da empresa: enviar antes do fim do período e lançar data futura
   const lanca = eh('adm', 'dp', 'diretor')
   const [mes, setMes] = useState(null); const [aba, setAba] = useState('dia'); const [dia, setDia] = useState(hojeISO()); const [equipe, setEquipe] = useState('')
   const [ed, setEd] = useState({}); const [ocupado, setOcupado] = useState(false); const [branco, setBranco] = useState(false)
@@ -23,13 +25,13 @@ export default function Ponto() {
     const per = await q(sb.rpc('ponto_periodo', { p_obra: obra.id, p_comp: comp }))
     const p = Array.isArray(per) ? per[0] : per
     const [cols, dias, periodo, feriados, equipes, cfg, extras, transf, entradas, vig] = await Promise.all([
-      q(sb.from('colaboradores').select('*, funcoes(nome)').eq('obra_id', obra.id).in('situacao', ['ativo', 'desligado']).order('nome')),
-      q(sb.from('ponto_dias').select('*').eq('obra_id', obra.id).gte('data', p.ini).lte('data', p.fim).limit(5000)),
+      todos(() => sb.from('colaboradores').select('*, funcoes(nome)').eq('obra_id', obra.id).in('situacao', ['ativo', 'desligado']).order('nome').order('id')),
+      todos(() => sb.from('ponto_dias').select('*').eq('obra_id', obra.id).gte('data', p.ini).lte('data', p.fim).order('data').order('colaborador_id')),   // todas as linhas do período, página a página
       q(sb.from('ponto_periodos').select('*').eq('obra_id', obra.id).eq('competencia', comp).maybeSingle()),
       q(sb.from('feriados').select('*').gte('data', p.ini).lte('data', p.fim)),
       q(sb.from('equipes').select('*').eq('obra_id', obra.id).order('nome')),
       q(sb.from('ponto_config').select('*').eq('obra_id', obra.id).single()),
-      q(sb.from('ponto_extras').select('*').eq('obra_id', obra.id).eq('competencia', comp)),
+      todos(() => sb.from('ponto_extras').select('*').eq('obra_id', obra.id).eq('competencia', comp).order('id')),
       // quem saiu por transferência continua na lista até a véspera; quem chegou só entra a partir da data da transferência
       q(sb.rpc('ponto_transferidos', { p_obra: obra.id, p_ini: p.ini, p_fim: p.fim })).catch(() => []),
       q(sb.from('colab_transferencias').select('colaborador_id, data').eq('para_obra', obra.id).gt('data', p.ini)).catch(() => []),
@@ -68,8 +70,11 @@ export default function Ponto() {
   if (!dados) return <Carregando />
   const dias = dts(dados.ini, dados.fim)
   const set = (id, k, v) => setEd({ ...ed, [id]: { ...ed[id], [k]: v } })
+  const e1236 = (c) => dados.equipes.find((x) => x.id === c.equipe_id)?.escala === '12x36'   // na escala 12 × 36 o descanso cai em qualquer dia
+  const futuro = dia > hojeISO() && !antecipado
   const salvarDia = async () => {
     if (ocupado) return
+    if (futuro && doDia.some((c) => ed[c.id]?.tipo !== 'FE')) return avisar(`O ponto é lançado até a data de hoje: ${dataBR(dia)} ainda não aconteceu. Só férias (FE) podem ser lançadas adiante.`, 'erro')
     setOcupado(true)
     await tentar(() => q(sb.from('ponto_dias').upsert(doDia.map((c) => { const e = ed[c.id]; const trab = ['T', 'DT'].includes(e.tipo)
       return { obra_id: obra.id, colaborador_id: c.id, data: dia, tipo: e.tipo, entrada: trab ? e.entrada || null : null, saida: trab ? e.saida || null : null, intervalo_min: Number(e.intervalo_min) || 0, int_saida: trab ? e.int_saida || null : null, int_volta: trab ? e.int_volta || null : null, cafe: !!e.cafe, almoco: !!e.almoco, lanche: !!e.lanche, jantar: !!e.jantar } }), { onConflict: 'colaborador_id,data' })),
@@ -78,6 +83,7 @@ export default function Ponto() {
   }
   const fluxo = async (acao) => {
     let motivo = null
+    if (acao === 'enviar' && hojeISO() < dados.fim && !antecipado) return avisar(`O período vai até ${dataBR(dados.fim)}: o ponto só é enviado depois do último dia, com todos os dias lançados.`, 'erro')
     if (acao === 'devolver') { const r = await perguntar('Devolver o ponto para correção', [{ k: 'motivo', label: 'Motivo', type: 'textarea', req: true }], { msg: 'O período volta a ficar aberto para o ADM corrigir. Se a folha já foi calculada, o cálculo é descartado.', ok: 'Devolver' }); if (!r) return; motivo = r.motivo }
     else if (!(await confirmar(acao === 'enviar' ? 'Depois de enviado, o ponto do período fica travado até o engenheiro aprovar ou devolver.' : 'O ponto aprovado segue para o DP calcular a folha.',
       { titulo: (acao === 'enviar' ? 'Enviar ponto de ' : 'Aprovar ponto de ') + mesBR(comp), ok: acao === 'enviar' ? 'Enviar para aprovação' : 'Aprovar ponto' }))) return
@@ -123,7 +129,7 @@ export default function Ponto() {
           <thead><tr><th>Chapa</th><th>Colaborador</th><th>Tipo do dia</th><th>Entrada</th><th>Saída p/ intervalo</th><th>Volta</th><th>Saída</th><th>Intervalo (min)</th><th>C</th><th>A</th><th>L</th><th>J</th><th className="dir">Trabalhadas</th><th className="dir">Noturnas</th><th className="dir">Extras</th><th className="dir">Acima do limite</th></tr></thead>
           <tbody>{doDia.map((c) => { const e = ed[c.id]; if (!e) return null; const r = reg(c, dia); const trab = ['T', 'DT'].includes(e.tipo); const tr = !(aberto && lanca)
             return <tr key={c.id} className={r && (r.he50_acima || r.he100_acima) ? 'acima' : ''}><td style={{ whiteSpace: 'nowrap' }}>{c.chapa}</td><td style={{ whiteSpace: 'nowrap' }}>{c.nome}{c.transferido && <> <Selo tom="azul">transferido em {dataBR(c.transferido)}</Selo></>}{!e.salvo && <> <Selo tom="alerta">não gravado</Selo></>}</td>
-              <td><select disabled={tr} value={e.tipo} onChange={(x) => set(c.id, 'tipo', x.target.value)} aria-label={'Tipo ' + c.nome}>{Object.entries(TIPOS).filter(([k]) => folga(dia) || dow(dia) === 6 || k !== 'D').map(([k, l]) => <option key={k} value={k}>{k} · {l}</option>)}</select></td>
+              <td><select disabled={tr} value={e.tipo} onChange={(x) => set(c.id, 'tipo', x.target.value)} aria-label={'Tipo ' + c.nome}>{Object.entries(TIPOS).filter(([k]) => folga(dia) || dow(dia) === 6 || k !== 'D' || e1236(c) || e.tipo === 'D').map(([k, l]) => <option key={k} value={k}>{k} · {l}</option>)}</select></td>
               <td><input type="time" disabled={tr || !trab} value={trab ? e.entrada : ''} onChange={(x) => set(c.id, 'entrada', x.target.value)} aria-label={'Entrada ' + c.nome} /></td>
               <td><input type="time" disabled={tr || !trab} value={trab ? e.int_saida || '' : ''} onChange={(x) => set(c.id, 'int_saida', x.target.value)} aria-label={'Saída para o intervalo ' + c.nome} /></td>
               <td><input type="time" disabled={tr || !trab} value={trab ? e.int_volta || '' : ''} onChange={(x) => set(c.id, 'int_volta', x.target.value)} aria-label={'Volta do intervalo ' + c.nome} /></td>
@@ -181,6 +187,7 @@ export default function Ponto() {
               <td className="dir">{num(soma(rs, (r) => r.he100 - r.a100))}</td><td className="dir">{num(soma(rs, (r) => r.a50 + r.a100))}</td><td className="dir">{soma(rs, (r) => r.faltas) || ''}</td><td className="dir">{soma(rs, (r) => r.refe)}</td><td className="dir">{brl(soma(rs, (r) => r.reemb))}</td></tr> }))}</tbody></table></div>
       </section>}
 
+      {aba === 'extras' && <p className="nota">Lançamentos com o detalhe “DGP” vêm do DGP aprovado, e os de adiantamento salarial vêm do título pago ao colaborador: aparecem aqui para conferência e não podem ser alterados nem excluídos nesta tela.</p>}
       {aba === 'extras' && <Crud key={comp + status} table="ponto_extras" titulo="Horas adicionais, reembolsos, gratificações e descontos" filter={{ obra_id: obra.id, competencia: comp }} order="id" podeEditar={aberto && lanca} aoMudar={recarregar}
         antesSalvar={(r) => { if (['he50', 'he100'].includes(r.tipo)) r.valor = null; else r.quantidade = null; return r }} cols={[
           { k: 'colaborador_id', label: 'Colaborador', type: 'select', req: true, options: optCol },

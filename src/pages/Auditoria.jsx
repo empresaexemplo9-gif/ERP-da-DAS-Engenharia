@@ -3,6 +3,8 @@ import { sb, q } from '../lib/sb'
 import { useDados, Erro, dataHora } from '../lib/util'
 import { useApp } from '../App'
 
+// o engenheiro vê a trilha das tabelas operacionais da obra; itens sem obra, usuários e pessoal ficam com o diretor
+const SO_DIRETOR = ['compra_itens', 'medicao_itens', 'contrato_qtd', 'obras', 'perfis', 'usuario_obras']
 const ACAO = { INSERT: 'Criação', UPDATE: 'Alteração', DELETE: 'Exclusão' }
 export default function Auditoria() {
   const { obra, eh } = useApp()
@@ -23,7 +25,7 @@ export default function Auditoria() {
       <div className="bloco-topo"><h3>Trilha de auditoria</h3>
         <select value={tab} onChange={(e) => setTab(e.target.value)} aria-label="Tabela">
           <option value="">Todas as tabelas</option>
-          {['compras', 'compra_itens', 'producao', 'planejamentos', 'medicoes', 'medicao_itens', 'lancamentos_custo', 'fechamentos', 'projecoes', 'contrato_itens', 'contrato_qtd', 'equipamentos', 'equip_apontamentos', 'obras', 'perfis', 'usuario_obras'].map((t) => <option key={t}>{t}</option>)}
+          {['compras', 'compra_itens', 'producao', 'planejamentos', 'medicoes', 'medicao_itens', 'lancamentos_custo', 'fechamentos', 'projecoes', 'contrato_itens', 'contrato_qtd', 'equipamentos', 'equip_apontamentos', 'obras', 'perfis', 'usuario_obras'].filter((t) => eh('diretor') || !SO_DIRETOR.includes(t)).map((t) => <option key={t}>{t}</option>)}
         </select>
         {eh('diretor') && <label className="linha"><input type="checkbox" checked={soObra} onChange={(e) => setSoObra(e.target.checked)} /> Só a obra selecionada</label>}
       </div>

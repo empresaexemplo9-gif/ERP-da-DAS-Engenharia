@@ -16,6 +16,7 @@ select pg_temp.como('d');
 select usuario_definir('00000000-0000-0000-0000-000000000001','dp','DP Teste', '{}');
 select usuario_definir('00000000-0000-0000-0000-000000000002','adm','ADM Teste', array(select id from obras));
 reset role; select set_config('request.jwt.claim.sub','',false);
+insert into regras (chave, valor) values ('ponto_antecipado', 'true'::jsonb) on conflict do nothing;   -- o cenário envia o ponto de dezembro antes de 25/12 (revisão 4: por padrão, só depois do fim do período)
 update folha_parametros set exemplo = false, salario_minimo = 1500 where ano = 2026;
 update colaboradores set admissao = '2025-06-01' where chapa = 'EX-03';
 create temp table ids as select chapa, id, obra_id from colaboradores; grant select on ids to authenticated;

@@ -10,6 +10,10 @@ export const DOCS = ['CPF', 'Título de eleitor', 'Certidão de alistamento mili
   'Certidão de nascimento ou de casamento', 'Comprovante de residência', 'Comprovante de escolaridade', 'Dependentes: RG ou certidão e CPF de cada um',
   'Cartão da conta bancária para crédito do salário', 'Carteira de trabalho', 'CNH', 'Cartão de vacina atualizado (tétano e febre amarela)', '2 fotos 3×4']
 const CONDICIONAIS = [3, 9, 12]
+// listas completas: o servidor devolve no máximo 1.000 linhas por consulta, então busca página a página até esgotar (a consulta precisa de ordem estável)
+export const todos = async (monta, n = 1000) => { const out = []; for (let i = 0; ; i += n) { const r = await q(monta().range(i, i + n - 1)); out.push(...r); if (r.length < n) return out } }
+// consulta com lista de ids em lotes, para não estourar o tamanho do endereço nem o limite de linhas
+export const emLotes = async (ids, monta, n = 50) => (await Promise.all(Array.from({ length: Math.ceil(ids.length / n) }, (_, i) => q(monta(ids.slice(i * n, i * n + n)))))).flat()
 const SIT = { em_levantamento: ['Em levantamento', 'alerta'], enviada_dp: ['Em registro no DP', 'azul'], devolvida: ['Devolvida', 'ruim'], ativo: ['Ativo', 'ok'], desligado: ['Desligado', ''] }
 
 function Ficha({ col, cad, onClose }) {
@@ -31,6 +35,8 @@ function Ficha({ col, cad, onClose }) {
       const f = cad.funcoes.find((x) => x.id === c.funcao_id)
       const reg = { nome: c.nome.trim(), funcao_id: c.funcao_id || null, equipe_id: c.equipe_id || null, servico: c.servico, tipo: f?.tipo || c.tipo, inicio_previsto: c.inicio_previsto || null, empresa: c.empresa || null, alojado: !!c.alojado, alojamento_id: c.alojado ? c.alojamento_id || null : null }
       let id = c.id
+      // depois de enviada ao DP, a obra só altera equipe, serviço de custo e alojamento: o restante (e os dados privados) é do DP
+      if (id && !editavel) { await q(sb.from('colaboradores').update({ equipe_id: reg.equipe_id, servico: reg.servico, alojado: reg.alojado, alojamento_id: reg.alojamento_id }).eq('id', id)); avisar('Equipe, serviço e alojamento salvos.', 'ok'); onClose(true, id); return }
       if (id) await q(sb.from('colaboradores').update(reg).eq('id', id))
       else id = (await q(sb.from('colaboradores').insert({ ...reg, obra_id: obra.id }).select().single())).id
       await q(sb.from('colaborador_privado').upsert({ colaborador_id: id, cpf: pv.cpf || null, ctps_numero: pv.ctps_numero || null, ctps_serie: pv.ctps_serie || null, nascimento: pv.nascimento || null, sexo: pv.sexo || null, endereco: pv.endereco || null, cep: pv.cep || null, municipio_uf: pv.municipio_uf || null, salario: Number(pv.salario) || 0, dependentes: Number(pv.dependentes) || 0, banco: pv.banco || null, banco_codigo: pv.banco_codigo || null, agencia: pv.agencia || null, conta: pv.conta || null, conta_dv: pv.conta_dv || null, pix_tipo: pv.pix_tipo || null, pix_chave: pv.pix_tipo && pv.pix_tipo !== 'cpf_cnpj' ? pv.pix_chave || null : null,
@@ -51,7 +57,7 @@ function Ficha({ col, cad, onClose }) {
   const finalizar = async () => { const r = await perguntar('Finalizar admissão', [{ k: 'chapa', label: 'Matrícula (chapa)', req: true }, { k: 'admissao', label: 'Data de admissão', type: 'date', req: true, def: c.inicio_previsto || hojeISO() }, { k: 'recibo', label: 'Recibo do eSocial', req: true }],
     { msg: 'Registre a admissão no eSocial e informe os dados abaixo. O colaborador fica ativo na obra, pronto para o ponto.', ok: 'Finalizar admissão' }); r && fluxo('finalizar', r, 'Admissão finalizada: colaborador ativo.') }
   const devolver = async () => { const r = await perguntar('Devolver admissão à obra', [{ k: 'motivo', label: 'O que falta ou está errado', type: 'textarea', req: true }], { ok: 'Devolver' }); r && fluxo('devolver', r) }
-  const desligar = async () => { const r = await perguntar('Desligar colaborador', [{ k: 'demissao', label: 'Data de demissão', type: 'date', req: true, def: hojeISO() }, { k: 'recibo', label: 'Recibo do eSocial (desligamento)' }, { k: 'motivo', label: 'Observação', type: 'textarea' }],
+  const desligar = async () => { const r = await perguntar('Desligar colaborador', [{ k: 'demissao', label: 'Data de demissão', type: 'date', req: true, def: hojeISO() }, { k: 'recibo', label: 'Recibo do eSocial (desligamento)', req: true }, { k: 'motivo', label: 'Observação', type: 'textarea' }],
     { msg: 'Depois da data de demissão o colaborador não recebe mais ponto. O registro no eSocial é feito fora do sistema: informe aqui o número do recibo.', ok: 'Desligar', perigo: true }); r && fluxo('desligar', r) }
   const pedirDemissao = async () => { const r = await perguntar('Pedir a demissão ao DP', [{ k: 'motivo', label: 'Motivo do pedido', type: 'textarea', req: true }],
     { msg: 'O DP é avisado e faz o desligamento. Até lá o colaborador segue ativo e recebendo ponto.', ok: 'Enviar pedido' }); r && fluxo('pedir_demissao', r, 'Pedido de demissão enviado ao DP.') }
@@ -88,7 +94,7 @@ function Ficha({ col, cad, onClose }) {
         <label><span>Equipe</span><select disabled={!vePriv} value={c.equipe_id || ''} onChange={(e) => setC({ ...c, equipe_id: e.target.value })}><option value="">—</option>{cad.equipes.map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}</select></label>
         <label><span>Serviço de custo *</span><select required disabled={!vePriv} value={c.servico} onChange={(e) => setC({ ...c, servico: e.target.value })}><option value="">—</option>{servicos.map((s) => <option key={s.codigo} value={s.codigo}>{s.codigo} · {s.nome}</option>)}</select></label>
         <label><span>Data prevista de início</span><input type="date" disabled={!editavel} value={c.inicio_previsto || ''} onChange={(e) => setC({ ...c, inicio_previsto: e.target.value })} /></label>
-        <label><span>Empresa do registro</span><input disabled={!vePriv} value={c.empresa || ''} onChange={(e) => setC({ ...c, empresa: e.target.value })} placeholder="Em branco = a própria empresa" /></label>
+        <label><span>Empresa do registro</span><input disabled={!editavel} value={c.empresa || ''} onChange={(e) => setC({ ...c, empresa: e.target.value })} placeholder="Em branco = a própria empresa" /></label>
         <label style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><input type="checkbox" disabled={!vePriv} checked={!!c.alojado} onChange={(e) => setC({ ...c, alojado: e.target.checked })} /> Alojado</label>
         {c.alojado && <label><span>Alojamento</span><select disabled={!vePriv} value={c.alojamento_id || ''} onChange={(e) => setC({ ...c, alojamento_id: e.target.value })}><option value="">(não informado)</option>{(cad.alojamentos || []).map((a) => <option key={a.id} value={a.id}>{a.descricao}</option>)}</select></label>}
         {vePriv && <>
@@ -115,7 +121,8 @@ function Ficha({ col, cad, onClose }) {
             <option value="10">Mínimo · 10%</option><option value="20">Médio · 20%</option><option value="40">Máximo · 40%</option></select></label>}
         </>}
         <Erro msg={err} />
-        {vePriv && <div className="form-acoes"><button disabled={ocupado}>{novo ? 'Abrir admissão' : 'Salvar dados'}</button></div>}
+        {vePriv && !editavel && <p className="nota">Admissão já enviada ao DP: a obra altera só equipe, serviço de custo e alojamento. Salário, conta, PIX e documentos são alterados pelo DP.</p>}
+        {vePriv && <div className="form-acoes"><button disabled={ocupado}>{novo ? 'Abrir admissão' : editavel ? 'Salvar dados' : 'Salvar equipe, serviço e alojamento'}</button></div>}
       </form>
       {!novo && vePriv && <>
         <h4>Checklist de documentos admissionais {faltam ? <Selo tom="alerta">faltam {faltam}</Selo> : <Selo tom="ok">completo</Selo>}</h4>
@@ -170,11 +177,11 @@ export default function Colaboradores() {
   const [aba, setAba] = useState('col'); const [ficha, setFicha] = useState(null); const [filtro, setFiltro] = useState('')
   const { dados, erro, recarregar } = useDados(async () => {
     const [cols, equipes, funcoes, cfg] = await Promise.all([
-      q(sb.from('colaboradores').select('*').eq('obra_id', obra.id).order('nome')), q(sb.from('equipes').select('*').eq('obra_id', obra.id).order('nome')),
+      todos(() => sb.from('colaboradores').select('*').eq('obra_id', obra.id).order('nome').order('id')), q(sb.from('equipes').select('*').eq('obra_id', obra.id).order('nome')),
       q(sb.from('funcoes').select('*').order('nome')), q(sb.from('ponto_config').select('*').eq('obra_id', obra.id).maybeSingle()),
     ])
     const ids = cols.map((c) => c.id)
-    const [priv, docs] = vePriv && ids.length ? await Promise.all([q(sb.from('colaborador_privado').select('*').in('colaborador_id', ids)), q(sb.from('admissao_docs').select('*').in('colaborador_id', ids))]) : [[], []]
+    const [priv, docs] = vePriv && ids.length ? await Promise.all([emLotes(ids, (l) => sb.from('colaborador_privado').select('*').in('colaborador_id', l)), emLotes(ids, (l) => sb.from('admissao_docs').select('*').in('colaborador_id', l))]) : [[], []]
     const alojamentos = await sb.from('alojamentos').select('id, descricao').eq('obra_id', obra.id).order('descricao').then((r) => r.data || [])
     return { cols: cols.map((c) => ({ ...c, priv: priv.find((p) => p.colaborador_id === c.id), docs: docs.filter((d) => d.colaborador_id === c.id) })), equipes, funcoes, cfg, alojamentos }
   }, [obra.id])

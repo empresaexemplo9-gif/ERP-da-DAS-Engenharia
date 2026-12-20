@@ -17,6 +17,7 @@ select usuario_definir('00000000-0000-0000-0000-000000000001','dp','DP Teste', '
 select usuario_definir('00000000-0000-0000-0000-00000000000c','controller','Controller Teste', array(select id from obras));
 select usuario_definir('00000000-0000-0000-0000-000000000002','adm','ADM Teste', array(select id from obras));
 reset role; select set_config('request.jwt.claim.sub','',false);
+insert into regras (chave, valor) values ('ponto_antecipado', 'true'::jsonb) on conflict do nothing;   -- o cenário envia o ponto de dezembro antes de 25/12 (revisão 4: por padrão, só depois do fim do período)
 update folha_parametros set exemplo = false where ano = 2026;
 create temp table ids as select chapa, id, obra_id from colaboradores; grant select on ids to authenticated;
 create temp table o as select id from obras where codigo = 'DEMO-001'; grant select on o to authenticated;
@@ -43,7 +44,8 @@ select pg_temp.confere((select bool_and(inss = folha_inss(bruto - v_reembolso, 2
   'adicional noturno entra na base do INSS; parte patronal (20% + RAT 3% + terceiros 5,8%) guardada para a guia');
 update ponto_config set noturno_hora_reduzida = false, noturno_pct = 25 where obra_id = (select id from o);
 select folha_calcular((select id from o), '2026-12-01');
-select pg_temp.confere((select v_noturno = 15.00 from folha_itens where colaborador_id = (select id from ids where chapa = 'EX-01')), 'percentual e hora reduzida são configuráveis por obra (6 h × R$ 10 × 25%)');
+select pg_temp.confere((select v_noturno = 13.71 from folha_itens where colaborador_id = (select id from ids where chapa = 'EX-01')), 'período de ponto já aprovado segue a configuração antiga do noturno');
+select pg_temp.confere((select noturno_pct = 25 and not noturno_hora_reduzida from ponto_cfg((select id from o), date '2027-01-10')), 'percentual e hora reduzida são configuráveis por obra e valem para os períodos seguintes');
 update ponto_config set noturno_hora_reduzida = true, noturno_pct = 20 where obra_id = (select id from o);
 select folha_calcular((select id from o), '2026-12-01');
 

@@ -3,6 +3,7 @@ import { sb, q } from '../lib/sb'
 import { Crud } from '../lib/Crud'
 import { useDados, Erro, Modal, Carregando, Selo, brl, num, mesBR, dataBR, hojeISO, soma, tentar, confirmar, perguntar, avisar } from '../lib/util'
 import { useApp } from '../App'
+import { todos, emLotes } from './Colaboradores'
 import { baixarExcel } from '../lib/xlsx'
 
 // descontos lançados no período, um por linha (vale, pensão, adiantamento, DGP); a diferença para o total aparece como outros
@@ -20,13 +21,14 @@ export default function Folha() {
   const comp = mes ? mes + '-01' : null
   const { dados, erro, recarregar } = useDados(async () => {
     if (!comp) return null
-    const [itens, periodo, cols, par, guias, ret] = await Promise.all([
-      q(sb.from('folha_itens').select('*').eq('obra_id', obra.id).eq('competencia', comp)),
+    const [itens, periodo, par, guias, ret] = await Promise.all([
+      todos(() => sb.from('folha_itens').select('*').eq('obra_id', obra.id).eq('competencia', comp).order('colaborador_id')),
       q(sb.from('ponto_periodos').select('*').eq('obra_id', obra.id).eq('competencia', comp).maybeSingle()),
-      q(sb.from('colaboradores').select('id, nome, chapa, tipo, servico').eq('obra_id', obra.id)),
       q(sb.from('folha_parametros').select('*').eq('ano', Number(mes.slice(0, 4))).maybeSingle()),
       q(sb.rpc('folha_guias', { p_obra: obra.id })), sb.rpc('inss_retido_saldo', { p_obra: obra.id }).then((x) => x.data || []),
     ])
+    // pelo colaborador de cada linha da folha, e não pela obra atual do cadastro: quem foi transferido depois continua com nome e chapa aqui
+    const cols = await emLotes([...new Set(itens.map((i) => i.colaborador_id))], (l) => sb.from('colaboradores').select('id, nome, chapa, tipo, servico').in('id', l), 100)
     return { itens: itens.map((i) => ({ ...i, c: cols.find((c) => c.id === i.colaborador_id) || {} })).sort((a, b) => (a.c.nome || '').localeCompare(b.c.nome || '')), periodo, par, guias: guias.filter((g) => g.competencia === comp), ret: ret.find((x) => x.competencia === comp) }
   }, [obra.id, comp])
   if (erro) return <Erro msg={erro} />
@@ -47,10 +49,10 @@ export default function Folha() {
   const calcular = () => tentar(async () => { await q(sb.rpc('folha_calcular', { p_obra: obra.id, p_comp: comp })) }, recarregar, 'Folha calculada.')
   const fechar = async () => (await confirmar(`A folha de ${mesBR(comp)} será fechada: o ponto do período fica bloqueado e o custo de pessoal (${brl(T('custo_total'))}) é lançado na obra por serviço e centro de custo.`, { titulo: 'Fechar a folha', ok: 'Fechar folha' })) &&
     tentar(() => q(sb.rpc('folha_fechar', { p_obra: obra.id, p_comp: comp })), recarregar, 'Folha fechada e custo de pessoal gerado.')
-  const porRubrica = () => tentar(async () => { const rs = await q(sb.rpc('folha_por_rubrica', { p_obra: obra.id, p_comp: comp }))
+  const porRubrica = () => tentar(async () => { const rs = await todos(() => sb.rpc('folha_por_rubrica', { p_obra: obra.id, p_comp: comp }).order('nome').order('colaborador_id').order('codigo').order('chave'))
     baixarExcel(`folha_por_rubrica_${obra.codigo}_${mes}`, ['Chapa', 'Colaborador', 'Código', 'Rubrica', 'Tipo', 'Natureza eSocial', 'Referência', 'Valor'], rs.map((x) => [x.chapa, x.nome, x.codigo, x.descricao, x.tipo === 'provento' ? 'Provento' : 'Desconto', x.nat_esocial || '', x.referencia == null ? '' : Number(x.referencia), Number(x.valor)])) })
   // rascunho do evento de remuneração (S-1200) para conferência com o sistema de folha que transmite ao eSocial; não é transmitido daqui
-  const esocial = () => tentar(async () => { const [rs, emp] = await Promise.all([q(sb.rpc('folha_por_rubrica', { p_obra: obra.id, p_comp: comp })), q(sb.from('empresa').select('cnpj').limit(1))])
+  const esocial = () => tentar(async () => { const [rs, emp] = await Promise.all([todos(() => sb.rpc('folha_por_rubrica', { p_obra: obra.id, p_comp: comp }).order('nome').order('colaborador_id').order('codigo').order('chave')), q(sb.from('empresa').select('cnpj').limit(1))])
     const x = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); const dig = (v) => String(v || '').replace(/\D/g, '')
     const cols = [...new Set(rs.map((r) => r.colaborador_id))].map((id) => rs.filter((r) => r.colaborador_id === id))
     const sem = cols.filter((c) => dig(c[0].cpf).length !== 11).map((c) => c[0].nome); if (sem.length) throw new Error('Colaborador(es) sem CPF válido: ' + sem.join(', '))

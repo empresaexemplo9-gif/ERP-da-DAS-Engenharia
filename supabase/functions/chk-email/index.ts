@@ -19,7 +19,9 @@ Deno.serve(async (req) => {
   const sb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } }, auth: { persistSession: false } })
   const { data: c, error } = await sb.from('chk').select('id, tipo, status, token, obra_id, equipamentos(codigo, descricao, propriedade, email_dono), obras(codigo, nome)').eq('id', id).maybeSingle()
   if (error || !c || c.status !== 'finalizado' || !['entrada', 'saida'].includes(c.tipo)) return json({ erro: 'Checklist não encontrado ou ainda não finalizado.' }, 404)
-  if (!link.includes(String(c.token))) return json({ erro: 'Link de validação inválido.' }, 400)
+  // o link enviado ao dono tem de ser o do próprio sistema: endereço do site (SITE_URL, se configurado; senão, a origem de quem chamou) + o token deste checklist
+  const site = (Deno.env.get('SITE_URL') || req.headers.get('Origin') || '').replace(/\/+$/, '')
+  if (!/^https?:\/\/[^/]+$/.test(site) || !(link === site || link.startsWith(site + '/') || link.startsWith(site + '#')) || !link.includes(String(c.token))) return json({ erro: 'Link de validação inválido.' }, 400)
   const eq = c.equipamentos as Record<string, string>, ob = c.obras as Record<string, string>
   let destino = eq?.email_dono || ''
   if (eq?.propriedade === 'proprio') { const { data: e } = await sb.from('empresa').select('email_equipamentos').limit(1).maybeSingle(); destino = e?.email_equipamentos || destino }

@@ -75,8 +75,14 @@ export const baixarExcel = (nome, cabecalho, linhas, aba) => baixar(nome, montar
 // exporta as tabelas que estão na tela (um bloco ou uma janela), uma aba por tabela, exatamente como o usuário está vendo
 export function tabelasParaExcel(raiz, nome) {
   const abas = [...raiz.querySelectorAll('table')].map((t, i) => {
-    const txt = (c) => { const f = c.querySelector('input:not([type=checkbox]):not([type=file]), select, textarea'); if (f) return f.tagName === 'SELECT' ? (f.selectedOptions[0]?.textContent || '') : f.value; const k = c.querySelector('input[type=checkbox]'); if (k) return k.checked ? 'sim' : ''; return c.innerText }
-    const linha = (tr, cab) => { const o = []; for (const c of tr.children) { o.push(cab ? c.textContent.replace(/\s+/g, ' ').trim() : valorCelula(txt(c))); for (let k = 1; k < (c.colSpan || 1); k++) o.push('') } return o }
+    // campo numérico já vem com ponto decimal: vira número direto, sem passar pela leitura de "1.234,56"
+    const txt = (c) => { const f = c.querySelector('input:not([type=checkbox]):not([type=file]), select, textarea'); if (f) { if (f.tagName === 'SELECT') return f.selectedOptions[0]?.textContent || ''; if (f.type === 'number') { const v = Number(f.value); return f.value !== '' && Number.isFinite(v) ? v : '' } return f.value } const k = c.querySelector('input[type=checkbox]'); if (k) return k.checked ? 'sim' : ''; return c.innerText }
+    // célula que desce por várias linhas (rowSpan) ocupa a mesma coluna nas linhas de baixo, para nada sair deslocado
+    let desce = []
+    const linha = (tr, cab) => { const o = []; const pula = () => { while (desce[o.length] > 0) { desce[o.length]--; o.push('') } }
+      for (const c of tr.children) { pula(); const v = txt(c); const col0 = o.length; o.push(cab ? c.textContent.replace(/\s+/g, ' ').trim() : typeof v === 'number' ? v : valorCelula(v)); for (let k = 1; k < (c.colSpan || 1); k++) o.push('')
+        if ((c.rowSpan || 1) > 1) for (let k = col0; k < o.length; k++) desce[k] = c.rowSpan - 1 }
+      pula(); return o }
     const cab = t.tHead?.rows[0] ? linha(t.tHead.rows[0], true) : null
     const linhas = [...t.tBodies].flatMap((b) => [...b.rows]).filter((r) => !r.querySelector('td.vazio')).map((r) => linha(r, false))
     const h3 = t.closest('section')?.querySelector('h3'); let titulo = ''

@@ -129,9 +129,8 @@ function Preencher({ m, itens, obra, onClose }) {
   const n = (x) => Number(String(x || '').replace(',', '.')) || 0
   const salvar = () => tentar(async () => {
     for (const s of itens) if (n(qt[s.item_id]) > Number(s.saldo) - Number(s.em_aprovacao)) throw new Error(`"${s.descricao}": a quantidade passa do saldo do contrato (${num(Number(s.saldo) - Number(s.em_aprovacao))} ${s.unidade}).`)
-    await q(sb.from('terc_medicao_itens').delete().eq('medicao_id', m.id))
-    const linhas = itens.filter((s) => n(qt[s.item_id]) > 0).map((s) => ({ medicao_id: m.id, item_id: s.item_id, quantidade: n(qt[s.item_id]) }))
-    if (linhas.length) await q(sb.from('terc_medicao_itens').insert(linhas))
+    // troca as quantidades numa transação só: se a conexão cair, a medição fica como estava
+    await q(sb.rpc('terc_medicao_gravar', { p_medicao: m.id, p_itens: itens.filter((s) => n(qt[s.item_id]) > 0).map((s) => ({ item_id: s.item_id, quantidade: n(qt[s.item_id]) })) }))
   }, onClose, 'Medição salva.')
   // quantidade do mês puxada das fichas de viagens conferidas e da produção, para os itens que têm origem definida no contrato
   const sugerir = () => tentar(async () => { const sg = await q(sb.rpc('terc_sugestao', { p_medicao: m.id }))

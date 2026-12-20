@@ -66,14 +66,16 @@ export default function Planejamento() {
   const duplicar = async () => { const r = await perguntar('Duplicar versão', [{ k: 'nome', label: 'Nome da nova versão', req: true, def: pl.nome + ' (cópia)' }], { msg: 'A cópia nasce como rascunho editável; a versão original não é alterada.', ok: 'Duplicar' })
     if (r) tentar(async () => { const id = await q(sb.rpc('plan_duplicar', { p_id: pl.id, p_nome: r.nome })); setSel(id) }, recarregar) }
   const excluir = async () => { const m = await pedirMotivo('Este rascunho de planejamento será excluído com todos os serviços e recursos.', 'Excluir rascunho'); m && tentar(() => excluirMotivo('planejamentos', pl.id, m), () => { setSel(null); recarregar() }) }
-  const param = (k, v) => tentar(() => q(sb.from('planejamentos').update({ [k]: k === 'nome' ? v : Number(v) }).eq('id', pl.id)), recarregar)
+  const param = (k, v) => tentar(() => q(sb.from('planejamentos').update({ [k]: k === 'nome' ? v : k === 'mes_inicio' && String(v).trim() === '' ? null : Number(v) }).eq('id', pl.id)), recarregar)
   // faturamento = saldo a medir do contrato × preço reajustado, com os arredondamentos da medição (calculado no banco)
   const puxarFat = async () => { const r = await perguntar('Puxar faturamento do contrato', [{ k: 'base', label: 'Quantidade usada', req: true, def: 'saldo', options: [{ v: 'saldo', l: 'Saldo a medir do contrato' }, { v: 'plano', l: 'Quantidade planejada do serviço' }] }], { msg: 'Preço reajustado, menos o deságio. Pela quantidade planejada vale para serviço com um único item do contrato na mesma unidade; nos demais continua o saldo a medir.', ok: 'Puxar' }); if (!r) return
     tentar(async () => { const v = await q(sb.rpc('plan_faturamento', { p_plan: pl.id, p_base: r.base })); avisar(`Faturamento do plano: ${brl(v)}.`, 'ok') }, recarregar) }
   const distribuir = async () => (await confirmar('Cada serviço com mês de início é distribuído pelos meses conforme os dias corridos (30 por mês): percentual de custo, de faturamento, quantidade física e dias trabalhados. A distribuição digitada desses serviços é substituída.', { titulo: 'Distribuir pelos meses', ok: 'Distribuir' })) &&
     tentar(async () => { const n = await q(sb.rpc('plan_distribuir', { p_plan: pl.id })); avisar(n ? `${n} serviço(s) distribuído(s).` : 'Nenhum serviço tem mês de início e produção por dia. Informe-os no plano de ataque.', n ? 'ok' : 'alerta') }, recarregar)
   const doSaldo = async () => (await confirmar(`Cria um rascunho para ${ano} a partir do plano aprovado mais recente de ano anterior: cada serviço entra com a quantidade que ainda falta medir no contrato, com os mesmos recursos e preços para você atualizar.`, { titulo: `Planejamento de ${ano} pelo saldo`, ok: 'Criar' })) &&
-    tentar(async () => { const id = await q(sb.rpc('plan_do_saldo', { p_obra: obra.id, p_ano: ano })); setSel(id) }, recarregar)
+    tentar(async () => { const id = await q(sb.rpc('plan_do_saldo', { p_obra: obra.id, p_ano: ano })); setSel(id)
+      const obs = (await sb.from('planejamentos').select('obs').eq('id', id).single()).data?.obs || ''; const i = obs.indexOf('Mantidos com a quantidade')
+      if (i >= 0) avisar(obs.slice(i) + ' Confira a quantidade desses serviços no plano de ataque.', 'alerta') }, recarregar)
   // geradores de linhas de recurso com as regras de cálculo do planejamento (4.2)
   const gerar = async (tipo) => {
     const P = { diesel: ['Diesel e lubrificante de um equipamento', [['desc', 'Equipamento', 'text'], ['qtd', 'Quantidade de equipamentos', 'number', 1], ['lh', 'Consumo (L/h)', 'number'], ['hd', 'Horas por dia', 'number', 8], ['preco', 'Preço do litro (R$)', 'number']]],
@@ -88,7 +90,7 @@ export default function Planejamento() {
     const ccDe = (alvo) => (ccs.some((c) => c.codigo === alvo) ? alvo : 'CC0026')   // diesel em CC0035, lubrificante em CC0037; no indireto, combustível e lubrificantes dos veículos de apoio (CC0005)
     const linhas = tipo === 'diesel' ? [
       L({ tipo: 'material', cc: ccDe(serv.servico === 'C.INDIRETO' ? 'CC0005' : 'CC0035'), descricao: `Diesel · ${r.desc}`, base: 'dia', quantidade: n('qtd'), coef: n('lh') * n('hd'), preco: n('preco') }),
-      L({ tipo: 'material', cc: ccDe(serv.servico === 'C.INDIRETO' ? 'CC0005' : 'CC0037'), descricao: `Lubrificante (${num(pl.lubrificante_pct)}% do diesel) · ${r.desc}`, base: 'dia', quantidade: n('qtd'), coef: n('lh') * n('hd'), preco: Math.round(n('preco') * pl.lubrificante_pct) / 100 })]
+      L({ tipo: 'material', cc: ccDe(serv.servico === 'C.INDIRETO' ? 'CC0005' : 'CC0037'), descricao: `Lubrificante (${num(pl.lubrificante_pct)}% do diesel) · ${r.desc}`, base: 'dia', quantidade: n('qtd'), coef: n('lh') * n('hd'), preco: Math.round(n('preco') * pl.lubrificante_pct * 100) / 10000 })]
       : tipo === 'he' ? (() => { const he = n('sal') / 220 * 1.5 * n('he') * (1 + 1 / 6); const enc = serv.servico === 'C.INDIRETO' ? 'CC0002' : 'CC0032'; return [
         L({ tipo: 'mao_de_obra', cc: direto, descricao: `Salário · ${r.desc}`, base: 'mes', quantidade: n('qtd'), preco: n('sal'), meses: n('meses') }),
         L({ tipo: 'mao_de_obra', cc: direto, descricao: `Horas extras com DSR (${num(n('he'))} h/dia a 50% + 1/6) · ${r.desc}`, base: 'dia', quantidade: n('qtd'), preco: Math.round(he * 100) / 100 }),

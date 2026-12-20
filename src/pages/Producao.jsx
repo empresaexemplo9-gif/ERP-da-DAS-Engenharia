@@ -1,7 +1,7 @@
 import { sb, q } from '../lib/sb'
 import { Crud } from '../lib/Crud'
 import { useState } from 'react'
-import { useDados, hojeISO, mesBR, Carregando, Erro, num, brl, pct, dataBR, fimDoMes, soma, Selo, MESES, tentar, perguntar } from '../lib/util'
+import { useDados, hojeISO, mesBR, Carregando, Erro, num, brl, pct, dataBR, fimDoMes, soma, Selo, MESES, tentar, perguntar, avisar } from '../lib/util'
 import { useApp } from '../App'
 import { Anexos } from '../lib/Anexos'
 
@@ -14,7 +14,9 @@ export default function Producao() {
   const { dados: mat } = useDados(async () => { const [ins, deps, eqs] = await Promise.all([q(sb.from('insumos').select('*').eq('estoque', true).order('descricao')), q(sb.from('depositos').select('*').eq('obra_id', obra.id).eq('ativo', true).order('nome')), sb.from('equipamentos').select('id, codigo, descricao').eq('ativo', true).order('codigo').then((r) => r.data || [])]); return { ins, deps, eqs } }, [obra.id])
   const [mes, setMes] = useState(hojeISO().slice(0, 7)); const [n, setN] = useState(0)
   const [libN, setLibN] = useState(0)
-  const { dados: nLibDados } = useDados(() => sb.from('frente_liberacoes').select('id', { count: 'exact', head: true }).eq('obra_id', obra.id).then((r) => r.count || 0, () => 0), [obra.id, libN]); const nLib = nLibDados || 0
+  const { dados: libs } = useDados(() => sb.from('frente_liberacoes').select('servico, frente, data').eq('obra_id', obra.id).limit(5000).then((r) => r.data || [], () => []), [obra.id, libN]); const nLib = (libs || []).length
+  // mesma regra do banco: liberação do serviço até a data, para a frente do lançamento ou para todas (frente em branco)
+  const liberada = (r) => (libs || []).some((l) => l.servico === r.servico && l.data <= r.data && (!String(l.frente || '').trim() || String(l.frente).trim().toLowerCase() === String(r.frente || '').trim().toLowerCase()))
   // relatórios do mês: produção lançada, meta do plano aprovado, horas extras por equipe e consumo de materiais
   const { dados: rel } = useDados(async () => { const ini = mes + '-01', fim = fimDoMes(mes + '-01')
     const [prod, plano, he, cons] = await Promise.all([q(sb.from('producao').select('data, servico, frente, lado, estaca_ini, estaca_fim, km_ini, km_fim, quantidade, unidade, momento, item_id').eq('obra_id', obra.id).gte('data', ini).lte('data', fim).order('data')),
@@ -41,6 +43,7 @@ export default function Producao() {
     if ((r.insumo_id || r.material_qtd || r.deposito_id) && !(r.insumo_id && r.material_qtd && r.deposito_id)) throw new Error('Para dar baixa no estoque, informe o material, a quantidade aplicada e o depósito de origem.')
     if (r.quantidade == null) throw new Error('Informe a quantidade (ou estacas ou quilômetros e as dimensões para o cálculo).')
     if (r.mes_previsto_medicao) r.mes_previsto_medicao = r.mes_previsto_medicao.slice(0, 7) + '-01'
+    if (topo === 'aviso' && r.servico && r.data && !liberada(r)) avisar(`Atenção: a topografia ainda não liberou ${r.frente ? 'a frente ' + r.frente : 'nenhuma frente'} para o serviço ${r.servico} em ${dataBR(r.data)}. O lançamento segue porque a regra da empresa só avisa.`, 'alerta')
     return r
   }
   return (
@@ -90,7 +93,8 @@ export default function Producao() {
               {!rel.cons.length && <tr><td colSpan="9" className="vazio">Nenhuma produção deste mês teve material aplicado informado.</td></tr>}</tbody></table></div>
           <p className="nota">Taxa de campo = material aplicado ÷ produção. A taxa do contrato é a taxa licitada dos itens do serviço (tela Contrato). A taxa do plano vem do recurso “por unidade de serviço” do planejamento aprovado, vinculado ao insumo no fechamento mensal (seção de preços). Diferença positiva = consumiu mais que o planejado.</p></section>
         {(() => { const g = {}
-          for (const p of rel.prod) { if (!Number(p.momento) || !Number(p.quantidade)) continue; const it = (itens || []).find((i) => i.id === p.item_id); const k = p.servico + '|' + (it?.codigo || 'sem item')
+          for (const p of rel.prod) { if (!Number(p.momento) || !Number(p.quantidade) || /km$/.test(String(p.unidade || '').toLowerCase().replace(/[^a-z0-9³]/g, ''))) continue;   // lançado em m³·km ou t·km: a quantidade já é o momento, sem volume para a média
+            const it = (itens || []).find((i) => i.id === p.item_id); const k = p.servico + '|' + (it?.codigo || 'sem item')
             g[k] = g[k] || { servico: p.servico, item: it ? `${it.codigo} · ${it.descricao}` : '—', vol: 0, mom: 0, lic: it?.dt_licitada, un: p.unidade }; g[k].vol += Number(p.quantidade); g[k].mom += Number(p.momento) }
           const ls = Object.values(g); if (!ls.length) return null
           return <section className="bloco"><div className="bloco-topo"><h3>Distância de transporte: real × licitada</h3></div>
@@ -102,7 +106,7 @@ export default function Producao() {
       <ResumoMes obra={obra} mes={mes} n={n} />
       <FisicoAno obra={obra} ano={Number(mes.slice(0, 4))} mes={Number(mes.slice(5, 7))} />
       <NaoMedido obra={obra} />
-      {(topo !== 'nenhum' || nLib > 0) && <><p className={topo === 'bloqueia' ? 'aviso' : 'nota'}>Liberação de frente pela topografia: {topo === 'bloqueia' ? 'a produção só é aceita em serviço e frente com liberação registrada até a data do lançamento.' : topo === 'aviso' ? 'a regra da empresa pede a liberação antes de produzir; o sistema só avisa.' : 'a regra está desligada; as liberações já registradas continuam aqui para consulta e exclusão.'} A regra é alterada em “Regras da empresa”.</p>
+      {(topo !== 'nenhum' || nLib > 0) && <><p className={topo === 'bloqueia' ? 'aviso' : 'nota'}>Liberação de frente pela topografia: {topo === 'bloqueia' ? 'a produção só é aceita em serviço e frente com liberação registrada até a data do lançamento.' : topo === 'aviso' ? 'a regra da empresa pede a liberação antes de produzir; ao gravar um lançamento em serviço e frente sem liberação, o sistema avisa e aceita.' : 'a regra está desligada; as liberações já registradas continuam aqui para consulta e exclusão.'} A regra é alterada em “Regras da empresa”.</p>
         <Crud table="frente_liberacoes" importavel={false} titulo="Frentes liberadas pela topografia" aoMudar={() => setLibN((x) => x + 1)} filter={{ obra_id: obra.id }} defaults={{ obra_id: obra.id }} order="data" asc={false} podeEditar={eh('diretor', 'engenheiro')} cols={[
           { k: 'data', label: 'Liberada em', type: 'date', req: true, def: hojeISO }, { k: 'servico', label: 'Serviço', type: 'select', req: true, options: servicos.map((s) => ({ v: s.codigo, l: s.codigo })) },
           { k: 'frente', label: 'Frente / equipe', lista: (frentes || []).map((f) => f.nome), dica: 'Em branco: vale para todas as frentes do serviço.' }, { k: 'estaca_ini', label: 'Estaca inicial', type: 'number' }, { k: 'estaca_fim', label: 'Estaca final', type: 'number' },

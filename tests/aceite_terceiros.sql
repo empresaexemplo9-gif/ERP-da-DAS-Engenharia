@@ -40,6 +40,10 @@ select pg_temp.confere((select debito = '2.1.01' and historico = 'Terceiro · Me
 reset role; select set_config('request.jwt.claim.sub','',false);
 select pg_temp.confere((select count(*) = 0 from fin_titulos() where origem = 'locacao'), 'equipamento próprio (aluguel interno) não gera conta a pagar');
 update equipamentos set propriedade = 'alugado', locador_id = '66666666-6666-6666-6666-666666666666' where codigo = 'EQ-DEMO';
+select pg_temp.confere((select count(*) = 0 from fin_titulos() where origem = 'locacao'), 'alugado sem medição de locação aprovada ainda não gera conta a pagar');
+insert into equip_medicoes (obra_id, equipamento_id, competencia, ini, fim, dias_obra, bruto, status)
+  select l.obra_id, e.id, '2026-11-01', '2026-11-01', '2026-11-30', 30, sum(l.valor), 'aprovada' from lancamentos_custo l join equipamentos e on e.codigo = 'EQ-DEMO'
+  where l.origem = 'equipamento' and l.ref like 'MED-EQ %' and not l.cancelado group by 1, 2;
 select pg_temp.como('3');
 select pg_temp.confere((select count(*) = 1 and bool_and(favorecido = 'Locadora de exemplo' and valor = (select sum(valor) from lancamentos_custo where origem = 'equipamento' and ref like 'MED-EQ %')
   and vencimento = date '2026-11-30' + 15 and descricao like 'Locação de EQ-DEMO%') from fin_titulos() where origem = 'locacao'), 'equipamento alugado: medição do mês vira um título para o locador');

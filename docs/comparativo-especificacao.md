@@ -5,7 +5,7 @@ depois da segunda auditoria, feita frase a frase. O histórico do que entrou em 
 
 Legenda: ✅ atendido · ⚙ atendido como regra configurável (padrão igual ao comportamento de antes; a empresa muda em “Regras da empresa” ou no cadastro indicado) · ◐ atendido em parte (o texto diz o que falta) · ☐ em aberto · ⏳ depende do cliente ou de terceiros
 
-**Posição em 19/12/2026, depois do lote 32 (site publicado conferido com login real; migrações 0101 a 0108 em produção).**
+**Posição em 20/12/2026, depois do lote 33 (quarta revisão independente, frente por frente: 94 defeitos corrigidos; migrações 0109 a 0114 em produção).**
 
 | Situação | Linhas deste comparativo |
 |---|---|

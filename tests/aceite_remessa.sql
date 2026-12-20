@@ -53,11 +53,12 @@ select pg_temp.confere((select x->>'servico' = '30' and x->>'banco' = '237' and 
 select pg_temp.confere((select count(*) = 4 and count(*) filter (where x->>'motivo' like 'Favorecido sem conta%') = 2 and count(*) filter (where x->>'motivo' like 'Guia ou boleto%') = 1 and count(*) filter (where x->>'motivo' like 'Folha:%') = 1
   from r1, jsonb_array_elements(j->'fora') x), 'ficam fora, com o motivo: os 2 fornecedores sem dados bancários, guia e a folha (salário individual não vai para o financeiro)');
 select pg_temp.confere((select sequencial = 1 and qtd = 2 and total = (select sum((x->>'valor')::numeric) from r1, jsonb_array_elements(j->'linhas') x) from fin_remessas), 'geração registrada com quantidade e total');
-select pg_temp.confere((select (fin_remessa_gerar('44444444-4444-4444-4444-444444444444', '2026-12-21')->>'sequencial')::int = 2), 'gerar de novo avança o número sequencial do arquivo');
+select pg_temp.confere((select (fin_remessa_gerar('44444444-4444-4444-4444-444444444444', '2026-12-21')->>'sequencial') is null and count(*) = 2 from fin_remessas rm, jsonb_array_elements(fin_remessa_gerar('44444444-4444-4444-4444-444444444444', '2026-12-21')->'fora') x where x->>'motivo' = 'Já enviado no arquivo nº 1'), 'gerar de novo sem “reenviar”: o que já foi no arquivo nº 1 fica fora e nada é numerado');
+select pg_temp.confere((select (fin_remessa_gerar('44444444-4444-4444-4444-444444444444', '2026-12-21', true)->>'sequencial')::int = 2), 'com “reenviar”, gera de novo e avança o número sequencial do arquivo');
 select pg_temp.confere((select fin_remessa_gerar('44444444-4444-4444-4444-444444444444', '2026-12-22')->>'sequencial' is null) and (select count(*) = 2 from fin_remessas), 'data sem pagamento programado: nada é gerado nem numerado');
 select pg_temp.deve_falhar('insert into fin_remessas (conta_id, data_pagamento, sequencial, qtd, total, itens) values (''44444444-4444-4444-4444-444444444444'', current_date, 99, 1, 1, ''[]'')', 'gravar remessa fora da função');
 select pg_temp.como('d');
-create temp table r2 as select fin_remessa_gerar('44444444-4444-4444-4444-444444444444', '2026-12-21') j; grant select on r2 to authenticated;
+create temp table r2 as select fin_remessa_gerar('44444444-4444-4444-4444-444444444444', '2026-12-21', true) j; grant select on r2 to authenticated;
 select pg_temp.confere((select count(*) = 2 and sum((x->>'valor')::numeric) = (select sum(liquido) from folha_itens fi join ids on ids.id = fi.colaborador_id where chapa in ('EX-01','EX-02'))
   from r2, jsonb_array_elements(j->'linhas') x where x->>'origem' = 'folha'), 'diretor: a folha entra com uma linha por colaborador, pelo líquido');
 select pg_temp.confere((select count(*) = 1 from r2, jsonb_array_elements(j->'fora') x where x->>'descricao' like 'Colaborador C%'), 'colaborador sem conta cadastrada fica fora, identificado');
@@ -69,7 +70,7 @@ select pg_temp.deve_falhar('update fornecedores set pix_tipo = ''email'' where i
 update fornecedores set pix_tipo = 'email', pix_chave = ' pagamentos@exemplo.com.br ' where id = '66666666-6666-6666-6666-666666666666';
 update colaborador_privado set pix_tipo = 'cpf_cnpj' where colaborador_id = (select id from ids where chapa = 'EX-01');
 select pg_temp.como('3');
-create temp table rp as select fin_remessa_gerar('44444444-4444-4444-4444-444444444444', '2026-12-21') j; grant select on rp to authenticated;
+create temp table rp as select fin_remessa_gerar('44444444-4444-4444-4444-444444444444', '2026-12-21', true) j; grant select on rp to authenticated;
 select pg_temp.confere((select x->>'pix_tipo' = 'email' and x->>'pix_chave' = 'pagamentos@exemplo.com.br' and x->>'banco' is null from rp, jsonb_array_elements(j->'linhas') x where x->>'nome' = 'Fornecedor sem banco'),
   'fornecedor só com chave PIX (sem agência e conta) passa a entrar no arquivo');
 select pg_temp.confere((select x->>'pix_tipo' = 'cpf_cnpj' and x->>'banco' = '237' from rp, jsonb_array_elements(j->'linhas') x where x->>'origem' = 'evento'), 'colaborador com chave CPF vai por PIX, mantendo os dados da conta');
@@ -105,7 +106,7 @@ select pg_temp.confere((select situacao = 'programado' from fin_titulos() where 
 reset role; select set_config('request.jwt.claim.sub','',false);
 update colaborador_privado set banco_codigo = '237', agencia = '0001', conta = '556', conta_dv = '1' where colaborador_id = (select id from ids where chapa = 'EX-03');
 select pg_temp.como('d');
-create temp table r3 as select fin_remessa_gerar('44444444-4444-4444-4444-444444444444', '2026-12-21') j;
+create temp table r3 as select fin_remessa_gerar('44444444-4444-4444-4444-444444444444', '2026-12-21', true) j;
 truncate ch; insert into ch select x->>'origem', x->>'origem_id', x->>'nome', (x->>'valor')::numeric, fin_remessa_chave(x->>'origem', x->>'origem_id') from r3, jsonb_array_elements(j->'linhas') x;
 select pg_temp.confere((select count(*) = 3 from ch where origem = 'folha') and (select count(*) = 3 from ch), 'novo arquivo traz só o que ainda está programado: os 3 salários');
 select pg_temp.confere((select bool_and(x->>'resultado' = 'baixado') and count(*) = 3 from jsonb_array_elements(fin_retorno_aplicar('44444444-4444-4444-4444-444444444444', 'f2.ret', pg_temp.ret('folha%', 'pago'))) x), 'todos os salários pagos e somando o título: o retorno baixa a folha');

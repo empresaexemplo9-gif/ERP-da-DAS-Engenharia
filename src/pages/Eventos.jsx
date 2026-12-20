@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { sb, q } from '../lib/sb'
 import { useDados, Erro, Modal, Carregando, Selo, brl, num, mesBR, dataBR, hojeISO, soma, tentar, avisar, confirmar, perguntar } from '../lib/util'
 import { useApp } from '../App'
+import { todos } from './Colaboradores'
 
 const ST = { calculado: ['Calculado · aguardando aprovação', 'alerta'], aprovado: ['Aprovado · a pagar', 'azul'], pago: ['Pago', 'ok'], cancelado: ['Cancelado', 'ruim'] }
 const TIPO = { ferias: 'Férias', decimo1: '13º · 1ª parcela', decimo2: '13º · 2ª parcela', rescisao: 'Rescisão' }
@@ -15,7 +16,7 @@ export default function Eventos() {
   const { dados, erro, recarregar } = useDados(async () => {
     const [evs, cols, par] = await Promise.all([
       q(sb.from('folha_eventos').select('*, colaboradores(nome, chapa)').eq('obra_id', obra.id).order('criado_em', { ascending: false }).limit(1000)),
-      dp ? q(sb.from('colaboradores').select('id, nome, chapa, admissao, situacao').eq('obra_id', obra.id).in('situacao', ['ativo', 'desligado']).order('nome')) : [],
+      dp ? todos(() => sb.from('colaboradores').select('id, nome, chapa, admissao, situacao').eq('obra_id', obra.id).in('situacao', ['ativo', 'desligado']).order('nome').order('id')) : [],
       dp ? q(sb.from('folha_parametros').select('ano, exemplo')) : [],
     ])
     return { evs, cols, par }

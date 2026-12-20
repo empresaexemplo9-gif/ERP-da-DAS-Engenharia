@@ -4,6 +4,7 @@ import { Crud } from '../lib/Crud'
 import { useDados, Erro, Carregando, Selo, Modal, brl, num, pct, dataBR, mesBR, hojeISO, fimDoMes, soma, tentar, perguntar, confirmar } from '../lib/util'
 import { baixarExcel } from '../lib/xlsx'
 import { useApp } from '../App'
+import { todos } from './Colaboradores'
 
 const REF = { cafe: 'Café', almoco: 'Almoço', lanche: 'Lanche', jantar: 'Jantar' }
 const ORD = ['cafe', 'almoco', 'lanche', 'jantar']
@@ -20,8 +21,8 @@ export default function Alimentacao() {
     if (!ini || !fim || fim < ini) return null
     const [taxas, mapa, nfs, forn, equipes, just, rateio, cfg] = await Promise.all([
       sb.from('alim_taxas').select('*').eq('obra_id', obra.id).gte('data', ini).lte('data', fim).order('data').then((r) => r.data || []),
-      q(sb.rpc('alim_mapa', { p_obra: obra.id, p_ini: ini, p_fim: fim })), q(sb.rpc('alim_nfs', { p_obra: obra.id })),
-      q(sb.from('fornecedores').select('id, razao').order('razao')), q(sb.from('equipes').select('id, nome').eq('obra_id', obra.id).order('nome')),
+      todos(() => sb.rpc('alim_mapa', { p_obra: obra.id, p_ini: ini, p_fim: fim }).order('data').order('refeicao').order('equipe').order('fornecedor_id').order('preco')), q(sb.rpc('alim_nfs', { p_obra: obra.id })),   // o mapa de período longo passa de 1.000 linhas: busca todas
+      todos(() => sb.from('fornecedores').select('id, razao').order('razao').order('id')), q(sb.from('equipes').select('id, nome').eq('obra_id', obra.id).order('nome')),
       q(sb.from('alim_nf').select('compra_id, justificativa').eq('obra_id', obra.id)), q(sb.rpc('alim_rateio', { p_obra: obra.id, p_ini: ini, p_fim: fim })),
       q(sb.from('ponto_config').select('alim_tolerancia_pct').eq('obra_id', obra.id).maybeSingle())])
     return { mapa, nfs: nfs.map((n) => ({ ...n, justificativa: just.find((j) => j.compra_id === n.compra_id)?.justificativa })), forn, equipes, rateio, taxas, tol: Number(cfg?.alim_tolerancia_pct ?? 5) }
@@ -51,7 +52,7 @@ export default function Alimentacao() {
     { msg: 'Sem justificativa, a nota acima do apurado (mais a tolerância da obra) não passa na aprovação da compra.', ok: 'Registrar' }); if (!r) return
     tentar(() => q(sb.from('alim_nf').update({ justificativa: r.j }).eq('compra_id', n.compra_id)), recarregar, 'Justificativa registrada.') }
   const novaTaxa = async () => { const r = await perguntar('Taxa de entrega de refeições', [{ k: 'fornecedor_id', label: 'Fornecedor', req: true, options: dados.forn.map((f) => ({ v: f.id, l: f.razao })) }, { k: 'data', label: 'Dia da entrega', type: 'date', req: true, def: fim < hojeISO() ? fim : hojeISO() },
-    { k: 'valor', label: 'Valor da taxa (R$)', type: 'number', req: true }, { k: 'motivo', label: 'Motivo', type: 'textarea', req: true }], { msg: 'A taxa só entra no valor esperado da nota depois de autorizada pelo engenheiro ou pelo diretor.', ok: 'Registrar' }); if (!r) return
+    { k: 'valor', label: 'Valor da taxa (R$)', type: 'number', req: true }, { k: 'motivo', label: 'Motivo', type: 'textarea', req: true }], { msg: 'A taxa só entra no valor esperado da nota depois de autorizada pelo ADM da obra, pelo engenheiro ou pelo diretor.', ok: 'Registrar' }); if (!r) return
     tentar(() => q(sb.from('alim_taxas').insert({ obra_id: obra.id, fornecedor_id: r.fornecedor_id, data: r.data, valor: Number(r.valor), motivo: r.motivo })), recarregar, 'Taxa registrada: aguardando autorização.') }
   const desvincular = async (n) => (await confirmar(`A ${n.documento} deixa de ser comparada com as refeições de ${dataBR(n.ini)} a ${dataBR(n.fim)}.`, { titulo: 'Desfazer vínculo', ok: 'Desfazer' })) &&
     tentar(() => q(sb.from('alim_nf').delete().eq('compra_id', n.compra_id)), recarregar, 'Vínculo desfeito.')
@@ -93,7 +94,7 @@ export default function Alimentacao() {
           <table><thead><tr><th>Dia</th><th>Fornecedor</th><th>Motivo</th><th className="dir">Valor</th><th>Autorização</th><th /></tr></thead>
             <tbody>{dados.taxas.map((t) => <tr key={t.id}><td>{dataBR(t.data)}</td><td>{dados.forn.find((f) => f.id === t.fornecedor_id)?.razao || '—'}</td><td>{t.motivo}<br /><small className="nota">{t.criado_por}</small></td><td className="dir">{brl(t.valor)}</td>
               <td>{t.autorizado_em ? <Selo tom="ok">autorizada por {t.autorizado_por}</Selo> : <Selo tom="alerta">aguardando autorização</Selo>}</td>
-              <td className="acoes">{!t.autorizado_em && eh('engenheiro', 'diretor') && <button className="link" onClick={() => tentar(() => q(sb.rpc('alim_taxa_autorizar', { p_id: t.id })), recarregar, 'Taxa autorizada.')}>Autorizar</button>}
+              <td className="acoes">{!t.autorizado_em && eh('adm', 'engenheiro', 'diretor') && <button className="link" onClick={() => tentar(() => q(sb.rpc('alim_taxa_autorizar', { p_id: t.id })), recarregar, 'Taxa autorizada.')}>Autorizar</button>}
                 {!t.autorizado_em && edita && <button className="link perigo" onClick={() => tentar(() => q(sb.rpc('excluir_com_motivo', { p_tabela: 'alim_taxas', p_id: t.id, p_motivo: 'Taxa de entrega lançada por engano (ainda não autorizada)' })), recarregar)}>Excluir</button>}</td></tr>)}
               {!dados.taxas.length && <tr><td colSpan="6" className="vazio">Nenhuma taxa de entrega neste período.</td></tr>}</tbody></table>
           <p className="nota">A taxa autorizada soma ao “valor pelo ponto” do fornecedor e à conta da trava de aprovação da nota.</p>

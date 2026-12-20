@@ -20,7 +20,7 @@ export default function Equipamentos() {
       q(sb.from('equip_apontamentos').select('*').eq('obra_id', obra.id).gte('data', per.ini).lte('data', per.fim)),
       q(sb.from('chk_modelos').select('id, nome').eq('ativo', true).order('nome')),
       q(sb.from('fornecedores').select('id, razao').order('razao')), sb.rpc('operadores_lista', { p_obra: obra.id }).then((r) => r.data || []),
-      q(sb.from('equip_alocacoes').select('*').order('de', { ascending: false }).limit(400)),
+      q(sb.from('equip_alocacoes').select('*').or(`obra_id.eq.${obra.id},obra_id.is.null`).order('de', { ascending: false }).limit(1000)),
       q(sb.rpc('equip_custos', { p_obra: obra.id, p_ini: per.ini, p_fim: per.fim })), sb.from('equipes').select('nome').eq('obra_id', obra.id).eq('ativo', true).order('nome').then((r) => r.data || []),
       sb.from('lancamentos_custo').select('descricao, valor').eq('obra_id', obra.id).eq('origem', 'equipamento').eq('cancelado', false).eq('ref', `MED-EQ ${mes.slice(5, 7)}/${mes.slice(0, 4)}`).then((r) => r.data || []),
     ])
@@ -34,12 +34,14 @@ export default function Equipamentos() {
   const resumo = dados.eqs.map((e) => { const a = dados.ap.filter((x) => x.equipamento_id === e.id); const h = soma(a, (x) => x.horas_trab), l = soma(a, (x) => x.litros), par = soma(a, (x) => x.horas_paradas)
     // mensal: proporcional aos dias de alocação na obra dentro do período, como no custo gerado
     const dia = (d) => Math.round(new Date(d + 'T12:00:00').getTime() / 864e5); const dPer = dia(dados.per.fim) - dia(dados.per.ini) + 1
-    const dAl = soma(dados.aloc.filter((x) => x.equipamento_id === e.id && x.obra_id === obra.id && x.de <= dados.per.fim && (x.ate || dados.per.fim) >= dados.per.ini), (x) => dia((x.ate || dados.per.fim) < dados.per.fim ? x.ate : dados.per.fim) - dia(x.de > dados.per.ini ? x.de : dados.per.ini) + 1)
+    const dias = new Set(); for (const x of dados.aloc.filter((x) => x.equipamento_id === e.id && x.obra_id === obra.id && x.de <= dados.per.fim && (x.ate || dados.per.fim) >= dados.per.ini)) for (let d = dia(x.de > dados.per.ini ? x.de : dados.per.ini); d <= dia((x.ate || dados.per.fim) < dados.per.fim ? x.ate : dados.per.fim); d++) dias.add(d)   // dias distintos: o dia da troca de serviço não conta duas vezes
+    const dAl = dias.size
     const fat = e.valor_unidade === 'hora' ? Math.max(h, e.garantia_horas) : e.valor_unidade === 'dia' ? new Set(a.map((x) => x.data)).size : (dAl > 0 && dAl < dPer ? Math.round(dAl / dPer * 1e4) / 1e4 : 1)
     const fech = dados.fechados.filter((x) => String(x.descricao).startsWith(e.codigo + ' · ')); const fechado = fech.length ? soma(fech, (x) => x.valor) : null
     const km = soma(a, (x) => (x.medidor_fim != null && x.medidor_ini != null ? x.medidor_fim - x.medidor_ini : 0)); const odo = e.medidor === 'odometro'
     const c = dados.custos.find((x) => x.equipamento_id === e.id) || {}
-    return { e, h, l, par, odo, c, cons: odo ? (l ? km / l : null) : (h ? l / h : null), valor: fat * e.valor, fechado } }).filter((r) => r.h || r.l || r.par || Number(r.c.custo_manutencao) || r.fechado != null)
+    const lt = c.litros != null ? Number(c.litros) : l   // apontado + diesel comprado direto para o equipamento
+    return { e, h, l: lt, par, odo, c, cons: odo ? (lt ? km / lt : null) : (h ? lt / h : null), valor: fat * e.valor, fechado } }).filter((r) => r.h || r.l || r.par || Number(r.c.custo_manutencao) || r.fechado != null)
   const desvio = Number(obra.consumo_desvio_pct ?? 10) / 100
   // consumo fora do padrão: gasta mais L/h, ou roda menos km/L, do que o cadastro (além do desvio aceito pela obra)
   const foraPadrao = (r) => r.cons != null && r.e.consumo_padrao && (r.odo ? r.cons < r.e.consumo_padrao * (1 - desvio) : r.cons > r.e.consumo_padrao * (1 + desvio))
@@ -57,7 +59,7 @@ export default function Equipamentos() {
       {aba === 'mod' && <Modelos />}
       {aba === 'cartao' && <Cartao mes={mes} eqs={dados.eqs} edita={edita} />}
       {aba === 'apont' && <Crud key={mes} chave={mes} consulta={(c) => c.gte('data', comp).lte('data', fimDoMes(comp))} table="equip_apontamentos" titulo={'Horas e diesel de ' + mes} filter={{ obra_id: obra.id }} order="data" asc={false} podeEditar={edita} aoMudar={() => setN(n + 1)}
-        antesSalvar={(r) => { if (r.medidor_ini != null && r.medidor_fim != null && !r.horas_trab && dados.eqs.find((e) => e.id === r.equipamento_id)?.medidor !== 'odometro') r.horas_trab = r.medidor_fim - r.medidor_ini; r.horas_trab = r.horas_trab || 0; r.horas_paradas = r.horas_paradas || 0; r.horas_disposicao = r.horas_disposicao || 0; r.lubrificante_l = r.lubrificante_l || 0; r.litros = r.litros || 0; return r }} cols={[
+        antesSalvar={(r) => { if (r.medidor_ini != null && r.medidor_fim != null && !r.horas_trab && dados.eqs.find((e) => e.id === r.equipamento_id)?.medidor !== 'odometro') r.horas_trab = r.medidor_fim - r.medidor_ini; r.horas_trab = r.horas_trab || 0; r.horas_paradas = r.horas_paradas || 0; if (r.horas_trab < 0 || r.horas_paradas < 0 || r.litros < 0) throw new Error('Horas e litros não podem ser negativos.'); if (r.horas_paradas > 0 && !r.motivo_parada) throw new Error('Informe o motivo da parada.'); r.horas_disposicao = r.horas_disposicao || 0; r.lubrificante_l = r.lubrificante_l || 0; r.litros = r.litros || 0; return r }} cols={[
           { k: 'data', label: 'Data', type: 'date', req: true, def: () => (hojeISO().slice(0, 7) === mes ? hojeISO() : comp) }, { k: 'equipamento_id', label: 'Equipamento', type: 'select', req: true, options: optEq },
           { k: 'servico', label: 'Serviço', type: 'select', req: true, options: optServ },
           { k: 'frente', label: 'Frente', hide: true, lista: dados.frentes.map((f) => f.nome) }, { k: 'operador_id', label: 'Operador', type: 'select', hide: true, options: dados.ops.map((c) => ({ v: c.id, l: `${c.chapa || ''} ${c.nome}`.trim() })) },

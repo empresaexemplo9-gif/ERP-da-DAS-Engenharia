@@ -8,7 +8,7 @@ const vig = [{ k: 'vigencia_ini', label: 'Vigência a partir de', type: 'date', 
 const pc = (v) => num(v, 4) + '%'
 
 export default function Impostos() {
-  const { obra } = useApp()
+  const { obra, regra } = useApp()
   const [aba, setAba] = useState('apur'); const [n, setN] = useState(0)
   const [mes, setMes] = useState(() => { const d = new Date(); d.setDate(0); return d.toISOString().slice(0, 7) })
   const comp = mes + '-01'
@@ -22,6 +22,7 @@ export default function Impostos() {
   if (erro) return <Erro msg={erro} />
   if (!dados) return <Carregando />
   const ativo = dados.muns.length > 0
+  const fx = regra ? regra('imposto_pct_obra', null) : null; const pctFixo = typeof fx === 'number' ? fx : null   // alíquota total própria da obra, em Regras da empresa
   const vigentes = dados.muns.filter((m) => m.vigencia_ini <= comp && (!m.vigencia_fim || m.vigencia_fim >= comp))
   const part = soma(vigentes, (m) => m.participacao_pct)
   const aGerar = dados.apur.filter((a) => Number(a.a_recolher) > 0 && !dados.guias.includes(a.chave))
@@ -33,13 +34,14 @@ export default function Impostos() {
     <>
       <div className="abas">{[['apur', 'Apuração do mês'], ['mun', 'ISS por município'], ['fed', 'Tributos federais'], ['ret', 'Retenções na NF'], ['adm', 'Administração central']].map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{l}</button>)}</div>
       <p className="aviso">As alíquotas e as regras de base de cálculo devem ser validadas com a contabilidade. Os tributos federais vêm com a referência gerencial informada pelo diretor (6,73% em obras e 14,53% em projetos); a reforma tributária (CBS e IBS) entra por vigência, sem alterar os meses anteriores.</p>
-      {!ativo && <p className="erro"><b>{obra.codigo} ainda usa o percentual do planejamento.</b> A obra passa a usar este módulo quando tiver ao menos um município configurado em “ISS por município”. A partir daí o RD, a projeção e o contábil usam a alíquota calculada aqui.</p>}
+      {pctFixo != null && <p className="aviso"><b>{obra.codigo} usa a alíquota total própria de {pc(pctFixo)}</b>, definida em “Regras da empresa”. O RD, o planejamento, a projeção e o contábil usam esse percentual, e não a soma de ISS e federais calculada aqui. A apuração por tributo abaixo continua servindo para gerar as guias.</p>}
+      {!ativo && pctFixo == null && <p className="erro"><b>{obra.codigo} ainda usa o percentual do planejamento.</b> A obra passa a usar este módulo quando tiver ao menos um município configurado em “ISS por município”. A partir daí o RD, a projeção e o contábil usam a alíquota calculada aqui.</p>}
 
       {aba === 'apur' && <section className="bloco">
         <div className="bloco-topo"><h3>Apuração de {mesBR(comp)} · {obra.codigo}</h3><input type="month" value={mes} onChange={(e) => e.target.value && setMes(e.target.value)} aria-label="Mês" />
           {aGerar.length > 0 && <button onClick={gerar}>Gerar {aGerar.length} guia(s) em contas a pagar</button>}</div>
         <div className="cartoes">
-          <div className="kpi"><span>Alíquota efetiva no mês</span><b>{pc(dados.pct)}</b><small>{ativo ? 'ISS + federais, pelo módulo' : 'percentual do planejamento'}</small></div>
+          <div className="kpi"><span>Alíquota efetiva no mês</span><b>{pc(dados.pct)}</b><small>{pctFixo != null ? 'alíquota própria da obra (Regras da empresa)' : ativo ? 'ISS + federais, pelo módulo' : 'percentual do planejamento'}</small></div>
           <div className="kpi"><span>Imposto devido</span><b>{brl(soma(dados.apur, (a) => a.devido))}</b></div>
           <div className="kpi"><span>Retido na NF</span><b>{brl(soma(dados.apur, (a) => a.retido))}</b></div>
           <div className={'kpi' + (soma(dados.apur, (a) => a.a_recolher) > 0 ? ' destaque' : '')}><span>A recolher</span><b>{brl(soma(dados.apur, (a) => a.a_recolher))}</b></div>
@@ -52,7 +54,7 @@ export default function Impostos() {
             {!dados.apur.length && <tr><td colSpan="8" className="vazio">{ativo ? 'Sem regra vigente neste mês.' : 'Configure ao menos um município para apurar por tributo.'}</td></tr>}
             {dados.apur.length > 1 && <tr className="total"><td colSpan="3">Total</td><td className="dir">{brl(soma(dados.apur, (a) => a.devido))}</td><td className="dir">{brl(soma(dados.apur, (a) => a.retido))}</td><td className="dir">{brl(soma(dados.apur, (a) => a.a_recolher))}</td><td colSpan="2" /></tr>}</tbody>
         </table></div>
-        <p className="nota">A base é o faturamento da medição do mês (a prévia, enquanto a NF não sai). O ISS retido é distribuído pela participação de cada município; IR e PIS/COFINS/CSLL retidos abatem os federais. O INSS retido não entra aqui: é compensado na guia da folha.</p>
+        <p className="nota">A base é o faturamento da medição do mês (a prévia, enquanto a NF não sai). No ISS, a NF com material aplicado destacado (informado em Financeiro → Contas a receber → Retenções) entra pelo valor menos o material; as demais, com a dedução percentual do município. O ISS retido é distribuído pela participação de cada município; IR e PIS/COFINS/CSLL retidos abatem os federais. O INSS retido não entra aqui: é compensado na guia da folha.</p>
       </section>}
 
       {aba === 'mun' && <><p className="nota">Um município por linha. A participação é a parte do faturamento da obra tributada naquele município (a soma dos vigentes deve dar 100%). A dedução de materiais reduz a base do ISS quando a lei municipal permite. Alíquota efetiva hoje: <b>{pc(dados.pctHoje)}</b>.</p>

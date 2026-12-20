@@ -5,7 +5,8 @@ import { useApp } from '../App'
 import { pedirMotivo, excluirMotivo } from '../lib/Crud'
 
 const n = (v) => { const x = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(x) ? x : 0 }
-const ext = (l) => Math.max(0, (n(l.estaca_fim) - n(l.estaca_ini)) * 20)           // 1 estaca = 20 m
+const ext = (l) => Math.abs(n(l.estaca_fim) - n(l.estaca_ini)) * 20           // 1 estaca = 20 m; o trecho pode ser digitado em estaca decrescente
+const unNorm = (u) => String(u || '').toLowerCase().replace(/²/g, '2').replace(/³/g, '3').replace(/[^a-z0-9]/g, '')
 const horas = (a, b) => { if (!a || !b) return 0; const [h1, m1] = a.split(':').map(Number), [h2, m2] = b.split(':').map(Number); let d = h2 * 60 + m2 - h1 * 60 - m1; if (d < 0) d += 1440; return d / 60 }
 const E = [{ k: 'estaca_ini', l: 'Estaca inicial', t: 'n' }, { k: 'estaca_fim', l: 'Estaca final', t: 'n' }]
 
@@ -152,7 +153,11 @@ function Editor({ id, itens, insumos, depositos, veiculos, onClose }) {
     setErr(null); setOcupado(true)
     try { if (edita) await salvar()
       if (conferir) { const semProd = r.qtd == null
-        if (!(await confirmar(semProd ? (f.tipo === 'diario_eh' ? 'As horas trabalhadas e paradas de cada equipamento serão lançadas no apontamento de equipamentos desta data.' : 'Esta ficha é só de controle: será marcada como conferida, sem lançamento na produção.') : `Serão lançados ${num(r.qtd, 4)} ${r.un} na produção de ${dataBR(f.data)}, serviço ${f.servico}.`, { titulo: 'Conferir ficha', ok: semProd ? 'Marcar como conferida' : 'Conferir e lançar na produção' }))) return
+        if (!semProd && !(r.qtd > 0)) throw new Error('A quantidade calculada da ficha é zero. Confira as estacas e as dimensões das linhas antes de conferir.')
+        // item do contrato medido em m³·km ou t·km: a ficha de viagens lança o momento de transporte
+        const itFicha = itens.find((i) => i.id === f.item_id); const porMomento = f.tipo === 'viagens' && itFicha && ['m3km', 'tkm'].includes(unNorm(itFicha.unidade)) && r.momento > 0
+        if (!semProd && itFicha && !porMomento && unNorm(itFicha.unidade) !== unNorm(r.un)) throw new Error(`A ficha lança em ${r.un} e o item ${itFicha.codigo} do contrato é medido em ${itFicha.unidade}. Escolha um item da mesma unidade ou deixe a ficha sem item.`)
+        if (!(await confirmar(semProd ? (f.tipo === 'diario_eh' ? 'As horas trabalhadas e paradas de cada equipamento serão lançadas no apontamento de equipamentos desta data.' : f.tipo === 'topografia' ? 'Cada linha com “Serviço liberado” preenchido vira uma liberação de frente para o serviço e a frente desta ficha, na data da ficha.' : 'Esta ficha é só de controle: será marcada como conferida, sem lançamento na produção.') : `Serão lançados ${porMomento ? num(r.momento, 2) + ' ' + itFicha.unidade + ' (momento de transporte)' : num(r.qtd, 4) + ' ' + r.un} na produção de ${dataBR(f.data)}, serviço ${f.servico}.`, { titulo: 'Conferir ficha', ok: semProd ? 'Marcar como conferida' : 'Conferir e lançar na produção' }))) return
         const extra = {}
         const mm = mats.map(([rot, v]) => ({ insumo_id: mSel[rot]?.insumo_id || null, deposito_id: mSel[rot]?.deposito_id || null, quantidade: Math.round((mSel[rot]?.qtd === '' || mSel[rot]?.qtd == null ? v : n(mSel[rot].qtd)) * 10000) / 10000 })).filter((x) => x.insumo_id && x.quantidade > 0)
         if (mm.length) extra.materiais = mm
@@ -227,7 +232,7 @@ export default function Fichas() {
   const { dados: car } = useDados(async () => (aba === 'car' ? q(sb.rpc('carreteiros_resumo', { p_obra: obra.id, p_ini: mes + '-01', p_fim: fimDoMes(mes + '-01') })) : null), [obra.id, aba, mes])
   const { dados: rel } = useDados(async () => (aba === 'car' ? q(sb.rpc('viagens_relatorio', { p_obra: obra.id, p_ini: mes + '-01', p_fim: fimDoMes(mes + '-01') })) : null), [obra.id, aba, mes])
   const { dados, erro, recarregar } = useDados(async () => {
-    const [fichas, itens, insumos, depositos, veiculos] = await Promise.all([q(sb.from('fichas').select('*, ficha_linhas(dados)').eq('obra_id', obra.id).order('data', { ascending: false }).limit(400)), q(sb.from('contrato_itens').select('*').eq('obra_id', obra.id).order('codigo')),
+    const [fichas, itens, insumos, depositos, veiculos] = await Promise.all([q(sb.from('fichas').select('*, ficha_linhas(dados, ordem)').eq('obra_id', obra.id).order('data', { ascending: false }).limit(400)), q(sb.from('contrato_itens').select('*').eq('obra_id', obra.id).order('codigo')),
       q(sb.from('insumos').select('id, codigo, descricao, unidade, unidade_consumo').order('codigo')), q(sb.from('depositos').select('id, nome').eq('obra_id', obra.id).order('nome')),
       q(sb.from('veiculos_terceiros').select('id, placa, prefixo, cubagem_m3, fornecedores(razao)').eq('ativo', true).order('placa')).catch(() => [])])
     return { fichas, itens, insumos, depositos, veiculos }
@@ -267,7 +272,7 @@ export default function Fichas() {
       <p className="nota">O apontador preenche em papel no campo e entrega no fim do dia; o controller digita aqui no mesmo dia. Cada ficha calcula o seu resumo (volume, momento de transporte, toneladas, espessura, taxa) e, ao ser conferida, lança a quantidade na produção diária.</p>
       <div className="rolagem"><table>
         <thead><tr><th>Data</th><th>Ficha</th><th>Serviço</th><th>Frente</th><th className="dir">Linhas</th><th>Resumo</th><th>Situação</th><th>Digitada por</th><th /></tr></thead>
-        <tbody>{lista.map((f) => { const T = TIPOS[f.tipo]; const r = T ? T.calc(f.cabecalho || {}, f.ficha_linhas.map((l) => l.dados)) : { res: [] }
+        <tbody>{lista.map((f) => { const T = TIPOS[f.tipo]; const r = T ? T.calc(f.cabecalho || {}, [...f.ficha_linhas].sort((a, b) => a.ordem - b.ordem).map((l) => l.dados)) : { res: [] }
           return <tr key={f.id} className="clicavel" onClick={() => setEd(f.id)}><td>{dataBR(f.data)}</td><td>{T?.nome || f.tipo}</td><td>{f.servico}</td><td>{f.frente || '—'}</td><td className="dir">{f.ficha_linhas.length}</td>
             <td>{r.res.slice(-2).map(([l, v, u]) => `${l}: ${num(v, 2)} ${u}`).join(' · ')}{r.alerta && <> <Selo tom="ruim">fora da tolerância</Selo></>}</td>
             <td><Selo tom={f.conferida ? 'ok' : 'alerta'}>{f.conferida ? 'Conferida' : 'Em digitação'}</Selo></td><td>{f.criado_por}</td><td className="acoes">Abrir</td></tr> })}

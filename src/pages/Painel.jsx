@@ -10,7 +10,7 @@ export default function Painel() {
   const { dados, erro } = useDados(async () => {
     const [nm, saldos, fech, compras] = await Promise.all([sb.rpc('exec_nao_medido', { p_obra: obra.id }).then((r) => r.data || []),
       veContrato ? q(sb.from('v_saldo_itens').select('*').eq('obra_id', obra.id).order('codigo')) : [],
-      q(sb.from('fechamentos').select('*').eq('obra_id', obra.id).order('competencia', { ascending: false }).limit(6)),
+      q(sb.rpc('fechamentos_lista', { p_obra: obra.id }).limit(6)),
       veCompras ? q(sb.from('compras').select('status').eq('obra_id', obra.id)) : [],
     ])
     return { saldos, fech, compras, nm }

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { sb, q } from './sb'
 import { useDados, Erro, Modal, Carregando, avisar, brl, num, dataBR, confirmar, perguntar, baixarCSV } from './util'
 import { lerCSV, numBR, dataISO } from './importar'
@@ -18,12 +18,20 @@ const justificativa = async () => { const r = await perguntar('Mês fechado: gra
 // Tabela + formulário genéricos. cols: {k, label, type, options, req, hide, fmt, ro, def}
 export function Crud({ table, cols, filter = {}, defaults = {}, order = 'id', asc = true, podeEditar = true, podeExcluir = true, podeCriar = true,
   titulo, pk = 'id', aoMudar, acoes, vazio = 'Nenhum registro.', antesSalvar, limite = 500, consulta, chave = '', importavel = false }) {
+  const [busca, setBusca] = useState('')
+  // lista maior que o limite: a busca passa a ser feita no servidor, nos campos de texto, para alcançar o que não foi carregado
+  const [termoSrv, setTermoSrv] = useState(''); const [truncado, setTruncado] = useState(false); const [srv, setSrv] = useState(false)
+  const colsTexto = cols.filter((c) => (!c.type || c.type === 'textarea') && !c.fmt).map((c) => c.k)
   const { dados, erro, recarregar } = useDados(
-    () => { let c = sb.from(table).select('*').match(filter); if (consulta) c = consulta(c); return q(c.order(order, { ascending: asc }).limit(limite)) },
-    [table, JSON.stringify(filter), chave])
+    async () => { const base = () => { let c = sb.from(table).select('*').match(filter); if (consulta) c = consulta(c); return c }
+      const fim = (c) => q(c.order(order, { ascending: asc }).limit(limite))
+      if (termoSrv && colsTexto.length) { try { const d = await fim(base().or(colsTexto.map((k) => `${k}.ilike.*${termoSrv}*`).join(','))); setSrv(true); return d } catch { /* coluna que não é texto: segue com a lista comum */ } }
+      const d = await fim(base()); setSrv(false); setTruncado(d.length >= limite); return d },
+    [table, JSON.stringify(filter), chave, termoSrv])
+  useEffect(() => { if (!truncado && !termoSrv) return
+    const t = setTimeout(() => setTermoSrv(busca.trim().replace(/[^\p{L}\p{N} .\-_/@]/gu, ' ').replace(/\s+/g, ' ').trim()), 400); return () => clearTimeout(t) }, [busca, truncado])
   const [edit, setEdit] = useState(null)
   const [err, setErr] = useState(null)
-  const [busca, setBusca] = useState('')
   const [ocupado, setOcupado] = useState(false)
   const visiveis = cols.filter((c) => !c.hide)
   // carga por planilha (CSV do Excel): a primeira linha traz os nomes das colunas, iguais aos do modelo
@@ -80,11 +88,11 @@ export function Crud({ table, cols, filter = {}, defaults = {}, order = 'id', as
       if (antesSalvar) reg = antesSalvar(reg)
       try {
         if (edit.__novo) await q(sb.from(table).insert({ ...defaults, ...filter, ...reg }))
-        else await q(sb.from(table).update(reg).eq(pk, edit[pk]))
+        else await q(sb.from(table).update(reg).eq(pk, edit.__pk ?? edit[pk]))
       } catch (x) {   // mês fechado: o diretor pode gravar com justificativa, sem reabrir o mês
         if (!(/Mês fechado/i.test(x.message) && MES_FECHADO.includes(table) && await ehDiretor())) throw x
         const j = await justificativa(); if (!j) throw x
-        await q(sb.rpc('diretor_mes_fechado', { p_tabela: table, p_op: edit.__novo ? 'incluir' : 'alterar', p_id: edit.__novo ? null : edit[pk], p_dados: edit.__novo ? { ...defaults, ...filter, ...reg } : reg, p_motivo: j }))
+        await q(sb.rpc('diretor_mes_fechado', { p_tabela: table, p_op: edit.__novo ? 'incluir' : 'alterar', p_id: edit.__novo ? null : (edit.__pk ?? edit[pk]), p_dados: edit.__novo ? { ...defaults, ...filter, ...reg } : reg, p_motivo: j }))
       }
       setEdit(null); recarregar(); aoMudar && aoMudar()
     } catch (x) { setErr(/Failed to fetch|NetworkError|Load failed/i.test(x.message) ? 'Sem conexão com o servidor. Nada foi gravado; tente de novo.' : x.message) }
@@ -102,6 +110,9 @@ export function Crud({ table, cols, filter = {}, defaults = {}, order = 'id', as
     if (!(await confirmar('Este registro será excluído. Deseja continuar?', { titulo: 'Excluir registro', ok: 'Excluir', perigo: true }))) return
     try { await q(sb.from(table).delete().eq(pk, r[pk])); recarregar(); aoMudar && aoMudar() } catch (x) { avisar(x.message) }
   }
+  const pkEditavel = pk !== 'id' && cols.some((c) => c.k === pk && !c.ro)
+  const abrirEdicao = (r) => { setEdit({ ...r, __pk: r[pk] }); setErr(null)
+    if (pkEditavel) sb.rpc('cadastro_em_uso', { p_tabela: table, p_chave: String(r[pk]) }).then(({ data, error }) => setEdit((x) => (x && x.__pk === r[pk] ? { ...x, __pkTravado: error ? true : !!data } : x))) }
   const novo = () => {
     const base = { __novo: true }
     for (const c of cols) base[c.k] = c.def !== undefined ? (typeof c.def === 'function' ? c.def() : c.def) : (c.type === 'bool' ? false : '')
@@ -109,13 +120,13 @@ export function Crud({ table, cols, filter = {}, defaults = {}, order = 'id', as
   }
 
   const termo = busca.trim().toLowerCase()
-  const linhas = dados && termo ? dados.filter((r) => visiveis.some((c) => String(mostrar(c, r) ?? '').toLowerCase().includes(termo))) : dados
+  const linhas = dados && termo && !srv ? dados.filter((r) => visiveis.some((c) => String(mostrar(c, r) ?? '').toLowerCase().includes(termo))) : dados
 
   return (
     <section className="bloco">
       <div className="bloco-topo">
         {titulo ? <h3>{titulo}</h3> : <span style={{ flex: 1 }} />}
-        {dados && dados.length > 8 && <input type="search" className="busca" placeholder="Buscar…" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label={'Buscar em ' + (titulo || table)} />}
+        {dados && (dados.length > 8 || srv || busca) && <input type="search" className="busca" placeholder="Buscar…" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label={'Buscar em ' + (titulo || table)} />}
         {importavel && podeEditar && podeCriar && <><button className="link" onClick={modelo}>Baixar modelo</button><label className="botao sec">Importar planilha<input type="file" accept=".csv,.txt" hidden disabled={ocupado} onChange={(e) => { importarArq(e.target.files[0]); e.target.value = '' }} aria-label={'Importar planilha em ' + (titulo || table)} /></label></>}
         {podeEditar && podeCriar && <button onClick={novo}>+ Novo</button>}
       </div>
@@ -129,7 +140,7 @@ export function Crud({ table, cols, filter = {}, defaults = {}, order = 'id', as
                 {visiveis.map((c) => <td key={c.k} className={c.type === 'number' || c.type === 'money' ? 'dir' : ''}>{mostrar(c, r)}</td>)}
                 <td className="acoes">
                   {acoes && acoes(r, recarregar)}
-                  {podeEditar && <button className="link" onClick={() => { setEdit({ ...r }); setErr(null) }}>Editar</button>}
+                  {podeEditar && <button className="link" onClick={() => abrirEdicao(r)}>Editar</button>}
                   {podeEditar && podeExcluir && <button className="link perigo" onClick={() => excluir(r)}>Excluir</button>}
                 </td>
               </tr>
@@ -139,7 +150,7 @@ export function Crud({ table, cols, filter = {}, defaults = {}, order = 'id', as
           </tbody>
         </table>
       </div>
-      {dados && dados.length > 8 && <p className="rodape-tabela">{termo ? `${linhas.length} de ${dados.length}` : dados.length} registro(s){dados.length >= limite ? ` · mostrando os ${limite} mais recentes` : ''}</p>}
+      {dados && (dados.length > 8 || srv) && <p className="rodape-tabela">{srv ? `${dados.length} registro(s) encontrado(s) na busca pelos campos de texto` : `${termo ? `${linhas.length} de ${dados.length}` : dados.length} registro(s)`}{dados.length >= limite ? ` · a lista mostra só os ${limite} primeiros na ordem da tela; ${srv ? 'refine a busca' : 'use a busca para achar os demais'}` : ''}</p>}
       {edit && (
         <Modal titulo={(edit.__novo ? 'Novo · ' : 'Editar · ') + (titulo || table)} onClose={() => setEdit(null)}>
           <form onSubmit={salvar} className="form">
@@ -165,8 +176,10 @@ export function Crud({ table, cols, filter = {}, defaults = {}, order = 'id', as
                   <input type="datetime-local" required={c.req} value={edit[c.k] ? (() => { const d = new Date(edit[c.k]); return isNaN(d) ? '' : new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16) })() : ''} onChange={(e) => setEdit({ ...edit, [c.k]: e.target.value })} />
                 ) : (
                   <input type={c.type === 'money' || c.type === 'number' ? 'number' : c.type === 'date' ? 'date' : c.type === 'time' ? 'time' : 'text'} step="any"
-                    value={edit[c.k] ?? ''} required={c.req} list={c.lista ? 'lista-' + c.k : undefined} onChange={(e) => setEdit({ ...edit, [c.k]: e.target.value })} />
+                    value={edit[c.k] ?? ''} required={c.req} list={c.lista ? 'lista-' + c.k : undefined} onChange={(e) => setEdit({ ...edit, [c.k]: e.target.value })}
+                    disabled={!edit.__novo && c.k === pk && pkEditavel && edit.__pkTravado !== false} />
                 )}
+                {!edit.__novo && c.k === pk && pkEditavel && edit.__pkTravado && <small>Já está em uso em lançamentos e não pode mais mudar. Os demais campos continuam editáveis; para deixar de usar, marque como inativo ou cadastre outro.</small>}
                 {c.lista && <datalist id={'lista-' + c.k}>{c.lista.map((v) => <option key={v} value={v} />)}</datalist>}
                 {c.dica && <small>{c.dica}</small>}
               </label>

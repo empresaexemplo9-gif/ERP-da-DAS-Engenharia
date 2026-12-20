@@ -16,7 +16,7 @@ select usuario_definir('00000000-0000-0000-0000-00000000000c','controller','Cont
 select usuario_definir('00000000-0000-0000-0000-00000000000a','adm_equip','Campo Teste', array(select id from obras));
 select pg_temp.como('c');
 insert into fichas (id, obra_id, tipo, data, servico, item_id, frente, cabecalho)
-  select '77777777-7777-7777-7777-777777777777', o.id, 'viagens', '2026-12-10', 'SER.PAV', i.id, 'Frente A', '{"capacidade":16.38,"dmt":4.6}' from obras o, contrato_itens i;
+  select '77777777-7777-7777-7777-777777777777', o.id, 'viagens', '2026-12-10', 'SER.PAV', null, 'Frente A', '{"capacidade":16.38,"dmt":4.6}' from obras o;
 select pg_temp.deve_falhar('select ficha_conferir(''77777777-7777-7777-7777-777777777777'', 196.56, ''m³'')', 'conferir ficha sem nenhuma linha');
 insert into ficha_linhas (ficha_id, ordem, dados) select '77777777-7777-7777-7777-777777777777', g, jsonb_build_object('saida', '07:10', 'chegada', '07:32', 'material', 'Cascalho', 'estaca', 119 + g) from generate_series(1, 12) g;
 select pg_temp.deve_falhar('update fichas set conferida = true', 'marcar conferida direto na tabela');

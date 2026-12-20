@@ -59,7 +59,7 @@ insert into equipamentos (codigo, descricao, tipo, propriedade, valor, valor_uni
 insert into equipamentos (codigo, descricao, tipo, propriedade, valor, valor_unidade, obra_id) select 'ALG-T1', 'Rolo alugado de teste', 'rolo', 'alugado', 100, 'hora', id from obras;
 select pg_temp.como('e');
 select pg_temp.deve_falhar('update equipamentos set valor = 150 where codigo = ''PRP-T1''', 'engenheiro altera aluguel interno do próprio');
-update equipamentos set valor = 150 where codigo = 'ALG-T1';
+select pg_temp.deve_falhar('update equipamentos set valor = 150 where codigo = ''ALG-T1''', 'engenheiro altera valor do alugado já cadastrado');
 update equipamentos set descricao = 'Rolo próprio' where codigo = 'PRP-T1';
 select pg_temp.deve_falhar('update equipamentos set propriedade = ''proprio'' where codigo = ''ALG-T1''', 'engenheiro transforma alugado em próprio com valor');
 select pg_temp.como('d');

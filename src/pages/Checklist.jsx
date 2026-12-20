@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { sb, q } from '../lib/sb'
 import { Crud } from '../lib/Crud'
-import { useDados, Erro, Modal, Carregando, Selo, brl, num, dataHora, dataBR, hojeISO, tentar, avisar, confirmar, perguntar } from '../lib/util'
+import { useDados, Erro, Modal, Carregando, Selo, brl, num, dataHora, dataBR, tentar, avisar, confirmar, perguntar } from '../lib/util'
 import { useApp } from '../App'
 import { pedirMotivo, excluirMotivo } from '../lib/Crud'
 
@@ -135,18 +135,22 @@ export function Checklists() {
   const pode = eh('adm_equip', 'engenheiro', 'diretor')
   const [ficha, setFicha] = useState(null); const [filtro, setFiltro] = useState('')
   const { dados, erro, recarregar } = useDados(async () => {
-    const [chks, equips, resp, ocs] = await Promise.all([
+    const hoje0 = new Date(); hoje0.setHours(0, 0, 0, 0)
+    const [mov, diarios, chks, equips, resp, ocs] = await Promise.all([
+      // entradas, saídas e diários de hoje em consultas próprias: a lista abaixo traz só os 500 mais recentes
+      q(sb.from('chk').select('id, equipamento_id, tipo, data_hora').eq('obra_id', obra.id).eq('status', 'finalizado').in('tipo', ['entrada', 'saida']).order('data_hora', { ascending: false }).limit(5000)),
+      q(sb.from('chk').select('equipamento_id').eq('obra_id', obra.id).eq('status', 'finalizado').eq('tipo', 'diario').gte('data_hora', hoje0.toISOString())),
       q(sb.from('chk').select('*').eq('obra_id', obra.id).order('data_hora', { ascending: false }).limit(500)), q(sb.from('equipamentos').select('*').or(`obra_id.eq.${obra.id},obra_id.is.null`).order('codigo')),
       q(sb.from('chk_respostas').select('chk_id, resposta, chk!inner(obra_id)').eq('chk.obra_id', obra.id).eq('resposta', 'nao_ok')), q(sb.from('ocorrencias').select('equipamento_id').eq('obra_id', obra.id).eq('status', 'aberta')),
     ])
-    return { chks, equips, resp, ocs }
+    return { mov, diarios, chks, equips, resp, ocs }
   }, [obra.id])
   if (erro) return <Erro msg={erro} />
   if (!dados) return <Carregando />
-  const fin = dados.chks.filter((c) => c.status === 'finalizado')
+  const fin = dados.mov
   const naObra = (e) => { const en = fin.filter((c) => c.equipamento_id === e.id && c.tipo === 'entrada')[0]; return en && !fin.some((c) => c.equipamento_id === e.id && c.tipo === 'saida' && c.data_hora > en.data_hora) }
   const presentes = dados.equips.filter(naObra)
-  const semDiario = presentes.filter((e) => !fin.some((c) => c.equipamento_id === e.id && c.tipo === 'diario' && c.data_hora.slice(0, 10) === hojeISO()))
+  const semDiario = presentes.filter((e) => !dados.diarios.some((c) => c.equipamento_id === e.id))
   const semEntrada = dados.equips.filter((e) => e.ativo && e.obra_id === obra.id && !naObra(e))
   const novo = async () => { const r = await perguntar('Novo checklist', [{ k: 'equip', label: 'Equipamento', req: true, options: dados.equips.filter((e) => e.ativo).map((e) => ({ v: e.id, l: `${e.codigo} · ${e.descricao}` })) },
       { k: 'tipo', label: 'Momento', req: true, def: 'diario', options: Object.entries(TIPO).map(([v, l]) => ({ v, l })) }], { msg: 'Entrada e saída são completos (fotos, horímetro, tanque, acessórios). O diário é feito antes de começar o turno.', ok: 'Abrir checklist' })

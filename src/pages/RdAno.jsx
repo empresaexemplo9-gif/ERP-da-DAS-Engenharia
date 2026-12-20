@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { sb, q } from '../lib/sb'
-import { useDados, Erro, Carregando, brl, num, pct, soma, MESES } from '../lib/util'
+import { useDados, Erro, Carregando, brl, num, pct, soma, MESES, baixarCSV } from '../lib/util'
 import { useApp } from '../App'
 import { OrigemCustos } from '../lib/Origem'
 
@@ -43,10 +43,19 @@ export default function RdAno({ ano, mesAte }) {
       const porC = grupo(porG[g], (l) => l.cc)
       for (const c of Object.keys(porC).sort()) linhas.push(<tr key={kg + c} className="clicavel" title="Abrir os lançamentos de origem" onClick={() => setOrig({ titulo: `${sv} · ${ccNome(c)} · ${visao === 'acum' ? 'até ' + MESES[mesAte - 1] : 'ano'} de ${ano}`, servicos: [sv], ccs: [c], fim: `${ano}-${String(visao === 'acum' ? mesAte : 12).padStart(2, '0')}-01` })}><td style={{ paddingLeft: 44 }} className="nota">{ccNome(c)}</td><Lin arr={porC[c]} /></tr>) } }
   const tt = T(ate); const fAc = fat(null)
+  // exporta a árvore inteira (serviço, grupo e centro de custo) com o acumulado e os 12 meses, respeitando os filtros
+  const exportar = () => { const n2 = (v) => Math.round(Number(v) * 100) / 100; const porCC = grupo(custo, (l) => l.servico + '|' + l.cc)
+    const chaves = Object.keys(porCC).sort((a, b) => ordServ(a.split('|')[0]) - ordServ(b.split('|')[0]) || a.localeCompare(b))
+    const lin = (rot, arr) => { const t = T(arr.filter((l) => l.mes <= mesAte)); return [...rot, n2(t.r), n2(t.p1), n2(t.p2), n2(t.r - t.p2), n2(t.r - t.p1), ...MESES.map((_, i) => n2(soma(arr.filter((l) => l.mes === i + 1), (l) => l.realizado))), n2(soma(arr, (l) => l.realizado))] }
+    baixarCSV(`rd-ano-${ano}${ids.length > 1 ? '-consolidado' : '-' + obra.codigo}.csv`,
+      ['Serviço', 'Grupo', 'Centro de custo', `Realizado até ${MESES[mesAte - 1]}`, 'Projetado I', 'Projetado II', 'Real − PII', 'Real − PI', ...MESES, 'Ano'],
+      [...chaves.map((k) => { const [sv, cc] = k.split('|'); return lin([sv, gccDe(cc), ccNome(cc)], porCC[k]) }), lin(['Total', '', ''], custo),
+        ...(!fServ && !fGcc ? [['Faturamento', '', '', n2(fAc), '', '', '', '', ...MESES.map((_, i) => n2(fat(i + 1))), n2(soma(dados.filter((l) => !l.servico), (l) => l.faturamento))]] : [])]) }
   return (
     <section className="bloco">
       <div className="bloco-topo"><h3>RD de {ano}: acumulado e 12 meses{ids.length > 1 ? ` · ${ids.length} obras somadas` : ''}</h3>
-        <div className="abas">{[['acum', `Acumulado até ${MESES[mesAte - 1]}`], ['doze', '12 meses lado a lado']].map(([k, l]) => <button key={k} className={visao === k ? 'ativa' : ''} onClick={() => setVisao(k)}>{l}</button>)}</div></div>
+        <div className="abas">{[['acum', `Acumulado até ${MESES[mesAte - 1]}`], ['doze', '12 meses lado a lado']].map(([k, l]) => <button key={k} className={visao === k ? 'ativa' : ''} onClick={() => setVisao(k)}>{l}</button>)}</div>
+        <button className="sec" onClick={exportar}>Excel (CSV)</button></div>
       <div className="linha" style={{ flexWrap: 'wrap', gap: 10 }}>
         {obras.length > 1 && <span className="linha" style={{ flexWrap: 'wrap', gap: 8 }}><span className="nota">Obras:</span>{obras.map((o) => <label key={o.id} className="linha"><input type="checkbox" checked={ids.includes(o.id)} onChange={(e) => setSel(e.target.checked ? [...new Set([...ids, o.id])] : ids.filter((x) => x !== o.id))} /> {o.codigo}</label>)}</span>}
         <label className="linha">Serviço <select value={fServ} onChange={(e) => setFServ(e.target.value)} aria-label="Filtrar serviço"><option value="">todos</option>{servicos.map((s) => <option key={s.codigo} value={s.codigo}>{s.codigo}</option>)}</select></label>

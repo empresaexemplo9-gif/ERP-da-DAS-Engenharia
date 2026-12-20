@@ -51,7 +51,7 @@ export default function Contabil() {
   let corr = Number(bSel?.saldo_anterior || 0)
   const razao = dados.lan.filter((l) => l.debito === contaSel || l.credito === contaSel).map((l) => { const d = l.debito === contaSel ? Number(l.valor) : 0, c = l.credito === contaSel ? Number(l.valor) : 0; corr += d - c; return { ...l, d, c, corr, contra: l.debito === contaSel ? l.credito : l.debito } })
   const C = dados.conc || {}
-  const explicado = Number(C.gerencial) - Number(C.adm_central) - Number(C.aluguel_interno) - Number(C.pendentes) - (Number(C.impostos_gerencial) - Number(C.impostos_contabil))
+  const explicado = Number(C.gerencial) - Number(C.adm_central) - Number(C.aluguel_interno) - Number(C.pendentes) - (Number(C.impostos_gerencial) - Number(C.impostos_contabil)) - Number(C.competencia || 0) + Number(C.depreciacao || 0)
   const resto = explicado - Number(C.contabil)
 
   return (
@@ -109,6 +109,8 @@ export default function Contabil() {
           <tr><td>(−) Aluguel interno de equipamento próprio: na contabilidade o equipamento gera depreciação</td><td className="dir">{brl(-C.aluguel_interno)}</td></tr>
           <tr><td>(−) Compras ainda pendentes de aprovação: entram no RD como pendentes, mas só são contabilizadas quando aprovadas</td><td className="dir">{brl(-C.pendentes)}</td></tr>
           {Math.abs(Number(C.impostos_gerencial) - Number(C.impostos_contabil)) > 0.005 && <tr><td>(−) Impostos sobre o faturamento: o RD usa a competência da medição; o contábil, a data da NF</td><td className="dir">{brl(-(Number(C.impostos_gerencial) - Number(C.impostos_contabil)))}</td></tr>}
+          {Math.abs(Number(C.competencia || 0)) > 0.005 && <tr><td>(−) Compras com mês de custo diferente da data do documento: o RD usa o mês de custo informado na compra; o contábil, a data de emissão</td><td className="dir">{brl(-C.competencia)}</td></tr>}
+          {Math.abs(Number(C.depreciacao || 0)) > 0.005 && <tr><td>(+) Depreciação de equipamento próprio: só existe no contábil (no RD o equipamento entra pelo aluguel interno)</td><td className="dir">{brl(C.depreciacao)}</td></tr>}
           <tr className="total"><td>Custo contábil do mês (contas de custo + impostos sobre o faturamento)</td><td className="dir">{brl(C.contabil)}</td></tr>
           <tr><td>Diferença não explicada</td><td className={'dir ' + (Math.abs(resto) > 0.005 ? 'neg' : 'pos')}>{brl(resto)} {Math.abs(resto) > 0.005 ? <Selo tom="ruim">verificar</Selo> : <Selo tom="ok">conciliado</Selo>}</td></tr>
         </tbody></table>
@@ -184,7 +186,7 @@ function Apoio({ fim, mes, pObra, obras }) {
         <tbody>{grupos.flatMap((g) => { const gs = ts.filter((t) => t.origem === g); return [<tr key={g} className="nivel1"><td colSpan="6">{ORIG[g] || g} · {gs.length} título(s)</td><td className="dir">{brl(soma(gs, (t) => t.valor))}</td></tr>,
           ...gs.map((t, i) => <tr key={g + i}><td /><td>{t.favorecido || '—'}</td><td>{t.documento || '—'}</td><td>{t.descricao}</td><td>{dataBR(t.emissao)}</td><td>{dataBR(t.vencimento)}{t.vencido && <> <Selo tom="ruim">vencido</Selo></>}</td><td className="dir">{brl(t.valor)}</td></tr>)] })}
           {!ts.length && <tr><td colSpan="7" className="vazio">Nada em aberto nesta data.</td></tr>}</tbody></table></div></section> }
-  return (<><p className="nota">Posição no último dia do mês escolhido: entra o título cuja origem (emissão do documento, competência da folha, data da nota) é até essa data e que ainda não estava pago nela, mesmo que tenha sido pago depois. Serve para conferir com o saldo de fornecedores, clientes, salários e impostos a recolher no balancete. Projeções não entram.
+  return (<><p className="nota">Posição no último dia do mês escolhido: entra o título cuja origem (emissão do documento, competência da folha, data da nota) é até essa data e que ainda não estava pago nela, mesmo que tenha sido pago depois. Serve para conferir com o saldo de fornecedores, clientes, salários e impostos a recolher no balancete. Projeções, compras ainda não aprovadas e prévias de medição não entram.
       {' '}<button className="link" onClick={exportar} disabled={!dados.length}>Exportar para Excel (CSV)</button></p>
     {bloco('pagar', 'Contas a pagar')}{bloco('receber', 'Contas a receber')}<Retencoes mes={mes} fim={fim} pObra={pObra} /></>)
 }

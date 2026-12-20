@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { sb, q } from '../lib/sb'
-import { useDados, Erro, Modal, brl, num, pct, dataBR, dataHora, mesBR, fimDoMes, soma, Selo, tentar, Carregando, avisar, confirmar, perguntar, MESES } from '../lib/util'
+import { useDados, Erro, Modal, brl, num, pct, dataBR, dataHora, mesBR, fimDoMes, soma, Selo, tentar, Carregando, avisar, confirmar, perguntar, MESES, baixarCSV } from '../lib/util'
 import { useApp } from '../App'
 import { OrigemCustos } from '../lib/Origem'
 import RdGrupos from './RdGrupos'
@@ -27,27 +27,28 @@ function AjusteJust({ obra, comp, pode }) {
 export default function Fechamento() {
   const { obra, eh, servicos, ccs } = useApp()
   const [orig, setOrig] = useState(null)
-  const [mes, setMes] = useState(() => { const d = new Date(); d.setDate(0); return d.toISOString().slice(0, 7) }) // mês anterior
+  const [mes, setMes] = useState(() => { const d = new Date(); d.setDate(0); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` }) // mês anterior, pela data local
   const [det, setDet] = useState(null); const [txt, setTxt] = useState(''); const [rec, setRec] = useState(null)
   const comp = mes + '-01'; const ano = Number(mes.slice(0, 4))
   const { dados, erro, recarregar } = useDados(async () => {
     const plano = (await q(sb.from('planejamentos').select('*').eq('obra_id', obra.id).eq('ano', ano).eq('status', 'aprovado')))[0]
-    const [admPct, servs, recs, custos, prod, fat, fech, just, impPct, precos, anoRd, insumos, equips, funcoes, tercItens] = await Promise.all([
-      sb.rpc('adm_central_pct', { p_obra: obra.id, p_data: comp }).then((r) => (r.error ? null : r.data)),
+    const [rd, usaProj, servs, custos, prod, fat, fech, just, precos, anoRd, insumos, equips, funcoes, tercItens] = await Promise.all([
+      q(sb.rpc('rd_mes', { p_obra: obra.id, p_comp: comp })),   // mesma conta do RD do ano, das pendências e do quadro por grupo
+      sb.rpc('rd_usa_projecao', { p_obra: obra.id, p_comp: comp }).then((r) => r.data === true),
       plano ? q(sb.from('v_plan_servicos').select('*').eq('plan_id', plano.id)) : [],
-      plano ? q(sb.from('v_plan_recursos').select('*').eq('plan_id', plano.id)) : [],
       q(sb.from('v_custos').select('*').eq('obra_id', obra.id).eq('competencia', comp).order('data')),
       q(sb.from('producao').select('servico, unidade, quantidade, data').eq('obra_id', obra.id).gte('data', comp).lte('data', fimDoMes(comp))),
       q(sb.from('v_faturamento').select('*').eq('obra_id', obra.id).eq('competencia', comp)),
       q(sb.from('fechamentos').select('*').eq('obra_id', obra.id).eq('competencia', comp)),
       q(sb.from('justificativas').select('*').eq('obra_id', obra.id).eq('competencia', comp).order('id')),
-      q(sb.rpc('imposto_pct', { p_obra: obra.id, p_data: comp })),
       q(sb.rpc('rd_precos', { p_obra: obra.id, p_comp: comp })), q(sb.rpc('rd_ano', { p_obra: obra.id, p_ano: ano })),
       q(sb.from('insumos').select('id, codigo, descricao').order('descricao')), q(sb.from('equipamentos').select('id, codigo, descricao').or(`obra_id.eq.${obra.id},obra_id.is.null`).order('codigo')),
       eh('diretor', 'engenheiro') ? q(sb.from('funcoes').select('id, nome').order('nome')) : [],
       sb.from('terc_itens').select('id, descricao, unidade, terc_contratos!inner(obra_id, fornecedores(razao))').eq('terc_contratos.obra_id', obra.id).then((r) => r.data || []),
     ])
-    return { plano, servs, recs, custos, prod, fat: fat[0], fech: fech[0], just, impPct: Number(impPct) || 0, admPct: admPct == null ? null : Number(admPct), precos: precos || [], anoRd, insumos, equips, funcoes, tercItens }
+    // com a regra “projetado pela projeção”, o faturamento projetado do mês também vem da última projeção salva
+    const proj = usaProj ? (await q(sb.from('projecoes').select('numero, projecao_meses(mes, faturamento)').eq('obra_id', obra.id).eq('ano', ano).eq('status', 'salva').order('numero', { ascending: false }).limit(1)))[0] : null
+    return { plano, servs, rd, proj, custos, prod, fat: fat[0], fech: fech[0], just, precos: precos || [], anoRd, insumos, equips, funcoes, tercItens }
   }, [obra.id, mes])
   if (erro) return <Erro msg={erro} />
   if (!dados) return <Carregando />
@@ -59,25 +60,16 @@ export default function Fechamento() {
   const produtivos = servs.filter((s) => Number(s.producao_dia) > 0)
   const fatUn = (s) => (Number(s.quantidade) ? s.faturamento / s.quantidade : 0)
   const fatReal = Number(dados.fat?.valor || 0)
-  const fatP1 = soma(produtivos, (s) => fatUn(s) * s.producao_30d)
-  const fatP2 = soma(produtivos, (s) => fatUn(s) * prodReal(s))
+  const fatProj = dados.proj ? Number(dados.proj.projecao_meses.find((m) => m.mes === Number(mes.slice(5, 7)))?.faturamento || 0) : null
+  const fatP1 = fatProj ?? soma(produtivos, (s) => fatUn(s) * s.producao_30d)
+  const fatP2 = fatProj ?? soma(produtivos, (s) => fatUn(s) * prodReal(s))
 
-  // ---- linhas serviço × CC
+  // ---- linhas serviço × CC: realizado, Projetado I e II calculados no banco (rd_mes); adm. central e impostos são automáticos sobre o faturamento
   const L = {}
-  const linha = (servico, cc) => (L[servico + '|' + cc] ||= { servico, cc, real: 0, pend: 0, p1: 0, p2: 0 })
-  for (const c of dados.custos) { const l = linha(c.servico, c.cc); l.real += Number(c.valor); if (c.pendente) l.pend += Number(c.valor) }
-  for (const r of dados.recs) {
-    const s = servs.find((x) => x.id === r.plan_servico_id); const l = linha(r.servico, r.cc)
-    l.p1 += Number(r.custo_30d)
-    l.p2 += Number(s.producao_dia) > 0 ? Number(r.custo_30d) * prodReal(s) / s.producao_30d : Number(r.custo_30d)
-  }
-  // taxa de adm. central vem do planejamento; impostos sobre o faturamento vêm do módulo de impostos (no realizado)
-  for (const [cc, p, pPlan] of [['CC0028', dados.admPct ?? plano?.adm_central_pct, plano?.adm_central_pct], ['CC0030', dados.impPct, plano?.imposto_pct]]) {
-    if (!Number(p) && !Number(pPlan)) continue
-    const l = linha('C.INDIRETO', cc); l.real += fatReal * (Number(p) || 0) / 100; l.p1 += fatP1 * (Number(pPlan) || 0) / 100; l.p2 += fatP2 * (Number(pPlan) || 0) / 100; l.auto = true
-  }
+  for (const r of dados.rd) L[r.servico + '|' + r.cc] = { servico: r.servico, cc: r.cc, real: Number(r.realizado), pend: 0, p1: Number(r.projetado1), p2: Number(r.projetado2), auto: r.servico === 'C.INDIRETO' && ['CC0028', 'CC0030'].includes(r.cc) }
+  for (const c of dados.custos) { const l = L[c.servico + '|' + c.cc]; if (l && c.pendente) l.pend += Number(c.valor) }
   const linhas = Object.values(L)
-  const exige = (l) => { const d = l.real - l.p2; return Math.abs(d) > obra.desvio_valor && (l.p2 ? Math.abs(d) / l.p2 * 100 > obra.desvio_pct : true) }
+  const exige = (l) => { const d = l.real - l.p2; return Math.abs(d) > obra.desvio_valor && (l.p2 ? Math.abs(d) / Math.abs(l.p2) * 100 > obra.desvio_pct : true) }
   const justDe = (l) => dados.just.filter((j) => j.servico === l.servico && j.cc === l.cc)
   const faltam = linhas.filter((l) => exige(l) && !justDe(l).length)
   const tot = (arr) => ({ real: soma(arr, (l) => l.real), pend: soma(arr, (l) => l.pend), p1: soma(arr, (l) => l.p1), p2: soma(arr, (l) => l.p2) })
@@ -115,6 +107,12 @@ export default function Fechamento() {
     if (!ops.length) return avisar(r.tipo === 'mao_de_obra' ? 'Só o diretor e o engenheiro vinculam funções.' : r.tipo === 'terceiro' ? 'Cadastre o contrato do terceiro e os itens em “Contratos de terceiros” para vincular.' : 'Não há cadastro para vincular.')
     const x = await perguntar('Vincular recurso do planejamento', [{ k: 'id', label: { material: 'Insumo', equipamento: 'Equipamento', mao_de_obra: 'Função', terceiro: 'Item do contrato de terceiro' }[r.tipo], req: true, options: ops }], { msg: `“${r.descricao}” (${r.servico}). O vínculo só serve para achar o preço praticado; o planejamento aprovado não é alterado.`, ok: 'Vincular' })
     x && tentar(() => q(sb.from('plan_recurso_vinculo').upsert({ plan_recurso_id: r.plan_recurso_id, insumo_id: null, equipamento_id: null, funcao_id: null, terc_item_id: null, [campo]: x.id })), recarregar) }
+  const exportar = () => { const ord = [...linhas].sort((a, b) => ordServ(a.servico) - ordServ(b.servico) || a.servico.localeCompare(b.servico) || a.cc.localeCompare(b.cc)); const n2 = (v) => Math.round(Number(v) * 100) / 100
+    baixarCSV(`rd-${obra.codigo}-${mes}.csv`, ['Serviço', 'Grupo', 'Centro de custo', 'Nome', 'Realizado', 'Projetado I', 'Projetado II', 'Realizado − PII', 'Efeito produção (PII − PI)', 'Realizado − PI', 'Justificativa'],
+      [...ord.map((l) => [l.servico, gccDe(l.cc), l.cc, ccs.find((c) => c.codigo === l.cc)?.nome || '', n2(l.real), n2(l.p1), n2(l.p2), n2(l.real - l.p2), n2(l.p2 - l.p1), n2(l.real - l.p1), justDe(l).map((j) => j.texto).join(' | ')]),
+        ['Custo total', '', '', '', n2(T.real), n2(T.p1), n2(T.p2), n2(T.real - T.p2), n2(T.p2 - T.p1), n2(T.real - T.p1), ''],
+        ['Faturamento', '', '', '', n2(fatReal), n2(fatP1), n2(fatP2), n2(fatReal - fatP2), n2(fatP2 - fatP1), n2(fatReal - fatP1), ''],
+        ['Resultado', '', '', '', n2(fatReal - T.real), n2(fatP1 - T.p1), n2(fatP2 - T.p2), '', '', '', '']]) }
   const efeitoPreco = soma(dados.precos, (r) => r.diferenca)
   const A = dados.anoRd; const mesesAno = A?.meses || []
   const servsAno = A ? [...new Set(A.servicos.map((x) => x.servico))].sort((a, b) => ordServ(a) - ordServ(b)) : []
@@ -134,18 +132,20 @@ export default function Fechamento() {
           {!fechado && eh('diretor', 'engenheiro') && <button onClick={fechar}>Fechar o mês</button>}
           {fechado && eh('diretor') && <button className="sec" onClick={reabrir}>Reabrir (diretor)</button>}
           <button className="sec" onClick={() => window.print()}>Imprimir / PDF</button>
+          <button className="sec" onClick={exportar}>Excel (CSV)</button>
         </div>
         {!fechado && <EstimativaFolha obra={obra} comp={comp} />}
+        {dados.proj && <p className="nota">Pela regra da empresa, o “projetado” deste mês é o custo da projeção nº {dados.proj.numero} (última salva); Projetado I e II ficam iguais.</p>}
         {!plano && <p className="aviso">Não há planejamento aprovado para {ano}: o relatório mostra só o realizado.</p>}
         {fech?.motivo_reabertura && <p className="aviso">Reabertura em {dataHora(fech.reaberto_em)}: {fech.motivo_reabertura}</p>}
         {fech?.ressalvas && fechado && <p className="aviso">Fechado com ressalva: {fech.ressalvas}</p>}
-        {snap && Math.abs(Number(snap.custo) - custoAtual) > 0.005 && <p className="aviso">Versão fechada original: custo de {brl(snap.custo)}. Versão atual: {brl(custoAtual)} (ajuste pós-fechamento de {brl(custoAtual - snap.custo)}). O detalhe está na auditoria.</p>}
-        {snap && Math.abs(Number(snap.custo) - custoAtual) > 0.005 && <AjusteJust obra={obra} comp={comp} pode={eh('engenheiro', 'diretor')} />}
+        {snap && Math.abs(Number(snap.custo) - custoAtual) > 0.011 && <p className="aviso">Versão fechada original: custo de {brl(snap.custo)}. Versão atual: {brl(custoAtual)} (ajuste pós-fechamento de {brl(custoAtual - snap.custo)}). O detalhe está na auditoria.</p>}
+        {snap && Math.abs(Number(snap.custo) - custoAtual) > 0.011 && <AjusteJust obra={obra} comp={comp} pode={eh('engenheiro', 'diretor')} />}
         {(() => { const dg = dados.custos.filter((c) => String(c.documento || '').startsWith('DGP ')); return dg.length > 0 && <div className="aviso"><b>Ajustes de folha (DGP) lançados neste mês: {brl(soma(dg, (c) => c.valor))}</b>
           <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>{dg.map((c) => <li key={c.id}>{c.servico} / {c.cc} · {brl(c.valor)} · {c.descricao}{c.lancado_por ? ' · ' + c.lancado_por : ''}</li>)}</ul>
           <small>O DGP entra no mês em que ocorreu o erro, mesmo já fechado; a justificativa é o motivo escrito em cada linha. Clique na linha do serviço e centro de custo para ver junto dos demais lançamentos.</small></div> })()}
         <div className="cartoes">
-          <div className="kpi"><span>Faturamento ({dados.fat ? (dados.fat.status === 'aprovada' ? 'NF ' + dados.fat.nf_numero : 'prévia') : 'sem medição'})</span><b>{brl(fatReal)}</b></div>
+          <div className="kpi"><span>Faturamento ({dados.fat ? (dados.fat.status === 'aprovada' ? (dados.fat.nf_numero ? 'NF ' + dados.fat.nf_numero : 'medição aprovada, sem NF') : 'prévia') : 'sem medição'})</span><b>{brl(fatReal)}</b></div>
           <div className="kpi"><span>Custo realizado</span><b>{brl(T.real)}</b>{T.pend > 0 && <small> {brl(T.pend)} pendente de aprovação</small>}</div>
           <div className="kpi"><span>Resultado</span><b className={fatReal - T.real >= 0 ? 'pos' : 'neg'}>{brl(fatReal - T.real)}</b><small> {fatReal ? pct((fatReal - T.real) / fatReal * 100) : ''}</small></div>
           <div className={'kpi' + (faltam.length ? ' destaque' : '')}><span>Justificativas pendentes</span><b>{faltam.length}</b><small> desvio &gt; {brl(obra.desvio_valor)} e {num(obra.desvio_pct)}%</small></div>
