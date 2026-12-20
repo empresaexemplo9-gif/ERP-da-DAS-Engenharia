@@ -235,7 +235,7 @@ Conferência: 70 roteiros de banco passando, com testes novos para os três defe
 - **Varredura local completa:** as 26 telas e todas as abas, com os sete perfis: 390 verificações, nenhum erro.
 - **Avisos do banco de produção:** quatro funções sem caminho de busca fixo, corrigidas; cinco regras de acesso que reavaliavam o usuário a cada linha, corrigidas; 149 índices criados nas chaves estrangeiras. Continuam, por desenho, as duas funções públicas da página do dono. Fica para a DAS ligar no painel a proteção contra senha vazada.
 - **Guia de primeiro uso** (`guia-primeiro-uso.md` e PDF): decisões de infraestrutura, contas, ordem dos cadastros, rotina do primeiro mês, conferências e o que fazer com a obra de demonstração.
-- **Ponto de atenção:** a conta do banco de dados está no plano gratuito, que pode pausar o projeto sem uso e não garante cópia de segurança automática. Para uso real, é preciso plano pago.
+- **Ponto de atenção:** a conta do banco de dados está no plano gratuito, que pode pausar o projeto sem uso e não garante cópia de segurança automática. Para uso real, é preciso plano pago. (Superado no lote 34: o backup diário externo dispensa o plano pago; continuam valendo os limites do plano gratuito.)
 - Um teste de aceite dependia da data do dia (gerava ponto "até hoje") e foi tornado estável. Os roteiros usam datas de dezembro de 2026 e podem precisar de ajuste quando o período virar.
 
 **Lote 32: site publicado conferido com login real**

@@ -148,7 +148,7 @@ As telas foram abertas num navegador local com a obra fictícia DEMO-001; a fun�
 - ◐ Senha forte: checada só na tela (a política de senha do serviço de banco depende da empresa). A verificação em duas etapas pode ser tornada obrigatória por perfil e é imposta no banco.
 - ✅ Parâmetros com vigência (leis sociais, lubrificante, densidade do CBUQ), sem alcançar mês fechado; sem cadastro, vale o planejamento do ano.
 - ✅ Arredondamento na gravação: moeda com 2 casas, quantidades e preços unitários com até 4 (vale para o que for gravado daqui em diante).
-- ✅ Backup: cópia diária externa de dados e anexos, sem plano pago do banco (lote 34; ver `docs/backup-e-restauracao.md`). Falta um ensaio completo de restauração.
+- ✅ Backup: cópia diária externa de dados e anexos, sem plano pago do banco (lote 34; ver `docs/backup-e-restauracao.md`). Restauração dos dados ensaiada com o backup real em 20/12/2026; falta ensaiar dentro de um projeto do serviço de banco (logins e reenvio dos anexos).
 - ⏳ Política de senha do serviço de banco; contratação do serviço de e-mail; aplicativo offline (fase posterior).
 
 ## Terceira auditoria: pontos fechados por último (lote 25)

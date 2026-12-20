@@ -6,11 +6,11 @@ Endereço do sistema: https://erp-das-engenharia.onrender.com
 
 ## 1. Três decisões antes de entrar com dado real
 
-O sistema está no ar e funcionando, mas a conta que o hospeda está no **plano gratuito** do serviço de banco de dados. Para demonstração isso basta; para uso real, não. Confira no painel do serviço as condições do plano atual antes de decidir.
+O sistema está no ar e funcionando. O banco de dados e o armazenamento das cópias de segurança rodam nos **planos gratuitos** dos serviços, que têm limite de espaço e podem pausar o projeto depois de alguns dias sem uso. Confira no painel de cada serviço as condições atuais.
 
 | Decisão | Por que importa | O que fazer |
 |---|---|---|
-| **Plano do banco de dados** | No plano gratuito o projeto pode ser pausado depois de alguns dias sem uso, e não há cópia de segurança automática garantida. Com dado real, perder ou ficar sem acesso ao banco não é aceitável. | Passar o projeto para um plano pago, com cópia de segurança diária, e definir por quantos dias guardar as cópias. |
+| **Cópia de segurança** | Todo dia às 03h20 o sistema copia dados, logins e anexos para um armazenamento privado fora do banco e guarda por 30 dias (a cópia do dia 1º de cada mês, por cerca de 13 meses). O diretor também pode manter uma cópia numa pasta do próprio computador. Com dado real, alguém precisa conferir que as cópias estão saindo. | Indicar quem acompanha: em **Usuários e acessos › Cópia de segurança**, conferir toda semana se o último backup aparece como concluído e vincular a pasta do computador do diretor. Dizer se os 30 dias atendem. |
 | **Envio de e-mails** | O e-mail de confirmação de conta sai pelo serviço padrão do banco, que tem limite baixo de envios por hora. Com várias pessoas criando conta no mesmo dia, parte dos e-mails pode não sair. O envio automático do checklist ao dono do equipamento também depende de um serviço de e-mail. | Contratar um serviço de envio e configurar o remetente da DAS (endereço e domínio). |
 | **Política de senha** | O sistema confere a força da senha na tela. A proteção contra senhas já vazadas na internet está desligada no serviço, e o tamanho mínimo é o padrão. | Ligar a proteção contra senha vazada e definir o tamanho mínimo no painel do serviço. Decidir para quais perfis a verificação em duas etapas será obrigatória (tela **Regras da empresa**). |
 

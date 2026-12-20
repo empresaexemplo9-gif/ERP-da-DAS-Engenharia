@@ -77,4 +77,4 @@ Além das escolhas acima, quatro pontos precisam de conferência por quem respon
 Dois pontos não são regra de negócio, mas precisam de decisão da DAS:
 
 - **Serviço de envio de e-mail** (checklist ao dono e, no futuro, avisos de aprovação): contratar o serviço e definir o endereço remetente.
-- **Backup e política de senha:** são configurados no serviço de banco de dados. Precisamos saber a retenção de backup desejada e a regra de senha (tamanho mínimo, troca periódica).
+- **Cópia de segurança e política de senha:** o backup diário já está ativo: dados, logins e anexos são copiados toda madrugada para um armazenamento privado fora do banco e guardados por 30 dias (a cópia do dia 1º de cada mês, por cerca de 13 meses). O diretor também pode manter uma cópia numa pasta do próprio computador. Precisamos saber se esses prazos atendem, quem na DAS acompanha o backup e a regra de senha (tamanho mínimo, troca periódica).

@@ -1,6 +1,6 @@
 # Relatório da plataforma EAR e participação da DAS Engenharia
 
-Posição em 19/12/2026. Plataforma publicada em https://erp-das-engenharia.onrender.com
+Posição em 20/12/2026. Plataforma publicada em https://erp-das-engenharia.onrender.com
 
 ## 1. Resumo
 
@@ -31,7 +31,7 @@ Hoje o sistema roda apenas com dados fictícios (obra DEMO-001). Os números do 
 | Projeção anual | Projetado I e II, projeção de recursos, histórico de preços e margem acumulada |
 | Financeiro | Contas a pagar e a receber, baixa total e parcial, fluxo de caixa realizado e projetado, bancos, arquivo de pagamento (remessa, com PIX) e leitura do retorno, tudo separável por CNPJ |
 | Contábil e impostos | Lançamentos gerados a partir da operação, balancete por CNPJ, cálculo de impostos, exportação para o contador |
-| Regras gerais | Auditoria de toda alteração com motivo, exclusão com justificativa, anexos, notificações, bloqueio de mês fechado, tela "Regras da empresa" com 19 regras ajustáveis sem programação |
+| Regras gerais | Auditoria de toda alteração com motivo, exclusão com justificativa, anexos, notificações, bloqueio de mês fechado, cópia de segurança diária automática (com cópia opcional no computador do diretor), tela "Regras da empresa" com 19 regras ajustáveis sem programação |
 
 ## 3. O que falta para 100% e de quem depende
 
@@ -41,7 +41,7 @@ Nenhum destes pontos se resolve só com programação. Em cada um, o sistema já
 |---|---|---|---|
 | Homologação bancária | O sistema gera a remessa (inclusive PIX) e lê o retorno em formato padrão, testado só internamente | Banco e agência, número do convênio de pagamentos, manual do layout do banco e um contato do gerente para os testes de homologação | O banco pode recusar o arquivo; os pagamentos continuam digitados no internet banking |
 | Serviço de e-mail | Envio automático do checklist ao dono do equipamento publicado, mas desligado | Contratar o serviço de e-mail, definir o endereço remetente e liberar o domínio da empresa | O e-mail segue manual; avisos automáticos não saem |
-| Banco de dados em plano pago | Roda em plano gratuito: pode pausar e não tem backup garantido | Aprovar a contratação do plano pago e definir a retenção de backup e a regra de senha | Não é seguro colocar dados reais |
+| Cópia de segurança e regra de senha | Backup diário automático de dados, logins e anexos, guardado por 30 dias em armazenamento privado fora do banco, e cópia opcional no computador do diretor. Restauração dos dados ensaiada com o backup real em 20/12/2026. Banco e armazenamento rodam em planos gratuitos, com limite de espaço e possibilidade de pausa após dias sem uso | Confirmar por quantos dias guardar as cópias, indicar quem acompanha o backup e mantém a cópia no computador, e definir a regra de senha | Valem os 30 dias e a regra de senha padrão; sem alguém acompanhando, uma pausa ou o limite de espaço dos planos gratuitos pode passar despercebido |
 | eSocial e guias | Arquivos do eSocial são rascunhos e as guias são estimativas | Decidir se o envio oficial sai do EAR ou do sistema do contador; se for do EAR, certificado digital e acesso ao ambiente de testes do governo | A folha serve para gestão, mas a obrigação legal continua fora do sistema |
 | Tabelas da folha | Faixas, percentuais e rubricas cadastrados como exemplo | Uma folha real fechada (sem necessidade de nomes) e a convenção coletiva, para o DP conferir | Valores de folha podem divergir dos oficiais |
 | Plano de contas | Plano e classificação dos centros de custo cadastrados como exemplo | Plano de contas do contador, o software que ele usa e o layout de importação | Exportação contábil pode não entrar no sistema do contador |
@@ -58,12 +58,12 @@ Nenhum destes pontos se resolve só com programação. Em cada um, o sistema já
 - **Números oficiais precisam de quem responde por eles.** Folha, guias e contabilidade têm responsável legal (DP e contador). O sistema calcula, mas só eles podem atestar que o cálculo está certo.
 - **As regras são da empresa.** A especificação deixa escolhas em aberto. Implementamos cada uma com um padrão, mas a decisão final é da DAS.
 - **Validação exige dado real.** Enquanto houver só dados fictícios, conseguimos provar que o sistema funciona, não que ele reproduz a realidade da DAS.
-- **Segurança dos dados.** Sem plano pago e backup contratados, colocar dados reais seria um risco para a própria empresa.
+- **Segurança dos dados.** A cópia de segurança diária já está ativa, mas por quanto tempo guardar as cópias, quem as acompanha e qual a regra de senha são decisões da empresa.
 
 ## 5. O que pedimos à DAS, em ordem
 
 1. Indicar um responsável pelo projeto e um contato em cada área (DP, financeiro, contador, engenharia).
-2. Aprovar a contratação do banco de dados em plano pago e do serviço de e-mail.
+2. Aprovar a contratação do serviço de e-mail e confirmar a retenção das cópias de segurança e a regra de senha.
 3. Responder as 29 definições pendentes.
 4. Abrir o processo de homologação com o banco e enviar convênio e manual do layout.
 5. Enviar plano de contas, layout do contador, uma folha real para conferência e os modelos das fichas.
