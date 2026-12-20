@@ -1,0 +1,19 @@
+{
+  "name": "ear-documentos",
+  "private": true,
+  "description": "Geradores dos documentos do cliente (PDF e Word) com a identidade da Drap",
+  "scripts": {
+    "gerar": "node gerar.cjs"
+  },
+  "dependencies": {
+    "@fontsource/barlow": "^5.3.1",
+    "@fontsource/jetbrains-mono": "^5.3.1",
+    "@fontsource/sora": "^5.3.1",
+    "docx": "^9.7.1",
+    "markdown-it": "^14.1.0",
+    "pdf-lib": "^1.17.1"
+  },
+  "devDependencies": {
+    "playwright": "^1.50.0"
+  }
+}
