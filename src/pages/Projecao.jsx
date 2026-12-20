@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { perguntar, avisar } from '../lib/util'
-import { sb, q } from '../lib/sb'
+import { sb, q, todos } from '../lib/sb'
 import { useDados, Erro, brl, num, pct, soma, Selo, MESES, dataHora, dataBR, tentar, Carregando, confirmar } from '../lib/util'
 import { useApp } from '../App'
 import { Anexos } from '../lib/Anexos'
@@ -132,7 +132,7 @@ export default function Projecao() {
 
 // saldo do contrato por item e sua distribuição pelos meses em aberto; daqui sai o faturamento futuro da projeção
 function ItensSaldo({ pj, meses, edita, aoMudar }) {
-  const { dados, erro, recarregar } = useDados(() => q(sb.from('projecao_itens').select('*, contrato_itens(codigo, descricao, unidade, servico)').eq('projecao_id', pj.id)), [pj.id])
+  const { dados, erro, recarregar } = useDados(() => todos(() => sb.from('projecao_itens').select('*, contrato_itens(codigo, descricao, unidade, servico)').eq('projecao_id', pj.id).order('item_id')), [pj.id])
   const gravar = (it, i, v) => { const p = it.pct.map(Number); p[i] = Number(String(v).replace(',', '.')) || 0
     tentar(() => q(sb.rpc('projecao_item_dist', { p_proj: pj.id, p_item: it.item_id, p_pct: p })), recarregar) }
   const aplicar = async () => (await confirmar('O faturamento dos meses ainda não realizados será substituído pelo saldo de cada item vezes o percentual do mês. O custo não muda.', { titulo: 'Recalcular o faturamento pelo saldo', ok: 'Recalcular' }))

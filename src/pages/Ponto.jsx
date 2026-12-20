@@ -189,6 +189,7 @@ export default function Ponto() {
 
       {aba === 'extras' && <p className="nota">Lançamentos com o detalhe “DGP” vêm do DGP aprovado, e os de adiantamento salarial vêm do título pago ao colaborador: aparecem aqui para conferência e não podem ser alterados nem excluídos nesta tela.</p>}
       {aba === 'extras' && <Crud key={comp + status} table="ponto_extras" titulo="Horas adicionais, reembolsos, gratificações e descontos" filter={{ obra_id: obra.id, competencia: comp }} order="id" podeEditar={aberto && lanca} aoMudar={recarregar}
+        travada={(r) => (r.subtipo === 'DGP' ? 'Gerado pelo DGP aprovado.' : r.subtipo === 'Adiantamento' && /^Adiantamento salarial pago em .* · título /.test(r.memoria || '') ? 'Gerado pelo adiantamento salarial pago.' : null)}
         antesSalvar={(r) => { if (['he50', 'he100'].includes(r.tipo)) r.valor = null; else r.quantidade = null; return r }} cols={[
           { k: 'colaborador_id', label: 'Colaborador', type: 'select', req: true, options: optCol },
           { k: 'tipo', label: 'Tipo', type: 'select', req: true, def: 'he50', options: [['he50', 'Horas adicionais a 50%'], ['he100', 'Horas adicionais a 100%'], ['reembolso', 'Reembolso de passagem / alimentação'], ['gratificacao', 'Gratificação ou prêmio'], ['desconto', 'Desconto']].map(([v, l]) => ({ v, l })) },

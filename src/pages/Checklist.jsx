@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { sb, q } from '../lib/sb'
+import { sb, q, todos } from '../lib/sb'
 import { Crud } from '../lib/Crud'
 import { useDados, Erro, Modal, Carregando, Selo, brl, num, dataHora, dataBR, tentar, avisar, confirmar, perguntar } from '../lib/util'
 import { useApp } from '../App'
@@ -60,7 +60,11 @@ function Ficha({ id, equips, onClose }) {
           const blob = await new Promise((r) => cv.toBlob(r, 'image/png')); const p = `${obra.id}/${id}/${nome}-${Date.now()}.png`
           const { error } = await sb.storage.from('equip').upload(p, blob, { upsert: false }); if (error) throw new Error(error.message)
           await q(sb.from('chk').update({ [col]: p }).eq('id', id)) }
-        await q(sb.rpc('chk_finalizar', { p_id: id })); avisar('Checklist finalizado.' + (c.tipo !== 'diario' ? ' Envie o link de validação ao dono do equipamento.' : ''), 'ok'); await carregar()
+        await q(sb.rpc('chk_finalizar', { p_id: id })); avisar('Checklist finalizado.' + (c.tipo !== 'diario' ? ' Envie o link de validação ao dono do equipamento.' : ''), 'ok')
+        if (c.tipo === 'saida' && await confirmar('O checklist de saída não tira o equipamento da obra sozinho: enquanto ele não for movimentado, continua alocado aqui. Registrar agora a saída para o pátio / devolução, com a data e a leitura deste checklist? Se o destino for outra obra, responda não e use “Movimentar” na frota.', { titulo: 'Retirar o equipamento da obra', ok: 'Registrar a saída' })) {
+          try { await q(sb.rpc('equip_mover', { p_equip: c.equipamento_id, p_obra: null, p_servico: null, p_medidor: Number(c.medidor), p_data: new Date(c.data_hora).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }), p_obs: 'Saída pelo checklist' })); avisar('Equipamento retirado da obra.', 'ok') }
+          catch (x) { avisar('O checklist foi finalizado, mas a saída não foi registrada: ' + x.message + ' Use “Movimentar” na frota.', 'erro') } }
+        await carregar()
       } else avisar('Rascunho salvo.', 'ok')
     } catch (x) { setErr(x.message) } finally { setOcupado(false) }
   }
@@ -138,10 +142,10 @@ export function Checklists() {
     const hoje0 = new Date(); hoje0.setHours(0, 0, 0, 0)
     const [mov, diarios, chks, equips, resp, ocs] = await Promise.all([
       // entradas, saídas e diários de hoje em consultas próprias: a lista abaixo traz só os 500 mais recentes
-      q(sb.from('chk').select('id, equipamento_id, tipo, data_hora').eq('obra_id', obra.id).eq('status', 'finalizado').in('tipo', ['entrada', 'saida']).order('data_hora', { ascending: false }).limit(5000)),
+      todos(() => sb.from('chk').select('id, equipamento_id, tipo, data_hora').eq('obra_id', obra.id).eq('status', 'finalizado').in('tipo', ['entrada', 'saida']).order('data_hora', { ascending: false }).order('id')),
       q(sb.from('chk').select('equipamento_id').eq('obra_id', obra.id).eq('status', 'finalizado').eq('tipo', 'diario').gte('data_hora', hoje0.toISOString())),
       q(sb.from('chk').select('*').eq('obra_id', obra.id).order('data_hora', { ascending: false }).limit(500)), q(sb.from('equipamentos').select('*').or(`obra_id.eq.${obra.id},obra_id.is.null`).order('codigo')),
-      q(sb.from('chk_respostas').select('chk_id, resposta, chk!inner(obra_id)').eq('chk.obra_id', obra.id).eq('resposta', 'nao_ok')), q(sb.from('ocorrencias').select('equipamento_id').eq('obra_id', obra.id).eq('status', 'aberta')),
+      todos(() => sb.from('chk_respostas').select('chk_id, resposta, chk!inner(obra_id)').eq('chk.obra_id', obra.id).eq('resposta', 'nao_ok').order('chk_id').order('item_id')), q(sb.from('ocorrencias').select('equipamento_id').eq('obra_id', obra.id).eq('status', 'aberta')),
     ])
     return { mov, diarios, chks, equips, resp, ocs }
   }, [obra.id])
@@ -188,8 +192,8 @@ export function Ocorrencias() {
   const { obra, eh } = useApp()
   const { dados: equips } = useDados(() => q(sb.from('equipamentos').select('id, codigo, descricao').or(`obra_id.eq.${obra.id},obra_id.is.null`).order('codigo')), [obra.id])
   const [n, setN] = useState(0)
-  const { dados: ocs } = useDados(() => q(sb.from('ocorrencias').select('equipamento_id, status, custo, parada_em, liberado_em').eq('obra_id', obra.id)), [obra.id, n])
-  const { dados: pecas } = useDados(() => sb.rpc('ocorrencia_custos', { p_obra: obra.id }).then((r) => r.data || []), [obra.id, n])
+  const { dados: ocs } = useDados(() => todos(() => sb.from('ocorrencias').select('equipamento_id, status, custo, parada_em, liberado_em').eq('obra_id', obra.id).order('id')), [obra.id, n])
+  const { dados: pecas } = useDados(() => todos(() => sb.rpc('ocorrencia_custos', { p_obra: obra.id }).order('ocorrencia_id')).catch(() => []), [obra.id, n])
   if (!equips) return <Carregando />
   const porEq = equips.map((e) => { const l = (ocs || []).filter((o) => o.equipamento_id === e.id); const h = l.filter((o) => o.liberado_em).reduce((a, o) => a + (new Date(o.liberado_em) - new Date(o.parada_em)) / 36e5, 0)
     return { e, abertas: l.filter((o) => o.status === 'aberta').length, total: l.length, custo: l.reduce((a, o) => a + Number(o.custo || 0), 0), h } }).filter((x) => x.total)

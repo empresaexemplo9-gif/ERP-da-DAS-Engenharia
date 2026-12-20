@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { sb, q } from '../lib/sb'
+import { sb, q, todos } from '../lib/sb'
 import { Crud } from '../lib/Crud'
 import { useDados, Erro, num, brl, dataBR, hojeISO, fimDoMes, soma, tentar, Selo, Carregando, avisar, confirmar, perguntar, MESES } from '../lib/util'
 import { useApp } from '../App'
@@ -17,7 +17,7 @@ export default function Equipamentos() {
     const per = await sb.rpc('equip_periodo', { p_obra: obra.id, p_comp: comp }).then((r) => { const x = Array.isArray(r.data) ? r.data[0] : r.data; return x?.ini ? x : { ini: comp, fim: fimDoMes(comp) } })
     const [tanques, eqs, ap, modelos, forn, ops, aloc, custos, frentes, fechados] = await Promise.all([sb.from('depositos').select('id, nome').eq('obra_id', obra.id).eq('ativo', true).not('insumo_id', 'is', null).order('nome').then((r) => r.data || []),
       q(sb.from('equipamentos').select('*').or(`obra_id.eq.${obra.id},obra_id.is.null`).order('codigo')),
-      q(sb.from('equip_apontamentos').select('*').eq('obra_id', obra.id).gte('data', per.ini).lte('data', per.fim)),
+      todos(() => sb.from('equip_apontamentos').select('*').eq('obra_id', obra.id).gte('data', per.ini).lte('data', per.fim).order('id')),
       q(sb.from('chk_modelos').select('id, nome').eq('ativo', true).order('nome')),
       q(sb.from('fornecedores').select('id, razao').order('razao')), sb.rpc('operadores_lista', { p_obra: obra.id }).then((r) => r.data || []),
       q(sb.from('equip_alocacoes').select('*').or(`obra_id.eq.${obra.id},obra_id.is.null`).order('de', { ascending: false }).limit(1000)),
@@ -94,6 +94,7 @@ export default function Equipamentos() {
             {porMotivo.map(([m, h]) => <tr key={m}><td>{m}</td><td className="dir">{num(h)}</td></tr>)}{!porMotivo.length && <tr><td colSpan="2" className="vazio">Nenhuma parada no mês.</td></tr>}</tbody></table></div>
         </div>
       </section>}
+      {aba === 'frota' && <SaidasPendentes obra={obra} n={n} />}
       {aba === 'frota' && <Crud table="equipamentos" importavel titulo="Frota" order="codigo" podeEditar={edita} podeExcluir={false} aoMudar={() => setN(n + 1)} defaults={{}}
         acoes={(e) => edita && <button className="link" onClick={async () => { const r = await perguntar(`Movimentar ${e.codigo}`, [
           { k: 'obra', label: 'Destino', req: true, options: [{ v: 'patio', l: 'Sair da obra (pátio / devolução)' }, ...obras.filter((o) => o.id !== e.obra_id).map((o) => ({ v: o.id, l: `${o.codigo} · ${o.nome}` }))] },
@@ -134,7 +135,7 @@ export default function Equipamentos() {
 // horas, paradas, diesel, lubrificante e manutenção por equipamento, serviço e mês do ano
 function EquipServico({ obra, ano, eqs, podePreco }) {
   const { recarregarApp } = useApp()
-  const { dados, erro } = useDados(() => q(sb.rpc('equip_custos_servico', { p_obra: obra.id, p_ini: `${ano}-01-01`, p_fim: `${ano}-12-31` })), [obra.id, ano, obra.lubrificante_preco])
+  const { dados, erro } = useDados(() => todos(() => sb.rpc('equip_custos_servico', { p_obra: obra.id, p_ini: `${ano}-01-01`, p_fim: `${ano}-12-31` }).order('equipamento_id').order('mes').order('servico')), [obra.id, ano, obra.lubrificante_preco])
   if (erro) return <Erro msg={erro} />
   if (!dados) return null
   const nome = (id) => { const e = eqs.find((x) => x.id === id); return e ? `${e.codigo} · ${e.descricao}` : '—' }
@@ -165,4 +166,11 @@ function EquipPlano({ obra, comp, mes }) {
         {dados.length > 1 && <tr className="total"><td>Total</td>{['planejado', 'ajustado', 'realizado', 'medido', 'efeito_producao', 'desvio', 'efeito_preco', 'efeito_horas', 'diesel', 'manutencao'].map((k) => <td key={k} className="dir">{brl(soma(dados, (r) => r[k] || 0))}</td>)}<td className="dir">{num(soma(dados, (r) => r.horas_plan), 1)}</td><td className="dir">{num(soma(dados, (r) => r.horas_real), 1)}</td><td colSpan="2" /></tr>}</tbody></table></div>
     <p className="nota">Planejado: custo de equipamentos do planejamento aprovado para um mês cheio. Ajustado: o mesmo custo na proporção da produção feita no mês. Efeito da produção = ajustado − planejado (produziu menos ou mais que o previsto). Desvio de custo = realizado − ajustado, dividido em efeito do preço (R$/h diferente do plano, nas horas apontadas) e efeito das horas (horas a mais ou a menos que o plano ajustado, ao preço do plano). Medido: valor final das medições de locação aprovadas no mês, pelo serviço do equipamento. Diesel, lubrificante e manutenção são gerenciais (litros × preço; peças compradas para o equipamento). O realizado é o custo gerado em “Fechar medição do mês”.</p>
   </section>)
+}
+
+// checklist de saída finalizado sem a movimentação: o equipamento continua alocado na obra até alguém usar "Movimentar"
+function SaidasPendentes({ obra, n }) {
+  const { dados } = useDados(() => sb.rpc('equip_saidas_pendentes', { p_obra: obra.id }).then((r) => r.data || [], () => []), [obra.id, n])
+  if (!dados?.length) return null
+  return <p className="aviso">Checklist de saída finalizado e equipamento ainda alocado nesta obra: {dados.map((d) => `${d.codigo} (saída em ${dataBR(d.saida)}, leitura ${num(d.medidor)})`).join('; ')}. Use “Movimentar” na linha do equipamento para registrar a saída; enquanto isso ele continua contando como da obra.</p>
 }

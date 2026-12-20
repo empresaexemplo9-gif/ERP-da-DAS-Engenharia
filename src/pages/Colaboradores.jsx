@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { sb, q } from '../lib/sb'
+import { sb, q, todos } from '../lib/sb'
 import { Crud } from '../lib/Crud'
 import { useDados, Erro, Modal, Carregando, Selo, brl, dataBR, hojeISO, tentar, avisar, confirmar, perguntar, baixarCSV } from '../lib/util'
 import { useApp } from '../App'
@@ -11,7 +11,7 @@ export const DOCS = ['CPF', 'Título de eleitor', 'Certidão de alistamento mili
   'Cartão da conta bancária para crédito do salário', 'Carteira de trabalho', 'CNH', 'Cartão de vacina atualizado (tétano e febre amarela)', '2 fotos 3×4']
 const CONDICIONAIS = [3, 9, 12]
 // listas completas: o servidor devolve no máximo 1.000 linhas por consulta, então busca página a página até esgotar (a consulta precisa de ordem estável)
-export const todos = async (monta, n = 1000) => { const out = []; for (let i = 0; ; i += n) { const r = await q(monta().range(i, i + n - 1)); out.push(...r); if (r.length < n) return out } }
+export { todos }   // mora em lib/sb; fica reexportado aqui para as telas de pessoal que já importam deste arquivo
 // consulta com lista de ids em lotes, para não estourar o tamanho do endereço nem o limite de linhas
 export const emLotes = async (ids, monta, n = 50) => (await Promise.all(Array.from({ length: Math.ceil(ids.length / n) }, (_, i) => q(monta(ids.slice(i * n, i * n + n)))))).flat()
 const SIT = { em_levantamento: ['Em levantamento', 'alerta'], enviada_dp: ['Em registro no DP', 'azul'], devolvida: ['Devolvida', 'ruim'], ativo: ['Ativo', 'ok'], desligado: ['Desligado', ''] }

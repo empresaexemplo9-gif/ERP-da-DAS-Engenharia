@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { sb, q } from '../lib/sb'
+import { sb, q, todos } from '../lib/sb'
 import { Crud } from '../lib/Crud'
 import { useDados, Erro, num, brl, dataBR, Selo, tentar } from '../lib/util'
 import { useApp } from '../App'
@@ -12,7 +12,7 @@ export default function Contrato() {
   const [n, setN] = useState(0)
   const { dados, erro, recarregar } = useDados(async () => {
     const [itens, revs] = await Promise.all([
-      q(sb.from('contrato_itens').select('*').eq('obra_id', obra.id).order('codigo')),
+      todos(() => sb.from('contrato_itens').select('*').eq('obra_id', obra.id).order('codigo').order('id')),
       q(sb.from('contrato_revisoes').select('*, contrato_qtd(*)').eq('obra_id', obra.id).order('numero')),
     ])
     return { itens, revs }

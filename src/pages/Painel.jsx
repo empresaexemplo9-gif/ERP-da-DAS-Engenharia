@@ -1,4 +1,4 @@
-import { sb, q } from '../lib/sb'
+import { sb, q, todos } from '../lib/sb'
 import { useDados, Erro, brl, num, mesBR, Selo, STATUS_COMPRA, Carregando } from '../lib/util'
 import { useApp } from '../App'
 import ResultadoObra from './ResultadoObra'
@@ -8,10 +8,10 @@ export default function Painel() {
   const veContrato = eh('diretor', 'engenheiro', 'controller', 'financeiro')
   const veCompras = eh('diretor', 'engenheiro', 'controller', 'adm', 'financeiro')
   const { dados, erro } = useDados(async () => {
-    const [nm, saldos, fech, compras] = await Promise.all([sb.rpc('exec_nao_medido', { p_obra: obra.id }).then((r) => r.data || []),
-      veContrato ? q(sb.from('v_saldo_itens').select('*').eq('obra_id', obra.id).order('codigo')) : [],
+    const [nm, saldos, fech, compras] = await Promise.all([todos(() => sb.rpc('exec_nao_medido', { p_obra: obra.id }).order('codigo').order('item_id')).catch(() => []),
+      veContrato ? todos(() => sb.from('v_saldo_itens').select('*').eq('obra_id', obra.id).order('codigo').order('item_id')) : [],
       q(sb.rpc('fechamentos_lista', { p_obra: obra.id }).limit(6)),
-      veCompras ? q(sb.from('compras').select('status').eq('obra_id', obra.id)) : [],
+      veCompras ? todos(() => sb.from('compras').select('status').eq('obra_id', obra.id).order('id')) : [],
     ])
     return { saldos, fech, compras, nm }
   }, [obra.id])

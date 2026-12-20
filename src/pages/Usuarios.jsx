@@ -1,12 +1,13 @@
 import { useState } from 'react'
-import { sb, q } from '../lib/sb'
+import { sb, q, todos } from '../lib/sb'
 import { useDados, Erro, Modal, PERFIS, Selo, dataHora } from '../lib/util'
 import { useApp } from '../App'
+import Backup from './Backup'
 
 export default function Usuarios() {
   const { obras } = useApp()
   const { dados, erro, recarregar } = useDados(async () => {
-    const [perfis, uo, cols] = await Promise.all([q(sb.from('perfis').select('*').order('criado_em')), q(sb.from('usuario_obras').select('*')), sb.from('colaboradores').select('id, chapa, nome, situacao').order('nome').then((r) => r.data || [])])
+    const [perfis, uo, cols] = await Promise.all([q(sb.from('perfis').select('*').order('criado_em')), q(sb.from('usuario_obras').select('*')), todos(() => sb.from('colaboradores').select('id, chapa, nome, situacao').order('nome').order('id')).catch(() => [])])
     return Object.assign(perfis.map((p) => ({ ...p, obras: uo.filter((x) => x.user_id === p.user_id).map((x) => x.obra_id) })), { cols })
   }, [])
   const [ed, setEd] = useState(null); const [err, setErr] = useState(null)
@@ -17,7 +18,7 @@ export default function Usuarios() {
       setEd(null); recarregar() }
     catch (x) { setErr(x.message) }
   }
-  return (
+  return (<>
     <section className="bloco">
       <div className="bloco-topo"><h3>Usuários</h3></div>
       <p className="nota">Cada pessoa cria a própria conta na tela de entrada e fica pendente até o diretor definir o perfil e as obras. Diretor e financeiro veem todas as obras.</p>
@@ -45,5 +46,6 @@ export default function Usuarios() {
         </form>
       </Modal>}
     </section>
-  )
+    <Backup />
+  </>)
 }

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { sb, q } from '../lib/sb'
+import { sb, q, todos } from '../lib/sb'
 import { Crud } from '../lib/Crud'
 import { useDados, Erro, brl, num, pct, soma, Selo, MESES, tentar, dataHora, dataBR, Carregando, confirmar, perguntar, avisar } from '../lib/util'
 import { useApp } from '../App'
@@ -37,9 +37,9 @@ export default function Planejamento() {
     const planos = await q(sb.from('planejamentos').select('*').eq('obra_id', obra.id).eq('ano', ano).order('versao'))
     const ids = planos.map((p) => p.id)
     const [servs, recs, dist, extra] = ids.length ? await Promise.all([
-      q(sb.from('v_plan_servicos').select('*').in('plan_id', ids)), q(sb.from('v_plan_recursos').select('*').in('plan_id', ids)),
-      q(sb.from('plan_dist').select('*, plan_servicos!inner(plan_id)').in('plan_servicos.plan_id', ids)),
-      q(sb.from('plan_recursos').select('id, setor, consumo_lh, garantia_h, locacao, he_dia, plan_servicos!inner(plan_id)').in('plan_servicos.plan_id', ids)),
+      q(sb.from('v_plan_servicos').select('*').in('plan_id', ids)), todos(() => sb.from('v_plan_recursos').select('*').in('plan_id', ids).order('id')),
+      todos(() => sb.from('plan_dist').select('*, plan_servicos!inner(plan_id)').in('plan_servicos.plan_id', ids).order('plan_servico_id').order('mes')),
+      todos(() => sb.from('plan_recursos').select('id, setor, consumo_lh, garantia_h, locacao, he_dia, plan_servicos!inner(plan_id)').in('plan_servicos.plan_id', ids).order('id')),
     ]) : [[], [], [], []]
     const ex = Object.fromEntries(extra.map((x) => [x.id, x]))
     return { planos, servs, recs: recs.map((r) => ({ ...r, ...(ex[r.id] ? { setor: ex[r.id].setor, consumo_lh: ex[r.id].consumo_lh, garantia_h: ex[r.id].garantia_h, locacao: ex[r.id].locacao, he_dia: ex[r.id].he_dia } : {}) })), dist }
@@ -327,7 +327,7 @@ function Cronograma({ pl, servs }) {
 }
 
 function ItensCusto({ obra, servs, indPct, planId, recs }) {
-  const { dados, erro } = useDados(async () => { const [itens, precos] = await Promise.all([q(sb.from('v_saldo_itens').select('*').eq('obra_id', obra.id).order('codigo')), sb.rpc('plan_precos_itens', { p_plan: planId }).then((r) => r.data || [])])
+  const { dados, erro } = useDados(async () => { const [itens, precos] = await Promise.all([todos(() => sb.from('v_saldo_itens').select('*').eq('obra_id', obra.id).order('codigo').order('item_id')), sb.rpc('plan_precos_itens', { p_plan: planId }).then((r) => r.data || [])])
     return itens.map((i) => ({ ...i, preco: Number(precos.find((p) => p.item_id === i.item_id)?.preco ?? i.preco_unit) })) }, [obra.id, planId])   // preço reajustado e com deságio, como no faturamento do plano
   if (erro) return <Erro msg={erro} />
   if (!dados) return null

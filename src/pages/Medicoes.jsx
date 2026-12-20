@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { sb, q } from '../lib/sb'
+import { sb, q, todos } from '../lib/sb'
 import { useDados, Erro, brl, num, mesBR, dataBR, hojeISO, soma, Selo, tentar, Carregando, confirmar, perguntar } from '../lib/util'
 import { useApp } from '../App'
 import { Anexos } from '../lib/Anexos'
@@ -13,9 +13,9 @@ export default function Medicoes() {
   const { dados, erro, recarregar } = useDados(async () => {
     const [meds, saldos, fat, itens] = await Promise.all([
       q(sb.from('medicoes').select('*, medicao_itens(*)').eq('obra_id', obra.id).order('competencia', { ascending: false })),
-      q(sb.from('v_saldo_itens').select('*').eq('obra_id', obra.id).order('codigo')),
+      todos(() => sb.from('v_saldo_itens').select('*').eq('obra_id', obra.id).order('codigo').order('item_id')),
       q(sb.from('v_faturamento').select('*').eq('obra_id', obra.id)),
-      q(sb.from('contrato_itens').select('id, grupo_reajuste').eq('obra_id', obra.id)),
+      todos(() => sb.from('contrato_itens').select('id, grupo_reajuste').eq('obra_id', obra.id).order('id')),
     ])
     return { meds, saldos, fat, grupos: Object.fromEntries(itens.map((i) => [i.id, i.grupo_reajuste])) }
   }, [obra.id])

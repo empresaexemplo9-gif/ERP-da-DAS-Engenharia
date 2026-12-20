@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { sb, q } from '../lib/sb'
+import { sb, q, todos } from '../lib/sb'
 import { useDados, Erro, Modal, brl, num, pct, dataBR, dataHora, mesBR, fimDoMes, soma, Selo, tentar, Carregando, avisar, confirmar, perguntar, MESES, baixarCSV } from '../lib/util'
 import { useApp } from '../App'
 import { OrigemCustos } from '../lib/Origem'
@@ -36,8 +36,8 @@ export default function Fechamento() {
       q(sb.rpc('rd_mes', { p_obra: obra.id, p_comp: comp })),   // mesma conta do RD do ano, das pendências e do quadro por grupo
       sb.rpc('rd_usa_projecao', { p_obra: obra.id, p_comp: comp }).then((r) => r.data === true),
       plano ? q(sb.from('v_plan_servicos').select('*').eq('plan_id', plano.id)) : [],
-      q(sb.from('v_custos').select('*').eq('obra_id', obra.id).eq('competencia', comp).order('data')),
-      q(sb.from('producao').select('servico, unidade, quantidade, data').eq('obra_id', obra.id).gte('data', comp).lte('data', fimDoMes(comp))),
+      todos(() => sb.from('v_custos').select('*').eq('obra_id', obra.id).eq('competencia', comp).order('data').order('origem').order('id')),
+      todos(() => sb.from('producao').select('servico, unidade, quantidade, data').eq('obra_id', obra.id).gte('data', comp).lte('data', fimDoMes(comp)).order('id')),
       q(sb.from('v_faturamento').select('*').eq('obra_id', obra.id).eq('competencia', comp)),
       q(sb.from('fechamentos').select('*').eq('obra_id', obra.id).eq('competencia', comp)),
       q(sb.from('justificativas').select('*').eq('obra_id', obra.id).eq('competencia', comp).order('id')),

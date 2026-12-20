@@ -17,6 +17,10 @@ export async function q(promise) {
   return data
 }
 
+// listas completas: o servidor devolve no máximo 1.000 linhas por consulta (tabela, view ou rpc que devolve linhas), então busca página a página até esgotar.
+// `monta` devolve a consulta ainda sem await; ela precisa de ordem estável (.order por coluna ou conjunto de colunas que não repete) para não pular nem repetir linha
+export const todos = async (monta, n = 1000) => { const out = []; for (let i = 0; ; i += n) { const r = await q(monta().range(i, i + n - 1)); out.push(...r); if (r.length < n) return out } }
+
 // erros do banco que chegam em inglês (integridade e permissão) viram frases que o usuário entende;
 // as mensagens das regras do sistema já vêm em português e passam como estão
 export function traduzir(error) {

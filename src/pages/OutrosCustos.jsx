@@ -1,5 +1,5 @@
 import { Crud } from '../lib/Crud'
-import { sb, q } from '../lib/sb'
+import { sb, q, todos } from '../lib/sb'
 import { useState } from 'react'
 import { hojeISO, useDados, dataBR, brl, tentar, avisar } from '../lib/util'
 import { useApp } from '../App'
@@ -36,7 +36,8 @@ export default function OutrosCustos() {
       {eh('diretor', 'engenheiro', 'controller') && <p className="linha"><span className="nota">Aluguel dos imóveis vigentes em</span> <input type="month" value={mesAloj} onChange={(e) => e.target.value && setMesAloj(e.target.value)} aria-label="Mês do aluguel" />
         <button className="sec" onClick={gerarAloj}>Lançar aluguel do mês</button><span className="nota">Vai para o custo (centro de custo de aluguéis) e vira conta a pagar ao locador; contrato que começa ou termina no mês entra proporcional.</span></p>}
       <Crud key={v} table="lancamentos_custo" titulo="Lançamentos de custo" acoes={(r, rec) => r.origem === 'terceiro' && !r.cancelado && ((r.aprovacao === 'aguardando_engenheiro' && eh('engenheiro', 'diretor')) || (r.aprovacao === 'aguardando_diretor' && eh('diretor')))
-        && <button className="link" onClick={() => tentar(() => q(sb.rpc('custo_terceiro_aprovar', { p_id: r.id })), () => { rec(); recx && recx() }, 'Custo de terceiro aprovado.')}>Aprovar</button>} filter={{ obra_id: obra.id }} order="data" asc={false} podeExcluir={false} aoMudar={recx} cols={[
+        && <button className="link" onClick={() => tentar(() => q(sb.rpc('custo_terceiro_aprovar', { p_id: r.id })), () => { rec(); recx && recx() }, 'Custo de terceiro aprovado.')}>Aprovar</button>} filter={{ obra_id: obra.id }} order="data" asc={false} podeExcluir={false} aoMudar={recx}
+        travada={(r) => (r.origem === 'equipamento' ? 'Vem da medição de equipamentos: refaça a medição do mês ou lance um ajuste.' : r.origem === 'folha' && /^(FOLHA \d{2}\/\d{4}|DGP [0-9a-f]{8}|EVT [0-9a-f]{8})/.test(r.ref || '') ? 'Gerado pela folha, pelo DGP ou por férias, 13º e rescisão: muda refazendo o documento de origem ou por um ajuste.' : null)} cols={[
         { k: 'data', label: 'Data', type: 'date', req: true, def: hojeISO },
         { k: 'origem', label: 'Origem', type: 'select', req: true, def: soCaixa ? 'caixa' : undefined, options: soCaixa ? [{ v: 'caixa', l: 'Caixa da obra' }] : [{ v: 'folha', l: 'Folha' }, { v: 'terceiro', l: 'Terceiro / subempreiteiro' }, { v: 'caixa', l: 'Caixa da obra' }, { v: 'ajuste', l: 'Ajuste' }],
           fmt: (v) => v },
@@ -60,7 +61,7 @@ export default function OutrosCustos() {
 function CustosObra({ obra }) {
   const { ccs } = useApp()
   const [mes, setMes] = useState(() => new Date().toISOString().slice(0, 7))
-  const { dados } = useDados(() => sb.from('v_custos').select('servico, cc, origem, valor, pendente').eq('obra_id', obra.id).eq('competencia', mes + '-01').then((r) => r.data || []), [obra.id, mes])
+  const { dados } = useDados(() => todos(() => sb.from('v_custos').select('servico, cc, origem, valor, pendente').eq('obra_id', obra.id).eq('competencia', mes + '-01').order('origem').order('id')).catch(() => []), [obra.id, mes])
   if (!dados) return null
   const g = {}; for (const c of dados) { const k = c.servico + '|' + c.cc; g[k] = g[k] || { servico: c.servico, cc: c.cc, v: 0, p: 0 }; g[k].v += Number(c.valor); if (c.pendente) g[k].p += Number(c.valor) }
   const ls = Object.values(g).sort((a, b) => a.servico.localeCompare(b.servico) || a.cc.localeCompare(b.cc))

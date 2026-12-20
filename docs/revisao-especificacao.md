@@ -260,6 +260,19 @@ Seis revisores independentes, um por grupo de frentes, leram o código e reprodu
 - **Não conferido:** as correções de tela foram verificadas por abertura das telas, não por execução de cada fluxo no navegador; recuperação de senha por e-mail depende da configuração do serviço de autenticação e não foi testada.
 - **Ficou para decisão da empresa:** quem pode alterar banco e PIX de fornecedor (hoje controller, ADM e ADM de equipamentos também alteram, com registro na auditoria); o primeiro cadastro vira diretor quando não existe nenhum diretor.
 
+**Lote 34: pontos menores da revisão 4 e backup externo (migrações 0115 e 0116)**
+
+- **Linhas protegidas:** em "Outros custos" e nos lançamentos complementares do ponto, a linha que o sistema gerou (medição de equipamentos, folha, DGP, adiantamento) mostra "protegido" no lugar de Editar e Excluir.
+- **Checklist de saída:** ao finalizar, o sistema oferece registrar a saída do equipamento para o pátio com a data e a leitura do checklist; a frota avisa quando há checklist de saída finalizado e o equipamento continua alocado.
+- **Inventário e saída com data passada:** a conta usa o saldo daquela data; saída retroativa não pode deixar o saldo de hoje negativo; data futura é recusada.
+- **Regra do custo da compra desde o lançamento:** não muda enquanto houver compra em rascunho em mês fechado nas obras atingidas.
+- **Projeção:** mês reaberto volta a ser projetado no rascunho e recebe o realizado de novo ao fechar.
+- **Listas grandes:** as consultas que podiam passar de 1.000 linhas (financeiro, contábil, custos, produção, estoque, apontamentos, checklists, contrato, planejamento, projeção, RD) passaram a ler tudo em páginas.
+- **Financeiro:** botão "Fatura do locador" nos títulos de locação.
+- **Backup externo:** cópia diária de todas as tabelas, dos logins e dos anexos para um armazenamento privado na Vercel, sem plano pago do Supabase; painel do diretor em "Usuários e acessos"; roteiro de restauração. Detalhes e limites em `docs/backup-e-restauracao.md`.
+- **Conferência:** 78 testes de aceite; 390 verificações de tela com sete perfis, nenhuma falha; backup real executado em produção e lido de volta; restauração conferida no banco de teste.
+- **Não conferido:** a produção lançada por ficha conferida continua mostrando "Editar" (o banco recusa a alteração dos campos protegidos); o botão da fatura do locador não foi exercitado com um título real de locação; download do backup e restauração num projeto Supabase de verdade.
+
 ## O que segue em aberto
 
 A lista atual do que falta e do que depende de definição da DAS, por módulo, está em `comparativo-especificacao.md`.

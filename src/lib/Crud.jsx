@@ -17,7 +17,7 @@ const justificativa = async () => { const r = await perguntar('Mês fechado: gra
 
 // Tabela + formulário genéricos. cols: {k, label, type, options, req, hide, fmt, ro, def}
 export function Crud({ table, cols, filter = {}, defaults = {}, order = 'id', asc = true, podeEditar = true, podeExcluir = true, podeCriar = true,
-  titulo, pk = 'id', aoMudar, acoes, vazio = 'Nenhum registro.', antesSalvar, limite = 500, consulta, chave = '', importavel = false }) {
+  titulo, pk = 'id', aoMudar, acoes, travada, vazio = 'Nenhum registro.', antesSalvar, limite = 500, consulta, chave = '', importavel = false }) {
   const [busca, setBusca] = useState('')
   // lista maior que o limite: a busca passa a ser feita no servidor, nos campos de texto, para alcançar o que não foi carregado
   const [termoSrv, setTermoSrv] = useState(''); const [truncado, setTruncado] = useState(false); const [srv, setSrv] = useState(false)
@@ -140,8 +140,9 @@ export function Crud({ table, cols, filter = {}, defaults = {}, order = 'id', as
                 {visiveis.map((c) => <td key={c.k} className={c.type === 'number' || c.type === 'money' ? 'dir' : ''}>{mostrar(c, r)}</td>)}
                 <td className="acoes">
                   {acoes && acoes(r, recarregar)}
-                  {podeEditar && <button className="link" onClick={() => abrirEdicao(r)}>Editar</button>}
-                  {podeEditar && podeExcluir && <button className="link perigo" onClick={() => excluir(r)}>Excluir</button>}
+                  {podeEditar && travada && travada(r) ? <small className="nota" title={travada(r)}>protegido</small> : <>
+                    {podeEditar && <button className="link" onClick={() => abrirEdicao(r)}>Editar</button>}
+                    {podeEditar && podeExcluir && <button className="link perigo" onClick={() => excluir(r)}>Excluir</button>}</>}
                 </td>
               </tr>
             ))}

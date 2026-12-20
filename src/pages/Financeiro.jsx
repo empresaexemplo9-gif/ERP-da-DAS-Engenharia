@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { sb, q } from '../lib/sb'
+import { sb, q, todos } from '../lib/sb'
 import { Crud } from '../lib/Crud'
 import { montarCnab240, lerRetorno240, formaDe } from '../lib/cnab'
 import { useDados, Erro, Carregando, Selo, Modal, brl, num, dataBR, hojeISO, fimDoMes, soma, tentar, avisar, confirmar, perguntar } from '../lib/util'
@@ -26,16 +26,16 @@ export default function Financeiro() {
   const { dados, erro, recarregar } = useDados(async () => {
     const pEmp = emp === 'principal' ? null : emp
     const [comps, tit, contasTodas, movs, meds, extrato, caixa, repor, emps] = await Promise.all([
-      sb.from('fin_comprovantes').select('origem, origem_id, path').then((r) => r.data || []),
-      emp ? q(sb.rpc('fin_titulos_cnpj', { p_empresa: pEmp })) : q(sb.rpc('fin_titulos', { p_obra: todas ? null : obra.id })), q(sb.from('fin_contas').select('*').order('nome')), q(sb.from('fin_movimentos').select('*').order('data', { ascending: false }).limit(2000)),
-      q(sb.from('medicoes').select('id, nf_data, medicao_nf(*)')), q(sb.from('fin_extrato').select('*').order('data', { ascending: false }).limit(2000)),
-      q(sb.from('lancamentos_custo').select('*').eq('obra_id', obra.id).eq('origem', 'caixa').eq('cancelado', false).order('data', { ascending: false })),
+      todos(() => sb.from('fin_comprovantes').select('origem, origem_id, path').order('origem').order('origem_id')).catch(() => []),
+      todos(() => (emp ? sb.rpc('fin_titulos_cnpj', { p_empresa: pEmp }) : sb.rpc('fin_titulos', { p_obra: todas ? null : obra.id })).order('origem').order('origem_id').order('vencimento').order('valor')), q(sb.from('fin_contas').select('*').order('nome')), todos(() => sb.from('fin_movimentos').select('*').order('data', { ascending: false }).order('id')),
+      q(sb.from('medicoes').select('id, nf_data, medicao_nf(*)')), Promise.all([0, 1000].map((i) => q(sb.from('fin_extrato').select('*').order('data', { ascending: false }).order('id').range(i, i + 999)))).then((p) => p.flat()),
+      todos(() => sb.from('lancamentos_custo').select('*').eq('obra_id', obra.id).eq('origem', 'caixa').eq('cancelado', false).order('data', { ascending: false }).order('id')),
       q(sb.rpc('caixa_a_repor', { p_obra: obra.id })),
       sb.from('empresas_cnpj').select('id, razao, cnpj').eq('ativo', true).order('razao').then((r) => r.data || []),
     ])
     // com a empresa escolhida, bancos e conciliação mostram só as contas dela (a principal fica com as contas sem empresa)
     // o saldo de uma conta bancária não depende do filtro: usa todos os títulos pagos nela, de qualquer obra ou empresa
-    const titBanco = emp || !todas ? await q(sb.rpc('fin_titulos', { p_obra: null })) : tit
+    const titBanco = emp || !todas ? await todos(() => sb.rpc('fin_titulos', { p_obra: null }).order('origem').order('origem_id').order('vencimento').order('valor')) : tit
     const contas = emp ? contasTodas.filter((c) => (emp === 'principal' ? !c.empresa_cnpj_id : c.empresa_cnpj_id === emp)) : contasTodas
     return { tit, titBanco, contas, movs, meds, extrato, caixa, repor: Number(repor) || 0, comps, emps }
   }, [obra.id, todas, emp])
@@ -119,6 +119,11 @@ export default function Financeiro() {
     const { error } = await sb.storage.from('anexos').upload(p, arq); if (error) throw new Error(error.message)
     await q(sb.rpc('fin_comprovante', { p_origem: t.origem, p_id: t.origem_id, p_path: p })) }, recarregar, 'Comprovante anexado.')
   const abrirComp = (t) => tentar(async () => { const { data, error } = await sb.storage.from('anexos').createSignedUrl(compDe(t), 300); if (error) throw new Error(error.message); window.open(data.signedUrl, '_blank', 'noopener') })
+  // fatura do locador: anexada na medição de locação aprovada do equipamento no mês do título
+  const abrirFatura = (t) => tentar(async () => { const [ob, data, ...cod] = t.origem_id.split('#')[0].split(':')
+    const ms = await q(sb.from('equip_medicoes').select('anexo_path, equipamentos!inner(codigo)').eq('obra_id', ob).eq('competencia', data.slice(0, 7) + '-01').eq('status', 'aprovada').eq('equipamentos.codigo', cod.join(':')))
+    const p = ms[0]?.anexo_path; if (!p) throw new Error('A medição de locação deste equipamento não tem fatura anexada. Peça ao ADM de equipamentos para anexar em “Equipamentos e diesel › Medição de locação”.')
+    const { data: u, error } = await sb.storage.from('equip').createSignedUrl(p, 300); if (error) throw new Error(error.message); window.open(u.signedUrl, '_blank', 'noopener') })
   // ---------- saldos por conta
   const saldo = (c) => Number(c.saldo_inicial) + soma(dados.titBanco.filter((t) => t.situacao === 'pago' && t.conta_id === c.id && t.pago_em >= c.data_saldo), (t) => (t.tipo === 'receber' ? 1 : -1) * t.valor_pago)
     + soma(dados.movs.filter((m) => m.conta_id === c.id && m.data >= c.data_saldo), (m) => m.valor)
@@ -148,6 +153,7 @@ export default function Financeiro() {
         <td className="acoes">{emAberto(t) && <button className="link" onClick={() => baixar(t)}>{rec ? 'Receber' : 'Pagar'}</button>}
           {t.situacao === 'pago' && !t.origem_id.includes('#') && t.obra_id && (compDe(t) ? <button className="link" onClick={() => abrirComp(t)}>Comprovante</button>
             : <label className="link" style={{ cursor: 'pointer' }}>Anexar comprovante<input type="file" accept=".pdf,image/*" hidden onChange={(e) => { anexarComp(t, e.target.files[0]); e.target.value = '' }} aria-label={'Comprovante de ' + (t.documento || t.descricao)} /></label>)}
+          {t.origem === 'locacao' && <button className="link" onClick={() => abrirFatura(t)}>Fatura do locador</button>}
           {emAberto(t) && <button className="link" onClick={() => parcial(t)}>Parcial</button>}
           {rec && t.origem === 'medicao' && t.situacao === 'aberto' && <button className="link" onClick={() => retencoes(t)}>Retenções</button>}
           {t.situacao === 'pago' && <button className="link perigo" onClick={() => estornar(t)}>Estornar</button>}

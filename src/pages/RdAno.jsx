@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { sb, q } from '../lib/sb'
+import { sb, q, todos } from '../lib/sb'
 import { useDados, Erro, Carregando, brl, num, pct, soma, MESES, baixarCSV } from '../lib/util'
 import { useApp } from '../App'
 import { OrigemCustos } from '../lib/Origem'
@@ -10,7 +10,7 @@ export default function RdAno({ ano, mesAte }) {
   const { obra, obras, servicos, ccs } = useApp()
   const [sel, setSel] = useState([obra.id]); const [visao, setVisao] = useState('acum'); const [fServ, setFServ] = useState(''); const [fGcc, setFGcc] = useState(''); const [abertos, setAbertos] = useState({}); const [orig, setOrig] = useState(null)
   const ids = sel.length ? sel : [obra.id]
-  const { dados, erro } = useDados(() => q(sb.rpc('rd_linhas', { p_obras: ids, p_ano: ano })), [ids.join(','), ano])
+  const { dados, erro } = useDados(() => todos(() => sb.rpc('rd_linhas', { p_obras: ids, p_ano: ano }).order('obra_id').order('mes').order('servico').order('cc')), [ids.join(','), ano])
   if (erro) return <Erro msg={erro} />
   if (!dados) return <Carregando />
   const gccDe = (cc) => ccs.find((c) => c.codigo === cc)?.gcc || 'Sem grupo'

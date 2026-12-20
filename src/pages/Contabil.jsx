@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { sb, q } from '../lib/sb'
+import { sb, q, todos } from '../lib/sb'
 import { Crud } from '../lib/Crud'
 import { useDados, Erro, Carregando, Selo, brl, dataBR, dataHora, mesBR, fimDoMes, soma, tentar, confirmar, baixarCSV } from '../lib/util'
 import { useApp } from '../App'
@@ -18,7 +18,7 @@ export default function Contabil() {
     const pEmp = emp === 'principal' ? null : emp
     const [bal, lan, contas, cfg, conc, emps] = await Promise.all([
       emp ? q(sb.rpc('ctb_balancete_cnpj', { p_ini: ini, p_fim: fim, p_empresa: pEmp })) : q(sb.rpc('ctb_balancete', { p_ini: ini, p_fim: fim, p_obra: pObra })),
-      emp ? q(sb.rpc('ctb_lancamentos_cnpj', { p_ini: ini, p_fim: fim, p_empresa: pEmp })) : q(sb.rpc('ctb_lancamentos', { p_ini: ini, p_fim: fim, p_obra: pObra })),
+      todos(() => (emp ? sb.rpc('ctb_lancamentos_cnpj', { p_ini: ini, p_fim: fim, p_empresa: pEmp }) : sb.rpc('ctb_lancamentos', { p_ini: ini, p_fim: fim, p_obra: pObra })).order('data').order('origem').order('origem_id').order('evento').order('debito').order('credito').order('valor').order('historico')),
       q(sb.from('ctb_contas').select('*').order('codigo')), q(sb.from('ctb_config').select('*').single()),
       q(sb.rpc('ctb_conciliacao', { p_obra: obra.id, p_comp: ini })),
       sb.from('empresas_cnpj').select('id, razao, cnpj').eq('ativo', true).order('razao').then((r) => r.data || []),
@@ -143,7 +143,7 @@ export default function Contabil() {
 // quadro da depreciação dos equipamentos próprios no ano: quota de cada mês, acumulada e saldo a depreciar
 function Depreciacao() {
   const [ano, setAno] = useState(new Date().getFullYear())
-  const { dados, erro } = useDados(() => q(sb.rpc('equip_depreciacao', { p_ini: `${ano}-01-01`, p_fim: `${ano}-12-31` })), [ano])
+  const { dados, erro } = useDados(() => todos(() => sb.rpc('equip_depreciacao', { p_ini: `${ano}-01-01`, p_fim: `${ano}-12-31` }).order('codigo').order('equipamento_id').order('data')), [ano])
   const eqs = dados ? [...new Set(dados.map((d) => d.equipamento_id))].map((id) => { const ds = dados.filter((d) => d.equipamento_id === id).sort((a, b) => a.data.localeCompare(b.data)); return { id, ds, u: ds[ds.length - 1] } }) : []
   return (<section className="bloco"><div className="bloco-topo"><h3>Depreciação de equipamentos próprios</h3>
     <label className="linha">Ano <input type="number" style={{ width: 92 }} value={ano} onChange={(e) => e.target.value && setAno(Number(e.target.value))} aria-label="Ano da depreciação" /></label></div>
@@ -175,7 +175,7 @@ function Retencoes({ mes, fim, pObra }) {
 }
 
 function Apoio({ fim, mes, pObra, obras }) {
-  const { dados, erro } = useDados(() => q(sb.rpc('ctb_apoio', { p_data: fim, p_obra: pObra })), [fim, pObra])
+  const { dados, erro } = useDados(() => todos(() => sb.rpc('ctb_apoio', { p_data: fim, p_obra: pObra }).order('tipo').order('emissao').order('favorecido').order('documento').order('origem').order('descricao').order('vencimento').order('valor')), [fim, pObra])
   const exportar = () => baixarCSV(`apoio_${mes}.csv`, ['Tipo', 'Origem', 'Obra', 'Descrição', 'Favorecido / cliente', 'Documento', 'Data de origem', 'Vencimento', 'Valor em aberto', 'Vencido na data'],
     dados.map((t) => [t.tipo === 'pagar' ? 'A pagar' : 'A receber', ORIG[t.origem] || t.origem, obras.find((o) => o.id === t.obra_id)?.codigo || '', t.descricao, t.favorecido || '', t.documento || '', dataBR(t.emissao), dataBR(t.vencimento), Number(t.valor), t.vencido ? 'sim' : '']))
   if (erro) return <Erro msg={erro} />

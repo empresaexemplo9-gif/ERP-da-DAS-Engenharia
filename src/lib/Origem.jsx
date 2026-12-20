@@ -3,9 +3,11 @@ import { useDados, Erro, Carregando, Modal, Selo, brl, num, dataBR, mesBR, soma,
 
 // Lançamentos de origem de uma linha de relatório: os mesmos registros que formam o custo realizado, com o documento e a nota quando há
 export function OrigemCustos({ titulo, obras, ini, fim, servicos, ccs, onClose }) {
-  const { dados, erro } = useDados(() => { let c = sb.from('v_custos').select('*').in('obra_id', obras).gte('competencia', ini).lte('competencia', fim)
+  const { dados, erro } = useDados(() => { const monta = () => { let c = sb.from('v_custos').select('*').in('obra_id', obras).gte('competencia', ini).lte('competencia', fim)
     if (servicos) c = c.in('servico', servicos); if (ccs) c = c.in('cc', ccs)
-    return q(c.order('data').limit(3000)) }, [obras.join(','), ini, fim, (servicos || []).join(','), (ccs || []).join(',')])
+    return c.order('data').order('origem').order('id') }
+    // o servidor devolve no máximo 1.000 linhas por consulta: busca as 3 primeiras páginas
+    return Promise.all([0, 1000, 2000].map((i) => q(monta().range(i, i + 999)))).then((p) => p.flat()) }, [obras.join(','), ini, fim, (servicos || []).join(','), (ccs || []).join(',')])
   const abrir = (c) => tentar(async () => { const { data, error } = await sb.storage.from('anexos').createSignedUrl(c.anexo_path, 300); if (error) throw new Error(error.message); window.open(data.signedUrl, '_blank', 'noopener') })
   return (<Modal titulo={titulo} onClose={onClose} largo>
     {erro ? <Erro msg={erro} /> : !dados ? <Carregando /> : <>

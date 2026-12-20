@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { sb, q } from '../lib/sb'
+import { sb, q, todos } from '../lib/sb'
 import { useDados, Erro, Carregando, Selo, Modal, brl, num, dataBR, fimDoMes, soma, tentar, avisar, confirmar, perguntar } from '../lib/util'
 import { lerCartaoCombustivel } from '../lib/importar'
 import { useApp } from '../App'
@@ -12,7 +12,7 @@ export default function Cartao({ mes, eqs, edita }) {
   const { dados, erro, recarregar } = useDados(async () => {
     const [conf, trans] = await Promise.all([
       q(sb.rpc('comb_conferencia', { p_obra: obra.id, p_ini: comp, p_fim: fim })),
-      q(sb.from('comb_cartao').select('*').eq('obra_id', obra.id).gte('data', comp).lte('data', fim).order('data').order('hora').limit(3000))])
+      todos(() => sb.from('comb_cartao').select('*').eq('obra_id', obra.id).gte('data', comp).lte('data', fim).order('data').order('hora').order('id'))])
     return { conf: conf.sort((a, b) => (a.equipamento ? 0 : 1) - (b.equipamento ? 0 : 1) || (a.equipamento || '').localeCompare(b.equipamento || '')), trans }
   }, [obra.id, mes])
   if (erro) return <Erro msg={erro} />

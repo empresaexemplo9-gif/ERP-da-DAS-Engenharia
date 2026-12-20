@@ -1,4 +1,4 @@
-import { sb, q } from '../lib/sb'
+import { sb, q, todos } from '../lib/sb'
 import { Crud } from '../lib/Crud'
 import { useState } from 'react'
 import { useDados, hojeISO, mesBR, Carregando, Erro, num, brl, pct, dataBR, fimDoMes, soma, Selo, MESES, tentar, perguntar, avisar } from '../lib/util'
@@ -14,14 +14,14 @@ export default function Producao() {
   const { dados: mat } = useDados(async () => { const [ins, deps, eqs] = await Promise.all([q(sb.from('insumos').select('*').eq('estoque', true).order('descricao')), q(sb.from('depositos').select('*').eq('obra_id', obra.id).eq('ativo', true).order('nome')), sb.from('equipamentos').select('id, codigo, descricao').eq('ativo', true).order('codigo').then((r) => r.data || [])]); return { ins, deps, eqs } }, [obra.id])
   const [mes, setMes] = useState(hojeISO().slice(0, 7)); const [n, setN] = useState(0)
   const [libN, setLibN] = useState(0)
-  const { dados: libs } = useDados(() => sb.from('frente_liberacoes').select('servico, frente, data').eq('obra_id', obra.id).limit(5000).then((r) => r.data || [], () => []), [obra.id, libN]); const nLib = (libs || []).length
+  const { dados: libs } = useDados(() => todos(() => sb.from('frente_liberacoes').select('servico, frente, data').eq('obra_id', obra.id).order('id')).catch(() => []), [obra.id, libN]); const nLib = (libs || []).length
   // mesma regra do banco: liberação do serviço até a data, para a frente do lançamento ou para todas (frente em branco)
   const liberada = (r) => (libs || []).some((l) => l.servico === r.servico && l.data <= r.data && (!String(l.frente || '').trim() || String(l.frente).trim().toLowerCase() === String(r.frente || '').trim().toLowerCase()))
   // relatórios do mês: produção lançada, meta do plano aprovado, horas extras por equipe e consumo de materiais
   const { dados: rel } = useDados(async () => { const ini = mes + '-01', fim = fimDoMes(mes + '-01')
-    const [prod, plano, he, cons] = await Promise.all([q(sb.from('producao').select('data, servico, frente, lado, estaca_ini, estaca_fim, km_ini, km_fim, quantidade, unidade, momento, item_id').eq('obra_id', obra.id).gte('data', ini).lte('data', fim).order('data')),
+    const [prod, plano, he, cons] = await Promise.all([todos(() => sb.from('producao').select('data, servico, frente, lado, estaca_ini, estaca_fim, km_ini, km_fim, quantidade, unidade, momento, item_id').eq('obra_id', obra.id).gte('data', ini).lte('data', fim).order('data').order('id')),
       sb.from('v_plan_servicos').select('servico, unidade, producao_dia').eq('obra_id', obra.id).eq('ano', Number(mes.slice(0, 4))).eq('status', 'aprovado').then((r) => r.data || []),
-      sb.rpc('prod_he', { p_obra: obra.id, p_ini: ini, p_fim: fim }).then((r) => r.data || []), sb.rpc('consumo_materiais', { p_obra: obra.id, p_ini: ini, p_fim: fim }).then((r) => r.data || [])])
+      todos(() => sb.rpc('prod_he', { p_obra: obra.id, p_ini: ini, p_fim: fim }).order('data').order('equipe')).catch(() => []), sb.rpc('consumo_materiais', { p_obra: obra.id, p_ini: ini, p_fim: fim }).then((r) => r.data || [])])
     return { prod, plano, he, cons } }, [obra.id, mes, n])
   if (!itens || !mat) return <Carregando />
   const item = (id) => itens.find((i) => i.id === id)
@@ -120,7 +120,7 @@ export default function Producao() {
 // produção do mês por serviço e frente, com a eficiência: média por dia trabalhado ÷ produção por dia do planejamento
 function ResumoMes({ obra, mes, n }) {
   const ini = mes + '-01'
-  const { dados, erro } = useDados(async () => { const [ps, fis] = await Promise.all([q(sb.from('producao').select('data, servico, frente, unidade, quantidade').eq('obra_id', obra.id).gte('data', ini).lte('data', fimDoMes(ini)).limit(10000)),
+  const { dados, erro } = useDados(async () => { const [ps, fis] = await Promise.all([todos(() => sb.from('producao').select('data, servico, frente, unidade, quantidade').eq('obra_id', obra.id).gte('data', ini).lte('data', fimDoMes(ini)).order('id')),
     sb.rpc('producao_fisico', { p_obra: obra.id, p_ano: Number(mes.slice(0, 4)) }).then((r) => r.data || [])]); return { ps, fis } }, [obra.id, mes, n])
   if (erro) return <Erro msg={erro} />
   if (!dados || !dados.ps.length) return null

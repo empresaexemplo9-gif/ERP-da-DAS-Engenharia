@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { sb, q } from '../lib/sb'
+import { sb, q, todos } from '../lib/sb'
 import { Crud } from '../lib/Crud'
 import { useDados, Erro, brl, num, dataBR, tentar, avisar, perguntar } from '../lib/util'
 import { useApp } from '../App'
@@ -142,8 +142,8 @@ function NegAcoes({ obra, eh, n }) {
   const aprovar = (x) => tentar(() => q(sb.rpc('negociacao_aprovar', { p_id: x.id })), recarregar, 'Negociação aprovada.')
   const aplicar = (x) => tentar(async () => {
     const recs = x.aplica === 'planejamento'
-      ? (await q(sb.from('plan_recursos').select('id, descricao, preco, plan_servicos!inner(servico, planejamentos!inner(obra_id, status, ano, versao))').eq('plan_servicos.planejamentos.obra_id', obra.id).eq('plan_servicos.planejamentos.status', 'rascunho'))).map((r) => ({ v: r.id, l: `${r.plan_servicos.planejamentos.ano} v${r.plan_servicos.planejamentos.versao} · ${r.plan_servicos.servico} · ${r.descricao} (${brl(r.preco)})` }))
-      : (await q(sb.from('projecao_recursos').select('id, descricao, preco, projecao_servicos!inner(servico, projecoes!inner(obra_id, status, ano, numero))').eq('projecao_servicos.projecoes.obra_id', obra.id).eq('projecao_servicos.projecoes.status', 'rascunho'))).map((r) => ({ v: r.id, l: `Projeção ${r.projecao_servicos.projecoes.numero} · ${r.projecao_servicos.servico} · ${r.descricao} (${brl(r.preco)})` }))
+      ? (await todos(() => sb.from('plan_recursos').select('id, descricao, preco, plan_servicos!inner(servico, planejamentos!inner(obra_id, status, ano, versao))').eq('plan_servicos.planejamentos.obra_id', obra.id).eq('plan_servicos.planejamentos.status', 'rascunho').order('id'))).map((r) => ({ v: r.id, l: `${r.plan_servicos.planejamentos.ano} v${r.plan_servicos.planejamentos.versao} · ${r.plan_servicos.servico} · ${r.descricao} (${brl(r.preco)})` }))
+      : (await todos(() => sb.from('projecao_recursos').select('id, descricao, preco, projecao_servicos!inner(servico, projecoes!inner(obra_id, status, ano, numero))').eq('projecao_servicos.projecoes.obra_id', obra.id).eq('projecao_servicos.projecoes.status', 'rascunho').order('id'))).map((r) => ({ v: r.id, l: `Projeção ${r.projecao_servicos.projecoes.numero} · ${r.projecao_servicos.servico} · ${r.descricao} (${brl(r.preco)})` }))
     if (!recs.length) throw new Error(x.aplica === 'planejamento' ? 'Não há planejamento em rascunho nesta obra. O plano aprovado é congelado: crie uma nova versão para aplicar o preço.' : 'Não há projeção em rascunho com a cópia do plano nesta obra.')
     const r = await perguntar('Aplicar o preço negociado', [{ k: 'rec', label: 'Recurso que recebe o preço de ' + brl(x.preco_negociado), req: true, options: recs.sort((a, b) => a.l.localeCompare(b.l)) }], { msg: `“${x.descricao}”. O preço do recurso escolhido passa a ser o negociado, e a negociação guarda onde foi aplicada.`, ok: 'Aplicar' }); if (!r) return
     const onde = await q(sb.rpc('negociacao_aplicar', { p_id: x.id, p_recurso: r.rec })); avisar('Preço aplicado em ' + onde + '.', 'ok') }, recarregar)

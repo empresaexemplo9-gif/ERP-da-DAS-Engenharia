@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { sb, q } from '../lib/sb'
+import { sb, q, todos } from '../lib/sb'
 import { Crud } from '../lib/Crud'
 import { useDados, Erro, Carregando, Selo, num, brl, pct, dataBR, hojeISO, fimDoMes, soma, tentar, avisar, perguntar } from '../lib/util'
 import { baixarExcel } from '../lib/xlsx'
@@ -31,8 +31,8 @@ export default function Estoque() {
       q(sb.from('v_estoque_mov').select('*').eq('obra_id', obra.id).order('data', { ascending: false }).limit(1000)), q(sb.from('depositos').select('*').eq('obra_id', obra.id).order('nome')),
       q(sb.from('insumos').select('*').eq('estoque', true).order('descricao')),
       // saldos somados no banco (a lista de movimentos da tela é só a mais recente)
-      q(sb.rpc('estoque_saldo', { p_obra: obra.id, p_ate: ate || null })), q(sb.rpc('estoque_saldo', { p_obra: obra.id, p_ate: fimM })),
-      q(sb.from('v_estoque_mov').select('*').eq('obra_id', obra.id).gte('data', iniM).lte('data', fimM).limit(20000))])
+      todos(() => sb.rpc('estoque_saldo', { p_obra: obra.id, p_ate: ate || null }).order('deposito_id').order('insumo_id')), todos(() => sb.rpc('estoque_saldo', { p_obra: obra.id, p_ate: fimM }).order('deposito_id').order('insumo_id')),
+      todos(() => sb.from('v_estoque_mov').select('*').eq('obra_id', obra.id).gte('data', iniM).lte('data', fimM).order('data').order('deposito_id').order('insumo_id').order('origem').order('documento').order('quantidade').order('por'))])
     return { movs, deps, ins, just, saldos: saldos.map((x) => ({ ...x, saldo: Number(x.saldo) })), saldosMes, movsMes }
   }, [obra.id, n, ate, mes])
   if (erro) return <Erro msg={erro} />
@@ -54,7 +54,7 @@ export default function Estoque() {
       { k: 'qtd', label: tipo === 'inventario' ? 'Quantidade contada' : 'Quantidade', type: 'number', req: true }, { k: 'data', label: 'Data', type: 'date', req: true, def: hojeISO() },
       { k: 'obs', label: tipo === 'inventario' ? 'Justificativa da diferença' : tipo === 'requisicao' ? 'Para que é' : 'Observação', type: 'textarea', req: tipo !== 'transferencia' }]
     const r = await perguntar({ requisicao: 'Requisição avulsa (saída)', transferencia: 'Transferência entre depósitos', inventario: 'Inventário físico' }[tipo], campos,
-      { msg: tipo === 'inventario' ? `O sistema grava a diferença entre a contagem e o saldo${s ? ' atual de ' + num(s.saldo, 4) : ''}. O custo não muda: o material já virou custo na compra.` : 'Movimento só de quantidade; não altera o custo da obra.', ok: 'Gravar' })
+      { msg: tipo === 'inventario' ? `O sistema grava a diferença entre a contagem e o saldo na data informada${s ? ' (hoje o saldo é ' + num(s.saldo, 4) + ')' : ''}. O custo não muda: o material já virou custo na compra.` : 'Movimento só de quantidade; não altera o custo da obra.', ok: 'Gravar' })
     r && tentar(async () => { const d = await q(sb.rpc('est_movimentar', { p_tipo: tipo, p_dep: r.dep, p_ins: r.ins, p_qtd: Number(r.qtd), p_obs: r.obs || null, p_dep_destino: r.destino || null, p_data: r.data }))
       if (tipo === 'inventario' && Number(d) === 0) throw new Error('A contagem é igual ao saldo do sistema: nada a ajustar.') }, recarregar, 'Movimento gravado.') }
   // comprado × aplicado no mês (base da justificativa do fechamento)
