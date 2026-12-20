@@ -86,7 +86,7 @@ h3 i { background: #45286e; font-size: 8.5pt; }
 p { margin: 6px 0; } ul, ol { margin: 6px 0; padding-left: 20px; } li { margin: 4px 0; } li::marker { color: #7a4bd6; font-weight: 700; }
 strong { color: #1a1638; }
 table { border-collapse: separate; border-spacing: 0; width: 100%; margin: 10px 0; font-size: 9.5pt; line-height: 1.42; border: 1px solid #dcd7f0; border-radius: 8px; overflow: hidden; }
-thead { display: table-header-group; } tr { break-inside: avoid; }
+thead { display: table-header-group; } tr { break-inside: avoid; } table.junta { break-inside: avoid; }
 th { font-family: Sora; font-weight: 600; font-size: 8.4pt; letter-spacing: .02em; text-align: left; color: #fff; background: linear-gradient(90deg, #47204f, #45286e 50%, #2c2f80); padding: 7px 9px; }
 td { padding: 6px 9px; vertical-align: top; border-top: 1px solid #e6e2f5; }
 tbody tr:nth-child(even) td { background: #f8f6fd; }
@@ -141,6 +141,8 @@ function montar(D) {
   // títulos "1. Texto" e "Parte 1 · Texto" ganham o número em destaque; os demais, uma marca vermelha
   corpo = corpo.replace(/<h2>(\d+)\. (.*?)<\/h2>/g, '<h2><i>$1</i>$2</h2>').replace(/<h2>Parte (\d+) · (.*?)<\/h2>/g, '<h2><i>$1</i>$2</h2>')
     .replace(/<h3>Parte (\d+) · (.*?)<\/h3>/g, '<h3><i>$1</i>$2</h3>').replace(/<h2>(?!<i>)(.*?)<\/h2>/g, '<h2><u></u>$1</h2>')
+  // tabela curta (até 6 linhas) não se divide entre duas páginas
+  corpo = corpo.replace(/<table>([\s\S]*?)<\/table>/g, (tudo, dentro) => ((dentro.match(/<tr>/g) || []).length <= 7 ? `<table class="junta">${dentro}</table>` : tudo))
   // parágrafo que é só um rótulo em negrito ("Tela: ...") fica junto do que vem depois
   corpo = corpo.replace(/<p>(<strong>[^<]*<\/strong>[^<]{0,60})<\/p>/g, '<p class="rot">$1</p>')
   const cabeca = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${D.cab} · Drap</title><style>${CSS}`

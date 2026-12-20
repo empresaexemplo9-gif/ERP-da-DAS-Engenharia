@@ -24,6 +24,8 @@ npx playwright install chromium
 
 As dependências ficam só aqui (`scripts/documentos/node_modules`); o sistema publicado não as usa.
 
+O `package-lock.json` fixa as versões, inclusive a do navegador que o Playwright baixa. Isso importa: outra versão do navegador quebra as linhas em pontos diferentes, e as páginas deixam de sair iguais às que estão em `docs/`. No Linux sem interface gráfica, se o navegador reclamar de bibliotecas do sistema, use `npx playwright install --with-deps chromium`.
+
 ## Gerar
 
 Todos os documentos:
@@ -53,8 +55,14 @@ Os arquivos são gravados direto em `docs/`, por cima dos anteriores. Confira o 
 - A primeira linha do `.md` (título `#`) não vai para o miolo; o título da capa é o de `DOCS`.
 - Títulos `## 1. Assunto` e `## Parte 1 · Assunto` ganham o número em destaque. Os demais ganham uma marca vermelha.
 - No relatório, o quadro "Situação frente à especificação" vira cinco cartões, e a seção 5 abre a última página. Se o quadro mudar de formato, o gerador para e avisa.
+- Tabela de até 6 linhas não se divide entre duas páginas; as maiores continuam na página seguinte, repetindo o cabeçalho.
 - No Word das definições, cada item numerado vira uma linha de tabela com espaço para a resposta, e cada marcador da seção final ganha uma linha "Resposta da DAS".
 
-## Limite conhecido
+## Testado
 
-O Word foi conferido convertendo pelo LibreOffice. Abra no Microsoft Word antes de enviar ao cliente.
+Em 20/12/2026 a instalação foi feita do zero num clone novo do repositório (Linux, Node 22): `npm install`, `npx playwright install chromium` e `npm run gerar`, sem nenhuma dependência de fora desta pasta. Os arquivos de `docs/` são os que saíram desse teste.
+
+## Limites conhecidos
+
+- Não foi testado no Windows nem no macOS.
+- O Word foi conferido convertendo pelo LibreOffice. Abra no Microsoft Word antes de enviar ao cliente.
