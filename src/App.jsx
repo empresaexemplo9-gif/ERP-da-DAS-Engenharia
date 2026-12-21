@@ -92,6 +92,7 @@ const ICONES = {
   contabil: 'M4 3h13l3 3v15H4zM8 8h8M8 12h8M8 16h5M12 3v0',
   dgp: 'M4 12a8 8 0 0114-5.3L20 9M20 4v5h-5M20 12a8 8 0 01-14 5.3L4 15M4 20v-5h5',
   auditoria: 'M12 22a10 10 0 100-20 10 10 0 000 20zM12 6v6l4 2',
+  regras: 'M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 4v4M9 10v4M17 16v4',
 }
 const Icone = ({ id }) => <svg className="icone" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONES[id]} /></svg>
 // marca do sistema: uma pista em perspectiva, com a faixa central

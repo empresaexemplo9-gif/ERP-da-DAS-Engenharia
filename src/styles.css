@@ -89,6 +89,7 @@ header {
 }
 header::after { content: ""; position: absolute; left: 0; right: 0; bottom: -4px; height: 3px; background: repeating-linear-gradient(90deg, var(--ambar) 0 26px, transparent 26px 42px); opacity: .55; }
 .titulo { flex: 1; display: flex; align-items: center; gap: 12px; min-width: 0; }
+.titulo > div { min-width: 0; }
 .titulo small { display: block; color: var(--suave); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .titulo-icone { width: 40px; height: 40px; border-radius: 9px; display: grid; place-items: center; flex: none; color: var(--ambar); background-color: var(--asfalto); background-image: var(--brita); box-shadow: 0 2px 6px -1px rgba(0,0,0,.4), 0 -2px 0 var(--ambar) inset; }
 .titulo-icone .icone { width: 21px; height: 21px; }
@@ -206,7 +207,7 @@ fieldset { border: 1px solid var(--borda); border-radius: 8px; padding: 10px 12p
 /* ---------- mapa de apontamentos do ponto */
 table.mapa th, table.mapa td { padding: 5px 4px; text-align: center; font-size: 12.5px; }
 table.mapa th:first-child, table.mapa td:first-child { text-align: left; white-space: nowrap; padding: 5px 10px; position: sticky; left: 0; background: #fff; z-index: 1; }
-table.mapa th.folha, table.mapa th.folga { color: var(--ambar2); }
+table.mapa th.folha, table.mapa th.folga { color: #7a5200; }
 table.mapa td.cel { cursor: pointer; font-weight: 600; min-width: 26px; border-left: 1px solid #f0eadf; }
 table.mapa td.folga { background: #f3eee3 !important; color: var(--suave); } table.mapa td.falta { background: var(--ruim-suave) !important; color: #8f1b12; }
 table.mapa td.acima { background: var(--ambar-suave) !important; color: #7a5200; } table.mapa td.vazio-dia { background: #fbd5d0 !important; color: var(--ruim); }
@@ -326,7 +327,7 @@ td.acoes button.link { margin-left: 2px; }
 .cartao { border-radius: 18px; width: min(420px, 100%); gap: 14px; padding-bottom: 28px; }
 .cartao .marca { padding: 26px 26px 20px; } .cartao > button:not(.link) { padding: 11px; font-size: 16px; }
 
-@media (max-width: 860px) { .app { grid-template-columns: 1fr; } header { padding: 10px 14px; } .conteudo { padding: 16px 12px 60px; } nav a.ativo::before { left: -12px; } .kpi b { font-size: 24px; } }
+@media (max-width: 860px) { .app { grid-template-columns: 1fr; } header { padding: 10px 14px; } .titulo h2 { font-size: 19px; overflow-wrap: anywhere; } .conteudo { padding: 16px 12px 60px; } nav a.ativo::before { left: -12px; } .kpi b { font-size: 24px; } }
 @media print { .conteudo { animation: none; } }
 
 /* ---------- avisos (sino no topo) */
