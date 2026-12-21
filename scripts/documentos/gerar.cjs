@@ -3,6 +3,7 @@
 // Uso:  node gerar.cjs            gera todos
 //       node gerar.cjs guia       gera só os citados (chaves em DOCS, abaixo)
 const fs = require('fs'), path = require('path'), os = require('os')
+const { pathToFileURL } = require('url')   // no Windows o caminho tem letra de unidade e barras invertidas: o endereço file:// precisa ser montado assim
 const MarkdownIt = require('markdown-it')
 const { PDFDocument } = require('pdf-lib')
 const { chromium } = require('playwright')
@@ -52,7 +53,7 @@ const logo = (h) => `<svg class="mk" height="${h}" viewBox="0 0 110.6 111.75">${
 const marca = (h) => `<div class="marca" style="--h:${h}px">${logo(h)}<div><div class="nm" style="color:#fff">DRAP</div><div class="sb" style="color:rgba(255,255,255,.72)">SOFTWAREHOUSE <em>&amp;</em> BUSINESS</div></div></div>`
 const FUNDO = 'background: radial-gradient(120% 90% at 0% 0%, #5c0f30 0%, rgba(92,15,48,0) 55%), radial-gradient(90% 80% at 100% 100%, #1f2f7c 0%, rgba(31,47,124,0) 60%), linear-gradient(135deg, #47204f 0%, #45286e 45%, #2c2f80 100%);'
 const GRADE = 'background-image: linear-gradient(rgba(255,255,255,.045) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.045) 1px, transparent 1px); background-size: 34mm 34mm;'
-const fonte = (pk, fam, ws) => ws.map((w) => `@font-face{font-family:${fam};font-weight:${w};src:url('file://${path.join(__dirname, 'node_modules/@fontsource', pk, 'files', `${pk}-latin-${w}-normal.woff2`)}') format('woff2');}`).join('')
+const fonte = (pk, fam, ws) => ws.map((w) => `@font-face{font-family:${fam};font-weight:${w};src:url('${pathToFileURL(path.join(__dirname, 'node_modules', '@fontsource', pk, 'files', `${pk}-latin-${w}-normal.woff2`)).href}') format('woff2');}`).join('')
 const CSS = `${fonte('sora', 'Sora', [400, 600, 700])}${fonte('jetbrains-mono', 'JBM', [400, 500])}${fonte('barlow', 'Barlow', [400, 600, 700])}
 * { box-sizing: border-box; }
 body { font-family: Barlow, sans-serif; font-size: 10.5pt; line-height: 1.5; color: #23213a; margin: 0; }
@@ -113,7 +114,7 @@ h2 + p { break-after: auto; }
 
 // ---- do .md ao HTML ----
 function montar(D) {
-  let md = fs.readFileSync(path.join(RAIZ, D.md), 'utf8')
+  let md = fs.readFileSync(path.join(RAIZ, D.md), 'utf8').replace(/\r\n/g, '\n')   // no Windows o git pode entregar o texto com fim de linha CRLF
   // listas internas com 2 ou 3 espaços viram 4, e toda lista ganha uma linha em branco antes
   const linhas = []
   for (let l of md.split('\n')) {
@@ -166,9 +167,9 @@ async function pdf(navegador, tmp, chave, D) {
   const fc = path.join(tmp, chave + '-capa.html'), fm = path.join(tmp, chave + '-miolo.html')
   fs.writeFileSync(fc, capa); fs.writeFileSync(fm, miolo)
   const pg = await navegador.newPage()
-  await pg.goto('file://' + fc, { waitUntil: 'networkidle' }); await pg.evaluate(() => document.fonts.ready)
+  await pg.goto(pathToFileURL(fc).href, { waitUntil: 'networkidle' }); await pg.evaluate(() => document.fonts.ready)
   const pCapa = await pg.pdf({ preferCSSPageSize: true, printBackground: true })
-  await pg.goto('file://' + fm, { waitUntil: 'networkidle' }); await pg.evaluate(() => document.fonts.ready)
+  await pg.goto(pathToFileURL(fm).href, { waitUntil: 'networkidle' }); await pg.evaluate(() => document.fonts.ready)
   const lg = `<svg height="13" viewBox="0 0 110.6 111.75" style="vertical-align:-2px;margin-right:6px">${SIMBOLO}</svg>`
   const pMiolo = await pg.pdf({ format: 'A4', printBackground: true, displayHeaderFooter: true,
     headerTemplate: `<div style="width:100%;font-family:sans-serif;font-size:7.5pt;color:#5b5878;padding:0 18mm;display:flex;justify-content:space-between;align-items:center"><span>${lg}<b style="letter-spacing:2px;color:#1a1638">DRAP</b> &nbsp;Softwarehouse &amp; Business</span><span>${D.cab}</span></div>`,
@@ -182,10 +183,12 @@ async function pdf(navegador, tmp, chave, D) {
   console.log(chave.padEnd(18), path.relative(RAIZ, alvo), `(${final.getPageCount()} páginas)`)
 }
 
-;(async () => {
+async function principal() {
   const pedidos = process.argv.slice(2); const chaves = pedidos.length ? pedidos : Object.keys(DOCS)
   const ruim = chaves.filter((k) => !DOCS[k]); if (ruim.length) { console.error(`Documento desconhecido: ${ruim.join(', ')}. Opções: ${Object.keys(DOCS).join(', ')}`); process.exit(1) }
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ear-docs-')); const navegador = await chromium.launch()
   try { for (const k of chaves) { await pdf(navegador, tmp, k, DOCS[k]); if (DOCS[k].word) await require('./definicoes-word.cjs') } }
   finally { await navegador.close(); fs.rmSync(tmp, { recursive: true, force: true }) }
-})().catch((e) => { console.error(e.message || e); process.exit(1) })
+}
+module.exports = { DOCS, RAIZ }
+if (require.main === module) principal().catch((e) => { console.error(e.message || e); process.exit(1) })

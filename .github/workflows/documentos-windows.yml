@@ -1,0 +1,45 @@
+# Testa os geradores de scripts/documentos numa máquina Windows, do zero:
+# instala, baixa o navegador, gera os documentos e confere páginas e fontes.
+# Roda quando os geradores mudam e também à mão (aba Actions > Run workflow).
+name: Geradores de documentos no Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/documentos/**'
+      - '.github/workflows/documentos-windows.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: scripts/documentos
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Instalar
+        run: npm install
+      - name: Baixar o navegador
+        run: npx playwright install chromium
+      - name: Gerar os documentos
+        run: npm run gerar
+      - name: Conferir páginas e fontes
+        run: npm run conferir
+      - name: Guardar os arquivos gerados
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: documentos-windows
+          path: |
+            docs/*.pdf
+            docs/*.docx
+          retention-days: 14

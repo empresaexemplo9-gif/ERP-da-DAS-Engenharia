@@ -3,7 +3,8 @@
   "private": true,
   "description": "Geradores dos documentos do cliente (PDF e Word) com a identidade da Drap",
   "scripts": {
-    "gerar": "node gerar.cjs"
+    "gerar": "node gerar.cjs",
+    "conferir": "node conferir.cjs"
   },
   "dependencies": {
     "@fontsource/barlow": "^5.3.1",

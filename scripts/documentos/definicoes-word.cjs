@@ -3,7 +3,7 @@
 const fs = require('fs'), path = require('path')
 const RAIZ = path.resolve(__dirname, '..', '..')
 const { Document, Packer, Paragraph, TextRun, Table, TableRow, TableCell, WidthType, ShadingType, BorderStyle, HeadingLevel, AlignmentType, LevelFormat, Footer, Header, ImageRun, TabStopType, PageNumber, TableLayoutType, VerticalAlign } = require('docx')
-const md = fs.readFileSync(path.join(RAIZ, 'docs/definicoes-pendentes-cliente.md'), 'utf8').split('\n')
+const md = fs.readFileSync(path.join(RAIZ, 'docs/definicoes-pendentes-cliente.md'), 'utf8').replace(/\r\n/g, '\n').split('\n')
 // identidade da Drap: azul-noite, roxo e vermelho da marca
 const F = 'Arial', ESC = '1A1638', AM = 'FD2F44', CINZA = '45286E', BD = 'CFC8EA', ROXO = '7A4BD6', SUAVE = '5B5878'
 const LOGO = fs.readFileSync(path.join(__dirname, 'logo-drap.png'))
