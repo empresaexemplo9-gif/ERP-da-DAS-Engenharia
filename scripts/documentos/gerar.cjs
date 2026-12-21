@@ -170,10 +170,11 @@ async function pdf(navegador, tmp, chave, D) {
   await pg.goto(pathToFileURL(fc).href, { waitUntil: 'networkidle' }); await pg.evaluate(() => document.fonts.ready)
   const pCapa = await pg.pdf({ preferCSSPageSize: true, printBackground: true })
   await pg.goto(pathToFileURL(fm).href, { waitUntil: 'networkidle' }); await pg.evaluate(() => document.fonts.ready)
+  // cabeçalho e rodapé não enxergam as fontes do documento: usam Arial (ou a equivalente do sistema)
   const lg = `<svg height="13" viewBox="0 0 110.6 111.75" style="vertical-align:-2px;margin-right:6px">${SIMBOLO}</svg>`
   const pMiolo = await pg.pdf({ format: 'A4', printBackground: true, displayHeaderFooter: true,
-    headerTemplate: `<div style="width:100%;font-family:sans-serif;font-size:7.5pt;color:#5b5878;padding:0 18mm;display:flex;justify-content:space-between;align-items:center"><span>${lg}<b style="letter-spacing:2px;color:#1a1638">DRAP</b> &nbsp;Softwarehouse &amp; Business</span><span>${D.cab}</span></div>`,
-    footerTemplate: `<div style="width:100%;font-family:sans-serif;font-size:7.5pt;color:#5b5878;padding:0 18mm;display:flex;justify-content:space-between"><span>${pe}</span><span>Página <span class="pageNumber"></span> de <span class="totalPages"></span></span></div>`,
+    headerTemplate: `<div style="width:100%;font-family:Arial,Helvetica,sans-serif;font-size:7.5pt;color:#5b5878;padding:0 18mm;display:flex;justify-content:space-between;align-items:center"><span>${lg}<b style="letter-spacing:2px;color:#1a1638">DRAP</b> &nbsp;Softwarehouse &amp; Business</span><span>${D.cab}</span></div>`,
+    footerTemplate: `<div style="width:100%;font-family:Arial,Helvetica,sans-serif;font-size:7.5pt;color:#5b5878;padding:0 18mm;display:flex;justify-content:space-between"><span>${pe}</span><span>Página <span class="pageNumber"></span> de <span class="totalPages"></span></span></div>`,
     margin: { top: '24mm', bottom: '20mm', left: '18mm', right: '18mm' } })
   await pg.close()
   // capa + miolo num arquivo só (a numeração das páginas é só do miolo)
@@ -186,7 +187,10 @@ async function pdf(navegador, tmp, chave, D) {
 async function principal() {
   const pedidos = process.argv.slice(2); const chaves = pedidos.length ? pedidos : Object.keys(DOCS)
   const ruim = chaves.filter((k) => !DOCS[k]); if (ruim.length) { console.error(`Documento desconhecido: ${ruim.join(', ')}. Opções: ${Object.keys(DOCS).join(', ')}`); process.exit(1) }
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ear-docs-')); const navegador = await chromium.launch()
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ear-docs-'))
+  // sem este ajuste o Chromium do Linux arredonda a largura das letras como se fosse para a tela, e as linhas quebram
+  // em pontos diferentes dos do Windows; com ele a página sai igual nos dois
+  const navegador = await chromium.launch({ args: ['--font-render-hinting=none'] })
   try { for (const k of chaves) { await pdf(navegador, tmp, k, DOCS[k]); if (DOCS[k].word) await require('./definicoes-word.cjs') } }
   finally { await navegador.close(); fs.rmSync(tmp, { recursive: true, force: true }) }
 }

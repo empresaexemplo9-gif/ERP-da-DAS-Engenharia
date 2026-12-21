@@ -24,7 +24,7 @@ npx playwright install chromium
 
 As dependências ficam só aqui (`scripts/documentos/node_modules`); o sistema publicado não as usa.
 
-O `package-lock.json` fixa as versões, inclusive a do navegador que o Playwright baixa. Isso importa: outra versão do navegador quebra as linhas em pontos diferentes, e as páginas deixam de sair iguais às que estão em `docs/`. No Linux sem interface gráfica, se o navegador reclamar de bibliotecas do sistema, use `npx playwright install --with-deps chromium`.
+O `package-lock.json` fixa as versões, inclusive a do navegador que o Playwright baixa. No Linux sem interface gráfica, se o navegador reclamar de bibliotecas do sistema, use `npx playwright install --with-deps chromium`.
 
 ## Gerar
 
@@ -40,7 +40,13 @@ Só alguns:
 node gerar.cjs guia definicoes
 ```
 
-Os arquivos são gravados direto em `docs/`, por cima dos anteriores. Confira o resultado antes de publicar.
+Os arquivos são gravados direto em `docs/`, por cima dos anteriores. Para uma conferência rápida depois de gerar:
+
+```bash
+npm run conferir
+```
+
+Ele compara o número de páginas de cada PDF com o da versão que está no repositório e verifica se as fontes da identidade (Sora, Barlow e JetBrains Mono) foram embutidas. Não substitui abrir os arquivos e olhar.
 
 ## O que mudar e onde
 
@@ -60,9 +66,14 @@ Os arquivos são gravados direto em `docs/`, por cima dos anteriores. Confira o 
 
 ## Testado
 
-Em 20/12/2026 a instalação foi feita do zero num clone novo do repositório (Linux, Node 22): `npm install`, `npx playwright install chromium` e `npm run gerar`, sem nenhuma dependência de fora desta pasta. Os arquivos de `docs/` são os que saíram desse teste.
+Em 21/12/2026, sempre do zero (`npm install`, `npx playwright install chromium`, `npm run gerar`, `npm run conferir`):
+
+- **Linux** (Node 22), num clone novo do repositório, sem nenhuma dependência de fora desta pasta. Os arquivos de `docs/` são os que saíram desse teste.
+- **Windows** (Windows Server, Node 22), numa máquina do GitHub Actions. O teste está em `.github/workflows/documentos-windows.yml`: roda sozinho quando algo desta pasta muda e pode ser disparado à mão na aba Actions; os arquivos gerados ficam guardados na execução por 14 dias.
+
+O miolo sai igual nos dois sistemas: mesmo texto, mesmas quebras de linha e de página. Para isso o gerador desliga, no Linux, o arredondamento de letras para tela (`--font-render-hinting=none`); sem esse ajuste o Linux quebrava as linhas em outros pontos. O cabeçalho e o rodapé de cada página usam Arial no Windows e a fonte equivalente do sistema no Linux.
 
 ## Limites conhecidos
 
-- Não foi testado no Windows nem no macOS.
+- Não foi testado no macOS.
 - O Word foi conferido convertendo pelo LibreOffice. Abra no Microsoft Word antes de enviar ao cliente.
