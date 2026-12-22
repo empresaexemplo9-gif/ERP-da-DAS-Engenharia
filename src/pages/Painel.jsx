@@ -2,6 +2,7 @@ import { sb, q, todos } from '../lib/sb'
 import { useDados, Erro, brl, num, mesBR, Selo, STATUS_COMPRA, Carregando } from '../lib/util'
 import { useApp } from '../App'
 import ResultadoObra from './ResultadoObra'
+import { FolgaAviso } from '../lib/FolgaAviso'
 
 export default function Painel() {
   const { obra, eh } = useApp()
@@ -21,6 +22,7 @@ export default function Painel() {
 
   return (
     <>
+      {obra && eh('diretor', 'engenheiro', 'controller', 'adm_equip') && <FolgaAviso obra={obra} />}
       <div className="cartoes">
         <div className="kpi"><span>Obra</span><b>{obra.codigo}</b><small>{obra.cliente || '—'} · {obra.situacao}</small></div>
         {veCompras && <>

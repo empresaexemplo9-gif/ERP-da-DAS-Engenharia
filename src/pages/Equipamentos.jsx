@@ -4,6 +4,7 @@ import { Crud } from '../lib/Crud'
 import { useDados, Erro, num, brl, dataBR, hojeISO, fimDoMes, soma, tentar, Selo, Carregando, avisar, confirmar, perguntar, MESES } from '../lib/util'
 import { useApp } from '../App'
 import { Anexos } from '../lib/Anexos'
+import { FolgaAviso } from '../lib/FolgaAviso'
 import { Checklists, Ocorrencias, Modelos } from './Checklist'
 import Cartao from './Cartao'
 import MedLocacao from './MedLocacao'
@@ -32,12 +33,18 @@ export default function Equipamentos() {
   if (!dados) return <Carregando />
   const optEq = dados.eqs.filter((e) => e.ativo).map((e) => ({ v: e.id, l: `${e.codigo} · ${e.descricao}` }))
   const optServ = servicos.map((s) => ({ v: s.codigo, l: s.codigo }))
+  // valor do dia conforme o contrato do equipamento: hora × horas, diária por dia pago, mensal ÷ dias do período, km × quilômetros
+  const valorDia = (r) => { const e = dados.eqs.find((x) => x.id === r.equipamento_id); if (!e || !(e.valor > 0)) return '—';
+    const prop = r.disposicao === 'proprietario' && !(r.horas_trab > 0); const nDia = dados.ap.filter((x) => x.equipamento_id === r.equipamento_id && x.data === r.data).length || 1
+    const dPer = Math.round((new Date(dados.per.fim) - new Date(dados.per.ini)) / 864e5) + 1
+    const v = e.valor_unidade === 'hora' ? r.horas_trab * e.valor : e.valor_unidade === 'km' ? (r.km ?? (r.medidor_fim != null && r.medidor_ini != null ? r.medidor_fim - r.medidor_ini : 0)) * e.valor : prop ? 0 : (e.valor_unidade === 'dia' ? e.valor : e.valor / dPer) / nDia
+    return brl(v) }
   const resumo = dados.eqs.map((e) => { const a = dados.ap.filter((x) => x.equipamento_id === e.id); const h = soma(a, (x) => x.horas_trab), l = soma(a, (x) => x.litros), par = soma(a, (x) => x.horas_paradas)
     // mensal: proporcional aos dias de alocação na obra dentro do período, como no custo gerado
     const dia = (d) => Math.round(new Date(d + 'T12:00:00').getTime() / 864e5); const dPer = dia(dados.per.fim) - dia(dados.per.ini) + 1
     const dias = new Set(); for (const x of dados.aloc.filter((x) => x.equipamento_id === e.id && x.obra_id === obra.id && x.de <= dados.per.fim && (x.ate || dados.per.fim) >= dados.per.ini)) for (let d = dia(x.de > dados.per.ini ? x.de : dados.per.ini); d <= dia((x.ate || dados.per.fim) < dados.per.fim ? x.ate : dados.per.fim); d++) dias.add(d)   // dias distintos: o dia da troca de serviço não conta duas vezes
     const dAl = dias.size
-    const fat = e.valor_unidade === 'hora' ? Math.max(h, e.garantia_horas) : e.valor_unidade === 'dia' ? new Set(a.map((x) => x.data)).size : (dAl > 0 && dAl < dPer ? Math.round(dAl / dPer * 1e4) / 1e4 : 1)
+    const fat = e.valor_unidade === 'hora' ? Math.max(h, e.garantia_horas) : e.valor_unidade === 'km' ? soma(a, (x) => Number(x.km ?? (x.medidor_fim != null && x.medidor_ini != null ? x.medidor_fim - x.medidor_ini : 0))) : e.valor_unidade === 'dia' ? new Set(a.filter((x) => !(x.disposicao === 'proprietario' && !(x.horas_trab > 0))).map((x) => x.data)).size : (dAl > 0 && dAl < dPer ? Math.round(dAl / dPer * 1e4) / 1e4 : 1)
     const fech = dados.fechados.filter((x) => String(x.descricao).startsWith(e.codigo + ' · ')); const fechado = fech.length ? soma(fech, (x) => x.valor) : null
     const km = soma(a, (x) => (x.medidor_fim != null && x.medidor_ini != null ? x.medidor_fim - x.medidor_ini : 0)); const odo = e.medidor === 'odometro'
     const c = dados.custos.find((x) => x.equipamento_id === e.id) || {}
@@ -60,19 +67,28 @@ export default function Equipamentos() {
       {aba === 'mod' && <Modelos />}
       {aba === 'cartao' && <Cartao mes={mes} eqs={dados.eqs} edita={edita} />}
       {aba === 'apont' && <Crud key={mes} chave={mes} consulta={(c) => c.gte('data', comp).lte('data', fimDoMes(comp))} table="equip_apontamentos" titulo={'Horas e diesel de ' + mes} filter={{ obra_id: obra.id }} order="data" asc={false} podeEditar={edita} aoMudar={() => setN(n + 1)}
-        antesSalvar={(r) => { if (r.medidor_ini != null && r.medidor_fim != null && !r.horas_trab && dados.eqs.find((e) => e.id === r.equipamento_id)?.medidor !== 'odometro') r.horas_trab = r.medidor_fim - r.medidor_ini; r.horas_trab = r.horas_trab || 0; r.horas_paradas = r.horas_paradas || 0; if (r.horas_trab < 0 || r.horas_paradas < 0 || r.litros < 0) throw new Error('Horas e litros não podem ser negativos.'); if (r.horas_paradas > 0 && !r.motivo_parada) throw new Error('Informe o motivo da parada.'); r.horas_disposicao = r.horas_disposicao || 0; r.lubrificante_l = r.lubrificante_l || 0; r.litros = r.litros || 0; return r }} cols={[
-          { k: 'data', label: 'Data', type: 'date', req: true, def: () => (hojeISO().slice(0, 7) === mes ? hojeISO() : comp) }, { k: 'equipamento_id', label: 'Equipamento', type: 'select', req: true, options: optEq },
+        antesSalvar={(r) => { const eqS = dados.eqs.find((e) => e.id === r.equipamento_id); r.horas_manutencao = r.horas_manutencao || 0
+          if (r.horas_manutencao > 0 && !r.manut_descricao) throw new Error('Descreva a ocorrência da manutenção mecânica.')
+          const semTrab = !(r.horas_trab > 0) && !(r.medidor_ini != null && r.medidor_fim != null && r.medidor_fim > r.medidor_ini) && !(r.litros > 0) && !(r.lubrificante_l > 0) && !(r.horas_manutencao > 0)
+          if (semTrab && !r.disposicao && !r.motivo_parada) throw new Error('Dia sem trabalho: informe o motivo e se o equipamento ficou à disposição da obra ou do proprietário.')
+          if (r.medidor_ini != null && r.medidor_fim != null && !r.horas_trab && dados.eqs.find((e) => e.id === r.equipamento_id)?.medidor !== 'odometro') r.horas_trab = r.medidor_fim - r.medidor_ini; r.horas_trab = r.horas_trab || 0; r.horas_paradas = r.horas_paradas || 0; if (r.horas_trab < 0 || r.horas_paradas < 0 || r.litros < 0) throw new Error('Horas e litros não podem ser negativos.'); if (r.horas_paradas > 0 && !r.motivo_parada) throw new Error('Informe o motivo da parada.'); r.horas_disposicao = r.horas_disposicao || 0; r.lubrificante_l = r.lubrificante_l || 0; r.litros = r.litros || 0; return r }} cols={[
+          { k: 'data', label: 'Data', type: 'date', req: true, def: () => (hojeISO().slice(0, 7) === mes ? hojeISO() : comp) }, { k: 'equipamento_id', label: 'Equipamento', type: 'select', req: true, options: optEq, aoEscolher: (v) => { const e = dados.eqs.find((x) => x.id === v); return e ? { ...(e.operador_id ? { operador_id: e.operador_id } : {}), ...(e.servico ? { servico: e.servico } : {}) } : {} }, dica: 'Ao escolher, o operador habitual e o serviço atual do equipamento são sugeridos.' },
           { k: 'servico', label: 'Serviço', type: 'select', req: true, options: optServ },
           { k: 'frente', label: 'Frente', hide: true, lista: dados.frentes.map((f) => f.nome) }, { k: 'operador_id', label: 'Operador', type: 'select', hide: true, options: dados.ops.map((c) => ({ v: c.id, l: `${c.chapa || ''} ${c.nome}`.trim() })) },
           { k: 'medidor_ini', label: 'Horímetro/odômetro inicial', type: 'number', hide: true }, { k: 'medidor_fim', label: 'Horímetro/odômetro final', type: 'number', hide: true },
           { k: 'medidor_obs', label: 'Observação da leitura', hide: true, dica: 'Obrigatória quando a leitura é menor que a anterior ou o salto é fora do normal (ex.: medidor trocado).' },
-          { k: 'horas_trab', label: 'Horas trabalhadas', type: 'number', dica: 'Em branco: final − inicial (horímetro).' }, { k: 'horas_paradas', label: 'Horas paradas', type: 'number' }, { k: 'horas_disposicao', label: 'Horas à disposição', type: 'number', def: 0 },
-          { k: 'motivo_parada', label: 'Motivo da parada', type: 'select', options: ['Chuva', 'Manutenção', 'Falta de frente', 'Falta de operador', 'Outros'].map((v) => ({ v, l: v })) },
+          { k: 'horas_trab', label: 'Horas trabalhadas', type: 'number', dica: 'Em branco: final − inicial (horímetro).' }, { k: 'horas_paradas', label: 'Horas paradas', type: 'number' }, { k: 'horas_disposicao', label: 'Horas à disposição', type: 'number', def: 0, hide: true },
+          { k: 'motivo_parada', label: 'Motivo da parada ou do dia sem trabalho', type: 'select', options: ['Chuva', 'Manutenção', 'Falta de frente', 'Falta de operador', 'Folga', 'Outros'].map((v) => ({ v, l: v })) },
+          { k: 'disposicao', label: 'Sem trabalho: à disposição', type: 'select', options: [{ v: 'obra', l: 'Da obra (ex.: chuva, falta de frente): é pago' }, { v: 'proprietario', l: 'Do proprietário (ex.: quebra, retirada): não é pago' }], fmt: (v) => (v === 'obra' ? 'da obra' : v === 'proprietario' ? <Selo tom="alerta">do proprietário</Selo> : '—'), dica: 'Dia do proprietário sem hora trabalhada não conta diária, sai do mensal proporcional e reduz a garantia de horas.' },
+          { k: 'horas_manutencao', label: 'Horas de manutenção mecânica', type: 'number', def: 0, hide: true, dica: 'Entram no desconto por parada mecânica da medição. Não repita em horas paradas.' }, { k: 'manut_descricao', label: 'Ocorrência (o que quebrou e o que foi feito)', hide: true },
+          { k: 'km', label: 'Km', ro: true, fmt: (v) => (v != null ? num(v) : '—') },
+          { k: 'valor_dia', label: 'Valor do dia', ro: true, fmt: (_, r) => valorDia(r) },
           { k: 'litros', label: 'Diesel (L)', type: 'number' }, { k: 'lubrificante_l', label: 'Lubrificante (L)', type: 'number', def: 0, hide: true },
           { k: 'deposito_id', label: 'Diesel saiu do tanque', type: 'select', hide: true, options: dados.tanques.map((d) => ({ v: d.id, l: d.nome })), dica: 'Com o tanque informado, os litros baixam o estoque de diesel da obra. Em branco = posto ou cartão.' },
           { k: 'abast_origem', label: 'Abastecido por', type: 'select', hide: true, options: [['tanque', 'Tanque da obra'], ['comboio', 'Comboio'], ['cartao', 'Cartão combustível'], ['posto', 'Posto']].map(([v, l]) => ({ v, l })) },
           { k: 'medidor_abast', label: 'Medidor no abastecimento', type: 'number', hide: true }, { k: 'obs', label: 'Observação', type: 'textarea', hide: true },
         ]} />}
+      {aba === 'apont' && <Folgas obra={obra} edita={eh('diretor', 'engenheiro')} />}
       {aba === 'med' && <MedLocacao key={comp + n} comp={comp} mes={mes} />}
       {aba === 'med' && eh('diretor', 'engenheiro', 'controller') && <EquipPlano key={'ep' + comp + n} obra={obra} comp={comp} mes={mes} />}
       {aba === 'med' && <EquipServico obra={obra} ano={Number(mes.slice(0, 4))} eqs={dados.eqs} podePreco={eh('diretor')} />}
@@ -113,7 +129,7 @@ export default function Equipamentos() {
         { k: 'locacao_ini', label: 'Locação: início da vigência', type: 'date', hide: true }, { k: 'locacao_fim', label: 'Locação: fim da vigência', type: 'date', hide: true },
         { k: 'email_dono', label: 'E-mail(s) do dono / locador', hide: true, dica: 'Recebe o link de validação dos checklists de entrada e de saída. Vários e-mails: separe por vírgula.' },
         { k: 'valor', label: 'Valor de aluguel', type: 'money', req: true, def: 0, dica: 'Para equipamento próprio é o aluguel interno, definido só pelo diretor.' },
-        { k: 'valor_unidade', label: 'Por', type: 'select', req: true, def: 'hora', options: ['hora', 'dia', 'mes'].map((v) => ({ v, l: v })) },
+        { k: 'valor_unidade', label: 'Por', type: 'select', req: true, def: 'hora', options: [['hora', 'hora'], ['dia', 'dia'], ['mes', 'mês'], ['km', 'km rodado']].map(([v, l]) => ({ v, l })) },
         { k: 'valor_aquisicao', label: 'Valor de aquisição (próprio)', type: 'money', hide: true, dica: 'Com a data e a vida útil, gera a depreciação mensal na contabilidade.' }, { k: 'data_aquisicao', label: 'Data de aquisição', type: 'date', hide: true },
         { k: 'vida_util_meses', label: 'Vida útil (meses)', type: 'number', hide: true }, { k: 'valor_residual', label: 'Valor residual', type: 'money', hide: true, def: 0 },
         { k: 'garantia_horas', label: 'Garantia mínima (h/mês)', type: 'number', def: 0 }, { k: 'parada_franquia_h', label: 'Parada mecânica: franquia no mês (h)', type: 'number', hide: true, dica: 'Regra do contrato de locação. Preenchida, a medição já sugere o desconto pelas horas paradas além da franquia. Em branco: desconto digitado na medição.' }, { k: 'parada_desconto_pct', label: 'Parada mecânica: desconto por hora (% do valor da hora)', type: 'number', hide: true, dica: 'Em branco = 100%. Locação por dia usa 8 h por dia; mensal, 220 h por mês.' },
@@ -191,4 +207,15 @@ function ContratosLocacao({ eqs, obra, edita }) {
     {e ? <p className="nota">{e.contrato_numero ? 'Contrato nº ' + e.contrato_numero : 'Sem número de contrato'} · {e.valor_unidade === 'mes' ? 'pagamento mensal' : e.valor_unidade === 'dia' ? 'pagamento por diária' : 'pagamento por hora'}{e.locacao_ini ? ' · vigência de ' + e.locacao_ini.split('-').reverse().join('/') + (e.locacao_fim ? ' a ' + e.locacao_fim.split('-').reverse().join('/') : '') : ''}. Número, valor e vigência são alterados no cadastro do equipamento.</p>
       : <p className="nota">Escolha um equipamento alugado para ver e anexar o documento do contrato.</p>}</section>
     {e && <Anexos tipo="equip_contrato" refId={e.id} obraId={obra.id} titulo={'Documentos do contrato de ' + e.codigo} podeAnexar={edita} podeRemover={false} sugestao="Contrato de locação assinado" />}</>
+}
+
+// Folga de pagamento da obra: um lançamento por período, sem apontamento dia a dia
+function Folgas({ obra, edita }) {
+  const [n, setN] = useState(0)
+  return <><FolgaAviso obra={obra} n={n} />
+    <Crud table="obra_folgas" importavel={false} titulo={'Folgas de pagamento de ' + obra.codigo} filter={{ obra_id: obra.id }} defaults={{ obra_id: obra.id }} order="ini" asc={false} podeEditar={edita} aoMudar={() => setN((x) => x + 1)} vazio="Nenhuma folga lançada."
+      cols={[{ k: 'ini', label: 'Primeiro dia', type: 'date', req: true }, { k: 'fim', label: 'Último dia', type: 'date', req: true }, { k: 'descricao', label: 'Descrição' },
+        { k: 'efeito', label: 'Equipamentos no período', type: 'select', req: true, def: 'obra', options: [{ v: 'obra', l: 'À disposição da obra: são pagos' }, { v: 'proprietario', l: 'À disposição do proprietário: não são pagos' }], fmt: (v) => (v === 'obra' ? 'à disposição da obra (pagos)' : 'à disposição do proprietário (não pagos)') },
+        { k: 'por', label: 'Lançada por', ro: true }]} />
+    <p className="nota">Na folga não é preciso apontar cada equipamento dia a dia. À disposição da obra: cada dia conta como diária e o mensal é pago inteiro. À disposição do proprietário: os dias saem da diária, do mensal proporcional e da garantia de horas. Um apontamento feito num dia da folga vale sobre a regra do período. O número de dias do ciclo e a antecedência do alerta ficam em Regras da empresa.</p></>
 }

@@ -214,3 +214,18 @@ A implantação segue a ordem do documento: seção 1, depois 2, e assim por dia
 
 | Lote | Conteúdo | Situação |
 |---|---|---|
+| 1 | Seção 1, cadastros: estacas e trechos da obra, comprimento da estaca por obra, datas de entrada e saída e trava de equipamento desativado, número, forma de pagamento, equipamento e documento no contrato, período e materiais por serviço, preço e distância por fornecedor e material, depósito com estaca e afastamento, usina com traço, densidade e mudança de local, cubagem medida com validade por data | Entregue em 22/12/2026 (migração 0118) |
+| 2 | Seção 2, apontamento de equipamentos: operador e serviço sugeridos, quilômetros do dia e pagamento por km, horas de manutenção com descrição, dia sem trabalho com motivo e à disposição da obra ou do proprietário com efeito na diária, no mensal e na garantia, folga de pagamento por período, alerta do ciclo de 60 dias, valor do dia | Entregue em 22/12/2026 (migração 0119) |
+
+### O que ficou de fora dos lotes 1 e 2
+
+- Filtro "só os materiais do serviço" nos lançamentos (item 12.2): o vínculo já existe no cadastro; o filtro entra com a seção 4.
+- Fichas de campo ainda copiam a capacidade do veículo no momento do preenchimento; a busca pela cubagem na data da viagem já vale no resumo de carreteiros e entra nas fichas com a seção 4.
+- Veículo de terceiro inativo ainda é aceito se a placa for digitada na ficha; a trava entra com a seção 4.
+
+### Definições a confirmar com o cliente
+
+- Folga de pagamento: o alerta conta dias corridos desde a última folga (padrão 60, aviso 10 dias antes; os dois números são regras da empresa). Confirmar se a contagem deve ser por dias corridos ou por dias efetivamente trabalhados.
+- Equipamentos durante a folga: o padrão é "à disposição da obra" (pagos). Confirmar a regra de cada contrato.
+- Dia de manutenção mecânica: continua valendo a franquia do contrato; para não pagar o dia, marque "à disposição do proprietário".
+
