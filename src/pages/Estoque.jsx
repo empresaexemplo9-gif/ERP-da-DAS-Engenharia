@@ -4,8 +4,9 @@ import { Crud } from '../lib/Crud'
 import { useDados, Erro, Carregando, Selo, num, brl, pct, dataBR, hojeISO, fimDoMes, soma, tentar, avisar, perguntar } from '../lib/util'
 import { baixarExcel } from '../lib/xlsx'
 import { useApp } from '../App'
+import { EntradasTicket, PrevistoComprado, SemBaixa } from './EntradasTicket'
 
-const ORIG = { compra: 'Compra', producao: 'Aplicado na produção', requisicao: 'Requisição avulsa', transferencia: 'Transferência', inventario: 'Ajuste de inventário', abastecimento: 'Abastecimento de equipamento' }
+const ORIG = { compra: 'Compra', ticket: 'Entrada por ticket', producao: 'Aplicado na produção', requisicao: 'Requisição avulsa', transferencia: 'Transferência', inventario: 'Ajuste de inventário', abastecimento: 'Abastecimento de equipamento' }
 
 // pedidos de carga de diesel em aberto e recentes
 function PedidosCarga({ obra, n, deps, pode }) {
@@ -60,7 +61,7 @@ export default function Estoque() {
   // comprado × aplicado no mês (base da justificativa do fechamento)
   const ini = mes + '-01', fim = fimDoMes(ini)
   const doMes = dados.movsMes
-  const cxa = dados.ins.map((i) => { const ms = doMes.filter((m) => m.insumo_id === i.id); const comp = soma(ms.filter((m) => m.origem === 'compra'), (m) => m.quantidade), apl = -soma(ms.filter((m) => m.origem === 'producao'), (m) => m.quantidade), out = soma(ms.filter((m) => !['compra', 'producao', 'transferencia'].includes(m.origem)), (m) => m.quantidade)
+  const cxa = dados.ins.map((i) => { const ms = doMes.filter((m) => m.insumo_id === i.id); const comp = soma(ms.filter((m) => ['compra', 'ticket'].includes(m.origem)), (m) => m.quantidade), apl = -soma(ms.filter((m) => m.origem === 'producao'), (m) => m.quantidade), out = soma(ms.filter((m) => !['compra', 'ticket', 'producao', 'transferencia'].includes(m.origem)), (m) => m.quantidade)
     return { i, comp, apl, out, saldo: soma(dados.saldosMes.filter((m) => m.insumo_id === i.id), (m) => m.saldo) } }).filter((x) => x.comp || x.apl || x.out || x.saldo)
 
   const justDe = (id) => dados.just.find((j) => j.insumo_id === id && j.competencia === ini)
@@ -70,8 +71,8 @@ export default function Estoque() {
 
   return (
     <>
-      <div className="abas">{[['saldo', 'Saldo por depósito'], ['mov', 'Movimentos'], ['cxa', 'Comprado × aplicado'], ['dep', 'Depósitos']].map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{l}</button>)}</div>
-      <p className="nota">O material vira custo na compra; este controle é só de quantidades. A entrada vem da compra (item com depósito de destino) e a saída do material aplicado na produção. Aqui se lançam requisições avulsas, transferências e inventário.</p>
+      <div className="abas">{[['saldo', 'Saldo por depósito'], ['ent', 'Entradas por ticket'], ['mov', 'Movimentos'], ['cxa', 'Comprado × aplicado'], ['dep', 'Depósitos']].map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{l}</button>)}</div>
+      <p className="nota">O material vira custo na compra; este controle é só de quantidades. A entrada vem da compra (item com depósito de destino) ou do ticket, quando a nota só chega no fechamento, e a saída do material aplicado na produção. Aqui se lançam requisições avulsas, transferências e inventário.</p>
       {(aba === 'saldo' || aba === 'mov') && pode && <div className="linha"><button onClick={() => mov('requisicao')}>Requisição avulsa</button><button className="sec" onClick={() => mov('transferencia')}>Transferência</button><button className="sec" onClick={() => mov('inventario')}>Inventário físico</button></div>}
       {!dados.deps.length && <p className="aviso">Cadastre ao menos um depósito (usina, pátio, jazida) na aba “Depósitos” e marque os insumos como “controla estoque físico” em Cadastros → Insumos.</p>}
 
@@ -91,11 +92,14 @@ export default function Estoque() {
 
       {aba === 'cxa' && <section className="bloco"><div className="bloco-topo"><h3>Comprado × aplicado</h3><input type="month" value={mes} onChange={(e) => e.target.value && setMes(e.target.value)} aria-label="Mês" /></div>
         <p className="nota">A diferença entre o que comprou e o que aplicou no mês é justificada aqui, material por material (por exemplo, estoque de segurança de brita). A justificativa fica com quem escreveu; depois do mês fechado, só o diretor altera.</p>
-        <table><thead><tr><th>Material</th><th>Un</th><th className="dir">Comprado no mês</th><th className="dir">Aplicado no mês</th><th className="dir">Diferença</th><th className="dir">Requisições e ajustes</th><th className="dir">Saldo no fim do mês</th><th>Justificativa</th></tr></thead><tbody>
+        <table><thead><tr><th>Material</th><th>Un</th><th className="dir">Entrou no mês (notas e tickets)</th><th className="dir">Aplicado no mês</th><th className="dir">Diferença</th><th className="dir">Requisições e ajustes</th><th className="dir">Saldo no fim do mês</th><th>Justificativa</th></tr></thead><tbody>
           {cxa.map((x) => <tr key={x.i.id}><td>{x.i.descricao}</td><td>{x.i.unidade_consumo || x.i.unidade}</td><td className="dir">{num(x.comp, 4)}</td><td className="dir">{num(x.apl, 4)}</td><td className={'dir ' + (x.comp - x.apl < 0 ? 'neg' : '')}><b>{num(x.comp - x.apl, 4)}</b></td><td className="dir">{num(x.out, 4)}</td><td className="dir">{num(x.saldo, 4)}</td>
             <td style={{ maxWidth: 320 }}>{justDe(x.i.id) ? <>{justDe(x.i.id).texto}<br /><small className="nota">{justDe(x.i.id).por}</small> </> : Math.abs(x.comp - x.apl) > 0.00005 ? <Selo tom="alerta">sem justificativa</Selo> : ''}
               {eh('diretor', 'engenheiro', 'controller') && Math.abs(x.comp - x.apl) > 0.00005 && <> <button className="link" onClick={() => justificar(x)}>{justDe(x.i.id) ? 'Alterar' : 'Justificar'}</button></>}</td></tr>)}
           {!cxa.length && <tr><td colSpan="8" className="vazio">Sem movimento de material até este mês.</td></tr>}</tbody></table></section>}
+      {aba === 'ent' && <EntradasTicket obra={obra} deps={dados.deps} ins={dados.ins} aoMudar={() => setN((x) => x + 1)} />}
+      {aba === 'cxa' && <SemBaixa obra={obra} ini={ini} fim={fim} />}
+      {aba === 'cxa' && eh('diretor', 'engenheiro', 'controller') && <PrevistoComprado obra={obra} ate={fim} />}
       {aba === 'cxa' && eh('diretor', 'engenheiro', 'controller') && <CustoPosto obra={obra} ini={ini} fim={fim} />}
 
       {aba === 'dep' && <Crud table="depositos" titulo={'Depósitos de ' + obra.codigo} filter={{ obra_id: obra.id }} order="nome" podeEditar={pode} podeExcluir={false} aoMudar={() => setN(n + 1)} cols={[
@@ -128,6 +132,6 @@ function CustoPosto({ obra, ini, fim }) {
       { k: 'deposito_id', label: 'Depósito', type: 'select', req: true, options: esp.deps.map((d) => ({ v: d.id, l: d.nome })), fmt: (x) => esp.deps.find((d) => d.id === x)?.nome || '—' },
       { k: 'distancia_km', label: 'Distância (km)', type: 'number', req: true }, { k: 'dt_fixa_km', label: 'DT fixa mínima (km)', type: 'number', def: 0 },
       { k: 'preco_km', label: 'Preço do frete (R$ por unidade × km)', type: 'number', req: true, dica: 'Preço negociado com o transportador, por unidade de consumo do material e por km.' }]} />}
-    <p className="nota">Frete esperado = quantidade comprada × a maior entre a distância e a DT fixa × o preço do frete da rota. Fica em vermelho quando o frete lançado passa do esperado em mais de 5%.</p>
+    <p className="nota">Frete esperado = quantidade comprada × a maior entre a distância e a DT fixa × o preço do frete da rota. Nota marcada com transporte por conta do fornecedor não entra no frete esperado. Fica em vermelho quando o frete lançado passa do esperado em mais de 5%.</p>
   </section>)
 }

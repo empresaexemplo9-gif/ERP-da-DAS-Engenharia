@@ -61,7 +61,7 @@ function Form({ compra, onClose, cad }) {
   const salvar = async (e) => {
     e.preventDefault(); setErr(null); setOcupado(true)
     try {
-      const cab = { fornecedor_id: c.fornecedor_id, tipo_doc: c.tipo_doc, numero: c.numero.trim(), serie: (c.serie || '').trim(), data_emissao: c.data_emissao, obs: c.obs, competencia: c.competencia ? String(c.competencia).slice(0, 7) + '-01' : '' }
+      const cab = { fornecedor_id: c.fornecedor_id, tipo_doc: c.tipo_doc, numero: c.numero.trim(), serie: (c.serie || '').trim(), data_emissao: c.data_emissao, obs: c.obs, competencia: c.competencia ? String(c.competencia).slice(0, 7) + '-01' : '', placa: c.placa || '', transporte: c.transporte || '' }
       if (!c.id && !c.anexo_path && !arq && !(await confirmar('Sem o arquivo da NF anexado, a compra não poderá ser enviada para aprovação. Você pode anexar depois, editando o rascunho.', { titulo: 'Salvar sem anexo?', ok: 'Salvar mesmo assim' }))) return
       // cabeçalho, itens e parcelas são gravados numa única transação no banco
       const id = await q(sb.rpc('compra_gravar', { p_id: c.id || null, p_obra: obra.id, p_cab: cab,
@@ -89,6 +89,8 @@ function Form({ compra, onClose, cad }) {
         <label><span>Série {['NF-e', 'NFS-e'].includes(c.tipo_doc) ? '*' : ''}</span><input required={['NF-e', 'NFS-e'].includes(c.tipo_doc)} value={c.serie || ''} onChange={(e) => setC({ ...c, serie: e.target.value })} /></label>
         <label><span>Data de emissão * (define a competência, salvo se informar o mês de custo)</span><input type="date" required value={c.data_emissao} onChange={(e) => setC({ ...c, data_emissao: e.target.value })} /></label>
         <label><span>Mês de custo</span><input type="month" value={c.competencia ? String(c.competencia).slice(0, 7) : ''} onChange={(e) => setC({ ...c, competencia: e.target.value })} aria-label="Mês de custo" /><small>Em branco = mês da emissão. Informe quando a nota chegou depois do fechamento do mês ou pertence a outro mês.</small></label>
+        <label><span>Caminhão da entrega (placa)</span><input value={c.placa || ''} onChange={(e) => setC({ ...c, placa: e.target.value.toUpperCase() })} /></label>
+        <label><span>Transporte do material</span><select value={c.transporte || ''} onChange={(e) => setC({ ...c, transporte: e.target.value })}><option value="">Não informado</option><option value="fornecedor">Do fornecedor (material posto na obra)</option><option value="obra">Contratado pela obra (frete à parte)</option></select><small>Por conta do fornecedor, a nota não entra no frete esperado. Material que chegou por ticket é juntado à nota em Estoque › Entradas por ticket.</small></label>
         <label><span>Arquivo da NF (PDF ou XML) {c.anexo_path ? '· já anexado' : arq && nfe ? '· ' + arq.name : '*'}</span><input type="file" accept=".pdf,.xml,image/*" onChange={(e) => setArq(e.target.files[0] || null)} /></label>
         <label className="cheio"><span>Justificativa da compra *</span><textarea required value={c.obs} onChange={(e) => setC({ ...c, obs: e.target.value })} /></label>
         <div className="cheio rolagem"><h4>Itens</h4><table>

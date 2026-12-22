@@ -204,7 +204,7 @@ function ContratosLocacao({ eqs, obra, edita }) {
   if (!alug.length) return null
   return <><section className="bloco"><div className="bloco-topo"><h3>Contratos de locação</h3>
     <select value={id} onChange={(x) => setId(x.target.value)} aria-label="Equipamento alugado"><option value="">Escolha o equipamento alugado…</option>{alug.map((x) => <option key={x.id} value={x.id}>{x.codigo} · {x.descricao}</option>)}</select></div>
-    {e ? <p className="nota">{e.contrato_numero ? 'Contrato nº ' + e.contrato_numero : 'Sem número de contrato'} · {e.valor_unidade === 'mes' ? 'pagamento mensal' : e.valor_unidade === 'dia' ? 'pagamento por diária' : 'pagamento por hora'}{e.locacao_ini ? ' · vigência de ' + e.locacao_ini.split('-').reverse().join('/') + (e.locacao_fim ? ' a ' + e.locacao_fim.split('-').reverse().join('/') : '') : ''}. Número, valor e vigência são alterados no cadastro do equipamento.</p>
+    {e ? <p className="nota">{e.contrato_numero ? 'Contrato nº ' + e.contrato_numero : 'Sem número de contrato'} · {e.valor_unidade === 'mes' ? 'pagamento mensal' : e.valor_unidade === 'dia' ? 'pagamento por diária' : e.valor_unidade === 'km' ? 'pagamento por km rodado' : 'pagamento por hora'}{e.locacao_ini ? ' · vigência de ' + e.locacao_ini.split('-').reverse().join('/') + (e.locacao_fim ? ' a ' + e.locacao_fim.split('-').reverse().join('/') : '') : ''}. Número, valor e vigência são alterados no cadastro do equipamento.</p>
       : <p className="nota">Escolha um equipamento alugado para ver e anexar o documento do contrato.</p>}</section>
     {e && <Anexos tipo="equip_contrato" refId={e.id} obraId={obra.id} titulo={'Documentos do contrato de ' + e.codigo} podeAnexar={edita} podeRemover={false} sugestao="Contrato de locação assinado" />}</>
 }

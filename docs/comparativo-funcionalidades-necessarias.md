@@ -216,6 +216,7 @@ A implantação segue a ordem do documento: seção 1, depois 2, e assim por dia
 |---|---|---|
 | 1 | Seção 1, cadastros: estacas e trechos da obra, comprimento da estaca por obra, datas de entrada e saída e trava de equipamento desativado, número, forma de pagamento, equipamento e documento no contrato, período e materiais por serviço, preço e distância por fornecedor e material, depósito com estaca e afastamento, usina com traço, densidade e mudança de local, cubagem medida com validade por data | Entregue em 22/12/2026 (migração 0118) |
 | 2 | Seção 2, apontamento de equipamentos: operador e serviço sugeridos, quilômetros do dia e pagamento por km, horas de manutenção com descrição, dia sem trabalho com motivo e à disposição da obra ou do proprietário com efeito na diária, no mensal e na garantia, folga de pagamento por período, alerta do ciclo de 60 dias, valor do dia | Entregue em 22/12/2026 (migração 0119) |
+| 3 | Seção 3, materiais, estoque e transporte: entrada por ticket com junção posterior à nota e conferência nota × tickets, caminhão e transporte (do fornecedor ou contratado pela obra) no ticket e na nota, distância em três parcelas e valor de cada viagem, frete das entradas por transportador, consumo previsto × comprado, aviso de produção sem baixa de material, foto do ticket | Entregue em 22/12/2026 (migração 0120) |
 
 ### O que ficou de fora dos lotes 1 e 2
 
@@ -228,4 +229,6 @@ A implantação segue a ordem do documento: seção 1, depois 2, e assim por dia
 - Folga de pagamento: o alerta conta dias corridos desde a última folga (padrão 60, aviso 10 dias antes; os dois números são regras da empresa). Confirmar se a contagem deve ser por dias corridos ou por dias efetivamente trabalhados.
 - Equipamentos durante a folga: o padrão é "à disposição da obra" (pagos). Confirmar a regra de cada contrato.
 - Dia de manutenção mecânica: continua valendo a franquia do contrato; para não pagar o dia, marque "à disposição do proprietário".
+- Estoque com ticket: o ticket dá a entrada na data da entrega; a nota que recebe tickets deixa de entrar no saldo e passa a valer só para o custo. Confirmar com o cliente se é assim que o fechamento com o fornecedor é feito.
+- Frete do ticket: o valor da viagem fica calculado e resumido por transportador; ainda não vira lançamento de custo nem entra sozinho na medição do terceiro (seções 5 e 9).
 
