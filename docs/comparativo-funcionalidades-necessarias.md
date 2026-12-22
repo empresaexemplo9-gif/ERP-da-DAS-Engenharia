@@ -1,0 +1,216 @@
+# Comparativo: "ERP DAS: funcionalidades necessárias" × plataforma EAR
+
+Documento do cliente: levantamento de 19/12/2026 (14 seções). Comparação feita por leitura do código e das migrações em 22/12/2026.
+
+Legenda: **Atende** = a plataforma já faz o que o item pede. **Parcial** = existe algo próximo e falta uma parte. **Falta** = não existe. A coluna "Situação" é atualizada a cada entrega; "Entregue" indica o lote em que o item foi concluído.
+
+Os materiais da seção 14 (fichas em branco, planilha de fechamento e avanço físico) foram usados só como modelo de campos e de cálculo. Nenhum dado real dessas planilhas foi carregado na plataforma.
+
+## 1. Cadastros
+
+| Item | Exigência | Situação inicial | O que falta |
+|---|---|---|---|
+| 1.1 | Obra, rodovia | Atende | |
+| 1.1 | Estaca inicial e final da obra | Falta | Campos na obra |
+| 1.1 | Trechos da obra | Falta | Cadastro de trechos com estacas |
+| 1.1 | Estaca = 20 m | Atende | Passa a ser parâmetro da obra |
+| 1.1 | Opção de trabalhar por km ou extensão | Parcial | Preferência por obra |
+| 1.2 | Equipamentos próprios e de terceiros, prefixo, placa, proprietário, situação | Atende | |
+| 1.2 | Datas de entrada e saída | Parcial | Campos no cadastro |
+| 1.2 | Desativado não aceita lançamentos | Parcial | Trava no banco (hoje só a tela filtra) |
+| 1.3 | Colaboradores e equipes, operador vinculado, integração com o DP | Atende | |
+| 1.4 | Contrato com número, objeto, vigência, situação | Parcial | Número no contrato de terceiro e na locação |
+| 1.4 | Documento do contrato anexado | Falta | Anexo no contrato |
+| 1.4 | Forma de pagamento: mensal, diária, transporte ou produção | Parcial | Campo único no contrato; mensal no contrato de terceiro |
+| 1.5 | Serviços (lista inicial) | Atende | |
+| 1.5 | Período previsto de cada serviço | Parcial | Datas por obra |
+| 1.5 | Materiais usados por serviço | Parcial | Vínculo serviço × material |
+| 1.6 | Fornecedores e materiais com unidade | Atende | |
+| 1.6 | Preço por fornecedor e material | Parcial | Preço vigente com data |
+| 1.6 | Distância do fornecedor até o trecho | Parcial | Distância e estaca de acesso |
+| 1.7 | Depósitos: usina, jazida, tanque | Atende | |
+| 1.7 | Depósito tipo caixa de empréstimo | Falta | O tipo |
+| 1.7 | Estaca e afastamento da rodovia | Falta | Campos e uso na distância |
+| 1.7 | Usina com traço e densidade da massa | Parcial | Traço e densidade por usina |
+| 1.8 | Cubagem com medidas da caçamba | Falta | Medidas e cálculo |
+| 1.8 | Nova cubagem vale a partir do recadastro | Falta | Histórico por data |
+
+## 2. Apontamento de equipamentos
+
+| Item | Exigência | Situação inicial | O que falta |
+|---|---|---|---|
+| 2.1 | Lançamento diário por equipamento, frente, horas com leitura inicial e final | Atende | |
+| 2.1 | Operador | Parcial | Sugerir o operador habitual |
+| 2.1 | Quilômetros como quantidade do dia | Parcial | Km rodado e preço por km |
+| 2.2 | Horas de manutenção mecânica com descrição da ocorrência | Parcial | Campo próprio e descrição no apontamento |
+| 2.3 | Motivo do dia sem trabalho | Parcial | Obrigatório em dia sem hora |
+| 2.3 | À disposição da obra × do proprietário, com efeito no pagamento | Falta | Classificação e efeito |
+| 2.4 | Folga de pagamento por período | Falta | Tudo |
+| 2.4 | Alerta perto de 60 dias de trabalho | Falta | Tudo |
+| 2.5 | Valor do dia calculado pelo contrato | Parcial | Valor por dia (hoje só o mês) |
+
+## 3. Materiais, estoque e transporte
+
+| Item | Exigência | Situação inicial | O que falta |
+|---|---|---|---|
+| 3.1 | Entrada por nota com leitura automática (XML) | Atende | |
+| 3.1 | Entrada por ticket, sem nota | Falta | Entrada por ticket que depois se junta à nota |
+| 3.2 | Fornecedor, material, quantidade, depósito, serviço | Atende | |
+| 3.2 | Caminhão na entrada | Falta | Placa |
+| 3.3 | Transporte do fornecedor × contratado pela obra | Falta | Opção na entrada e efeito no frete |
+| 3.4 | Transferência entre depósitos | Atende | |
+| 3.4 | Usina móvel | Parcial | Marca de móvel e mudança de local |
+| 3.5 | Estoque por entradas e consumo | Parcial | Aviso quando a produção não baixa material |
+| 3.5 | Consumo previsto × comprado | Parcial | Quadro direto |
+| 3.6 | Distância e valor de cada viagem | Parcial | Por viagem, com as três parcelas |
+
+## 4. Produção diária
+
+| Item | Exigência | Situação inicial | O que falta |
+|---|---|---|---|
+| 4.1 | Terraplenagem: estaca de descarga e nº de viagens | Atende | |
+| 4.1 | Equipamento de carga, caminhão, material e origem ligados aos cadastros | Parcial | Vínculo com frota, insumo e depósito |
+| 4.2 | CBUQ: caminhão, ticket, toneladas, estacas, largura | Atende | |
+| 4.2 | CBUQ: usina e lado da pista | Falta | Campos na ficha |
+| 4.2 | Viagem dividida em mais de um ponto | Parcial | Conferência de que a soma fecha com o ticket |
+| 4.3 | Pintura de ligação junto com o asfalto, taxa do laboratório | Falta | Lançamento junto; quantidade = área × taxa |
+| 4.4 | Demais serviços no mesmo modelo | Parcial | Fichas do cliente (ver anexo abaixo) |
+| 4.5 | Aviso de diferença de quantidade ou espessura | Parcial | Aviso por linha e em toneladas |
+| 4 | Trecho (estacas, lado) da ficha chega à produção | Falta | Hoje a ficha grava só o total |
+
+## 5. Cálculos automáticos
+
+| Item | Exigência | Situação inicial | O que falta |
+|---|---|---|---|
+| 5.1 | Distância = fornecedor até o trecho + estacas × 20 m + afastamento | Parcial | Soma das três parcelas |
+| 5.2 | Valor da viagem = quantidade × distância × preço | Parcial | Valor por viagem; preço do contrato |
+| 5.3 | Pagamento por produção (recicladora) | Parcial | Volume em m³ da ficha; filtro por contrato e equipamento |
+| 5.4 | Asfalto: área e espessura | Atende | |
+| 5.4 | Asfalto: volume e toneladas teóricas | Parcial | Linhas de volume e tonelada prevista |
+| 5.5 | Pintura = área × taxa | Parcial | Conta direta |
+| 5.6 | Eficiência = executado ÷ planejado | Parcial | Planejado do dia |
+| 5.7 | Medição = apurado + créditos − adiantamentos e descontos | Parcial | Créditos, adiantamentos e descontos em R$ |
+
+## 6. Resumo diário de produção
+
+| Item | Exigência | Situação inicial | O que falta |
+|---|---|---|---|
+| 6.1 | Montagem automática com o dia anterior, disponível até 8h | Falta | Tudo |
+| 6.2 | Clima e condição de trabalho | Falta | Campos |
+| 6.2 | Trecho, serviços, planejado, realizado, eficiência, acumulado | Parcial | Reunir no resumo |
+| 6.3 | Ocorrências mecânicas e motivo do dia sem produção | Parcial | Reunir no resumo |
+| 6.4 | Observações do controller e validação | Falta | Fluxo |
+| 6.5 | Envio por e-mail a destinatários definidos | Falta | Envio e cadastro de destinatários |
+
+## 7. Combustível
+
+| Item | Exigência | Situação inicial | O que falta |
+|---|---|---|---|
+| 7.1 | Entrada, saída e saldo por tanque | Atende | |
+| 7.2 | Abastecimento por equipamento, quantidade, km ou horas | Atende | |
+| 7.2 | Placa no lançamento | Parcial | Mostrar a placa |
+| 7.2 | Foto do abastecimento | Falta | Anexo |
+| 7.3 | Consumo médio por equipamento | Atende | |
+| 7.3 | Alerta fora do padrão, sem bloquear | Parcial | Aviso no lançamento |
+| 7.4 | Histórico de preço, litros e valor por combustível | Parcial | Quadro por combustível com totais |
+
+## 8. Requisições de compra
+
+| Item | Exigência | Situação inicial | O que falta |
+|---|---|---|---|
+| 8.1 | Solicitação, aprovação e autorização de compra com valor exato | Falta | Tudo (a compra hoje nasce da nota) |
+| 8.2 | Classificação: adiantamento, fornecimento sem desconto, manutenção preventiva, crédito | Falta | Tudo |
+| 8.3 | Vínculo com contrato e equipamento; entra sozinha na medição | Falta | Tudo |
+| 8.4 | Fechamento mensal por fornecedor | Falta | Tudo |
+
+## 9. Medição de terceiros
+
+| Item | Exigência | Situação inicial | O que falta |
+|---|---|---|---|
+| 9.1 | Geração por contrato, equipamento e período | Parcial | Período livre; equipamento no contrato |
+| 9.2 | Reunião automática de apontamentos, produção, transportes | Parcial | Automática e detalhada |
+| 9.2 | Notas, abastecimentos, manutenções, requisições, créditos e descontos | Falta | Tudo |
+| 9.3 | Documento com resumo e memória de cálculo | Falta | Documento |
+| 9.4 | Assinatura digital das duas partes | Falta | Assinatura |
+| 9.4 | Envio ao financeiro sem novo lançamento | Atende | |
+
+## 10. Financeiro
+
+| Item | Exigência | Situação inicial | O que falta |
+|---|---|---|---|
+| 10.1 | Contas a pagar de medições e compras sem redigitação | Atende | |
+| 10.1 | Contas a pagar de requisições | Falta | Depende da seção 8 |
+| 10.2 | Fornecedor, item e valor na mesma tela | Atende | |
+| 10.2 | Dados bancários, mês de referência, centro de custo e observação na mesma tela | Parcial | Colunas no título |
+| 10.3 | Nota, boleto e fotos a um clique | Parcial | Vários anexos por lançamento |
+| 10.4 | Boleto × soma das ordens de compra | Falta | Tudo |
+| 10.5 | Aprovação do engenheiro e liberação | Atende | |
+| 10.5 | Conciliação bancária | Parcial | Um débito contra vários títulos |
+
+## 11. Relatórios e painéis
+
+| Item | Exigência | Situação inicial | O que falta |
+|---|---|---|---|
+| 11.1 | Produção por dia, mês, acumulado e saldo | Atende | |
+| 11.1 | Últimos 7 dias | Falta | Visão de 7 dias |
+| 11.2 | Média por dia trabalhado | Atende | |
+| 11.2 | Média por dia corrido | Falta | Cálculo |
+| 11.2 | Produtividade por equipamento e por caminhão | Parcial | Índices |
+| 11.3 | Fechamento mensal por serviço: material, volume e espessura previstos × realizados | Parcial | Quadro único |
+| 11.4 | Avanço físico por grupo de 25 estacas, etapa e excesso ou falta de material | Falta | Tudo |
+| 11.5 | Filtros por obra e exportação | Atende | |
+| 11.5 | Filtros por trecho, serviço e período; envio | Parcial | Filtros e envio |
+| 11.6 | Visual resumido para apresentação | Parcial | Modo apresentação |
+
+## 12. Acesso, controle e inteligência artificial
+
+| Item | Exigência | Situação inicial | O que falta |
+|---|---|---|---|
+| 12.1 | Perfis diretoria, engenharia, controller, administrativo, financeiro | Atende | |
+| 12.1 | Perfil apontador | Falta | Perfil |
+| 12.2 | Só os materiais do serviço | Falta | Filtro (depende de 1.5) |
+| 12.2 | Travas para cadastro incompleto | Parcial | Travas nos novos cadastros |
+| 12.2 | Configurações restritas | Atende | |
+| 12.3 | Leitura de fichas, notas e tickets por foto, com conferência humana | Falta | Leitura por IA |
+| 12.4 | Divergências entre foto, lançamento e valor calculado | Parcial | Painel de divergências |
+
+## 13. Etapas seguintes (o documento as trata como continuação)
+
+| Item | Exigência | Situação inicial |
+|---|---|---|
+| 13.1 | Aplicativo de celular com lançamento sem internet | Falta |
+| 13.2 | Integração com abastecimento | Parcial (importação do arquivo do cartão) |
+| 13.2 | Integração com balança | Falta |
+| 13.3 | Orçamento por centro de custo, previsto × gasto e projeção | Atende |
+
+## Fichas de campo enviadas × fichas da plataforma
+
+| Ficha do cliente | Ficha da plataforma | Diferença |
+|---|---|---|
+| Memória de serviço (bota-dentro e caminhão) | Viagens de caminhão | Falta ficha por escavadeira com horímetro, horário, origem e destino em estacas, afastamento, nº de viagens e classe (terraplenagem, pavimentação, drenagem, outros) |
+| Produção de CBUQ (usina) | Usina: tickets | Falta transportador, quantidade e unidade |
+| Acompanhamento de viagens de CBUQ | — | Falta (por motorista: saída, chegada, toneladas, temperatura, local de descarga) |
+| Aplicação de CBUQ | Aplicação de CBUQ | Falta motorista, lado, km e espessura medida |
+| Ticket de pesagem | Usina: tickets | Falta chegada no trecho e local de descarga |
+| Fresagem | Fresagem | Falta lado/bordo/eixo, equipamento e operador |
+| Reparo | Reparo profundo | Falta estacas e lado |
+| Reciclagem | Reciclagem de base | Falta lado e cascalho em m³ |
+| Imprimação | Imprimação e pintura | Atende |
+| TSD | TSD / TSS | Falta fração de estaca, lado, taxas por linha e 3º banho |
+| Pintura de ligação | Imprimação e pintura | Falta material e taxa por linha |
+| Microrrevestimento | Microrrevestimento | Falta viagens por tamanho, conchas e camada |
+| Monitoramento de viagens | — | Falta |
+| Controle de pesagem | — | Falta |
+| Saída de óleo de queima | — | Falta |
+| Cubagem de caminhões | — | Falta (vai para o cadastro, item 1.8) |
+| Recebimento de brita | — | Falta (entrada por ticket, item 3.1) |
+| Retirada de areia | — | Falta |
+| Controle de abastecimento (comboio) | Apontamento de diesel | Falta encerrante inicial e final |
+| Viagens de BGS | BGS | Falta estaca da jazida, placa e material por viagem |
+
+## Ordem de implantação
+
+A implantação segue a ordem do documento: seção 1, depois 2, e assim por diante. Cada lote entregue é registrado abaixo.
+
+| Lote | Conteúdo | Situação |
+|---|---|---|

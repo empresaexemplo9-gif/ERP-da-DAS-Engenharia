@@ -5,7 +5,10 @@ import { useApp } from '../App'
 import { pedirMotivo, excluirMotivo } from '../lib/Crud'
 
 const n = (v) => { const x = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(x) ? x : 0 }
-const ext = (l) => Math.abs(n(l.estaca_fim) - n(l.estaca_ini)) * 20           // 1 estaca = 20 m; o trecho pode ser digitado em estaca decrescente
+// comprimento da estaca da obra (padrão 20 m); definido pela tela ao abrir, a partir do cadastro da obra
+let EST_M = 20
+export const defEstaca = (m) => { EST_M = Number(m) > 0 ? Number(m) : 20 }
+const ext = (l) => Math.abs(n(l.estaca_fim) - n(l.estaca_ini)) * EST_M           // 1 estaca = 20 m; o trecho pode ser digitado em estaca decrescente
 const unNorm = (u) => String(u || '').toLowerCase().replace(/²/g, '2').replace(/³/g, '3').replace(/[^a-z0-9]/g, '')
 const horas = (a, b) => { if (!a || !b) return 0; const [h1, m1] = a.split(':').map(Number), [h2, m2] = b.split(':').map(Number); let d = h2 * 60 + m2 - h1 * 60 - m1; if (d < 0) d += 1440; return d / 60 }
 const E = [{ k: 'estaca_ini', l: 'Estaca inicial', t: 'n' }, { k: 'estaca_fim', l: 'Estaca final', t: 'n' }]
@@ -19,7 +22,7 @@ export const TIPOS = {
     cab: [{ k: 'local', l: 'Local / trecho' }, { k: 'lado', l: 'Lado' }, { k: 'carga', l: 'Equipamento de carga (escavadeira)' }, { k: 'h_carga', l: 'Horas do equipamento de carga', t: 'n' }, { k: 'destino', l: 'Jazida / cascalheira / destino' }, { k: 'material', l: 'Material' }, { k: 'placa', l: 'Placa / prefixo' }, { k: 'contratada', l: 'Contratada' }, { k: 'capacidade', l: 'Capacidade do caminhão (m³)', t: 'n' }, { k: 'h_trab', l: 'Horas trabalhadas do caminhão (pagamento por hora)', t: 'n' }, { k: 'estaca_origem', l: 'Estaca da jazida / origem', t: 'n' }, { k: 'dmt', l: 'DMT informada (km)', t: 'n', d: 'Em branco: calcula pela estaca de origem e de descarga.' }, { k: 'dt_min', l: 'DT mínimo (km)', t: 'n' }],
     lin: [{ k: 'saida', l: 'Saída', t: 'h' }, { k: 'chegada', l: 'Chegada', t: 'h' }, { k: 'material', l: 'Material' }, { k: 'origem', l: 'Origem (estaca)', t: 'n' }, { k: 'estaca', l: 'Descarga (estaca)', t: 'n' }],
     calc: (c, ls) => { const v = ls.length, vol = v * n(c.capacidade); const tem = (x) => x !== '' && x != null; const org = (l) => (tem(l.origem) ? l.origem : c.estaca_origem)   // a origem da viagem vale sobre a do cabeçalho
-      const dist = ls.filter((l) => tem(l.estaca) && tem(org(l))).map((l) => Math.abs(n(l.estaca) - n(org(l))) * 0.02)
+      const dist = ls.filter((l) => tem(l.estaca) && tem(org(l))).map((l) => Math.abs(n(l.estaca) - n(org(l))) * EST_M / 1000)
       const dmt = Math.max(n(c.dmt) || (dist.length ? soma(dist, (x) => x) / dist.length : 0), n(c.dt_min))
       return { res: [['Viagens', v, ''], ['Volume (viagens × capacidade)', vol, 'm³'], ['DMT', dmt, 'km'], ['Momento de transporte', vol * dmt, 'm³·km'], ...(n(c.h_carga) ? [['Produção do equipamento de carga', vol / n(c.h_carga), 'm³/h']] : [])], qtd: vol, un: 'm³', momento: vol * dmt } } },
   usina: { nome: 'Usina: tickets de pesagem de massa', linhasPapel: 25,
@@ -82,9 +85,9 @@ export const TIPOS = {
         alerta: pj && a > pj * 1.05 ? `Área executada ${num(a)} m² acima da de projeto (${num(pj)} m²): confirme se há revisão com reflexo financeiro.` : null } } },
   cubacao: { nome: 'Cubação por estaca (áreas de seção)', linhasPapel: 25, cab: [{ k: 'local', l: 'Local / trecho' }, { k: 'fonte', l: 'Fonte e versão do levantamento' }, { k: 'empolamento', l: 'Empolamento (%)', t: 'n', d: 'Opcional: volume solto = volume no corte × (1 + empolamento).' }],
     lin: [{ k: 'estaca', l: 'Estaca', t: 'n' }, { k: 'corte', l: 'Área de corte (m²)', t: 'n' }, { k: 'aterro', l: 'Área de aterro (m²)', t: 'n' }],
-    lc: [['Distância (m)', (l, i, ls) => (i ? Math.abs(n(l.estaca) - n(ls[i - 1].estaca)) * 20 : 0)], ['Volume de corte (m³)', (l, i, ls) => (i ? (n(l.corte) + n(ls[i - 1].corte)) / 2 * Math.abs(n(l.estaca) - n(ls[i - 1].estaca)) * 20 : 0)], ['Volume de aterro (m³)', (l, i, ls) => (i ? (n(l.aterro) + n(ls[i - 1].aterro)) / 2 * Math.abs(n(l.estaca) - n(ls[i - 1].estaca)) * 20 : 0)]],
-    calc: (c, ls) => { const v = (k) => ls.slice(1).reduce((a, l, i) => a + (n(l[k]) + n(ls[i][k])) / 2 * Math.abs(n(l.estaca) - n(ls[i].estaca)) * 20, 0); const vc = v('corte'), va = v('aterro')
-      return { res: [['Seções', ls.length, ''], ['Extensão', ls.length > 1 ? Math.abs(n(ls[ls.length - 1].estaca) - n(ls[0].estaca)) * 20 : 0, 'm'], ['Volume de corte', vc, 'm³'], ['Volume de aterro', va, 'm³'], ['Corte − aterro', vc - va, 'm³'], ...(n(c.empolamento) ? [['Volume de corte solto', vc * (1 + n(c.empolamento) / 100), 'm³']] : [])], qtd: vc || va, un: 'm³' } } },
+    lc: [['Distância (m)', (l, i, ls) => (i ? Math.abs(n(l.estaca) - n(ls[i - 1].estaca)) * EST_M : 0)], ['Volume de corte (m³)', (l, i, ls) => (i ? (n(l.corte) + n(ls[i - 1].corte)) / 2 * Math.abs(n(l.estaca) - n(ls[i - 1].estaca)) * EST_M : 0)], ['Volume de aterro (m³)', (l, i, ls) => (i ? (n(l.aterro) + n(ls[i - 1].aterro)) / 2 * Math.abs(n(l.estaca) - n(ls[i - 1].estaca)) * EST_M : 0)]],
+    calc: (c, ls) => { const v = (k) => ls.slice(1).reduce((a, l, i) => a + (n(l[k]) + n(ls[i][k])) / 2 * Math.abs(n(l.estaca) - n(ls[i].estaca)) * EST_M, 0); const vc = v('corte'), va = v('aterro')
+      return { res: [['Seções', ls.length, ''], ['Extensão', ls.length > 1 ? Math.abs(n(ls[ls.length - 1].estaca) - n(ls[0].estaca)) * EST_M : 0, 'm'], ['Volume de corte', vc, 'm³'], ['Volume de aterro', va, 'm³'], ['Corte − aterro', vc - va, 'm³'], ...(n(c.empolamento) ? [['Volume de corte solto', vc * (1 + n(c.empolamento) / 100), 'm³']] : [])], qtd: vc || va, un: 'm³' } } },
   fresa: { nome: 'Fresagem', linhasPapel: 15, cab: [],
     lin: [...E, { k: 'largura', l: 'Largura (m)', t: 'n' }, { k: 'espessura', l: 'Espessura (cm)', t: 'n' }, { k: 'viagens', l: 'Viagens', t: 'n' }],
     lc: [['Área (m²)', (l) => ext(l) * n(l.largura)]],
@@ -228,6 +231,7 @@ function Editor({ id, itens, insumos, depositos, veiculos, onClose }) {
 
 export default function Fichas() {
   const { obra, servicos } = useApp()
+  defEstaca(obra.estaca_m)
   const [ed, setEd] = useState(null); const [filtro, setFiltro] = useState(''); const [aba, setAba] = useState('fichas'); const [mes, setMes] = useState(hojeISO().slice(0, 7))
   const { dados: car } = useDados(async () => (aba === 'car' ? q(sb.rpc('carreteiros_resumo', { p_obra: obra.id, p_ini: mes + '-01', p_fim: fimDoMes(mes + '-01') })) : null), [obra.id, aba, mes])
   const { dados: rel } = useDados(async () => (aba === 'car' ? q(sb.rpc('viagens_relatorio', { p_obra: obra.id, p_ini: mes + '-01', p_fim: fimDoMes(mes + '-01') })) : null), [obra.id, aba, mes])

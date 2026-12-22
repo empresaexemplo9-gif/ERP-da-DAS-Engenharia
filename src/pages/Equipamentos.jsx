@@ -3,6 +3,7 @@ import { sb, q, todos } from '../lib/sb'
 import { Crud } from '../lib/Crud'
 import { useDados, Erro, num, brl, dataBR, hojeISO, fimDoMes, soma, tentar, Selo, Carregando, avisar, confirmar, perguntar, MESES } from '../lib/util'
 import { useApp } from '../App'
+import { Anexos } from '../lib/Anexos'
 import { Checklists, Ocorrencias, Modelos } from './Checklist'
 import Cartao from './Cartao'
 import MedLocacao from './MedLocacao'
@@ -107,6 +108,8 @@ export default function Equipamentos() {
         { k: 'modelo_id', label: 'Modelo de checklist', type: 'select', req: true, options: dados.modelos.map((m) => ({ v: m.id, l: m.nome })), fmt: (v) => dados.modelos.find((m) => m.id === v)?.nome || <Selo tom="ruim">definir</Selo> },
         { k: 'propriedade', label: 'Propriedade', type: 'select', req: true, def: 'proprio', options: [{ v: 'proprio', l: 'Próprio' }, { v: 'alugado', l: 'Alugado' }] },
         { k: 'locador_id', label: 'Locador (fornecedor)', type: 'select', hide: true, options: dados.forn.map((f) => ({ v: f.id, l: f.razao })) }, { k: 'locador', label: 'Locador (texto livre)', hide: true },
+        { k: 'data_entrada', label: 'Entrada na empresa ou na obra', type: 'date', hide: true, dica: 'Não aceita lançamento antes desta data.' }, { k: 'data_saida', label: 'Saída (devolução ou baixa)', type: 'date', hide: true, dica: 'Não aceita lançamento depois desta data.' },
+        { k: 'contrato_numero', label: 'Locação: nº do contrato', hide: true },
         { k: 'locacao_ini', label: 'Locação: início da vigência', type: 'date', hide: true }, { k: 'locacao_fim', label: 'Locação: fim da vigência', type: 'date', hide: true },
         { k: 'email_dono', label: 'E-mail(s) do dono / locador', hide: true, dica: 'Recebe o link de validação dos checklists de entrada e de saída. Vários e-mails: separe por vírgula.' },
         { k: 'valor', label: 'Valor de aluguel', type: 'money', req: true, def: 0, dica: 'Para equipamento próprio é o aluguel interno, definido só pelo diretor.' },
@@ -119,8 +122,10 @@ export default function Equipamentos() {
         { k: 'obra_id', label: 'Obra atual', type: 'select', def: obra.id, options: obras.map((o) => ({ v: o.id, l: o.codigo })), fmt: (v) => obras.find((o) => o.id === v)?.codigo || 'Sem obra', dica: 'A troca de obra ou de serviço fica no histórico do equipamento.' },
         { k: 'servico', label: 'Serviço atual', type: 'select', options: optServ, hide: true },
         { k: 'cc', label: 'CC do custo', type: 'select', req: true, def: 'CC0033', hide: true, options: ccs.filter((c) => ['CC0033', 'CC0026'].includes(c.codigo)).map((c) => ({ v: c.codigo, l: `${c.codigo} · ${c.nome}` })) },
-        { k: 'ativo', label: 'Ativo', type: 'bool', def: true },
+        { k: 'cubagem_m3', label: 'Caminhão: volume da caçamba (m³)', type: 'number', hide: true, dica: 'A cubagem medida, com data, fica em Cadastros › Fornecedores › Cubagem dos caminhões.' },
+        { k: 'ativo', label: 'Ativo', type: 'bool', def: true, dica: 'Desativado não aceita novos apontamentos nem produção.' },
       ]} />}
+      {aba === 'frota' && <ContratosLocacao eqs={dados.eqs} obra={obra} edita={edita} />}
       {aba === 'frota' && <section className="bloco"><div className="bloco-topo"><h3>Histórico de obra e serviço dos equipamentos</h3></div>
         <div className="rolagem" style={{ maxHeight: 360 }}><table><thead><tr><th>Equipamento</th><th>Obra</th><th>Serviço</th><th>De</th><th>Até</th><th className="dir">Medidor</th><th>Observação</th><th>Registrado por</th></tr></thead>
           <tbody>{dados.aloc.map((a) => { const e = dados.eqs.find((x) => x.id === a.equipamento_id); if (!e) return null
@@ -173,4 +178,17 @@ function SaidasPendentes({ obra, n }) {
   const { dados } = useDados(() => sb.rpc('equip_saidas_pendentes', { p_obra: obra.id }).then((r) => r.data || [], () => []), [obra.id, n])
   if (!dados?.length) return null
   return <p className="aviso">Checklist de saída finalizado e equipamento ainda alocado nesta obra: {dados.map((d) => `${d.codigo} (saída em ${dataBR(d.saida)}, leitura ${num(d.medidor)})`).join('; ')}. Use “Movimentar” na linha do equipamento para registrar a saída; enquanto isso ele continua contando como da obra.</p>
+}
+
+// documento do contrato de locação de cada equipamento alugado da obra
+function ContratosLocacao({ eqs, obra, edita }) {
+  const alug = (eqs || []).filter((e) => e.propriedade === 'alugado' && e.obra_id === obra.id)
+  const [id, setId] = useState('')
+  const e = alug.find((x) => x.id === id)
+  if (!alug.length) return null
+  return <><section className="bloco"><div className="bloco-topo"><h3>Contratos de locação</h3>
+    <select value={id} onChange={(x) => setId(x.target.value)} aria-label="Equipamento alugado"><option value="">Escolha o equipamento alugado…</option>{alug.map((x) => <option key={x.id} value={x.id}>{x.codigo} · {x.descricao}</option>)}</select></div>
+    {e ? <p className="nota">{e.contrato_numero ? 'Contrato nº ' + e.contrato_numero : 'Sem número de contrato'} · {e.valor_unidade === 'mes' ? 'pagamento mensal' : e.valor_unidade === 'dia' ? 'pagamento por diária' : 'pagamento por hora'}{e.locacao_ini ? ' · vigência de ' + e.locacao_ini.split('-').reverse().join('/') + (e.locacao_fim ? ' a ' + e.locacao_fim.split('-').reverse().join('/') : '') : ''}. Número, valor e vigência são alterados no cadastro do equipamento.</p>
+      : <p className="nota">Escolha um equipamento alugado para ver e anexar o documento do contrato.</p>}</section>
+    {e && <Anexos tipo="equip_contrato" refId={e.id} obraId={obra.id} titulo={'Documentos do contrato de ' + e.codigo} podeAnexar={edita} podeRemover={false} sugestao="Contrato de locação assinado" />}</>
 }

@@ -29,12 +29,12 @@ export default function Producao() {
   const calcular = (r) => {
     const it = item(r.item_id)
     if (it) { r.servico = it.servico; r.unidade = it.unidade }
-    if (r.estaca_ini != null && r.estaca_fim != null && r.estaca_ini !== '' && r.estaca_fim !== '') r.comprimento = Math.abs(r.estaca_fim - r.estaca_ini) * 20
+    if (r.estaca_ini != null && r.estaca_fim != null && r.estaca_ini !== '' && r.estaca_fim !== '') r.comprimento = Math.abs(r.estaca_fim - r.estaca_ini) * (Number(obra.estaca_m) || 20)
     else if (r.km_ini != null && r.km_fim != null && r.km_ini !== '' && r.km_fim !== '') r.comprimento = Math.abs(r.km_fim - r.km_ini) * 1000
     // quantidade calculada pelo trecho: por estacas (20 m cada) ou por quilômetros
     const temEst = r.estaca_ini != null && r.estaca_fim != null && r.estaca_ini !== '' && r.estaca_fim !== '', temKm = r.km_ini != null && r.km_fim != null && r.km_ini !== '' && r.km_fim !== ''
     if ((r.quantidade == null) && (temEst || temKm)) {
-      const comp = temEst ? Math.abs(r.estaca_fim - r.estaca_ini) * 20 : Math.abs(r.km_fim - r.km_ini) * 1000
+      const comp = temEst ? Math.abs(r.estaca_fim - r.estaca_ini) * (Number(obra.estaca_m) || 20) : Math.abs(r.km_fim - r.km_ini) * 1000
       const u = (r.unidade || '').toLowerCase()
       if (u === 'm') r.quantidade = comp
       else if (u === 'm²' || u === 'm2') r.quantidade = comp * (r.largura || 0)
@@ -77,7 +77,7 @@ export default function Producao() {
         <section className="bloco"><div className="bloco-topo"><h3>Avanço físico por trecho</h3></div>
           <div className="rolagem" style={{ maxHeight: 360 }}><table><thead><tr><th>Serviço</th><th>Lado</th><th className="dir">De (estaca ou km)</th><th className="dir">Até</th><th className="dir">Extensão (m)</th><th>Data</th></tr></thead>
             <tbody>{rel.prod.filter((p) => (p.estaca_ini != null && p.estaca_fim != null) || (p.km_ini != null && p.km_fim != null)).sort((a, b) => a.servico.localeCompare(b.servico) || (a.estaca_ini ?? a.km_ini * 50) - (b.estaca_ini ?? b.km_ini * 50)).map((p, i) => { const est = p.estaca_ini != null && p.estaca_fim != null
-              return <tr key={i}><td>{p.servico}</td><td>{p.lado || '—'}</td><td className="dir">{est ? 'est. ' + num(p.estaca_ini) : 'km ' + num(p.km_ini, 3)}</td><td className="dir">{est ? 'est. ' + num(p.estaca_fim) : 'km ' + num(p.km_fim, 3)}</td><td className="dir">{num(est ? Math.abs(p.estaca_fim - p.estaca_ini) * 20 : Math.abs(p.km_fim - p.km_ini) * 1000)}</td><td>{dataBR(p.data)}</td></tr> })}
+              return <tr key={i}><td>{p.servico}</td><td>{p.lado || '—'}</td><td className="dir">{est ? 'est. ' + num(p.estaca_ini) : 'km ' + num(p.km_ini, 3)}</td><td className="dir">{est ? 'est. ' + num(p.estaca_fim) : 'km ' + num(p.km_fim, 3)}</td><td className="dir">{num(est ? Math.abs(p.estaca_fim - p.estaca_ini) * (Number(obra.estaca_m) || 20) : Math.abs(p.km_fim - p.km_ini) * 1000)}</td><td>{dataBR(p.data)}</td></tr> })}
               {!rel.prod.some((p) => p.estaca_ini != null || p.km_ini != null) && <tr><td colSpan="6" className="vazio">Nenhuma produção deste mês tem estacas ou km informados.</td></tr>}</tbody></table></div></section>
         <section className="bloco"><div className="bloco-topo"><h3>Produção × horas extras por equipe</h3></div>
           {(() => { const mediaHE = rel.he.length ? soma(rel.he, (x) => x.he_media) / rel.he.length : 0

@@ -3,6 +3,10 @@ import { Crud } from '../lib/Crud'
 import { sb, q } from '../lib/sb'
 import { useDados, Erro, brl, num, mesBR, dataBR, hojeISO, soma, Selo, tentar, avisar, Carregando, confirmar, perguntar, Modal } from '../lib/util'
 import { useApp } from '../App'
+import { Anexos } from '../lib/Anexos'
+
+export const FORMAS = { mensal: 'Mensal', diaria: 'Diária', transporte: 'Transporte', producao: 'Produção' }
+const optForma = Object.entries(FORMAS).map(([v, l]) => ({ v, l }))
 
 const ST_C = { rascunho: ['Rascunho', ''], aprovado: ['Aprovado', 'ok'], encerrado: ['Encerrado', ''] }
 const ST_M = { rascunho: ['Rascunho', ''], aguardando_engenheiro: ['Aguardando engenheiro', 'alerta'], aguardando_diretor: ['Aguardando diretor', 'alerta'], aprovada: ['Aprovada', 'ok'], devolvida: ['Devolvida', 'ruim'], cancelada: ['Cancelada', ''] }
@@ -15,21 +19,34 @@ export default function Terceiros() {
   const escreve = eh('diretor', 'engenheiro', 'controller')
   const { dados: forn } = useDados(() => q(sb.from('fornecedores').select('id, razao').order('razao')), [])
   const { dados: contratos, erro, recarregar } = useDados(() => q(sb.from('terc_contratos').select('*').eq('obra_id', obra.id).order('criado_em', { ascending: false })), [obra.id, v])
+  const { dados: eqs } = useDados(() => (eh('diretor', 'engenheiro', 'controller') ? q(sb.from('equipamentos').select('id, codigo, descricao, placa').eq('obra_id', obra.id).order('codigo')) : []), [obra.id])
+  const optEq = (eqs || []).map((e) => ({ v: e.id, l: `${e.codigo} · ${e.descricao}` }))
+  const nomeEq = (id) => (eqs || []).find((e) => e.id === id)?.codigo
   const nomeF = (id) => (forn || []).find((f) => f.id === id)?.razao || '—'
   const c = (contratos || []).find((x) => x.id === sel)
   const novo = async () => {
     const r = await perguntar('Novo contrato de terceiro', [
       { k: 'fornecedor', label: 'Subempreiteiro ou carreteiro (razão social, como no cadastro de fornecedores)', req: true },
-      { k: 'objeto', label: 'Objeto do contrato', req: true }, { k: 'inicio', label: 'Início', type: 'date', req: true, def: hojeISO() }, { k: 'fim', label: 'Fim (em branco = sem prazo)', type: 'date' },
+      { k: 'numero', label: 'Número do contrato' }, { k: 'objeto', label: 'Objeto do contrato', req: true },
+      { k: 'forma', label: 'Forma de pagamento', options: optForma, dica: 'Em branco: conforme a origem de cada item do contrato.' },
+      { k: 'equip', label: 'Equipamento do contrato (quando o pagamento é de um equipamento)', options: optEq }, { k: 'inicio', label: 'Início', type: 'date', req: true, def: hojeISO() }, { k: 'fim', label: 'Fim (em branco = sem prazo)', type: 'date' },
       { k: 'iss', label: 'Retenção de ISS (%)', def: '0' }, { k: 'inss', label: 'Retenção de INSS (%)', def: '0' }, { k: 'caucao', label: 'Caução retida (%)', def: '0' }])
     if (!r) return
     const f = (forn || []).find((x) => x.razao.toLowerCase() === r.fornecedor.toLowerCase()) || (forn || []).find((x) => x.razao.toLowerCase().includes(r.fornecedor.toLowerCase()))
     const pc = (x) => Number(String(x || 0).replace(',', '.')) || 0
     tentar(async () => {
       if (!f) throw new Error('Fornecedor não encontrado. Cadastre o terceiro em Cadastros › Fornecedores e tente de novo.')
-      const [n] = await q(sb.from('terc_contratos').insert({ obra_id: obra.id, fornecedor_id: f.id, objeto: r.objeto, inicio: r.inicio, fim: r.fim || null, ret_iss_pct: pc(r.iss), ret_inss_pct: pc(r.inss), caucao_pct: pc(r.caucao) }).select())
+      const [n] = await q(sb.from('terc_contratos').insert({ obra_id: obra.id, fornecedor_id: f.id, numero: r.numero || null, forma_pagamento: r.forma || null, equipamento_id: r.equip || null, objeto: r.objeto, inicio: r.inicio, fim: r.fim || null, ret_iss_pct: pc(r.iss), ret_inss_pct: pc(r.inss), caucao_pct: pc(r.caucao) }).select())
       setSel(n.id)
     }, recarregar, 'Contrato criado como rascunho. Inclua os itens e peça a aprovação do diretor.')
+  }
+  const editar = async () => {
+    const r = await perguntar('Dados do contrato', [
+      { k: 'numero', label: 'Número do contrato', def: c.numero || '' }, { k: 'objeto', label: 'Objeto do contrato', req: true, def: c.objeto },
+      { k: 'forma', label: 'Forma de pagamento', options: optForma, def: c.forma_pagamento || '', dica: 'Em branco: conforme a origem de cada item do contrato.' },
+      { k: 'equip', label: 'Equipamento do contrato', options: optEq, def: c.equipamento_id || '' },
+      { k: 'inicio', label: 'Início', type: 'date', req: true, def: c.inicio }, { k: 'fim', label: 'Fim (em branco = sem prazo)', type: 'date', def: c.fim || '' }], { ok: 'Gravar' })
+    r && tentar(() => q(sb.from('terc_contratos').update({ numero: r.numero || null, objeto: r.objeto, forma_pagamento: r.forma || null, equipamento_id: r.equip || null, inicio: r.inicio, fim: r.fim || null }).eq('id', c.id)), recarregar)
   }
   const acao = async (a) => (await confirmar(a === 'aprovar' ? 'Depois de aprovado, itens, preços e retenções não mudam mais. Para alterar será preciso encerrar e fazer um novo contrato.' : 'Contrato encerrado não aceita novas medições.',
     { titulo: a === 'aprovar' ? 'Aprovar contrato' : 'Encerrar contrato', ok: a === 'aprovar' ? 'Aprovar' : 'Encerrar', perigo: a !== 'aprovar' }))
@@ -43,27 +60,29 @@ export default function Terceiros() {
       <p className="nota">Contrato de subempreiteiro ou carreteiro com itens, preços e retenções. A medição do mês passa pelo engenheiro e pelo diretor; aprovada, lança o custo no serviço e centro de custo de cada item
         e gera uma conta a pagar pelo valor líquido das retenções. O saldo do contrato trava medições acima do contratado.</p>
       <section className="bloco"><div className="bloco-topo"><h3>Contratos de terceiros</h3>{escreve && <button onClick={novo}>+ Novo contrato</button>}</div>
-      <div className="rolagem"><table><thead><tr><th>Terceiro</th><th>Objeto</th><th>Vigência</th><th className="dir">Retenções</th><th>Situação</th><th /></tr></thead>
-        <tbody>{contratos.length === 0 && <tr><td colSpan={6} className="vazio">Nenhum contrato de terceiro nesta obra.</td></tr>}
+      <div className="rolagem"><table><thead><tr><th>Nº</th><th>Terceiro</th><th>Objeto</th><th>Pagamento</th><th>Vigência</th><th className="dir">Retenções</th><th>Situação</th><th /></tr></thead>
+        <tbody>{contratos.length === 0 && <tr><td colSpan={8} className="vazio">Nenhum contrato de terceiro nesta obra.</td></tr>}
           {contratos.map((x) => <tr key={x.id}>
-            <td>{nomeF(x.fornecedor_id)}</td><td>{x.objeto}</td><td>{dataBR(x.inicio)} a {x.fim ? dataBR(x.fim) : 'sem prazo'}</td>
+            <td>{x.numero || '—'}</td><td>{nomeF(x.fornecedor_id)}</td><td>{x.objeto}{x.equipamento_id && nomeEq(x.equipamento_id) ? <><br /><small className="nota">equipamento {nomeEq(x.equipamento_id)}</small></> : null}</td><td>{FORMAS[x.forma_pagamento] || 'conforme os itens'}</td><td>{dataBR(x.inicio)} a {x.fim ? dataBR(x.fim) : 'sem prazo'}</td>
             <td className="dir">{num(Number(x.ret_iss_pct) + Number(x.ret_inss_pct) + Number(x.caucao_pct))}%</td>
             <td><Selo tom={ST_C[x.status][1]}>{ST_C[x.status][0]}</Selo>{x.aprovado_por && <><br /><small className="nota">{x.aprovado_por}</small></>}</td>
             <td className="acoes"><button className="link" onClick={() => setSel(x.id === sel ? null : x.id)}>{x.id === sel ? 'Fechar' : 'Abrir'}</button></td></tr>)}</tbody></table></div></section>
       {c && <>
         <section className="bloco"><div className="bloco-topo"><h3>{nomeF(c.fornecedor_id)} · {c.objeto}</h3>
           <span className="linha">{c.status === 'rascunho' && eh('diretor') && <button onClick={() => acao('aprovar')}>Aprovar contrato</button>}
+            {c.status === 'rascunho' && escreve && <button className="sec" onClick={editar}>Editar dados</button>}
             {c.status === 'rascunho' && escreve && <button className="sec perigo" onClick={excluir}>Excluir rascunho</button>}
             {c.status === 'aprovado' && eh('diretor') && <button className="sec" onClick={() => acao('encerrar')}>Encerrar contrato</button>}</span></div>
-        <p className="nota">ISS {num(c.ret_iss_pct)}% · INSS {num(c.ret_inss_pct)}% · caução {num(c.caucao_pct)}%{c.status === 'rascunho' && ' · aguardando aprovação do diretor: inclua os itens abaixo'}</p></section>
+        <p className="nota">{c.numero ? 'Contrato nº ' + c.numero + ' · ' : ''}pagamento: {(FORMAS[c.forma_pagamento] || 'conforme os itens').toLowerCase()}{c.equipamento_id && nomeEq(c.equipamento_id) ? ' · equipamento ' + nomeEq(c.equipamento_id) : ''} · ISS {num(c.ret_iss_pct)}% · INSS {num(c.ret_inss_pct)}% · caução {num(c.caucao_pct)}%{c.status === 'rascunho' && ' · aguardando aprovação do diretor: inclua os itens abaixo'}</p></section>
         {c.status === 'rascunho'
           ? <Crud table="terc_itens" titulo="Itens do contrato" filter={{ contrato_id: c.id }} order="descricao" podeEditar={escreve} aoMudar={() => setV((n) => n + 1)} cols={[
             { k: 'descricao', label: 'Item', req: true }, { k: 'unidade', label: 'Unidade', req: true, def: 'un' },
             { k: 'quantidade', label: 'Quantidade', type: 'number', req: true }, { k: 'preco', label: 'Preço unitário', type: 'money', req: true },
             { k: 'servico', label: 'Serviço', type: 'select', req: true, options: servicos.map((s) => ({ v: s.codigo, l: s.codigo })) },
             { k: 'cc', label: 'CC', type: 'select', req: true, options: ccs.map((x) => ({ v: x.codigo, l: `${x.codigo} · ${x.nome}` })), fmt: (x) => x },
-            { k: 'base', label: 'Quantidade da medição vem de', type: 'select', options: [['viagens', 'Viagens das fichas (carreteiro)'], ['momento', 'Momento de transporte das fichas'], ['volume', 'Volume transportado das fichas'], ['diarias', 'Dias com viagem (diária)'], ['horas', 'Horas trabalhadas das fichas'], ['producao', 'Produção do mês no serviço (mesma unidade)']].map(([v, l]) => ({ v, l })), dica: 'Em branco: digitada na medição. Com origem definida, a medição sugere a quantidade do mês.', fmt: (x) => x || 'digitada' }]} />
+            { k: 'base', label: 'Quantidade da medição vem de', type: 'select', options: [['viagens', 'Viagens das fichas (carreteiro)'], ['momento', 'Momento de transporte das fichas'], ['volume', 'Volume transportado das fichas'], ['diarias', 'Dias com viagem (diária)'], ['horas', 'Horas trabalhadas das fichas'], ['producao', 'Produção do mês no serviço (mesma unidade)'], ['mensal', 'Valor mensal (proporcional aos dias de vigência no mês)']].map(([v, l]) => ({ v, l })), dica: 'Em branco: digitada na medição. Com origem definida, a medição sugere a quantidade do mês.', fmt: (x) => x || 'digitada' }]} />
           : <Saldos contrato={c} v={v} />}
+        <Anexos tipo="terc_contrato" refId={c.id} obraId={obra.id} titulo="Documento do contrato" podeAnexar={escreve} podeRemover={eh('diretor')} sugestao="Contrato assinado" />
         {c.status !== 'rascunho' && <MedicoesTerc contrato={c} escreve={escreve} aoMudar={() => setV((n) => n + 1)} v={v} />}
       </>}
     </>

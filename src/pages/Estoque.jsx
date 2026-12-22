@@ -99,8 +99,12 @@ export default function Estoque() {
       {aba === 'cxa' && eh('diretor', 'engenheiro', 'controller') && <CustoPosto obra={obra} ini={ini} fim={fim} />}
 
       {aba === 'dep' && <Crud table="depositos" titulo={'Depósitos de ' + obra.codigo} filter={{ obra_id: obra.id }} order="nome" podeEditar={pode} podeExcluir={false} aoMudar={() => setN(n + 1)} cols={[
-        { k: 'nome', label: 'Depósito', req: true }, { k: 'tipo', label: 'Tipo', type: 'select', options: ['Usina', 'Pátio', 'Jazida', 'Almoxarifado', 'Tanque'].map((v) => ({ v, l: v })) },
-        { k: 'km', label: 'Km de localização', type: 'number' }, { k: 'responsavel', label: 'Responsável' },
+        { k: 'nome', label: 'Depósito', req: true }, { k: 'tipo', label: 'Tipo', type: 'select', options: ['Usina', 'Pátio', 'Jazida', 'Caixa de empréstimo', 'Areal', 'Almoxarifado', 'Tanque'].map((v) => ({ v, l: v })) },
+        { k: 'estaca', label: 'Estaca', type: 'number', dica: 'Estaca da rodovia em que fica o acesso ao depósito.' }, { k: 'afastamento_m', label: 'Afastamento da rodovia (m)', type: 'number', def: 0, req: true, dica: 'Distância do eixo da rodovia até o depósito. Entra na distância de cada viagem.' },
+        { k: 'lado', label: 'Lado', type: 'select', hide: true, options: ['LD', 'LE'].map((v) => ({ v, l: v })) },
+        { k: 'km', label: 'Km de localização', type: 'number', hide: true }, { k: 'responsavel', label: 'Responsável' },
+        { k: 'traco', label: 'Usina: traço da massa', type: 'textarea', hide: true, dica: 'Ex.: faixa C · brita 1 25% · brita 0 30% · pó 40% · CAP 5,0%.' }, { k: 'densidade', label: 'Usina: densidade da massa (t/m³)', type: 'number', hide: true, dica: 'Usada na espessura e nas toneladas previstas da aplicação. Em branco, vale o parâmetro da obra.' },
+        { k: 'movel', label: 'Usina móvel (muda de local)', type: 'bool', hide: true }, { k: 'posicao_desde', label: 'Neste local desde', type: 'date', hide: true, dica: 'Ao mudar a estaca ou o afastamento, informe a data da mudança: as viagens anteriores continuam medidas do local antigo. Em branco = hoje.' },
         { k: 'insumo_id', label: 'Combustível guardado (tanque ou comboio)', type: 'select', hide: true, options: dados.ins.filter((i) => i.combustivel).map((i) => ({ v: i.id, l: `${i.codigo} · ${i.descricao}` })), dica: 'Com o combustível definido, o diesel apontado nos equipamentos com este tanque baixa o saldo. Marque o insumo como combustível em Cadastros.' },
         { k: 'minimo', label: 'Saldo mínimo (aviso de pedido de carga)', type: 'number', hide: true }, { k: 'ativo', label: 'Ativo', type: 'bool', def: true }]} />}
     </>

@@ -111,7 +111,7 @@ export function Crud({ table, cols, filter = {}, defaults = {}, order = 'id', as
     try { await q(sb.from(table).delete().eq(pk, r[pk])); recarregar(); aoMudar && aoMudar() } catch (x) { avisar(x.message) }
   }
   const pkEditavel = pk !== 'id' && cols.some((c) => c.k === pk && !c.ro)
-  const abrirEdicao = (r) => { setEdit({ ...r, __pk: r[pk] }); setErr(null)
+  const abrirEdicao = (r) => { setEdit({ ...r, ...Object.fromEntries(cols.filter((c) => c.virtual).map((c) => [c.k, c.virtual(r)])), __pk: r[pk] }); setErr(null)
     if (pkEditavel) sb.rpc('cadastro_em_uso', { p_tabela: table, p_chave: String(r[pk]) }).then(({ data, error }) => setEdit((x) => (x && x.__pk === r[pk] ? { ...x, __pkTravado: error ? true : !!data } : x))) }
   const novo = () => {
     const base = { __novo: true }
