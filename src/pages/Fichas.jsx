@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { sb, q } from '../lib/sb'
-import { useDados, Erro, Modal, Carregando, Selo, num, dataBR, hojeISO, soma, tentar, avisar, confirmar, perguntar, fimDoMes } from '../lib/util'
+import { useDados, Erro, Modal, Carregando, Selo, num, brl, dataBR, hojeISO, soma, tentar, avisar, confirmar, perguntar, fimDoMes } from '../lib/util'
 import { useApp } from '../App'
 import { pedirMotivo, excluirMotivo } from '../lib/Crud'
 
@@ -17,6 +17,11 @@ const nn = (v) => (v === '' || v == null ? null : n(v))
 const espAp = (l, c) => (ext(l) * n(l.largura) && n(c.densidade) ? n(l.peso) / (ext(l) * n(l.largura)) / n(c.densidade) * 100 : 0)   // espessura (cm) pela tonelagem, área e densidade
 const fora10 = (x, p) => !!(n(p) && x && Math.abs(x - n(p)) / n(p) > 0.1)
 const ligL = (l) => n(l.litros) || ext(l) * n(l.largura) * n(l.taxa)                          // ligante da linha: o medido ou área × taxa informada
+// distância de cada viagem: a DMT informada ou a diferença de estacas (origem da linha ou do cabeçalho) mais o afastamento; viagem sem estaca usa a média das outras; nunca menos que o DT mínimo
+const distV = (c, ls) => { const tem = (x) => x !== '' && x != null; const org = (l) => (tem(l.origem) ? l.origem : c.estaca_origem)
+  const propria = (l) => (tem(l.estaca) && tem(org(l)) ? Math.abs(n(l.estaca) - n(org(l))) * EST_M / 1000 + n(c.afast) / 1000 : null)
+  const ds = ls.map(propria).filter((x) => x != null); const media = ds.length ? soma(ds, (x) => x) / ds.length : 0
+  return (l) => Math.max(n(c.dmt) || (propria(l) ?? media), n(c.dt_min)) }
 const meio = (a, b) => (b === '' || b == null ? n(a) : (n(a) + n(b)) / 2)
 const dmtBD = (l, c) => (l.o_ini !== '' && l.o_ini != null && l.d_ini !== '' && l.d_ini != null ? Math.max(Math.abs(meio(l.d_ini, l.d_fim) - meio(l.o_ini, l.o_fim)) * EST_M / 1000 + n(l.afast) / 1000, n(c.dt_min)) : 0)
 // trecho de cada linha da ficha, gravado na produção ao conferir (estacas, lado, largura, espessura em metros e quantidade)
@@ -31,9 +36,10 @@ export const TIPOS = {
     cab: [{ k: 'local', l: 'Local / trecho' }, { k: 'lado', l: 'Lado' }, { k: 'carga', l: 'Equipamento de carga (escavadeira)' }, { k: 'h_carga', l: 'Horas do equipamento de carga', t: 'n' }, { k: 'destino', l: 'Jazida / cascalheira / destino' }, { k: 'material', l: 'Material' }, { k: 'placa', l: 'Placa / prefixo' }, { k: 'contratada', l: 'Contratada' }, { k: 'capacidade', l: 'Capacidade do caminhão (m³)', t: 'n' }, { k: 'h_trab', l: 'Horas trabalhadas do caminhão (pagamento por hora)', t: 'n' }, { k: 'estaca_origem', l: 'Estaca da jazida / origem', t: 'n' }, { k: 'afast', l: 'Afastamento da origem até a pista (m)', t: 'n', d: 'Soma na distância de cada viagem. Vem do cadastro do depósito quando a origem é escolhida.' }, { k: 'dmt', l: 'DMT informada (km)', t: 'n', d: 'Em branco: calcula pela estaca de origem e de descarga, mais o afastamento.' }, { k: 'dt_min', l: 'DT mínimo (km)', t: 'n' }],
     lin: [{ k: 'saida', l: 'Saída', t: 'h' }, { k: 'chegada', l: 'Chegada', t: 'h' }, { k: 'material', l: 'Material' }, { k: 'origem', l: 'Origem (estaca)', t: 'n' }, { k: 'estaca', l: 'Descarga (estaca)', t: 'n' }],
     trecho: (l, c) => (l.estaca !== '' && l.estaca != null ? { lado: c.lado || '', estaca_ini: n(l.estaca), estaca_fim: n(l.estaca), quantidade: n(c.capacidade) || null } : null),
-    calc: (c, ls) => { const v = ls.length, vol = v * n(c.capacidade); const tem = (x) => x !== '' && x != null; const org = (l) => (tem(l.origem) ? l.origem : c.estaca_origem)   // a origem da viagem vale sobre a do cabeçalho
-      const dist = ls.filter((l) => tem(l.estaca) && tem(org(l))).map((l) => Math.abs(n(l.estaca) - n(org(l))) * EST_M / 1000 + n(c.afast) / 1000)
-      const dmt = Math.max(n(c.dmt) || (dist.length ? soma(dist, (x) => x) / dist.length : 0), n(c.dt_min))
+    lc: [['Distância (km)', (l, _i, ls, c) => distV(c, ls)(l)], ['Momento (m³·km)', (l, _i, ls, c) => n(c.capacidade) * distV(c, ls)(l)],
+      ['Valor da viagem (R$)', (l, _i, ls, c, ctx) => (ctx.preco.modalidade === 'viagem' ? Number(ctx.preco.preco) : n(c.capacidade) * distV(c, ls)(l) * Number(ctx.preco.preco)), null, (ctx) => ctx.preco && Number(ctx.preco.preco) > 0 && ['momento', 'viagem'].includes(ctx.preco.modalidade), 2]],
+    calc: (c, ls) => { const v = ls.length, vol = v * n(c.capacidade); const d = distV(c, ls)
+      const dmt = v ? soma(ls, d) / v : Math.max(n(c.dmt), n(c.dt_min))   // média das distâncias das viagens, cada uma já com o DT mínimo
       return { res: [['Viagens', v, ''], ['Volume (viagens × capacidade)', vol, 'm³'], ['DMT', dmt, 'km'], ['Momento de transporte', vol * dmt, 'm³·km'], ...(n(c.h_carga) ? [['Produção do equipamento de carga', vol / n(c.h_carga), 'm³/h']] : [])], qtd: vol, un: 'm³', momento: vol * dmt } } },
   usina: { nome: 'Usina: tickets de pesagem de massa', linhasPapel: 25,
     cab: [{ k: 'faixa', l: 'Faixa do CBUQ' }, { k: 'cap', l: 'CAP consumido no dia (t)', t: 'n' }, { k: 'teor_projeto', l: 'Teor de CAP de projeto (%)', t: 'n' }, { k: 'agregados', l: 'Agregados consumidos (t)', t: 'n' }, { k: 'oleo', l: 'Óleo de queima (L)', t: 'n' }, { k: 'rejeito', l: 'Rejeito (t)', t: 'n' }, { k: 'dmt', l: 'Distância usina → aplicação (km)', t: 'n', d: 'Para o momento de transporte da massa (t·km) dos caminhões de terceiros.' }],
@@ -60,7 +66,7 @@ export const TIPOS = {
       return av },
     calc: (c, ls) => { const t = soma(ls, (l) => n(l.peso)), a = soma(ls, (l) => ext(l) * n(l.largura)); const esp = a && n(c.densidade) ? t / a / n(c.densidade) * 100 : 0; const fora = n(c.esp_projeto) && esp && Math.abs(esp - n(c.esp_projeto)) > n(c.tolerancia)
       const prev = a * n(c.esp_projeto) / 100 * n(c.densidade); const lt = a * n(c.pintura_taxa)
-      return { res: [['Toneladas aplicadas', t, 't'], ['Área aplicada', a, 'm²'], ...(prev ? [['Toneladas previstas (área × espessura × densidade)', prev, 't'], ['Aplicado − previsto', t - prev, 't']] : []), ['Taxa de aplicação', a ? t * 1000 / a : 0, 'kg/m²'], ...(lt ? [['Pintura de ligação (área × taxa)', lt, 'L']] : []), ['Espessura média', esp, 'cm']], qtd: t, un: 't',
+      return { res: [['Toneladas aplicadas', t, 't'], ['Área aplicada', a, 'm²'], ...(prev ? [['Toneladas previstas (área × espessura × densidade)', prev, 't'], ['Aplicado − previsto', t - prev, 't']] : []), ...(n(c.densidade) ? [['Volume aplicado (toneladas ÷ densidade)', t / n(c.densidade), 'm³']] : []), ...(prev ? [['Volume previsto (área × espessura)', a * n(c.esp_projeto) / 100, 'm³']] : []), ['Taxa de aplicação', a ? t * 1000 / a : 0, 'kg/m²'], ...(lt ? [['Pintura de ligação (área × taxa)', lt, 'L']] : []), ['Espessura média', esp, 'cm']], qtd: t, un: 't',
         pintura: lt > 0 ? { area: a, litros: lt, taxa: n(c.pintura_taxa) } : null,
         alerta: fora ? `Espessura média de ${num(esp)} cm fora da tolerância (projeto ${num(c.esp_projeto)} ± ${num(c.tolerancia)} cm): ${num(t, 2)} t aplicadas para ${num(prev, 2)} t previstas.` : null } } },
   taxas: { nome: 'Taxas por bandeja (ligante ou agregado)', linhasPapel: 15,
@@ -200,19 +206,23 @@ function imprimirEmBranco(tipo, f, obra) {
 
 function Editor({ id, itens, insumos, depositos, veiculos, equipamentos, onClose }) {
   const { obra, servicos } = useApp()
-  const [ctx, setCtx] = useState({ tickets: [], mats: [] }); const [todosIns, setTodosIns] = useState(false)
+  const [ctx, setCtx] = useState({ tickets: [], mats: [], preco: null }); const [todosIns, setTodosIns] = useState(false)
   const [f, setF] = useState(null); const [ls, setLs] = useState([]); const [ids, setIds] = useState([]); const [err, setErr] = useState(null); const [ocupado, setOcupado] = useState(false); const [sujo, setSujo] = useState(false)
   const carregar = async () => { const [fi, li] = await Promise.all([q(sb.from('fichas').select('*').eq('id', id).single()), q(sb.from('ficha_linhas').select('*').eq('ficha_id', id).order('ordem'))])
     setF(fi); setLs(li.length ? li.map((l) => ({ ...l.dados })) : [{}]); setIds(li.map((l) => l.id)); setSujo(false)
     // tickets da usina no dia (conferência da aplicação) e materiais do serviço (filtro da lista de insumos)
     const [tk, sm] = await Promise.all([fi.tipo === 'aplicacao' ? sb.rpc('usina_tickets_dia', { p_obra: fi.obra_id, p_data: fi.data }).then((x) => x.data || []) : [], sb.from('servico_materiais').select('insumo_id').eq('servico', fi.servico).then((x) => (x.data || []).map((y) => y.insumo_id))])
-    setCtx({ tickets: tk, mats: sm }) }
+    const pr = fi.tipo === 'viagens' && fi.cabecalho?.veiculo_id ? (await sb.rpc('viagem_preco', { p_obra: fi.obra_id, p_veiculo: fi.cabecalho.veiculo_id, p_data: fi.data })).data?.[0] || null : null
+    setCtx({ tickets: tk, mats: sm, preco: pr }) }
   useEffect(() => { carregar().catch((e) => setErr(e.message)) /* eslint-disable-next-line */ }, [id])
   if (!f) return <Modal titulo="Ficha" onClose={() => onClose(false)}>{err ? <Erro msg={err} /> : <Carregando />}</Modal>
   const T = TIPOS[f.tipo]; const edita = !f.conferida
   const validas = ls.filter((l) => Object.values(l).some((v) => v !== '' && v != null))
   const r = T.calc(f.cabecalho || {}, validas)
   const avisos = T.conf ? T.conf(f.cabecalho || {}, validas, ctx) : []
+  const lcs = (T.lc || []).filter((x) => !x[3] || x[3](ctx))   // coluna calculada que depende do preço só aparece para quem pode ver o preço
+  const pv = f.tipo === 'viagens' && ctx.preco && Number(ctx.preco.preco) > 0 ? ctx.preco : null
+  const valorViagens = !pv ? null : pv.modalidade === 'viagem' ? validas.length * Number(pv.preco) : pv.modalidade === 'momento' ? (r.momento || 0) * Number(pv.preco) : null
   const pint = f.cabecalho?._pint || {}
   // materiais consumidos: o controller diz qual insumo do cadastro é cada um e de qual depósito saiu
   const mats = (r.mat || []).filter(([, v]) => v > 0); const mSel = f.cabecalho?._mat || {}
@@ -226,8 +236,9 @@ function Editor({ id, itens, insumos, depositos, veiculos, equipamentos, onClose
   const escolherOrigem = async (idDep) => { const d = depositos.find((x) => x.id === idDep); if (!d) return setCabs({ origem_id: '' })
     const loc = (await sb.rpc('deposito_local', { p_deposito: d.id, p_data: f.data })).data?.[0] || d
     setCabs({ origem_id: d.id, destino: d.nome, ...(loc.estaca != null ? { estaca_origem: loc.estaca } : {}), ...(loc.afastamento_m != null ? { afast: loc.afastamento_m } : {}) }) }
-  const escolherVeiculo = async (idV) => { const v = veiculos.find((x) => x.id === idV); if (!v) return setCabs({ veiculo_id: '' })
+  const escolherVeiculo = async (idV) => { const v = veiculos.find((x) => x.id === idV); if (!v) { setCtx((c) => ({ ...c, preco: null })); return setCabs({ veiculo_id: '' }) }
     const cub = (await sb.rpc('cubagem_em', { p_veiculo: v.id, p_data: f.data })).data   // cubagem em vigor na data da ficha
+    sb.rpc('viagem_preco', { p_obra: f.obra_id, p_veiculo: v.id, p_data: f.data }).then((x) => setCtx((c) => ({ ...c, preco: x.data?.[0] || null })))   // preço contratado do transportador
     setCabs({ veiculo_id: v.id, placa: v.placa + (v.prefixo ? ' / ' + v.prefixo : ''), contratada: v.fornecedores?.razao || '', capacidade: cub ?? v.cubagem_m3 ?? f.cabecalho?.capacidade ?? '' }) }
   const salvar = async () => {
     await q(sb.from('fichas').update({ cabecalho: f.cabecalho, frente: f.frente || null, item_id: f.item_id || null, obs: f.obs || null }).eq('id', id))
@@ -251,6 +262,7 @@ function Editor({ id, itens, insumos, depositos, veiculos, equipamentos, onClose
         if (r.momento) extra.momento = Math.round(r.momento * 100) / 100
         const tr = trechosDe(T, f.cabecalho || {}, validas); if (tr.length) extra.trechos = tr
         if (f.cabecalho?.usina_id) extra.usina_id = f.cabecalho.usina_id
+        if (['fresa', 'reciclagem'].includes(f.tipo) && f.cabecalho?.carga_id) extra.equipamento_id = f.cabecalho.carga_id
         if (r.pintura && f.cabecalho?.pintura_servico) extra.pintura = { servico: f.cabecalho.pintura_servico, item_id: f.cabecalho.pintura_item || '', area: Math.round(r.pintura.area * 10000) / 10000, taxa: r.pintura.taxa,
           litros: Math.round((pint.qtd === '' || pint.qtd == null ? r.pintura.litros : n(pint.qtd)) * 10000) / 10000, insumo_id: pint.insumo_id || '', deposito_id: pint.deposito_id || '',
           trechos: validas.filter((l) => l.estaca_ini !== '' && l.estaca_ini != null).map((l) => ({ lado: l.lado || '', estaca_ini: n(l.estaca_ini), estaca_fim: nn(l.estaca_fim) ?? n(l.estaca_ini), largura: nn(l.largura), area: Math.round(ext(l) * n(l.largura) * 10000) / 10000 })) }
@@ -286,9 +298,9 @@ function Editor({ id, itens, insumos, depositos, veiculos, equipamentos, onClose
           <small>Escolhendo o veículo, a placa, a contratada e o volume vêm do cadastro (Cadastros → Fornecedores → Veículos de terceiros). O volume é o da cubagem em vigor na data da ficha.</small></label>}
         {f.tipo === 'viagens' && <label><span>Origem cadastrada (jazida, caixa de empréstimo, areal)</span><select disabled={!edita} value={f.cabecalho?.origem_id || ''} aria-label="Origem cadastrada" onChange={(e) => escolherOrigem(e.target.value)}>
           <option value="">(digitar a origem e a estaca)</option>{origens.map((d) => <option key={d.id} value={d.id}>{d.nome} · {d.tipo}</option>)}</select><small>Traz o nome, a estaca e o afastamento do depósito na data da ficha (Materiais e estoque → Depósitos).</small></label>}
-        {['viagens', 'bota_dentro', 'fresa'].includes(f.tipo) && <label><span>Equipamento cadastrado na frota</span><select disabled={!edita} value={f.cabecalho?.carga_id || ''} aria-label="Equipamento cadastrado"
-          onChange={(e) => { const x = equipamentos.find((y) => y.id === e.target.value); setCabs({ carga_id: x?.id || '', ...(x ? { [f.tipo === 'fresa' ? 'equipamento' : 'carga']: x.codigo } : {}) }) }}>
-          <option value="">(digitar)</option>{equipamentos.map((x) => <option key={x.id} value={x.id}>{x.codigo} · {x.descricao}</option>)}</select></label>}
+        {['viagens', 'bota_dentro', 'fresa', 'reciclagem'].includes(f.tipo) && <label><span>{f.tipo === 'reciclagem' ? 'Recicladora (equipamento cadastrado na frota)' : 'Equipamento cadastrado na frota'}</span><select disabled={!edita} value={f.cabecalho?.carga_id || ''} aria-label="Equipamento cadastrado"
+          onChange={(e) => { const x = equipamentos.find((y) => y.id === e.target.value); setCabs({ carga_id: x?.id || '', ...(x ? { [['fresa', 'reciclagem'].includes(f.tipo) ? 'equipamento' : 'carga']: x.codigo } : {}) }) }}>
+          <option value="">{f.tipo === 'reciclagem' ? '—' : '(digitar)'}</option>{equipamentos.map((x) => <option key={x.id} value={x.id}>{x.codigo} · {x.descricao}</option>)}</select>{['fresa', 'reciclagem'].includes(f.tipo) && <small>O equipamento vai para a produção e alimenta o pagamento por produção do contrato dele (Terceiros).</small>}</label>}
         {f.tipo === 'aplicacao' && <>
           <label><span>Usina de origem da massa</span><select disabled={!edita} value={f.cabecalho?.usina_id || ''} aria-label="Usina" onChange={(e) => { const d = depositos.find((x) => x.id === e.target.value); setCabs({ usina_id: d?.id || '', ...(d?.densidade ? { densidade: d.densidade } : {}) }) }}>
             <option value="">—</option>{depositos.filter((d) => d.tipo === 'Usina' && d.ativo !== false).map((d) => <option key={d.id} value={d.id}>{d.nome}</option>)}</select><small>Usina cadastrada em Materiais e estoque → Depósitos, com o traço e a densidade da massa.</small></label>
@@ -297,13 +309,13 @@ function Editor({ id, itens, insumos, depositos, veiculos, equipamentos, onClose
         {T.cab.map((c) => <label key={c.k}><span>{c.l}</span><input type={tipoInput(c)} step="any" disabled={!edita} value={f.cabecalho?.[c.k] ?? ''} onChange={(e) => setCab(c.k, e.target.value)} />{c.d && <small>{c.d}</small>}</label>)}
       </div>
       <div className="rolagem"><table className="ficha">
-        <thead><tr><th>Nº</th>{T.lin.map((c) => <th key={c.k}>{c.l}</th>)}{(T.lc || []).map(([l]) => <th key={l} className="dir">{l}</th>)}<th /></tr></thead>
+        <thead><tr><th>Nº</th>{T.lin.map((c) => <th key={c.k}>{c.l}</th>)}{lcs.map(([l]) => <th key={l} className="dir">{l}</th>)}<th /></tr></thead>
         <tbody>{ls.map((l, i) => <tr key={i}><td>{i + 1}</td>
           {T.lin.map((c, j) => <td key={c.k}>{c.op
             ? <select disabled={!edita} value={l[c.k] ?? ''} onChange={(e) => setL(i, c.k, e.target.value)} aria-label={`${c.l} linha ${i + 1}`}><option value="">—</option>{c.op.map((o) => <option key={o}>{o}</option>)}</select>
             : <input type={tipoInput(c)} step="any" disabled={!edita} value={l[c.k] ?? ''} onChange={(e) => setL(i, c.k, e.target.value)} aria-label={`${c.l} linha ${i + 1}`} style={{ textAlign: c.t === 'n' ? 'right' : 'left' }}
               onKeyDown={(e) => { if (e.key === 'Enter' && i === ls.length - 1 && j === T.lin.length - 1) { e.preventDefault(); setLs([...ls, {}]) } }} />}</td>)}
-          {(T.lc || []).map(([lb, fn, al]) => <td key={lb} className={'dir' + (al && al(l, i, ls, f.cabecalho || {}) ? ' neg' : '')} title={al && al(l, i, ls, f.cabecalho || {}) ? 'Fora da tolerância do projeto' : undefined}>{num(fn(l, i, ls, f.cabecalho || {}), 3)}</td>)}
+          {lcs.map(([lb, fn, al, _se, casas]) => <td key={lb} className={'dir' + (al && al(l, i, ls, f.cabecalho || {}) ? ' neg' : '')} title={al && al(l, i, ls, f.cabecalho || {}) ? 'Fora da tolerância do projeto' : undefined}>{num(fn(l, i, ls, f.cabecalho || {}, ctx), casas ?? 3)}</td>)}
           <td>{edita && ls.length > 1 && <button className="link perigo" aria-label={'Remover linha ' + (i + 1)} onClick={() => { setLs(ls.filter((_, j) => j !== i)); setSujo(true) }}>✕</button>}</td></tr>)}</tbody>
       </table></div>
       <div className="form"><label className="cheio"><span>Observações do apontador (chuva, parada, retrabalho, motivo de baixa produção)</span><textarea disabled={!edita} value={f.obs || ''} onChange={(e) => { setF({ ...f, obs: e.target.value }); setSujo(true) }} /></label>
@@ -311,6 +323,7 @@ function Editor({ id, itens, insumos, depositos, veiculos, equipamentos, onClose
         {f.anexo_path && <label><span>&nbsp;</span><button type="button" className="sec" onClick={verAnexo}>Abrir a ficha anexada</button></label>}</div>
       {edita && <div><button className="sec" onClick={() => setLs([...ls, {}])}>+ Linha</button> <small className="nota">Enter no último campo abre a próxima linha.</small></div>}
       <div className="cartoes">{r.res.map(([l, v, u]) => <div className="kpi" key={l}><span>{l}</span><b>{num(v, 3)}</b><small>{u}</small></div>)}</div>
+      {pv && <p className="nota"><b>Valor das viagens: {valorViagens == null ? 'pago por ' + pv.unidade : brl(valorViagens)}</b>{valorViagens != null && (pv.modalidade === 'viagem' ? ` = ${validas.length} viagem(ns) × ${brl(pv.preco)}` : ` = ${num(r.momento || 0, 2)} m³·km × ${brl(pv.preco)} por ${pv.unidade}`)}{valorViagens == null && ` (${brl(pv.preco)} por ${pv.unidade}); o valor entra pela medição do terceiro`}. Preço: {pv.origem}.</p>}
       {r.alerta && <p className="erro">{r.alerta}</p>}
       {avisos.length > 0 && <div className="aviso"><b>Conferência da ficha</b><ul style={{ margin: '6px 0 0 18px' }}>{avisos.map((a, i) => <li key={i}>{a}</li>)}</ul></div>}
       {f.tipo === 'aplicacao' && r.pintura && <section className="bloco"><div className="bloco-topo"><h3>Pintura de ligação lançada junto</h3></div>

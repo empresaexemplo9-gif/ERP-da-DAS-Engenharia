@@ -218,12 +218,16 @@ A implantação segue a ordem do documento: seção 1, depois 2, e assim por dia
 | 2 | Seção 2, apontamento de equipamentos: operador e serviço sugeridos, quilômetros do dia e pagamento por km, horas de manutenção com descrição, dia sem trabalho com motivo e à disposição da obra ou do proprietário com efeito na diária, no mensal e na garantia, folga de pagamento por período, alerta do ciclo de 60 dias, valor do dia | Entregue em 22/12/2026 (migração 0119) |
 | 3 | Seção 3, materiais, estoque e transporte: entrada por ticket com junção posterior à nota e conferência nota × tickets, caminhão e transporte (do fornecedor ou contratado pela obra) no ticket e na nota, distância em três parcelas e valor de cada viagem, frete das entradas por transportador, consumo previsto × comprado, aviso de produção sem baixa de material, foto do ticket | Entregue em 22/12/2026 (migração 0120) |
 | 4 | Seção 4, produção diária: usina de origem, lado, motorista e espessura medida na aplicação de CBUQ, conferência da viagem dividida com o ticket da usina, pintura de ligação lançada junto (área × taxa do laboratório), aviso por linha e em toneladas, trecho de cada linha gravado na produção, origem e equipamento de carga ligados aos cadastros, cubagem na data da ficha, veículo inativo recusado, filtro dos materiais do serviço, campos das fichas do cliente e seis fichas novas (bota-dentro por escavadeira, viagens de CBUQ, monitoramento de viagens, pesagem, óleo de queima, retirada de areia) | Entregue em 23/12/2026 (migração 0121) |
+| 5 | Seção 5, cálculos automáticos: valor de cada viagem na ficha (quantidade × distância × preço) com o preço do contrato aprovado do transportador valendo sobre o cadastro, DT mínimo por viagem, pagamento por produção em m³ (largura × espessura × extensão) filtrado pelo equipamento do contrato, frete das entradas por ticket na sugestão da medição, volume aplicado e previsto na aplicação de asfalto, programação do dia e eficiência = executado ÷ planejado, medição do terceiro = apurado − retenções + créditos − adiantamentos − descontos, com regra para o desconto abater ou não o custo | Entregue em 23/12/2026 (migração 0122) |
 
-### O que ficou de fora dos lotes 1 a 4
+### O que ficou de fora dos lotes 1 a 5
 
 - Filtro "só os materiais do serviço" (item 12.2): vale nas fichas do apontador; no lançamento direto da produção diária e em compras a lista continua completa.
 - Saída de óleo de queima e retirada de areia são fichas de controle: ainda não baixam nem dão entrada no estoque sozinhas (use a requisição avulsa e a entrada por ticket).
 - Encerrante inicial e final do comboio: entra com a seção 7.
+- Créditos, adiantamentos e descontos da medição são digitados; a entrada automática a partir de requisições, abastecimentos e manutenções vem com as seções 8 e 9.
+- O frete do ticket entra na medição do terceiro pela sugestão de quantidade (item do contrato com origem "entradas por ticket"); o preço usado é o do item do contrato.
+- Medição por período livre e documento com memória de cálculo para assinatura: seção 9.
 
 ### Definições a confirmar com o cliente
 
@@ -231,5 +235,7 @@ A implantação segue a ordem do documento: seção 1, depois 2, e assim por dia
 - Equipamentos durante a folga: o padrão é "à disposição da obra" (pagos). Confirmar a regra de cada contrato.
 - Dia de manutenção mecânica: continua valendo a franquia do contrato; para não pagar o dia, marque "à disposição do proprietário".
 - Estoque com ticket: o ticket dá a entrada na data da entrega; a nota que recebe tickets deixa de entrar no saldo e passa a valer só para o custo. Confirmar com o cliente se é assim que o fechamento com o fornecedor é feito.
-- Frete do ticket: o valor da viagem fica calculado e resumido por transportador; ainda não vira lançamento de custo nem entra sozinho na medição do terceiro (seções 5 e 9).
-
+- Frete do ticket: o valor da viagem fica calculado e resumido por transportador e a quantidade (t·km ou viagens) é sugerida na medição do terceiro. Confirmar se o pagamento segue o preço do contrato ou o preço do cadastro do veículo quando os dois existirem (hoje vale o contrato).
+- Desconto na medição do terceiro (diesel, peças, serviços fornecidos pela obra): o padrão reduz só o valor a pagar; a regra "Desconto na medição do terceiro" faz abater também o custo do serviço. Confirmar qual a empresa usa.
+- Pagamento por produção com equipamento no contrato: contam os lançamentos de produção daquele equipamento e, quando o lançamento não tem equipamento, os dos dias em que ele foi apontado no serviço. Confirmar se é assim que a recicladora é medida.
+- DT mínimo das viagens: passou a valer por viagem (cada viagem paga no mínimo a distância mínima), não sobre a média do dia.

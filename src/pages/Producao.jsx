@@ -20,9 +20,9 @@ export default function Producao() {
   // relatórios do mês: produção lançada, meta do plano aprovado, horas extras por equipe e consumo de materiais
   const { dados: rel } = useDados(async () => { const ini = mes + '-01', fim = fimDoMes(mes + '-01')
     const [prod, plano, he, cons] = await Promise.all([todos(() => sb.from('producao').select('data, servico, frente, lado, estaca_ini, estaca_fim, km_ini, km_fim, quantidade, unidade, momento, item_id').eq('obra_id', obra.id).gte('data', ini).lte('data', fim).order('data').order('id')),
-      sb.from('v_plan_servicos').select('servico, unidade, producao_dia').eq('obra_id', obra.id).eq('ano', Number(mes.slice(0, 4))).eq('status', 'aprovado').then((r) => r.data || []),
+      q(sb.rpc('producao_eficiencia', { p_obra: obra.id, p_ini: ini, p_fim: fim })),
       todos(() => sb.rpc('prod_he', { p_obra: obra.id, p_ini: ini, p_fim: fim }).order('data').order('equipe')).catch(() => []), sb.rpc('consumo_materiais', { p_obra: obra.id, p_ini: ini, p_fim: fim }).then((r) => r.data || [])])
-    return { prod, plano, he, cons } }, [obra.id, mes, n])
+    return { prod, efic: plano, he, cons } }, [obra.id, mes, n])
   if (!itens || !mat) return <Carregando />
   const item = (id) => itens.find((i) => i.id === id)
   // 1 estaca = 20 m; a quantidade é calculada pelas dimensões quando não é digitada
@@ -68,12 +68,19 @@ export default function Producao() {
         { k: 'conferido', label: 'Conferido pelo engenheiro', type: 'bool', ro: !eng }, { k: 'obs', label: 'Observação', type: 'textarea', hide: true },
       ]} />
       {rel && <>
-        <section className="bloco"><div className="bloco-topo"><h3>Produção de {mesBR(mes + '-01')} por dia e frente × meta do plano</h3><input type="month" value={mes} onChange={(e) => e.target.value && setMes(e.target.value)} aria-label="Mês dos relatórios" /></div>
-          <div className="rolagem" style={{ maxHeight: 420 }}><table><thead><tr><th>Data</th><th>Serviço</th><th>Frente</th><th className="dir">Executado</th><th className="dir">Meta do dia (plano)</th><th className="dir">% da meta</th></tr></thead>
-            <tbody>{Object.values(rel.prod.reduce((m, p) => { const k = p.data + '|' + p.servico + '|' + (p.frente || '') + '|' + p.unidade; m[k] = m[k] || { ...p, quantidade: 0 }; m[k].quantidade += Number(p.quantidade); return m }, {})).map((p, i) => { const pl = rel.plano.find((x) => x.servico === p.servico && (x.unidade || '').toLowerCase() === (p.unidade || '').toLowerCase()); const meta = Number(pl?.producao_dia) || 0; const pc = meta ? p.quantidade / meta * 100 : null
-              return <tr key={i}><td>{dataBR(p.data)}</td><td>{p.servico}</td><td>{p.frente || '—'}</td><td className="dir">{num(p.quantidade)} {p.unidade}</td><td className="dir">{meta ? num(meta) : '—'}</td><td className="dir">{pc == null ? '—' : <Selo tom={pc >= 100 ? 'ok' : pc >= 85 ? 'alerta' : 'ruim'}>{num(pc, 0)}%</Selo>}</td></tr> })}
-              {!rel.prod.length && <tr><td colSpan="6" className="vazio">Nenhuma produção lançada neste mês.</td></tr>}</tbody></table></div>
-          <p className="nota">A meta do dia é a produção por dia do planejamento aprovado do ano, na mesma unidade. Quando a frente não foi a única do serviço no dia, compare a soma do dia.</p></section>
+        <Crud table="producao_plano_dia" titulo={'Programação do dia · ' + mesBR(mes + '-01')} filter={{ obra_id: obra.id }} consulta={(c) => c.gte('data', mes + '-01').lte('data', fimDoMes(mes + '-01'))} order="data" asc={false} limite={200} chave={mes}
+          podeEditar={eh('diretor', 'engenheiro', 'controller')} defaults={{ obra_id: obra.id }} aoMudar={() => setN((x) => x + 1)} vazio="Nenhuma quantidade programada neste mês: a eficiência usa a produção por dia do planejamento anual aprovado."
+          cols={[{ k: 'data', label: 'Data', type: 'date', req: true, def: hojeISO() }, { k: 'servico', label: 'Serviço', type: 'select', req: true, options: servicos.map((s) => ({ v: s.codigo, l: s.codigo + ' · ' + s.nome })), fmt: (x) => x },
+            { k: 'quantidade', label: 'Quantidade planejada', type: 'number', req: true }, { k: 'unidade', label: 'Unidade', req: true, def: 'm²', dica: 'A mesma unidade do lançamento da produção (m², m³, t, m).' },
+            { k: 'obs', label: 'Observação', hide: true }, { k: 'por', label: 'Programado por', ro: true }]} />
+        <section className="bloco"><div className="bloco-topo"><h3>Eficiência de {mesBR(mes + '-01')}: executado ÷ planejado, por dia e serviço</h3><input type="month" value={mes} onChange={(e) => e.target.value && setMes(e.target.value)} aria-label="Mês dos relatórios" /></div>
+          <div className="rolagem" style={{ maxHeight: 420 }}><table><thead><tr><th>Data</th><th>Serviço</th><th>Frente</th><th className="dir">Executado</th><th className="dir">Planejado</th><th>Origem do planejado</th><th className="dir">Eficiência</th></tr></thead>
+            <tbody>{rel.efic.map((p, i) => <tr key={i}><td>{dataBR(p.data)}</td><td>{p.servico}</td><td>{p.frentes || '—'}</td><td className="dir">{num(p.executado)} {p.unidade}</td><td className="dir">{p.planejado != null ? num(p.planejado) : '—'}</td><td>{p.origem || <small className="nota">sem planejado</small>}</td>
+              <td className="dir">{p.eficiencia == null ? '—' : <Selo tom={p.eficiencia >= 100 ? 'ok' : p.eficiencia >= 85 ? 'alerta' : 'ruim'}>{num(p.eficiencia, 0)}%</Selo>}</td></tr>)}
+              {!rel.efic.length && <tr><td colSpan="7" className="vazio">Nenhuma produção lançada nem programada neste mês.</td></tr>}</tbody>
+            {(() => { const g = {}; for (const p of rel.efic) if (p.planejado != null) { const k = p.servico + '|' + p.unidade; g[k] = g[k] || { servico: p.servico, unidade: p.unidade, ex: 0, pl: 0 }; g[k].ex += Number(p.executado); g[k].pl += Number(p.planejado) }
+              return Object.values(g).length > 0 && <tfoot>{Object.values(g).map((x) => <tr key={x.servico + x.unidade}><td colSpan="3">{x.servico} no mês (dias com planejado)</td><td className="dir">{num(x.ex)} {x.unidade}</td><td className="dir">{num(x.pl)}</td><td /><td className="dir">{x.pl ? num(x.ex / x.pl * 100, 0) + '%' : '—'}</td></tr>)}</tfoot> })()}</table></div>
+          <p className="nota">Eficiência = quantidade executada ÷ quantidade planejada. O planejado é a programação do dia (quadro acima); sem ela, vale a produção por dia do planejamento anual aprovado, na mesma unidade. Dia programado sem produção aparece com 0%.</p></section>
         <section className="bloco"><div className="bloco-topo"><h3>Avanço físico por trecho</h3></div>
           <div className="rolagem" style={{ maxHeight: 360 }}><table><thead><tr><th>Serviço</th><th>Lado</th><th className="dir">De (estaca ou km)</th><th className="dir">Até</th><th className="dir">Extensão (m)</th><th>Data</th></tr></thead>
             <tbody>{rel.prod.filter((p) => (p.estaca_ini != null && p.estaca_fim != null) || (p.km_ini != null && p.km_fim != null)).sort((a, b) => a.servico.localeCompare(b.servico) || (a.estaca_ini ?? a.km_ini * 50) - (b.estaca_ini ?? b.km_ini * 50)).map((p, i) => { const est = p.estaca_ini != null && p.estaca_fim != null
