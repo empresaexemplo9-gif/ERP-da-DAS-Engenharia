@@ -380,3 +380,17 @@ button.sec.perigo:hover { background: #fdf1ef; border-color: var(--ruim); }
   .doc-med th, .doc-med td { padding: 5px 6px; }
   .doc-med thead th { letter-spacing: 0; font-size: 10px; }
 }
+
+/* financeiro: detalhe do título com os dados de um lado e os documentos do outro */
+.fin-det { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+.fin-det > div { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.fin-det .bloco { margin: 0; padding: 12px 14px; box-shadow: none; }
+.fin-det .bloco-topo h4 { flex: 1; }
+table.fin-ficha th { width: 34%; text-align: left; vertical-align: top; font-weight: 600; color: var(--suave); white-space: normal; background: none; text-transform: none; letter-spacing: 0; font-size: inherit; }
+table.fin-ficha td { overflow-wrap: anywhere; }
+button.chip-doc { display: inline-block; margin: 1px 4px 1px 0; padding: 1px 9px; border: 1px solid currentColor; border-radius: 99px; font-size: 12.5px; text-decoration: none; }
+button.chip-doc:hover { background: var(--azul-suave); }
+@media (max-width: 860px) { .fin-det { grid-template-columns: 1fr; } }
+table.fin-titulos td.fav { min-width: 160px; max-width: 230px; } table.fin-titulos td.desc { min-width: 240px; max-width: 340px; } table.fin-titulos td.desc small { display: block; } table.fin-titulos td.desc .docs { display: block; margin-top: 3px; }
+table.fin-titulos td.acoes { white-space: normal; min-width: 150px; } table.fin-titulos td.acoes > * { white-space: nowrap; }
+.corta2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }

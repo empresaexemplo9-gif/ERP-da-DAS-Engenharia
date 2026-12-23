@@ -2,8 +2,9 @@ import { useState } from 'react'
 import { sb, q, todos } from '../lib/sb'
 import { Crud } from '../lib/Crud'
 import { montarCnab240, lerRetorno240, formaDe } from '../lib/cnab'
-import { useDados, Erro, Carregando, Selo, Modal, brl, num, dataBR, hojeISO, fimDoMes, soma, tentar, avisar, confirmar, perguntar } from '../lib/util'
+import { useDados, Erro, Carregando, Selo, Modal, brl, num, dataBR, mesBR, hojeISO, fimDoMes, soma, tentar, avisar, confirmar, perguntar } from '../lib/util'
 import { useApp } from '../App'
+import { DetalheTitulo, BoletoForm, ConciliarVarios, ChipsDocs, SIT_BOLETO, raiz, ehReal, recebeBoleto, docsDe } from './FinTitulo'
 
 const SIT = { aberto: ['Em aberto', ''], programado: ['Programado', 'azul'], pago: ['Pago', 'ok'], pendente_aprovacao: ['Pendente de aprovação', 'alerta'], previsto: ['Previsão (prévia)', 'alerta'], projetado: ['Projetado', ''] }
 const ORIGEM = { compra: 'Compra', folha: 'Folha', evento: 'Férias / 13º / rescisão', dgp: 'DGP', guia_folha: 'Guia da folha', avulso: 'Guia / avulso', medicao: 'Medição', terceiro: 'Medição de terceiro', terc_med: 'Medição de terceiro (contrato)', locacao: 'Locação de equipamento', projetado: 'Planejamento / projeção', custo_proj: 'Planejamento / projeção' }
@@ -20,24 +21,28 @@ export const lerOFX = (txt) => [...txt.matchAll(/<STMTTRN>([\s\S]*?)(?=<STMTTRN>
 }).filter((x) => /^\d{4}-\d\d-\d\d$/.test(x.data) && x.fitid && Number.isFinite(x.valor) && x.valor !== 0)
 
 export default function Financeiro() {
-  const { obra, obras } = useApp()
+  const { obra, obras, regra } = useApp()
   const [aba, setAba] = useState('pagar'); const [todas, setTodas] = useState(true); const [filtro, setFiltro] = useState('abertos'); const [sel, setSel] = useState({}); const [emp, setEmp] = useState('')   // empresa do grupo (CNPJ): '' = por obra ou todas
   const [gran, setGran] = useState('semana'); const [mesBanco, setMesBanco] = useState(hojeISO().slice(0, 7)); const [contaExt, setContaExt] = useState(''); const [comProj, setComProj] = useState(true); const [rem, setRem] = useState(null); const [ret, setRet] = useState(null); const [bx, setBx] = useState(null)   // bx: baixa em preenchimento
+  const [det, setDet] = useState(null); const [bol, setBol] = useState(null); const [cv, setCv] = useState(null)   // detalhe do título, boleto em registro e conciliação com vários títulos
   const { dados, erro, recarregar } = useDados(async () => {
     const pEmp = emp === 'principal' ? null : emp
-    const [comps, tit, contasTodas, movs, meds, extrato, caixa, repor, emps] = await Promise.all([
+    const [comps, tit, contasTodas, movs, meds, extrato, caixa, repor, emps, info, boletos, anexos, obs] = await Promise.all([
       todos(() => sb.from('fin_comprovantes').select('origem, origem_id, path').order('origem').order('origem_id')).catch(() => []),
       todos(() => (emp ? sb.rpc('fin_titulos_cnpj', { p_empresa: pEmp }) : sb.rpc('fin_titulos', { p_obra: todas ? null : obra.id })).order('origem').order('origem_id').order('vencimento').order('valor')), q(sb.from('fin_contas').select('*').order('nome')), todos(() => sb.from('fin_movimentos').select('*').order('data', { ascending: false }).order('id')),
       q(sb.from('medicoes').select('id, nf_data, medicao_nf(*)')), Promise.all([0, 1000].map((i) => q(sb.from('fin_extrato').select('*').order('data', { ascending: false }).order('id').range(i, i + 999)))).then((p) => p.flat()),
       todos(() => sb.from('lancamentos_custo').select('*').eq('obra_id', obra.id).eq('origem', 'caixa').eq('cancelado', false).order('data', { ascending: false }).order('id')),
       q(sb.rpc('caixa_a_repor', { p_obra: obra.id })),
       sb.from('empresas_cnpj').select('id, razao, cnpj').eq('ativo', true).order('razao').then((r) => r.data || []),
+      // o que acompanha cada título: dados bancários, mês de referência, centro de custo, ordens de compra e documentos; boletos registrados; anexos e observações do financeiro
+      todos(() => sb.rpc('fin_titulos_info', { p_obra: null }).order('origem').order('origem_id')).catch(() => []), q(sb.rpc('fin_boletos_lista')).catch(() => []),
+      todos(() => sb.from('fin_anexos').select('*').order('em').order('id')).catch(() => []), todos(() => sb.from('fin_obs').select('*').order('origem').order('origem_id')).catch(() => []),
     ])
     // com a empresa escolhida, bancos e conciliação mostram só as contas dela (a principal fica com as contas sem empresa)
     // o saldo de uma conta bancária não depende do filtro: usa todos os títulos pagos nela, de qualquer obra ou empresa
     const titBanco = emp || !todas ? await todos(() => sb.rpc('fin_titulos', { p_obra: null }).order('origem').order('origem_id').order('vencimento').order('valor')) : tit
     const contas = emp ? contasTodas.filter((c) => (emp === 'principal' ? !c.empresa_cnpj_id : c.empresa_cnpj_id === emp)) : contasTodas
-    return { tit, titBanco, contas, movs, meds, extrato, caixa, repor: Number(repor) || 0, comps, emps }
+    return { tit, titBanco, contas, movs, meds, extrato, caixa, repor: Number(repor) || 0, comps, emps, info, boletos: boletos || [], anexos, obs }
   }, [obra.id, todas, emp])
   if (erro) return <Erro msg={erro} />
   if (!dados) return <Carregando />
@@ -118,12 +123,37 @@ export default function Financeiro() {
   const anexarComp = (t, arq) => arq && tentar(async () => { const p = `${t.obra_id || '00000000-0000-0000-0000-000000000000'}/financeiro/${Date.now()}-${arq.name.replace(/[^\w.\-]/g, '_')}`
     const { error } = await sb.storage.from('anexos').upload(p, arq); if (error) throw new Error(error.message)
     await q(sb.rpc('fin_comprovante', { p_origem: t.origem, p_id: t.origem_id, p_path: p })) }, recarregar, 'Comprovante anexado.')
-  const abrirComp = (t) => tentar(async () => { const { data, error } = await sb.storage.from('anexos').createSignedUrl(compDe(t), 300); if (error) throw new Error(error.message); window.open(data.signedUrl, '_blank', 'noopener') })
   // fatura do locador: anexada na medição de locação aprovada do equipamento no mês do título
   const abrirFatura = (t) => tentar(async () => { const [ob, data, ...cod] = t.origem_id.split('#')[0].split(':')
     const ms = await q(sb.from('equip_medicoes').select('anexo_path, equipamentos!inner(codigo)').eq('obra_id', ob).eq('competencia', data.slice(0, 7) + '-01').eq('status', 'aprovada').eq('equipamentos.codigo', cod.join(':')))
     const p = ms[0]?.anexo_path; if (!p) throw new Error('A medição de locação deste equipamento não tem fatura anexada. Peça ao ADM de equipamentos para anexar em “Equipamentos e diesel › Medição de locação”.')
     const { data: u, error } = await sb.storage.from('equip').createSignedUrl(p, 300); if (error) throw new Error(error.message); window.open(u.signedUrl, '_blank', 'noopener') })
+  // ---------- o que acompanha o título: informações da origem, boleto, anexos e observação (a baixa parcial usa os do título de origem)
+  const infoDe = new Map(dados.info.map((i) => [i.origem + ':' + i.origem_id, i])); const obsDe = new Map(dados.obs.map((o) => [o.origem + ':' + o.origem_id, o]))
+  const boletoDe = new Map(dados.boletos.flatMap((b) => (b.titulos || []).map((x) => [x.origem + ':' + x.origem_id, b])))
+  const anexosDe = new Map(); dados.anexos.forEach((a) => { const k = a.origem + ':' + a.origem_id; anexosDe.set(k, [...(anexosDe.get(k) || []), a]) })
+  const ctx = (t) => { const k = raiz(t); return { info: infoDe.get(k), boleto: t.tipo === 'pagar' ? boletoDe.get(k) : null, anexos: anexosDe.get(k) || [], obs: obsDe.get(k), comp: compDe(t) } }
+  const rotOrigem = (t) => (infoDe.get(raiz(t))?.grupo?.startsWith('fech:') ? 'Requisições do fornecedor' : ORIGEM[t.origem])
+  const ordensDe = (t) => (infoDe.get(raiz(t))?.ordens || []).map((o) => o.numero).join(', ')
+  const original = (k) => soma(dados.titBanco.filter((t) => raiz(t) === k), (t) => t.valor)   // saldo em aberto mais as baixas parciais
+  const titulosDe = (b) => (b.titulos || []).map((x) => { const k = x.origem + ':' + x.origem_id; const p = dados.titBanco.find((t) => chave(t) === k); return p && { ...p, original: original(k) } }).filter(Boolean)
+  const divergente = (t) => ['maior', 'menor'].includes(boletoDe.get(raiz(t))?.situacao)
+  // boleto: os candidatos são os títulos do mesmo favorecido ainda sem boleto; o fechamento do fornecedor já vem com todos os seus títulos marcados
+  const abrirBoleto = (b, base) => { const marc = b ? (b.titulos || []).map((x) => x.origem + ':' + x.origem_id) : base.map(raiz); const fav = (b ? titulosDe(b)[0] : base[0])?.favorecido
+    const cand = dados.titBanco.filter((t) => recebeBoleto(t) && t.favorecido === fav && (!boletoDe.get(raiz(t)) || boletoDe.get(raiz(t)).id === b?.id) && (t.situacao !== 'pago' || marc.includes(raiz(t)) || t.pago_em >= mais(hoje, -45)))
+      .map((t) => ({ ...t, original: original(raiz(t)) })).sort(ord)
+    setBol({ boleto: b, marcados: marc, candidatos: cand }) }
+  const grupoDe = (t) => { const p = dados.titBanco.find((o) => chave(o) === raiz(t)) || t; const g = infoDe.get(raiz(p))?.grupo
+    return g?.startsWith('fech:') ? dados.titBanco.filter((o) => recebeBoleto(o) && infoDe.get(raiz(o))?.grupo === g && !boletoDe.get(raiz(o))) : [p] }
+  const boletoSelecionados = () => { const itens = pagar.filter((t) => sel[chave(t)] && emAberto(t))
+    if (new Set(itens.map((t) => t.favorecido)).size > 1) return avisar('Um boleto paga títulos de um só favorecido. Marque títulos do mesmo fornecedor.')
+    const ja = itens.find((t) => boletoDe.get(raiz(t))); if (ja) return avisar(`“${ja.documento || ja.descricao}” já tem boleto registrado. Abra “Detalhes” para corrigir.`)
+    abrirBoleto(null, itens) }
+  const programarBoleto = async (b, itens) => { if (semConta()) return
+    const r = await perguntar(`Programar ${itens.length} título(s) do boleto`, [{ k: 'data', label: 'Data do pagamento', type: 'date', req: true, def: b.vencimento < hoje ? hoje : b.vencimento }, { k: 'conta', label: 'Conta bancária', req: true, options: optContas, def: optContas.length === 1 ? optContas[0].v : '' }, { k: 'forma', label: 'Forma', options: FORMAS, def: 'Boleto' }],
+      { msg: `Boleto de ${brl(b.valor)} com vencimento em ${dataBR(b.vencimento)}. Os títulos em aberto somam ${brl(soma(itens, (t) => t.valor))}.`, ok: 'Programar' })
+    r && tentar(() => q(sb.rpc('fin_programar', { p_itens: itens.map((t) => ({ origem: t.origem, origem_id: t.origem_id })), p_data: r.data, p_conta: r.conta, p_forma: r.forma || null })), recarregar, 'Pagamentos programados.') }
+  const tDet = det && (dados.tit.find((t) => chave(t) === det) || dados.titBanco.find((t) => chave(t) === det))
   // ---------- saldos por conta
   const saldo = (c) => Number(c.saldo_inicial) + soma(dados.titBanco.filter((t) => t.situacao === 'pago' && t.conta_id === c.id && t.pago_em >= c.data_saldo), (t) => (t.tipo === 'receber' ? 1 : -1) * t.valor_pago)
     + soma(dados.movs.filter((m) => m.conta_id === c.id && m.data >= c.data_saldo), (m) => m.valor)
@@ -140,26 +170,29 @@ export default function Financeiro() {
     const fecha = abre + ent - sai + mvMes
     return { c, abre, ent, sai, mvMes, fecha, progSai, progEnt, proj: fecha - progSai + progEnt } })
 
-  const Linhas = ({ lista, rec }) => (<div className="rolagem"><table>
-    <thead><tr>{!rec && <th />}<th>Vencimento</th><th>Obra</th><th>{rec ? 'Cliente' : 'Favorecido'}</th><th>Descrição</th><th>Origem</th><th className="dir">Valor</th><th>Situação</th><th /></tr></thead>
-    <tbody>{lista.map((t) => { const atraso = emAberto(t) && t.vencimento < hoje
+  const Linhas = ({ lista, rec }) => (<div className="rolagem"><table className="fin-titulos">
+    <thead><tr>{!rec && <th />}<th>Vencimento</th><th>Obra</th><th>{rec ? 'Cliente' : 'Favorecido'}</th><th>Descrição e documentos</th><th>Origem · mês ref. · CC</th><th className="dir">Valor</th><th>Situação</th><th /></tr></thead>
+    <tbody>{lista.map((t) => { const atraso = emAberto(t) && t.vencimento < hoje; const real = ehReal(t); const X = real ? ctx(t) : {}; const docs = real ? docsDe(t, X) : []; const obsTxt = [X.info?.obs, X.obs?.obs].filter(Boolean).join(' · ')
       return <tr key={chave(t)}>{!rec && <td>{emAberto(t) && <input type="checkbox" checked={!!sel[chave(t)]} onChange={(e) => setSel({ ...sel, [chave(t)]: e.target.checked })} aria-label={'Selecionar ' + (t.documento || t.descricao)} />}</td>}
-        <td style={{ whiteSpace: 'nowrap' }}>{dataBR(t.vencimento)}{atraso && <><br /><Selo tom="ruim">{dias(hoje, t.vencimento)} dia(s) de atraso</Selo></>}</td><td>{cod(t.obra_id)}</td><td>{t.favorecido || '—'}</td>
-        <td style={{ maxWidth: 320 }}>{t.descricao}<br /><small className="nota">{t.documento}</small></td><td>{ORIGEM[t.origem]}</td>
+        <td style={{ whiteSpace: 'nowrap' }}>{dataBR(t.vencimento)}{atraso && <><br /><Selo tom="ruim">{dias(hoje, t.vencimento)} dia(s) de atraso</Selo></>}</td><td>{cod(t.obra_id)}</td><td className="fav">{t.favorecido || '—'}{!rec && X.info?.banco && <><br /><small className="nota">{X.info.banco}</small></>}</td>
+        <td className="desc"><span className="corta2" title={t.descricao}>{t.descricao}</span><small className="nota">{t.documento}</small>{obsTxt && <small className="nota corta2" title={obsTxt}>Obs.: {obsTxt}</small>}{docs.length > 0 && <span className="docs"><ChipsDocs docs={docs} aoVerTodos={() => setDet(chave(t))} /></span>}</td>
+        <td>{rotOrigem(t)}{X.info?.referencia && <><br /><small className="nota">{mesBR(X.info.referencia)}{X.info.cc || X.info.servico ? ' · ' + (X.info.cc || X.info.servico) : ''}</small></>}</td>
         <td className="dir">{brl(t.valor)}{t.situacao === 'pago' && Number(t.valor_pago) !== Number(t.valor) && <><br /><small className="nota">{rec ? 'recebido' : 'pago'} {brl(t.valor_pago)}</small></>}</td>
         <td><Selo tom={SIT[t.situacao][1]}>{rec && t.situacao === 'pago' ? 'Recebido' : SIT[t.situacao][0]}</Selo>
           {t.situacao === 'programado' && <><br /><small className="nota">{dataBR(t.programado_para)} · {nomeConta(t.conta_id)}{t.forma ? ' · ' + t.forma : ''}</small></>}
-          {t.situacao === 'pago' && <><br /><small className="nota">{dataBR(t.pago_em)}{t.conta_id ? ' · ' + nomeConta(t.conta_id) : ''}</small></>}</td>
+          {t.situacao === 'pago' && <><br /><small className="nota">{dataBR(t.pago_em)}{t.conta_id ? ' · ' + nomeConta(t.conta_id) : ''}</small></>}
+          {X.boleto && <><br /><button className="link" style={{ padding: 0 }} onClick={() => setDet(chave(t))} title={`Boleto de ${brl(X.boleto.valor)} × ordens de ${brl(X.boleto.soma)}`}><Selo tom={SIT_BOLETO[X.boleto.situacao][1]}>{{ confere: 'Boleto confere', aceito: 'Boleto aceito', maior: 'Boleto diverge', menor: 'Boleto diverge' }[X.boleto.situacao] || 'Boleto'}</Selo></button></>}</td>
         <td className="acoes">{emAberto(t) && <button className="link" onClick={() => baixar(t)}>{rec ? 'Receber' : 'Pagar'}</button>}
-          {t.situacao === 'pago' && !t.origem_id.includes('#') && t.obra_id && (compDe(t) ? <button className="link" onClick={() => abrirComp(t)}>Comprovante</button>
+          {real && <button className="link" onClick={() => setDet(chave(t))}>Detalhes</button>}
+          {t.situacao === 'pago' && !t.origem_id.includes('#') && t.obra_id && (compDe(t) ? null
             : <label className="link" style={{ cursor: 'pointer' }}>Anexar comprovante<input type="file" accept=".pdf,image/*" hidden onChange={(e) => { anexarComp(t, e.target.files[0]); e.target.value = '' }} aria-label={'Comprovante de ' + (t.documento || t.descricao)} /></label>)}
-          {t.origem === 'locacao' && <button className="link" onClick={() => abrirFatura(t)}>Fatura do locador</button>}
+          {t.origem === 'locacao' && !(X.info?.docs || []).length && <button className="link" onClick={() => abrirFatura(t)}>Fatura do locador</button>}
           {emAberto(t) && <button className="link" onClick={() => parcial(t)}>Parcial</button>}
           {rec && t.origem === 'medicao' && t.situacao === 'aberto' && <button className="link" onClick={() => retencoes(t)}>Retenções</button>}
           {t.situacao === 'pago' && <button className="link perigo" onClick={() => estornar(t)}>Estornar</button>}
           {t.origem === 'avulso' && emAberto(t) && <button className="link perigo" onClick={() => cancelarAvulso(t)}>Cancelar</button>}</td></tr> })}
       {!lista.length && <tr><td colSpan="9" className="vazio">Nenhum título.</td></tr>}</tbody></table></div>)
-  const filtrar = (l) => l.filter((t) => (filtro === 'abertos' ? emAberto(t) : filtro === 'todos' ? true : t.situacao === filtro)).sort(ord)
+  const filtrar = (l) => l.filter((t) => (filtro === 'abertos' ? emAberto(t) : filtro === 'todos' ? true : filtro === 'boleto_div' ? divergente(t) : t.situacao === filtro)).sort(ord)
 
   // ---------- fluxo de caixa
   const passo = { dia: 1, semana: 7, mes: 30 }[gran]; const nFut = { dia: 21, semana: 12, mes: 12 }[gran]
@@ -178,15 +211,25 @@ export default function Financeiro() {
 
   // ---------- conciliação
   const linhasExt = dados.extrato.filter((e) => e.conta_id === contaExt)
-  const usados = new Set(dados.extrato.filter((e) => e.conciliado).map((e) => e.ref_tipo + '|' + e.ref_id))
+  const usados = new Set(dados.extrato.filter((e) => e.conciliado).flatMap((e) => (e.ref_tipo === 'titulos' ? (e.refs || []).map((r) => 'titulo|' + r) : [e.ref_tipo + '|' + e.ref_id])))
+  // baixas da conta ainda sem conciliação, no mesmo sentido do lançamento do extrato
+  const baixasLivres = (e, d = 10) => dados.titBanco.filter((t) => t.situacao === 'pago' && t.conta_id === e.conta_id && (t.tipo === 'receber') === (e.valor > 0) && Math.abs(dias(t.pago_em, e.data)) <= d && !usados.has('titulo|' + chave(t)))
+  // um débito que paga vários títulos: os do mesmo boleto ou do mesmo favorecido baixados no mesmo dia, quando a soma fecha com o extrato
+  const grupoSug = (e) => { const gs = {}; baixasLivres(e, 3).forEach((t) => { const b = boletoDe.get(raiz(t)); [b && 'b:' + b.id, 'f:' + (t.favorecido || '') + '|' + t.pago_em].filter(Boolean).forEach((g) => { (gs[g] = gs[g] || []).push(t) }) })
+    const g = Object.entries(gs).find(([, ts]) => ts.length > 1 && Math.abs(soma(ts, (t) => t.valor_pago) - Math.abs(e.valor)) < 0.005); if (!g) return null
+    const b = g[0].startsWith('b:') ? boletoDe.get(raiz(g[1][0])) : null
+    return { tipo: 'titulos', ids: g[1].map(chave), txt: `${g[1].length} ${e.valor > 0 ? 'recebimentos' : 'pagamentos'}: ${g[1][0].favorecido || ''}${b ? ' · boleto ' + (b.numero || brl(b.valor)) : ''} (${[...new Set(g[1].map((t) => t.documento || t.descricao))].slice(0, 3).join('; ')})` } }
+  const refTxt = (e) => { if (e.ref_tipo === 'movimento') { const m = dados.movs.find((m) => m.id === e.ref_id); return m ? 'Movimento: ' + m.descricao : '' }
+    const ts = (e.ref_tipo === 'titulos' ? e.refs || [] : [e.ref_id]).map((k) => dados.titBanco.find((t) => chave(t) === k)).filter(Boolean)
+    return ts.length ? (ts.length > 1 ? `${ts.length} títulos (${brl(soma(ts, (t) => t.valor_pago))}): ` : '') + [...new Set(ts.map((t) => `${t.favorecido || ''} · ${t.documento || t.descricao}`))].slice(0, 3).join('; ') : '' }
   const sugestao = (e) => { const t = dados.titBanco.find((t) => t.situacao === 'pago' && t.conta_id === e.conta_id && Math.abs((t.tipo === 'receber' ? 1 : -1) * t.valor_pago - e.valor) < 0.005 && Math.abs(dias(t.pago_em, e.data)) <= 3 && !usados.has('titulo|' + chave(t)))
     if (t) return { tipo: 'titulo', id: chave(t), txt: `${t.tipo === 'receber' ? 'Recebimento' : 'Pagamento'}: ${t.favorecido || ''} · ${t.documento || t.descricao} (${dataBR(t.pago_em)})` }
     const m = dados.movs.find((m) => m.conta_id === e.conta_id && Math.abs(m.valor - e.valor) < 0.005 && Math.abs(dias(m.data, e.data)) <= 3 && !usados.has('movimento|' + m.id))
-    return m ? { tipo: 'movimento', id: m.id, txt: `Movimento: ${m.descricao} (${dataBR(m.data)})` } : null }
+    return m ? { tipo: 'movimento', id: m.id, txt: `Movimento: ${m.descricao} (${dataBR(m.data)})` } : grupoSug(e) }
   const importar = (arq) => arq && tentar(async () => { const linhas = lerOFX(await arq.text()); if (!linhas.length) throw new Error('Não encontrei lançamentos neste arquivo. Confira se é um extrato OFX.')
     await q(sb.from('fin_extrato').upsert(linhas.map((l) => ({ ...l, conta_id: contaExt })), { onConflict: 'conta_id,fitid', ignoreDuplicates: true })); avisar(`${linhas.length} lançamento(s) lidos; os já importados foram ignorados.`, 'ok') }, recarregar)
-  const conciliar = (e, s) => tentar(() => q(sb.from('fin_extrato').update({ conciliado: true, ref_tipo: s.tipo, ref_id: s.id }).eq('id', e.id)), recarregar)
-  const desfazer = (e) => tentar(() => q(sb.from('fin_extrato').update({ conciliado: false, ref_tipo: null, ref_id: null }).eq('id', e.id)), recarregar)
+  const conciliar = (e, s) => tentar(() => (s.tipo === 'movimento' ? q(sb.from('fin_extrato').update({ conciliado: true, ref_tipo: s.tipo, ref_id: s.id }).eq('id', e.id)) : q(sb.rpc('fin_conciliar', { p_extrato: e.id, p_refs: s.tipo === 'titulos' ? s.ids : [s.id] }))), recarregar)
+  const desfazer = (e) => tentar(() => q(sb.from('fin_extrato').update({ conciliado: false, ref_tipo: null, ref_id: null, refs: null }).eq('id', e.id)), recarregar)
   const virarMovimento = async (e) => { const r = await perguntar('Lançar como movimento da conta', [{ k: 'tipo', label: 'Tipo', req: true, def: 'tarifa', options: [['tarifa', 'Tarifa bancária'], ['transferencia', 'Transferência entre contas'], ['aporte', 'Aporte / retirada'], ['rendimento', 'Rendimento'], ['outro', 'Outro']].map(([v, l]) => ({ v, l })) }, { k: 'descricao', label: 'Descrição', req: true, def: e.memo }],
       { msg: `${dataBR(e.data)} · ${brl(e.valor)}. Use para o que não é pagamento nem recebimento de obra.`, ok: 'Lançar e conciliar' })
     r && tentar(async () => { const m = await q(sb.from('fin_movimentos').insert({ conta_id: e.conta_id, data: e.data, valor: e.valor, tipo: r.tipo, descricao: r.descricao }).select().single()); await q(sb.from('fin_extrato').update({ conciliado: true, ref_tipo: 'movimento', ref_id: m.id }).eq('id', e.id)) }, recarregar) }
@@ -208,15 +251,16 @@ export default function Financeiro() {
 
       {aba === 'pagar' && <section className="bloco">
         <div className="bloco-topo"><h3>Contas a pagar {emp ? '· ' + nomeEmp : todas ? '· todas as obras' : '· ' + obra.codigo}</h3>
-          <SelFiltro opcoes={[['abertos', 'Em aberto e programados'], ['programado', 'Só programados'], ['pendente_aprovacao', 'Pendentes de aprovação'], ['projetado', 'Custo projetado'], ['pago', 'Pagos'], ['todos', 'Todos']]} />
-          <button className="sec" onClick={novoAvulso}>+ Guia / título avulso</button><button className="sec" onClick={remessa}>Arquivo para o banco</button><label className="botao sec" style={{ cursor: 'pointer' }}>Ler retorno do banco<input type="file" accept=".ret,.rem,.txt" hidden onChange={abrirRetorno} aria-label="Arquivo de retorno do banco" /></label><button disabled={!selecionados.length} onClick={programar}>Programar {selecionados.length || ''} selecionado(s)</button></div>
+          <SelFiltro opcoes={[['abertos', 'Em aberto e programados'], ['programado', 'Só programados'], ['pendente_aprovacao', 'Pendentes de aprovação'], ['boleto_div', 'Boleto divergente'], ['projetado', 'Custo projetado'], ['pago', 'Pagos'], ['todos', 'Todos']]} />
+          <button className="sec" onClick={novoAvulso}>+ Guia / título avulso</button><button className="sec" onClick={remessa}>Arquivo para o banco</button><label className="botao sec" style={{ cursor: 'pointer' }}>Ler retorno do banco<input type="file" accept=".ret,.rem,.txt" hidden onChange={abrirRetorno} aria-label="Arquivo de retorno do banco" /></label><button className="sec" disabled={!selecionados.length} onClick={boletoSelecionados} title="Marque os títulos que o boleto paga">Registrar boleto</button><button disabled={!selecionados.length} onClick={programar}>Programar {selecionados.length || ''} selecionado(s)</button></div>
         <div className="cartoes">
           <div className={'kpi' + (pagar.some((t) => emAberto(t) && t.vencimento < hoje) ? ' destaque' : '')}><span>Vencidos</span><b>{brl(soma(pagar.filter((t) => emAberto(t) && t.vencimento < hoje), (t) => t.valor))}</b></div>
           <div className="kpi"><span>Vencem em 7 dias</span><b>{brl(soma(pagar.filter((t) => emAberto(t) && t.vencimento >= hoje && t.vencimento <= mais(hoje, 7)), (t) => t.valor))}</b></div>
           <div className="kpi"><span>Agenda de hoje</span><b>{brl(soma(pagar.filter((t) => t.situacao === 'programado' && t.programado_para === hoje), (t) => t.valor))}</b><small>programado para {dataBR(hoje)}</small></div>
           <div className="kpi"><span>Pendente de aprovação</span><b>{brl(soma(pagar.filter((t) => t.situacao === 'pendente_aprovacao'), (t) => t.valor))}</b><small>ainda não pode ser pago</small></div>
         </div>
-        <p className="nota">Tudo o que aparece aqui nasceu de uma compra, folha, recibo ou DGP já lançado nas outras telas. Só pode ser programado ou pago o que já foi aprovado.</p>
+        {(() => { const div = dados.boletos.filter((b) => ['maior', 'menor'].includes(b.situacao) && titulosDe(b).some(emAberto)); return div.length > 0 && <p className="aviso"><b>{div.length} boleto(s) não fecham com a soma das ordens de compra</b>: {div.slice(0, 3).map((b) => `${b.favorecido || '—'} (boleto ${brl(b.valor)} × ordens ${brl(b.soma)})`).join('; ')}{div.length > 3 ? '…' : ''}. <button className="link" onClick={() => setFiltro('boleto_div')}>Ver esses títulos</button></p> })()}
+        <p className="nota">Tudo o que aparece aqui nasceu de uma compra, medição, requisição, folha, recibo ou DGP já lançado nas outras telas, sem redigitar. Só pode ser programado ou pago o que já foi aprovado. Nota, boleto e fotos abrem com um clique, logo abaixo da descrição do lançamento; “Detalhes” mostra os dados bancários, os itens, as ordens de compra e a conferência do boleto.</p>
         <Linhas lista={filtrar(pagar)} />
       </section>}
 
@@ -278,13 +322,13 @@ export default function Financeiro() {
           <div className="bloco-topo"><h3>Conciliação com o extrato</h3>
             <select value={contaExt} onChange={(e) => setContaExt(e.target.value)} aria-label="Conta do extrato"><option value="">Escolha a conta…</option>{optContas.map((c) => <option key={c.v} value={c.v}>{c.l}</option>)}</select>
             {contaExt && <label className="linha">Importar extrato OFX <input type="file" accept=".ofx,.qfx,.txt" onChange={(e) => { importar(e.target.files[0]); e.target.value = '' }} aria-label="Arquivo OFX" /></label>}</div>
-          <p className="nota">O sistema sugere o pagamento ou recebimento de mesmo valor, na mesma conta, com até 3 dias de diferença. O que não é de obra (tarifa, transferência) pode virar movimento da conta.</p>
+          <p className="nota">O sistema sugere o pagamento ou recebimento de mesmo valor, na mesma conta, com até 3 dias de diferença. Quando um só débito do banco paga vários títulos (um boleto com várias ordens de compra, um lote de pagamentos), use “Vários títulos”: a soma das baixas marcadas tem de fechar com o valor do extrato. O que não é de obra (tarifa, transferência) pode virar movimento da conta.</p>
           {contaExt && <div className="rolagem"><table>
             <thead><tr><th>Data</th><th>Histórico do banco</th><th className="dir">Valor</th><th>Correspondência no sistema</th><th /></tr></thead>
             <tbody>{linhasExt.map((e) => { const s = !e.conciliado && sugestao(e)
               return <tr key={e.id}><td>{dataBR(e.data)}</td><td>{e.memo}</td><td className={'dir ' + (e.valor < 0 ? 'neg' : 'pos')}>{brl(e.valor)}</td>
-                <td>{e.conciliado ? <Selo tom="ok">conciliado</Selo> : s ? s.txt : <Selo tom="alerta">sem correspondência</Selo>}</td>
-                <td className="acoes">{e.conciliado ? <button className="link" onClick={() => desfazer(e)}>Desfazer</button> : <>{s && <button className="link" onClick={() => conciliar(e, s)}>Conciliar</button>}<button className="link" onClick={() => virarMovimento(e)}>Lançar como movimento</button></>}</td></tr> })}
+                <td>{e.conciliado ? <><Selo tom="ok">conciliado</Selo>{refTxt(e) && <><br /><small className="nota">{refTxt(e)}</small></>}</> : s ? s.txt : <Selo tom="alerta">sem correspondência</Selo>}</td>
+                <td className="acoes">{e.conciliado ? <button className="link" onClick={() => desfazer(e)}>Desfazer</button> : <>{s && <button className="link" onClick={() => conciliar(e, s)}>Conciliar</button>}<button className="link" onClick={() => setCv({ e, sug: s?.tipo === 'titulos' ? s.ids : s?.tipo === 'titulo' ? [s.id] : [] })}>Vários títulos</button><button className="link" onClick={() => virarMovimento(e)}>Lançar como movimento</button></>}</td></tr> })}
               {!linhasExt.length && <tr><td colSpan="5" className="vazio">Nenhum lançamento importado para esta conta.</td></tr>}</tbody></table></div>}
         </section>
         <Crud table="fin_movimentos" titulo="Movimentos que não são de obra (tarifas, transferências, aportes)" order="data" asc={false} podeEditar podeExcluir aoMudar={recarregar} cols={[
@@ -322,6 +366,10 @@ export default function Financeiro() {
               {fecha ? ' O valor é recalculado quando você informa ' + (rec ? 'a diferença.' : 'juros, multa ou desconto.') : ` O valor informado não fecha com essa conta. Para ${rec ? 'receber' : 'pagar'} só uma parte, use “Parcial”.`}</p>
             <div className="form-acoes"><button type="button" className="sec" onClick={() => setBx(null)}>Cancelar</button><button className="confirma" disabled={!fecha}>{rec ? 'Registrar recebimento' : 'Registrar pagamento'}</button></div>
           </form></Modal> })()}
+      {tDet && <DetalheTitulo t={tDet} x={ctx(tDet)} ordensDe={ordensDe} titulosDe={titulosDe} aoMudar={recarregar} onClose={() => setDet(null)} aoBoleto={(b) => abrirBoleto(b, grupoDe(tDet))} aoProgramar={programarBoleto}
+        rotulos={{ origem: rotOrigem, obra: (t) => cod(t.obra_id), situacao: (t) => (t.tipo === 'receber' && t.situacao === 'pago' ? 'Recebido' : SIT[t.situacao][0]) + (t.situacao === 'programado' ? ` para ${dataBR(t.programado_para)} · ${nomeConta(t.conta_id)}${t.forma ? ' · ' + t.forma : ''}` : t.situacao === 'pago' ? ` em ${dataBR(t.pago_em)}${t.conta_id ? ' · ' + nomeConta(t.conta_id) : ''}` : '') }} />}
+      {bol && <BoletoForm {...bol} tolerancia={Math.max(Number(regra('boleto_tolerancia', 0)) || 0, 0)} ordensDe={ordensDe} aoSalvar={() => { setBol(null); setSel({}); recarregar() }} onClose={() => setBol(null)} />}
+      {cv && <ConciliarVarios e={cv.e} candidatos={baixasLivres(cv.e)} sugeridos={cv.sug} aoSalvar={() => { setCv(null); recarregar() }} onClose={() => setCv(null)} />}
       {rem && <Modal titulo="Arquivo de pagamento ao banco" onClose={() => setRem(null)} largo>
         {rem.arq ? <p><b>{rem.arq.nome}</b> baixado · arquivo nº {rem.sequencial} da conta {rem.conta.nome} · {rem.arq.pagamentos} pagamento(s) em {rem.arq.lotes} lote(s) · <b>{brl(rem.arq.total)}</b> · pagamento em {dataBR(rem.data)}</p>
           : <p className="erro">Nenhum pagamento pôde entrar no arquivo para {dataBR(rem.data)} nesta conta. Nada foi gerado.</p>}
