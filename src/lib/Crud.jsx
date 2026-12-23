@@ -7,7 +7,7 @@ const chaveTxt = (x) => String(x ?? '').normalize('NFD').replace(/[\u0300-\u036f
 
 // tabelas em que a exclusão pede motivo, e tabelas em que o diretor grava em mês fechado com justificativa
 // tabelas em que a exclusão pede motivo (o banco recusa sem ele); o registro excluído e o motivo ficam na auditoria
-const COM_MOTIVO = ['producao', 'equip_apontamentos', 'contrato_itens', 'alojamentos', 'caixa_reposicoes', 'fin_movimentos', 'comb_cartao', 'terc_contratos', 'alim_taxas', 'fichas', 'chk', 'medicoes', 'planejamentos', 'projecoes',
+const COM_MOTIVO = ['ensaios', 'producao', 'equip_apontamentos', 'contrato_itens', 'alojamentos', 'caixa_reposicoes', 'fin_movimentos', 'comb_cartao', 'terc_contratos', 'alim_taxas', 'fichas', 'chk', 'medicoes', 'planejamentos', 'projecoes',
   'ocorrencias', 'ponto_extras', 'terc_itens', 'anexos_doc', 'colaboradores', 'equipamentos', 'fornecedores', 'depositos', 'contrato_revisoes', 'alim_contratos', 'alim_excecoes', 'obras', 'equipes', 'lancamentos_custo', 'veiculos_terceiros', 'insumos', 'funcoes', 'frente_liberacoes', 'negociacoes_preco']
 export const pedirMotivo = async (msg, titulo = 'Excluir registro', ok = 'Excluir') => { const m = await perguntar(titulo, [{ k: 'motivo', label: 'Motivo', type: 'textarea', req: true }], { msg: (msg ? msg + ' ' : '') + 'O registro excluído e o motivo ficam guardados na auditoria.', ok, perigo: true }); return m ? m.motivo : null }
 export const excluirMotivo = (tabela, id, motivo) => q(sb.rpc('excluir_com_motivo', { p_tabela: tabela, p_id: id, p_motivo: motivo }))

@@ -126,9 +126,12 @@ export default function Cadastros() {
         { k: 'codigo', label: 'Código', req: true }, { k: 'nome', label: 'Serviço', req: true }, { k: 'ordem', label: 'Ordem', type: 'number', def: 99 },
         { k: 'ativo', label: 'Ativo', type: 'bool', def: true },
       ]} />}
-      {aba === 'servicos' && obra && <Crud table="obra_servicos" importavel={false} titulo={'Período previsto de cada serviço em ' + obra.codigo} filter={{ obra_id: obra.id }} defaults={{ obra_id: obra.id }} order="inicio_previsto" podeEditar={eh('diretor', 'engenheiro')} vazio="Nenhum período informado. Sem ele, o início e o fim vêm do planejamento."
+      {aba === 'servicos' && obra && <Crud table="obra_servicos" importavel={false} titulo={'Período previsto e dados de projeto de cada serviço em ' + obra.codigo} filter={{ obra_id: obra.id }} defaults={{ obra_id: obra.id }} order="inicio_previsto" podeEditar={eh('diretor', 'engenheiro')} vazio="Nenhum período informado. Sem ele, o início e o fim vêm do planejamento."
         cols={[{ k: 'servico', label: 'Serviço', type: 'select', req: true, options: servicos.map((s) => ({ v: s.codigo, l: `${s.codigo} · ${s.nome}` })) },
-          { k: 'inicio_previsto', label: 'Início previsto', type: 'date' }, { k: 'fim_previsto', label: 'Fim previsto', type: 'date' }, { k: 'obs', label: 'Observação' }]} />}
+          { k: 'inicio_previsto', label: 'Início previsto', type: 'date' }, { k: 'fim_previsto', label: 'Fim previsto', type: 'date', dica: 'Comparado com a previsão de término em Relatórios e painéis.' },
+          { k: 'espessura_proj_cm', label: 'Espessura de projeto (cm)', type: 'number', dica: 'Usada no previsto × realizado quando a ficha não traz a espessura de projeto.' }, { k: 'densidade', label: 'Densidade (t/m³)', type: 'number', hide: true, dica: 'Para serviço medido em toneladas: previsto = área × espessura × densidade.' },
+          { k: 'largura_pista', label: 'Largura da pista (m)', type: 'number', hide: true, dica: 'Com ela, o avanço por estacas usa largura lançada ÷ largura da pista. Em branco: LD ou LE valem metade.' },
+          { k: 'no_avanco', label: 'Aparece no avanço por estacas', type: 'bool', def: true, hide: true }, { k: 'obs', label: 'Observação' }]} />}
       {aba === 'servicos' && <><Crud table="servico_materiais" importavel={false} titulo="Materiais usados em cada serviço" order="servico" podeEditar={eh('diretor', 'engenheiro')} vazio="Nenhum material ligado a serviço."
         cols={[{ k: 'servico', label: 'Serviço', type: 'select', req: true, options: servicos.map((s) => ({ v: s.codigo, l: `${s.codigo} · ${s.nome}` })) },
           { k: 'insumo_id', label: 'Material', type: 'select', req: true, options: (ap?.insumos || []).map((i) => ({ v: i.id, l: `${i.codigo} · ${i.descricao}` })), fmt: (v) => { const i = (ap?.insumos || []).find((x) => x.id === v); return i ? `${i.codigo} · ${i.descricao}` : '—' } },

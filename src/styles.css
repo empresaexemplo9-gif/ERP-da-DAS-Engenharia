@@ -394,3 +394,51 @@ button.chip-doc:hover { background: var(--azul-suave); }
 table.fin-titulos td.fav { min-width: 160px; max-width: 230px; } table.fin-titulos td.desc { min-width: 240px; max-width: 340px; } table.fin-titulos td.desc small { display: block; } table.fin-titulos td.desc .docs { display: block; margin-top: 3px; }
 table.fin-titulos td.acoes { white-space: normal; min-width: 150px; } table.fin-titulos td.acoes > * { white-space: nowrap; }
 .corta2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+
+/* Relatórios e painéis (seção 11) */
+.rel-filtros .linha label { display: inline-flex; align-items: center; gap: 6px; color: var(--suave); font-size: 13px; }
+.abas.pequenas { padding: 3px; } .abas.pequenas button { padding: 5px 10px; font-size: 13px; }
+.rel-kpis { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+.rel-corpo { display: grid; gap: 18px; } .rel-corpo > * { min-width: 0; } .rel-corpo h4 { margin: 14px 0 6px; }
+.rel-dica { position: fixed; z-index: 400; max-width: 270px; padding: 8px 11px; border-radius: 8px; background: #111; color: #fff; font-size: 12.5px; line-height: 1.5; pointer-events: none; box-shadow: 0 8px 22px -8px rgba(0,0,0,.6); }
+.rel-dica b, .rel-dica span { display: block; } .rel-dica span { color: #e4e4e4; }
+.rel-medidor { display: inline-block; width: 86px; height: 8px; border-radius: 99px; background: #cce3fd; overflow: hidden; vertical-align: middle; }
+.rel-medidor i { display: block; height: 100%; border-radius: 99px; background: #2370cd; }
+.rel-av { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.rel-7 { display: inline-flex; align-items: flex-end; gap: 10px; justify-content: flex-end; }
+.rel-b7 { display: inline-flex; align-items: flex-end; gap: 2px; height: 30px; width: 86px; }
+.rel-b7 .col { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; cursor: default; outline-offset: 1px; }
+.rel-b7 .col i { display: block; background: #2370cd; border-radius: 3px 3px 0 0; }
+.rel-b7 .col em { display: block; height: 3px; margin-top: 1px; background: var(--borda2); }
+.rel-b7 .col em.x { background: repeating-linear-gradient(135deg, #8a8a8a 0 2px, transparent 2px 4px); }
+.rel-b7 .col:hover i, .rel-b7 .col:focus i { background: #0f4a96; }
+table.rel-prod td { vertical-align: middle; }
+table.rel-fech tr.ini > td { border-top: 2px solid var(--borda2); }
+.rel-leg { display: inline-flex; gap: 10px; align-items: center; font: 600 12px system-ui, sans-serif; color: var(--suave); }
+.rel-leg span { display: inline-flex; align-items: center; gap: 4px; } .rel-leg i { width: 14px; height: 14px; border-radius: 3px; display: inline-block; }
+table.rel-avanco th.cen { text-align: center; min-width: 96px; white-space: normal; }
+table.rel-avanco td.cel { text-align: center; color: #0b0b0b; border: 2px solid #fff; cursor: default; font-variant-numeric: tabular-nums; }
+table.rel-avanco td.cel.cheio { color: #fff; } table.rel-avanco td.cel.vaz { color: var(--suave); background: #f6f3ec; }
+table.rel-avanco td.cel:focus { outline: 2px solid #0b0b0b; outline-offset: -3px; }
+table.rel-avanco td.cel b { display: block; font-size: 14px; }
+table.rel-avanco td.cel .mat { display: inline-block; margin-top: 2px; padding: 0 6px; border-radius: 99px; font: 700 11px/1.6 system-ui, sans-serif; background: #fff; color: #0b0b0b; white-space: nowrap; }
+table.rel-avanco td.cel .mat.falta { box-shadow: 0 0 0 1.5px #dc3c3d inset; } table.rel-avanco td.cel .mat.excesso { box-shadow: 0 0 0 1.5px #b97a00 inset; }
+/* modo apresentação: poucos indicadores, letras grandes */
+.apres { position: fixed; inset: 0; z-index: 500; display: flex; flex-direction: column; background: #fff; color: #0b0b0b; outline: none; overflow: auto; }
+.apres > header { display: flex; justify-content: space-between; gap: 20px; padding: 2.2vh 4vw; font-size: clamp(15px, 1.5vw, 24px); border-bottom: 4px solid var(--ambar); background: #000; color: #fff; position: static; }
+.apres > main { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 4vh; padding: 3vh 6vw; max-width: none; }
+.apres h1 { font-family: var(--titulo); font-size: clamp(30px, 4.4vw, 76px); line-height: 1.05; margin: 0; }
+.apres > footer { display: flex; align-items: center; gap: 14px; padding: 1.6vh 4vw; border-top: 1px solid var(--borda); font-size: clamp(14px, 1.2vw, 20px); color: var(--suave); }
+.ap-grade { display: grid; grid-template-columns: repeat(2, 1fr); gap: 3vh 4vw; } .ap-grade.tres { grid-template-columns: repeat(3, 1fr); }
+.ap-num span, .ap-heroi span { display: block; font: 600 clamp(15px, 1.5vw, 26px)/1.25 var(--titulo); text-transform: uppercase; letter-spacing: .06em; color: #555; }
+.ap-num b { display: block; font: 700 clamp(40px, 6.2vw, 112px)/1.05 var(--titulo); font-variant-numeric: tabular-nums; }
+.ap-num small { display: block; font-size: clamp(14px, 1.4vw, 24px); color: #444; }
+.ap-num.ruim small { color: var(--ruim); font-weight: 700; } .ap-num.ok small { color: #116139; font-weight: 700; } .ap-num.alerta b { color: #7a5200; }
+.ap-heroi b { display: block; font: 700 clamp(56px, 10vw, 170px)/1 var(--titulo); font-variant-numeric: tabular-nums; } .ap-heroi b small { font-size: .35em; font-weight: 600; color: #444; }
+.ap-medidor { display: flex; align-items: center; gap: 2vw; font-size: clamp(16px, 1.8vw, 30px); } .ap-medidor .rel-medidor { flex: 1; width: auto; height: clamp(14px, 2.2vh, 26px); }
+.ap-linha { font-size: clamp(16px, 1.7vw, 28px); color: #333; margin: 0; }
+.ap-faixas { display: grid; gap: 1.6vh; } .ap-faixa { display: grid; grid-template-columns: minmax(140px, 22vw) 1fr auto; align-items: center; gap: 1.5vw; font-size: clamp(15px, 1.6vw, 26px); }
+.ap-faixa .nome { font-weight: 600; overflow-wrap: anywhere; } .ap-faixa .tira { display: flex; gap: 2px; height: clamp(20px, 3.4vh, 40px); }
+.ap-faixa .tira i { flex: 1; border-radius: 3px; background: #efefef; min-width: 2px; } .ap-faixa .tot { color: #444; white-space: nowrap; }
+@media (max-width: 760px) { .ap-grade, .ap-grade.tres { grid-template-columns: 1fr; } .apres > header { flex-direction: column; gap: 2px; } .ap-faixa { grid-template-columns: 1fr; gap: 4px; } }
+@media print { .rel-filtros, .rel-dica { display: none !important; } .rel-corpo .rolagem { max-height: none !important; overflow: visible; } table.rel-avanco td.cel, .rel-medidor, .rel-medidor i, .rel-b7 .col i { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }

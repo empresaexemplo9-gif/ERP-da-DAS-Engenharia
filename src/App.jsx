@@ -27,6 +27,7 @@ import Eventos from './pages/Eventos'
 import Fichas from './pages/Fichas'
 import Estoque from './pages/Estoque'
 import Financeiro from './pages/Financeiro'
+import Relatorios from './pages/Relatorios'
 import Contabil from './pages/Contabil'
 import Impostos from './pages/Impostos'
 import Validar from './pages/Validar'
@@ -61,6 +62,7 @@ const TELAS = [
   { id: 'dgp', grupo: 'Pessoal', nome: 'DGP (ajustes de folha)', C: Dgp, perfis: ['diretor', 'dp', 'adm', 'engenheiro', 'financeiro'] },
   { id: 'medicoes', grupo: 'Gestão', nome: 'Medição do cliente', C: Medicoes, perfis: ['diretor', 'engenheiro', 'controller', 'financeiro'] },
   { id: 'fechamento', grupo: 'Gestão', nome: 'Fechamento mensal (RD)', C: Fechamento, perfis: ['diretor', 'engenheiro', 'controller'] },
+  { id: 'relatorios', grupo: 'Gestão', nome: 'Relatórios e painéis', C: Relatorios, perfis: ['diretor', 'engenheiro', 'controller'] },
   { id: 'projecao', grupo: 'Gestão', nome: 'Projeção anual', C: Projecao, perfis: ['diretor', 'engenheiro', 'controller'] },
   { id: 'financeiro', grupo: 'Gestão', nome: 'Financeiro', C: Financeiro, perfis: ['diretor', 'financeiro'] },
   { id: 'impostos', grupo: 'Gestão', nome: 'Impostos', C: Impostos, perfis: ['diretor', 'financeiro'] },
@@ -86,6 +88,7 @@ const ICONES = {
   medicoes: 'M3 17L17 3l4 4L7 21zM7 13l2 2M10 10l2 2M13 7l2 2',
   fechamento: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
   projecao: 'M3 17l6-6 4 4 8-8M15 7h6v6',
+  relatorios: 'M3 3v18h18M7 15v2M11 11v6M15 13v4M19 7v10',
   cadastros: 'M12 2l9 5-9 5-9-5zM3 12l9 5 9-5M3 17l9 5 9-5',
   usuarios: 'M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5zM9 12l2 2 4-4',
   colaboradores: 'M9 11a4 4 0 100-8 4 4 0 000 8zM2 21v-1a6 6 0 0114 0v1M19 8v6M16 11h6',
