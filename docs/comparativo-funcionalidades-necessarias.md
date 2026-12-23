@@ -123,6 +123,8 @@ Os materiais da seção 14 (fichas em branco, planilha de fechamento e avanço f
 | 8.3 | Vínculo com contrato e equipamento; entra sozinha na medição | Falta | Tudo |
 | 8.4 | Fechamento mensal por fornecedor | Falta | Tudo |
 
+Entregue no lote 8 (tela "Requisições de compra"): os quatro itens passam a "Atende". Ver "Ordem de implantação".
+
 ## 9. Medição de terceiros
 
 | Item | Exigência | Situação inicial | O que falta |
@@ -139,7 +141,7 @@ Os materiais da seção 14 (fichas em branco, planilha de fechamento e avanço f
 | Item | Exigência | Situação inicial | O que falta |
 |---|---|---|---|
 | 10.1 | Contas a pagar de medições e compras sem redigitação | Atende | |
-| 10.1 | Contas a pagar de requisições | Falta | Depende da seção 8 |
+| 10.1 | Contas a pagar de requisições | Atende (lote 8) | O fechamento do fornecedor gera os títulos |
 | 10.2 | Fornecedor, item e valor na mesma tela | Atende | |
 | 10.2 | Dados bancários, mês de referência, centro de custo e observação na mesma tela | Parcial | Colunas no título |
 | 10.3 | Nota, boleto e fotos a um clique | Parcial | Vários anexos por lançamento |
@@ -221,19 +223,24 @@ A implantação segue a ordem do documento: seção 1, depois 2, e assim por dia
 | 5 | Seção 5, cálculos automáticos: valor de cada viagem na ficha (quantidade × distância × preço) com o preço do contrato aprovado do transportador valendo sobre o cadastro, DT mínimo por viagem, pagamento por produção em m³ (largura × espessura × extensão) filtrado pelo equipamento do contrato, frete das entradas por ticket na sugestão da medição, volume aplicado e previsto na aplicação de asfalto, programação do dia e eficiência = executado ÷ planejado, medição do terceiro = apurado − retenções + créditos − adiantamentos − descontos, com regra para o desconto abater ou não o custo | Entregue em 23/12/2026 (migração 0122) |
 | 6 | Seção 6, resumo diário de produção: diário de obra (dia programado, condição, clima, chuva, efetivo, motivo de parada), resumo do dia montado sozinho (trecho, planejado, realizado, eficiência, acumulado no mês e na obra, horas, parada mecânica, combustível, ocorrências), observações e validação do controller com justificativa obrigatória do desvio, destinatários por obra, envio por e-mail com registro, quadro do mês com um dia por linha e aviso automático às 7h | Entregue em 23/12/2026 (migração 0123 e função resumo-email) |
 | 7 | Seção 7, combustível: aba Abastecimentos com lançamento por equipamento e placa, litros, horímetro ou odômetro, encerrante da bomba, quem abasteceu e foto (câmera no celular); consumo sobre o uso desde o abastecimento anterior com alerta na hora e notificação, sem bloquear; conferência do encerrante; tanques com entradas, saídas e saldo do mês; consumo médio por equipamento; histórico de preço, litros e valor por combustível, com o preço a cada compra | Entregue em 23/12/2026 (migração 0124) |
+| 8 | Seção 8, requisições de compra: tela "Requisições de compra" com solicitação pelo campo (ADM, apontador de equipamentos, controller), numeração R-0001 por obra, aprovação do engenheiro ou do diretor com aviso ao solicitante, autorização de compra impressa com fornecedor, item, valor exato, validade e assinaturas; classificação em adiantamento, fornecimento sem desconto, manutenção preventiva e crédito; vínculo com o terceiro pelo contrato ou pelo equipamento (o contrato único do equipamento vem sozinho); adiantamento abate e crédito soma na medição do terceiro sem redigitar (ao aprovar, ao abrir a medição e ao enviar), com opção de deixar para a medição seguinte; em equipamento alugado sem contrato, o desconto entra em "outros descontos" da medição de locação; atendimento com nota ou cupom e anexos; fechamento mensal por fornecedor com conferência, extrato para impressão e geração das contas a pagar (custo da obra já aprovado e título de adiantamento sem custo), com cancelamento; quatro regras da empresa (quem aprova, limite do engenheiro, manutenção em equipamento de terceiro, validade da autorização) | Entregue (migração 0125) |
 
-### O que ficou de fora dos lotes 1 a 7
+### O que ficou de fora dos lotes 1 a 8
 
 - Filtro "só os materiais do serviço" (item 12.2): vale nas fichas do apontador; no lançamento direto da produção diária e em compras a lista continua completa.
 - Saída de óleo de queima e retirada de areia são fichas de controle: ainda não baixam nem dão entrada no estoque sozinhas (use a requisição avulsa e a entrada por ticket).
 - Encerrante inicial e final do comboio: entra com a seção 7.
-- Créditos, adiantamentos e descontos da medição são digitados; a entrada automática a partir de requisições, abastecimentos e manutenções vem com as seções 8 e 9.
+- Créditos e adiantamentos das requisições aprovadas entram sozinhos na medição (lote 8); os demais continuam digitados, e a entrada automática de abastecimentos e manutenções vem com a seção 9.
 - O frete do ticket entra na medição do terceiro pela sugestão de quantidade (item do contrato com origem "entradas por ticket"); o preço usado é o do item do contrato.
 - Medição por período livre e documento com memória de cálculo para assinatura: seção 9.
 - Envio automático do resumo diário pelo servidor: depende de a empresa configurar o serviço de e-mail (chave e remetente). Até lá, o botão "Abrir no programa de e-mail" monta a mensagem pronta para os destinatários e registra o envio.
 - O resumo não sai sozinho por e-mail às 8h: o documento pede a validação do controller antes do envio. Às 7h o sistema avisa o controller e a diretoria de que o resumo de ontem está montado.
 - Combustível: a foto fica anexada ao abastecimento, mas a leitura automática da foto (litros e medidor) é da seção 12. A ficha de abastecimento em branco para imprimir não entrou nas fichas do apontador.
 - Combustível: abastecimento em posto sem o combustível informado aparece no histórico como "Combustível não informado"; o cartão combustível entra com o nome do produto que vier no extrato.
+
+- Requisições: crédito a favor de equipamento alugado que não tem contrato de terceiro não tem onde entrar na medição de locação (ela só tem descontos); fica aguardando até a medição unificada da seção 9. Com contrato de terceiro, entra normalmente.
+- Requisições: o pagamento ao fornecedor nasce do fechamento mensal, em até dois títulos por fechamento (custo da obra e adiantamento por conta de terceiros). O confronto boleto × requisições é da seção 10.
+- Requisições: o envio da autorização ao fornecedor é por impressão ou PDF; não há envio automático por e-mail ou WhatsApp.
 
 ### Definições a confirmar com o cliente
 
@@ -249,6 +256,10 @@ A implantação segue a ordem do documento: seção 1, depois 2, e assim por dia
 - Combustível: o alerta usa o desvio de consumo do cadastro da obra (padrão 10%); a planilha modelo usa 15%. Confirmar o percentual por obra.
 - Combustível: a foto do abastecimento é opcional por padrão (regra "Exigir foto no lançamento do abastecimento"). Confirmar se passa a obrigatória.
 - Combustível: o valor do abastecimento usa o preço médio das compras dos 90 dias anteriores. Confirmar se o cliente prefere o preço da última compra.
+- Requisições: quem aprova. O padrão é engenheiro ou diretor, sem limite de valor; as regras "Quem aprova a requisição de compra" e "Valor máximo da requisição que o engenheiro aprova" mudam isso. Confirmar a alçada.
+- Requisições: manutenção preventiva em equipamento de terceiro fica por conta da obra (como na planilha modelo); a regra "Manutenção preventiva em equipamento de terceiro" faz descontar do dono do equipamento. Confirmar.
+- Requisições: o custo de fornecimento e manutenção entra na obra no fechamento mensal do fornecedor, não na data de cada requisição. Confirmar se o cliente prefere o custo na data da compra.
+- Requisições: a autorização vale 7 dias a partir da aprovação (regra "Validade da autorização de compra"). Confirmar o prazo.
 
 ## Planilha modelo "Apontamentos e indicadores de pavimentação" (recebida em 23/12/2026)
 
@@ -265,7 +276,7 @@ Planilha com dados fictícios, usada só como modelo de telas e de cálculo: nad
 | Ap Asfalto | Ficha de aplicação de CBUQ | Entregue nos lotes 4 e 5; falta o campo de temperatura na descarga |
 | Ap Qualidade e Ensaios | Não existe | Novo: ensaios com limite mínimo e máximo não estavam no documento de funcionalidades; proposto junto da seção 11 |
 | Ap Combustível | Equipamentos e diesel, aba Abastecimentos | Entregue no lote 7 |
-| Requisições | Créditos, adiantamentos e descontos já entram na medição (lote 5) | Requisição com tipo e aprovação: seção 8 |
+| Requisições | Tela "Requisições de compra" com número, fornecedor, prefixo (equipamento), tipo, descrição, valor, quem aprovou e efeito na medição (lote 8) | |
 | Medição | Contratos de terceiros | Medição por equipamento com disponibilidade, utilização e memória: seção 9 |
 | Avanço físico | Produção diária, avanço por trecho | Grupos de 25 estacas com percentual por camada: seção 11 |
 | Painel e Indicadores | Painel da obra e relatórios | Seção 11 (dias trabalhados e impraticáveis, médias, previsão de término, cargas na espessura, custo direto por serviço, pendências a revisar) |

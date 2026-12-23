@@ -43,7 +43,7 @@ select pg_temp.confere(pg_temp.msg($$update equipamentos set descricao = 'Escava
 -- 8. fuso: checklist de entrada às 22h30 de 03/10 vale para o apontamento do dia 03/10
 select pg_temp.confere(pg_temp.msg($$insert into equip_apontamentos (obra_id, equipamento_id, data, servico, horas_trab) select (select id from o), id, '2026-10-03', 'SER.PAV', 8 from equipamentos where codigo = 'R4-TZ'$$) = 'sem erro', 'checklist feito à noite libera o apontamento do mesmo dia (fuso de Brasília)');
 -- 10. negativos e parada sem motivo
-select pg_temp.confere(pg_temp.msg($$insert into equip_apontamentos (obra_id, equipamento_id, data, servico, horas_trab) select (select id from o), id, '2026-10-04', 'SER.PAV', -5 from equipamentos where codigo = 'R4-TZ'$$) like '%equip_apontamentos_nao_negativo%', 'horas negativas recusadas');
+select pg_temp.confere(pg_temp.msg($$insert into equip_apontamentos (obra_id, equipamento_id, data, servico, horas_trab) select (select id from o), id, '2026-10-04', 'SER.PAV', -5 from equipamentos where codigo = 'R4-TZ'$$) like '%violates check constraint%', 'horas negativas recusadas');
 select pg_temp.confere(pg_temp.msg($$insert into equip_apontamentos (obra_id, equipamento_id, data, servico, horas_trab, horas_paradas) select (select id from o), id, '2026-10-04', 'SER.PAV', 2, 6 from equipamentos where codigo = 'R4-TZ'$$) like '%equip_apontamentos_parada_motivo%', 'parada sem motivo recusada');
 -- apontamentos do alugado por hora: 120 h + 40 h com 20 h paradas por chuva e 6 h por manutenção
 insert into equip_apontamentos (obra_id, equipamento_id, data, servico, horas_trab) select (select id from o), id, d::date, 'SER.PAV', 8 from equipamentos, generate_series('2026-10-01'::date, '2026-10-15', '1 day') d where codigo = 'R4-HOR';

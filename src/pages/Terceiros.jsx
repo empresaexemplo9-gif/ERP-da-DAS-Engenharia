@@ -157,7 +157,7 @@ function Preencher({ m, itens, obra, contrato, onClose }) {
     if (!r) return
     if (!(n(r.valor) > 0)) return avisar('Informe um valor maior que zero.', 'alerta')
     tentar(() => q(sb.from('terc_medicao_ajustes').insert({ medicao_id: m.id, tipo, descricao: r.descricao, valor: n(r.valor), data: r.data || null })), recAj) }
-  const tirarAj = async (a) => { if (await confirmar(`Remover ${AJ[a.tipo][0].toLowerCase()} "${a.descricao}" de ${brl(a.valor)}?`, { titulo: 'Remover da medição', ok: 'Remover' })) tentar(() => q(sb.from('terc_medicao_ajustes').delete().eq('id', a.id)), recAj) }
+  const tirarAj = async (a) => { if (await confirmar(a.origem === 'requisicao' ? `${a.descricao} (${brl(a.valor)}) sai desta medição e entra sozinha na medição do mês seguinte. Para desistir do acerto, cancele a requisição.` : `Remover ${AJ[a.tipo][0].toLowerCase()} "${a.descricao}" de ${brl(a.valor)}?`, { titulo: a.origem === 'requisicao' ? 'Deixar para a próxima medição' : 'Remover da medição', ok: a.origem === 'requisicao' ? 'Deixar para a próxima' : 'Remover' })) tentar(() => q(sb.from('terc_medicao_ajustes').delete().eq('id', a.id)), recAj) }
   const bruto = soma(itens, (s) => Math.round(n(qt[s.item_id]) * s.preco * 100) / 100)
   const ret = Math.round(bruto * (Number(contrato.ret_iss_pct) + Number(contrato.ret_inss_pct) + Number(contrato.caucao_pct))) / 100
   const cred = acerto(aj, 'credito'), adi = acerto(aj, 'adiantamento'), desc = acerto(aj, 'desconto'), liq = bruto - ret + cred - adi - desc
@@ -180,12 +180,12 @@ function Preencher({ m, itens, obra, contrato, onClose }) {
           <td className="dir"><input style={{ width: 110, textAlign: 'right' }} inputMode="decimal" value={qt[s.item_id] || ''} onChange={(e) => setQt({ ...qt, [s.item_id]: e.target.value })} aria-label={'Quantidade de ' + s.descricao} /></td>
           <td className="dir">{brl(n(qt[s.item_id]) * s.preco)}</td></tr>)}</tbody>
         <tfoot><tr><td colSpan={5}>Valor apurado</td><td className="dir">{brl(bruto)}</td></tr></tfoot></table></div>
-      <section className="bloco" style={{ marginTop: 12 }}><div className="bloco-topo"><h3>Créditos, adiantamentos e descontos</h3>
+      <section className="bloco" style={{ marginTop: 12 }}><div className="bloco-topo"><h3>Créditos, adiantamentos e descontos</h3><small className="nota">As requisições aprovadas deste terceiro entram aqui sozinhas.</small>
         <div className="linha"><button type="button" className="sec" onClick={() => novoAj('credito')}>+ Crédito</button><button type="button" className="sec" onClick={() => novoAj('adiantamento')}>+ Adiantamento</button><button type="button" className="sec" onClick={() => novoAj('desconto')}>+ Desconto</button></div></div>
         <div className="rolagem"><table><thead><tr><th>Tipo</th><th>Descrição</th><th>Data</th><th className="dir">Valor</th><th /></tr></thead>
           <tbody>{(aj || []).length === 0 && <tr><td colSpan={5} className="vazio">Nenhum crédito, adiantamento ou desconto nesta medição.</td></tr>}
-            {(aj || []).map((a) => <tr key={a.id}><td><Selo tom={a.tipo === 'credito' ? 'ok' : 'alerta'}>{AJ[a.tipo][0]}</Selo><br /><small className="nota">{AJ[a.tipo][1]}</small></td><td>{a.descricao}{a.por && <><br /><small className="nota">{a.por}</small></>}</td><td>{a.data ? dataBR(a.data) : '—'}</td>
-              <td className="dir">{a.tipo === 'credito' ? '+ ' : '− '}{brl(a.valor)}</td><td className="acoes"><button type="button" className="link perigo" onClick={() => tirarAj(a)}>Remover</button></td></tr>)}</tbody></table></div>
+            {(aj || []).map((a) => <tr key={a.id}><td><Selo tom={a.tipo === 'credito' ? 'ok' : 'alerta'}>{AJ[a.tipo][0]}</Selo><br /><small className="nota">{AJ[a.tipo][1]}</small></td><td>{a.descricao}{(a.por || a.origem === 'requisicao') && <><br /><small className="nota">{[a.origem === 'requisicao' ? 'veio da requisição aprovada' : null, a.por].filter(Boolean).join(' · ')}</small></>}</td><td>{a.data ? dataBR(a.data) : '—'}</td>
+              <td className="dir">{a.tipo === 'credito' ? '+ ' : '− '}{brl(a.valor)}</td><td className="acoes"><button type="button" className="link perigo" onClick={() => tirarAj(a)}>{a.origem === 'requisicao' ? 'Deixar para a próxima' : 'Remover'}</button></td></tr>)}</tbody></table></div>
         <div className="cartoes" aria-label="Memória do valor a pagar">
           <div className="kpi"><span>Valor apurado</span><b>{brl(bruto)}</b><small>quantidade × preço do contrato</small></div>
           <div className="kpi"><span>− Retenções</span><b>{brl(ret)}</b><small>ISS, INSS e caução do contrato</small></div>

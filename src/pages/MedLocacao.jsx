@@ -60,6 +60,7 @@ function Preencher({ m, obra, onClose }) {
   const [f, setF] = useState({ desc_paradas: m.desc_paradas, desc_outros: m.desc_outros, obs: m.obs || '', documento: m.documento || '', anexo_path: m.anexo_path })
   const n = (x) => Number(String(x || '').replace(',', '.')) || 0
   const final = Number(m.bruto) - Number(m.desc_proporcional) - n(f.desc_paradas) - n(f.desc_outros)
+  const { dados: reqs } = useDados(() => sb.from('requisicoes').select('numero, descricao, valor').eq('equip_medicao_id', m.id).order('numero').then((r) => r.data || []), [m.id])
   const salvar = (e) => { e.preventDefault(); tentar(() => q(sb.from('equip_medicoes').update({ desc_paradas: n(f.desc_paradas), desc_outros: n(f.desc_outros), obs: f.obs || null, documento: f.documento || null, anexo_path: f.anexo_path || null }).eq('id', m.id)), onClose, 'Medição salva.') }
   const anexar = (arq) => arq && tentar(async () => { const caminho = `${obra.id}/locacao/${m.id}/${Date.now()}-${arq.name.replace(/[^\w.\-]/g, '_')}`; const { error } = await sb.storage.from('equip').upload(caminho, arq); if (error) throw new Error(error.message); setF((x) => ({ ...x, anexo_path: caminho })) }, null, 'Fatura anexada. Salve para gravar.')
   return (
@@ -68,7 +69,7 @@ function Preencher({ m, obra, onClose }) {
         <label><span>Valor apurado nos apontamentos</span><input disabled value={brl(m.bruto)} /></label>
         <label><span>Desconto por dias fora da obra</span><input disabled value={brl(m.desc_proporcional)} /><small>{m.dias_obra} dia(s) na obra no mês.</small></label>
         <label><span>Desconto por parada (R$)</span><input inputMode="decimal" value={f.desc_paradas} onChange={(e) => setF({ ...f, desc_paradas: e.target.value })} /><small>{num(m.horas_paradas)} h paradas apontadas no mês.</small></label>
-        <label><span>Outros descontos (R$)</span><input inputMode="decimal" value={f.desc_outros} onChange={(e) => setF({ ...f, desc_outros: e.target.value })} /></label>
+        <label><span>Outros descontos (R$)</span><input inputMode="decimal" value={f.desc_outros} onChange={(e) => setF({ ...f, desc_outros: e.target.value })} />{(reqs || []).length > 0 && <small>Inclui {brl(reqs.reduce((t, r) => t + Number(r.valor), 0))} de requisição(ões) aprovada(s): {reqs.map((r) => 'R-' + String(r.numero).padStart(4, '0')).join(', ')}.</small>}</label>
         <label className="cheio"><span>Observação{n(f.desc_paradas) + n(f.desc_outros) > 0 ? ' * (explique o desconto)' : ''}</span><textarea required={n(f.desc_paradas) + n(f.desc_outros) > 0} value={f.obs} onChange={(e) => setF({ ...f, obs: e.target.value })} /></label>
         <label><span>Número da fatura ou medição do locador</span><input value={f.documento} onChange={(e) => setF({ ...f, documento: e.target.value })} /></label>
         <label><span>Fatura do locador {f.anexo_path ? '· já anexada' : '· obrigatória para enviar'}</span><input type="file" accept=".pdf,image/*" onChange={(e) => anexar(e.target.files[0])} aria-label="Fatura do locador" /></label>
