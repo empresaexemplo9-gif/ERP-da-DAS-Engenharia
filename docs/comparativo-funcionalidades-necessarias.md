@@ -220,8 +220,9 @@ A implantação segue a ordem do documento: seção 1, depois 2, e assim por dia
 | 4 | Seção 4, produção diária: usina de origem, lado, motorista e espessura medida na aplicação de CBUQ, conferência da viagem dividida com o ticket da usina, pintura de ligação lançada junto (área × taxa do laboratório), aviso por linha e em toneladas, trecho de cada linha gravado na produção, origem e equipamento de carga ligados aos cadastros, cubagem na data da ficha, veículo inativo recusado, filtro dos materiais do serviço, campos das fichas do cliente e seis fichas novas (bota-dentro por escavadeira, viagens de CBUQ, monitoramento de viagens, pesagem, óleo de queima, retirada de areia) | Entregue em 23/12/2026 (migração 0121) |
 | 5 | Seção 5, cálculos automáticos: valor de cada viagem na ficha (quantidade × distância × preço) com o preço do contrato aprovado do transportador valendo sobre o cadastro, DT mínimo por viagem, pagamento por produção em m³ (largura × espessura × extensão) filtrado pelo equipamento do contrato, frete das entradas por ticket na sugestão da medição, volume aplicado e previsto na aplicação de asfalto, programação do dia e eficiência = executado ÷ planejado, medição do terceiro = apurado − retenções + créditos − adiantamentos − descontos, com regra para o desconto abater ou não o custo | Entregue em 23/12/2026 (migração 0122) |
 | 6 | Seção 6, resumo diário de produção: diário de obra (dia programado, condição, clima, chuva, efetivo, motivo de parada), resumo do dia montado sozinho (trecho, planejado, realizado, eficiência, acumulado no mês e na obra, horas, parada mecânica, combustível, ocorrências), observações e validação do controller com justificativa obrigatória do desvio, destinatários por obra, envio por e-mail com registro, quadro do mês com um dia por linha e aviso automático às 7h | Entregue em 23/12/2026 (migração 0123 e função resumo-email) |
+| 7 | Seção 7, combustível: aba Abastecimentos com lançamento por equipamento e placa, litros, horímetro ou odômetro, encerrante da bomba, quem abasteceu e foto (câmera no celular); consumo sobre o uso desde o abastecimento anterior com alerta na hora e notificação, sem bloquear; conferência do encerrante; tanques com entradas, saídas e saldo do mês; consumo médio por equipamento; histórico de preço, litros e valor por combustível, com o preço a cada compra | Entregue em 23/12/2026 (migração 0124) |
 
-### O que ficou de fora dos lotes 1 a 6
+### O que ficou de fora dos lotes 1 a 7
 
 - Filtro "só os materiais do serviço" (item 12.2): vale nas fichas do apontador; no lançamento direto da produção diária e em compras a lista continua completa.
 - Saída de óleo de queima e retirada de areia são fichas de controle: ainda não baixam nem dão entrada no estoque sozinhas (use a requisição avulsa e a entrada por ticket).
@@ -231,6 +232,8 @@ A implantação segue a ordem do documento: seção 1, depois 2, e assim por dia
 - Medição por período livre e documento com memória de cálculo para assinatura: seção 9.
 - Envio automático do resumo diário pelo servidor: depende de a empresa configurar o serviço de e-mail (chave e remetente). Até lá, o botão "Abrir no programa de e-mail" monta a mensagem pronta para os destinatários e registra o envio.
 - O resumo não sai sozinho por e-mail às 8h: o documento pede a validação do controller antes do envio. Às 7h o sistema avisa o controller e a diretoria de que o resumo de ontem está montado.
+- Combustível: a foto fica anexada ao abastecimento, mas a leitura automática da foto (litros e medidor) é da seção 12. A ficha de abastecimento em branco para imprimir não entrou nas fichas do apontador.
+- Combustível: abastecimento em posto sem o combustível informado aparece no histórico como "Combustível não informado"; o cartão combustível entra com o nome do produto que vier no extrato.
 
 ### Definições a confirmar com o cliente
 
@@ -243,6 +246,9 @@ A implantação segue a ordem do documento: seção 1, depois 2, e assim por dia
 - Pagamento por produção com equipamento no contrato: contam os lançamentos de produção daquele equipamento e, quando o lançamento não tem equipamento, os dos dias em que ele foi apontado no serviço. Confirmar se é assim que a recicladora é medida.
 - DT mínimo das viagens: passou a valer por viagem (cada viagem paga no mínimo a distância mínima), não sobre a média do dia.
 - Resumo diário: a justificativa é exigida quando algum serviço fica abaixo de 85% do planejado (regra "Eficiência mínima sem justificativa no resumo diário"). Confirmar o percentual.
+- Combustível: o alerta usa o desvio de consumo do cadastro da obra (padrão 10%); a planilha modelo usa 15%. Confirmar o percentual por obra.
+- Combustível: a foto do abastecimento é opcional por padrão (regra "Exigir foto no lançamento do abastecimento"). Confirmar se passa a obrigatória.
+- Combustível: o valor do abastecimento usa o preço médio das compras dos 90 dias anteriores. Confirmar se o cliente prefere o preço da última compra.
 
 ## Planilha modelo "Apontamentos e indicadores de pavimentação" (recebida em 23/12/2026)
 
@@ -258,7 +264,7 @@ Planilha com dados fictícios, usada só como modelo de telas e de cálculo: nad
 | Ap Ligantes | Fichas de imprimação, pintura, TSD e micro, com taxa pela bandeja | Entregue no lote 4; taxa de projeto e tolerância ficam no cabeçalho da ficha, não no cadastro do serviço |
 | Ap Asfalto | Ficha de aplicação de CBUQ | Entregue nos lotes 4 e 5; falta o campo de temperatura na descarga |
 | Ap Qualidade e Ensaios | Não existe | Novo: ensaios com limite mínimo e máximo não estavam no documento de funcionalidades; proposto junto da seção 11 |
-| Ap Combustível | Equipamentos e diesel | Seção 7 |
+| Ap Combustível | Equipamentos e diesel, aba Abastecimentos | Entregue no lote 7 |
 | Requisições | Créditos, adiantamentos e descontos já entram na medição (lote 5) | Requisição com tipo e aprovação: seção 8 |
 | Medição | Contratos de terceiros | Medição por equipamento com disponibilidade, utilização e memória: seção 9 |
 | Avanço físico | Produção diária, avanço por trecho | Grupos de 25 estacas com percentual por camada: seção 11 |

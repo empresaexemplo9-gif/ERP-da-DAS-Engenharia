@@ -7,6 +7,7 @@ import { Anexos } from '../lib/Anexos'
 import { FolgaAviso } from '../lib/FolgaAviso'
 import { Checklists, Ocorrencias, Modelos } from './Checklist'
 import Cartao from './Cartao'
+import Abastecimentos from './Abastecimentos'
 import MedLocacao from './MedLocacao'
 
 export default function Equipamentos() {
@@ -31,7 +32,7 @@ export default function Equipamentos() {
   }, [obra.id, mes, n])
   if (erro) return <Erro msg={erro} />
   if (!dados) return <Carregando />
-  const optEq = dados.eqs.filter((e) => e.ativo).map((e) => ({ v: e.id, l: `${e.codigo} · ${e.descricao}` }))
+  const optEq = dados.eqs.filter((e) => e.ativo).map((e) => ({ v: e.id, l: `${[e.codigo, e.placa].filter(Boolean).join(' · ')} · ${e.descricao}` }))
   const optServ = servicos.map((s) => ({ v: s.codigo, l: s.codigo }))
   // valor do dia conforme o contrato do equipamento: hora × horas, diária por dia pago, mensal ÷ dias do período, km × quilômetros
   const valorDia = (r) => { const e = dados.eqs.find((x) => x.id === r.equipamento_id); if (!e || !(e.valor > 0)) return '—';
@@ -60,11 +61,12 @@ export default function Equipamentos() {
 
   return (
     <>
-      <div className="abas">{[['chk', 'Checklists'], ['apont', 'Apontamento diário'], ['oc', 'Ocorrências'], ['med', 'Medição e consumo do mês'], ['cartao', 'Cartão combustível'], ['frota', 'Cadastro de frota'], ['mod', 'Modelos de checklist']].map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{l}</button>)}</div>
-      {['apont', 'med', 'cartao'].includes(aba) && <label className="linha">Mês <input type="month" value={mes} onChange={(e) => e.target.value && setMes(e.target.value)} /></label>}
+      <div className="abas">{[['chk', 'Checklists'], ['apont', 'Apontamento diário'], ['abast', 'Abastecimentos'], ['oc', 'Ocorrências'], ['med', 'Medição e consumo do mês'], ['cartao', 'Cartão combustível'], ['frota', 'Cadastro de frota'], ['mod', 'Modelos de checklist']].map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{l}</button>)}</div>
+      {['apont', 'abast', 'med', 'cartao'].includes(aba) && <label className="linha">Mês <input type="month" value={mes} onChange={(e) => e.target.value && setMes(e.target.value)} /></label>}
       {aba === 'chk' && <Checklists />}
       {aba === 'oc' && <Ocorrencias />}
       {aba === 'mod' && <Modelos />}
+      {aba === 'abast' && <Abastecimentos mes={mes} eqs={dados.eqs} ops={dados.ops} edita={edita} aoMudar={() => setN(n + 1)} />}
       {aba === 'cartao' && <Cartao mes={mes} eqs={dados.eqs} edita={edita} />}
       {aba === 'apont' && <Crud key={mes} chave={mes} consulta={(c) => c.gte('data', comp).lte('data', fimDoMes(comp))} table="equip_apontamentos" titulo={'Horas e diesel de ' + mes} filter={{ obra_id: obra.id }} order="data" asc={false} podeEditar={edita} aoMudar={() => setN(n + 1)}
         antesSalvar={(r) => { const eqS = dados.eqs.find((e) => e.id === r.equipamento_id); r.horas_manutencao = r.horas_manutencao || 0
