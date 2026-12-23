@@ -219,8 +219,9 @@ A implantação segue a ordem do documento: seção 1, depois 2, e assim por dia
 | 3 | Seção 3, materiais, estoque e transporte: entrada por ticket com junção posterior à nota e conferência nota × tickets, caminhão e transporte (do fornecedor ou contratado pela obra) no ticket e na nota, distância em três parcelas e valor de cada viagem, frete das entradas por transportador, consumo previsto × comprado, aviso de produção sem baixa de material, foto do ticket | Entregue em 22/12/2026 (migração 0120) |
 | 4 | Seção 4, produção diária: usina de origem, lado, motorista e espessura medida na aplicação de CBUQ, conferência da viagem dividida com o ticket da usina, pintura de ligação lançada junto (área × taxa do laboratório), aviso por linha e em toneladas, trecho de cada linha gravado na produção, origem e equipamento de carga ligados aos cadastros, cubagem na data da ficha, veículo inativo recusado, filtro dos materiais do serviço, campos das fichas do cliente e seis fichas novas (bota-dentro por escavadeira, viagens de CBUQ, monitoramento de viagens, pesagem, óleo de queima, retirada de areia) | Entregue em 23/12/2026 (migração 0121) |
 | 5 | Seção 5, cálculos automáticos: valor de cada viagem na ficha (quantidade × distância × preço) com o preço do contrato aprovado do transportador valendo sobre o cadastro, DT mínimo por viagem, pagamento por produção em m³ (largura × espessura × extensão) filtrado pelo equipamento do contrato, frete das entradas por ticket na sugestão da medição, volume aplicado e previsto na aplicação de asfalto, programação do dia e eficiência = executado ÷ planejado, medição do terceiro = apurado − retenções + créditos − adiantamentos − descontos, com regra para o desconto abater ou não o custo | Entregue em 23/12/2026 (migração 0122) |
+| 6 | Seção 6, resumo diário de produção: diário de obra (dia programado, condição, clima, chuva, efetivo, motivo de parada), resumo do dia montado sozinho (trecho, planejado, realizado, eficiência, acumulado no mês e na obra, horas, parada mecânica, combustível, ocorrências), observações e validação do controller com justificativa obrigatória do desvio, destinatários por obra, envio por e-mail com registro, quadro do mês com um dia por linha e aviso automático às 7h | Entregue em 23/12/2026 (migração 0123 e função resumo-email) |
 
-### O que ficou de fora dos lotes 1 a 5
+### O que ficou de fora dos lotes 1 a 6
 
 - Filtro "só os materiais do serviço" (item 12.2): vale nas fichas do apontador; no lançamento direto da produção diária e em compras a lista continua completa.
 - Saída de óleo de queima e retirada de areia são fichas de controle: ainda não baixam nem dão entrada no estoque sozinhas (use a requisição avulsa e a entrada por ticket).
@@ -228,6 +229,8 @@ A implantação segue a ordem do documento: seção 1, depois 2, e assim por dia
 - Créditos, adiantamentos e descontos da medição são digitados; a entrada automática a partir de requisições, abastecimentos e manutenções vem com as seções 8 e 9.
 - O frete do ticket entra na medição do terceiro pela sugestão de quantidade (item do contrato com origem "entradas por ticket"); o preço usado é o do item do contrato.
 - Medição por período livre e documento com memória de cálculo para assinatura: seção 9.
+- Envio automático do resumo diário pelo servidor: depende de a empresa configurar o serviço de e-mail (chave e remetente). Até lá, o botão "Abrir no programa de e-mail" monta a mensagem pronta para os destinatários e registra o envio.
+- O resumo não sai sozinho por e-mail às 8h: o documento pede a validação do controller antes do envio. Às 7h o sistema avisa o controller e a diretoria de que o resumo de ontem está montado.
 
 ### Definições a confirmar com o cliente
 
@@ -239,3 +242,34 @@ A implantação segue a ordem do documento: seção 1, depois 2, e assim por dia
 - Desconto na medição do terceiro (diesel, peças, serviços fornecidos pela obra): o padrão reduz só o valor a pagar; a regra "Desconto na medição do terceiro" faz abater também o custo do serviço. Confirmar qual a empresa usa.
 - Pagamento por produção com equipamento no contrato: contam os lançamentos de produção daquele equipamento e, quando o lançamento não tem equipamento, os dos dias em que ele foi apontado no serviço. Confirmar se é assim que a recicladora é medida.
 - DT mínimo das viagens: passou a valer por viagem (cada viagem paga no mínimo a distância mínima), não sobre a média do dia.
+- Resumo diário: a justificativa é exigida quando algum serviço fica abaixo de 85% do planejado (regra "Eficiência mínima sem justificativa no resumo diário"). Confirmar o percentual.
+
+## Planilha modelo "Apontamentos e indicadores de pavimentação" (recebida em 23/12/2026)
+
+Planilha com dados fictícios, usada só como modelo de telas e de cálculo: nada dela foi carregado na plataforma. Tem 24 abas; a tabela mostra onde cada uma está ou vai entrar.
+
+| Aba da planilha | Na plataforma | Situação |
+|---|---|---|
+| Diário de obra | Diário e resumo do dia | Entregue no lote 6 |
+| Resumo diário | Diário e resumo do dia (resumo do dia e quadro do mês) | Entregue no lote 6 |
+| Ap Equipamentos | Equipamentos e diesel, apontamento diário | Entregue no lote 2; falta conferir se trabalhadas + parada + à disposição fecham a jornada (seção 12) |
+| Ap Transporte | Materiais e estoque, entradas por ticket | Entregue no lote 3 |
+| Ap Camadas | Fichas de BGS e reciclagem; valor por produção em Contratos de terceiros | Entregue nos lotes 4 e 5 |
+| Ap Ligantes | Fichas de imprimação, pintura, TSD e micro, com taxa pela bandeja | Entregue no lote 4; taxa de projeto e tolerância ficam no cabeçalho da ficha, não no cadastro do serviço |
+| Ap Asfalto | Ficha de aplicação de CBUQ | Entregue nos lotes 4 e 5; falta o campo de temperatura na descarga |
+| Ap Qualidade e Ensaios | Não existe | Novo: ensaios com limite mínimo e máximo não estavam no documento de funcionalidades; proposto junto da seção 11 |
+| Ap Combustível | Equipamentos e diesel | Seção 7 |
+| Requisições | Créditos, adiantamentos e descontos já entram na medição (lote 5) | Requisição com tipo e aprovação: seção 8 |
+| Medição | Contratos de terceiros | Medição por equipamento com disponibilidade, utilização e memória: seção 9 |
+| Avanço físico | Produção diária, avanço por trecho | Grupos de 25 estacas com percentual por camada: seção 11 |
+| Painel e Indicadores | Painel da obra e relatórios | Seção 11 (dias trabalhados e impraticáveis, médias, previsão de término, cargas na espessura, custo direto por serviço, pendências a revisar) |
+| Parâmetros | Cadastro da obra, usina e Regras da empresa | Estacas, comprimento, densidade e folga já existem |
+| Serviços, Equipamentos, Origens, Materiais | Cadastros, Planejamento, Depósitos e Estoque | Existem; meta por dia entra pela programação do dia ou pelo plano anual |
+| Traço e consumo | Materiais do serviço | Falta o consumo por unidade de serviço para o saldo teórico de material (seção 11) |
+
+Diferenças de regra entre a planilha e a plataforma, a confirmar:
+
+- Tolerância de espessura do CBUQ: a planilha usa ± 5% da massa prevista por carga; a plataforma usa ± cm sobre a espessura de projeto, por linha e na média.
+- Locação mensal: a planilha divide por 30 dias fixos e paga pelas horas até a jornada de 8 h; a plataforma segue a garantia de horas e os dias do contrato de locação.
+- Eficiência: a planilha compara com meta por dia × dias com produção; a plataforma compara dia a dia com a programação do dia (ou o plano anual) e mostra 0% no dia programado sem produção.
+- Requisições: na planilha só adiantamento (desconta) e crédito (soma) alteram a medição; fornecimento e manutenção preventiva não alteram. A própria planilha pede para confirmar essa regra com a obra.

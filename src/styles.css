@@ -355,3 +355,8 @@ tbody tr.acima > td { background: #fdf3e6 !important; } tbody tr.acima > td:firs
 .grafico-res span { flex: 1; display: flex; align-items: flex-end; gap: 3px; width: 100%; justify-content: center; }
 .grafico-res i { width: 38%; max-width: 22px; min-height: 1px; border-radius: 4px 4px 0 0; } .grafico-res i.fat, .leg.fat { background: var(--asfalto, #000000); } .grafico-res i.custo, .leg.custo { background: var(--ambar); }
 .grafico-res small { font-size: 11.5px; color: var(--suave); padding: 3px 0 4px; white-space: nowrap; } .leg { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin: 0 4px 0 8px; }
+
+/* resumo diário: link com cara de botão secundário, botão sem destinatário e dia escolhido no quadro do mês */
+a.botao.sec { color: var(--asfalto); background: #fff; border-color: var(--borda2); box-shadow: none; }
+a.botao.desativado { opacity: .45; pointer-events: none; }
+tr.clicavel.sel > td { background: var(--ambar-suave); font-weight: 600; }

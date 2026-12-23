@@ -7,6 +7,7 @@ import Cadastros from './pages/Cadastros'
 import Contrato from './pages/Contrato'
 import Planejamento from './pages/Planejamento'
 import Producao from './pages/Producao'
+import ResumoDiario from './pages/ResumoDiario'
 import Equipamentos from './pages/Equipamentos'
 import Compras from './pages/Compras'
 import Medicoes from './pages/Medicoes'
@@ -42,6 +43,7 @@ const TELAS = [
   { id: 'contrato', grupo: 'Obra', nome: 'Contrato e RPFO', C: Contrato, perfis: ['diretor', 'engenheiro', 'controller', 'financeiro'] },
   { id: 'planejamento', grupo: 'Obra', nome: 'Planejamento', C: Planejamento, perfis: ['diretor', 'engenheiro', 'controller'] },
   { id: 'producao', grupo: 'Campo', nome: 'Produção diária', C: Producao, perfis: ['diretor', 'engenheiro', 'controller'] },
+  { id: 'resumo', grupo: 'Campo', nome: 'Diário e resumo do dia', C: ResumoDiario, perfis: ['diretor', 'engenheiro', 'controller'] },
   { id: 'fichas', grupo: 'Campo', nome: 'Fichas do apontador', C: Fichas, perfis: ['diretor', 'engenheiro', 'controller'] },
   { id: 'equipamentos', grupo: 'Campo', nome: 'Equipamentos e diesel', C: Equipamentos, perfis: ['diretor', 'engenheiro', 'controller', 'adm_equip'] },
   { id: 'compras', grupo: 'Campo', nome: 'Compras e NF', C: Compras, perfis: ['diretor', 'engenheiro', 'controller', 'adm', 'adm_equip', 'financeiro'] },
@@ -71,6 +73,7 @@ const ICONES = {
   contrato: 'M6 2h9l5 5v15H6zM14 2v6h6M9 13h8M9 17h8',
   planejamento: 'M3 5h18v16H3zM3 10h18M8 3v4M16 3v4M7 14h5M10 17h7',
   producao: 'M5 21L9 3M19 21L15 3M12 5v3M12 11v3M12 17v3',
+  resumo: 'M5 4h14v17H5zM9 2v4M15 2v4M8 11h8M8 15h5',
   alimentacao: 'M7 2v8M4 2v5a3 3 0 0 0 6 0V2M7 10v12M17 2c-2 2-3 5-3 8h3zM17 10v12',
   equipamentos: 'M2 7h11v9H2zM13 10h4l4 3v3h-8zM6 19a2 2 0 100-4 2 2 0 000 4zM17 19a2 2 0 100-4 2 2 0 000 4z',
   compras: 'M5 2h14v20l-3-2-2 2-2-2-2 2-2-2-3 2zM9 8h6M9 12h6',
