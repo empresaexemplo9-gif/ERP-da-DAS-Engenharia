@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Crud } from '../lib/Crud'
 import { sb, q } from '../lib/sb'
 import { useDados, Erro, brl, num, mesBR, dataBR, hojeISO, soma, Selo, tentar, avisar, Carregando, confirmar, perguntar, Modal } from '../lib/util'
 import { useApp } from '../App'
 import { Anexos } from '../lib/Anexos'
+import { MedicoesPeriodo, Reuniao, Assinatura, novaMedicao, imprimirMedicao, periodoBR, SIT_ASSIN } from './MedTerceiro'
 
 export const FORMAS = { mensal: 'Mensal', diaria: 'Diária', transporte: 'Transporte', producao: 'Produção' }
 const optForma = Object.entries(FORMAS).map(([v, l]) => ({ v, l }))
@@ -19,6 +20,8 @@ export default function Terceiros() {
   const { obra, servicos, ccs, eh } = useApp()
   const [sel, setSel] = useState(null)
   const [v, setV] = useState(0)
+  const [aba, setAba] = useState('contratos'); const [abrirMed, setAbrirMed] = useState(null)
+  const abrir = (contratoId, medicaoId) => { setSel(contratoId); setAbrirMed(medicaoId || null); setAba('contratos') }
   const escreve = eh('diretor', 'engenheiro', 'controller')
   const { dados: forn } = useDados(() => q(sb.from('fornecedores').select('id, razao').order('razao')), [])
   const { dados: contratos, erro, recarregar } = useDados(() => q(sb.from('terc_contratos').select('*').eq('obra_id', obra.id).order('criado_em', { ascending: false })), [obra.id, v])
@@ -60,8 +63,11 @@ export default function Terceiros() {
   if (!contratos) return <Carregando />
   return (
     <>
-      <p className="nota">Contrato de subempreiteiro ou carreteiro com itens, preços e retenções. A medição do mês passa pelo engenheiro e pelo diretor; aprovada, lança o custo no serviço e centro de custo de cada item
-        e gera uma conta a pagar pelo valor líquido das retenções. O saldo do contrato trava medições acima do contratado.</p>
+      <div className="abas" role="tablist"><button role="tab" aria-selected={aba === 'contratos'} className={aba === 'contratos' ? 'ativo' : ''} onClick={() => setAba('contratos')}>Contratos</button>
+        <button role="tab" aria-selected={aba === 'periodo'} className={aba === 'periodo' ? 'ativo' : ''} onClick={() => setAba('periodo')}>Medições do período</button></div>
+      {aba === 'periodo' && <MedicoesPeriodo contratos={contratos} eqs={eqs} nomeF={nomeF} escreve={escreve} v={v} abrir={abrir} />}
+      {aba === 'contratos' && <>
+      <p className="nota">Contrato de subempreiteiro ou carreteiro com itens, preços e retenções. A medição é gerada por contrato ou por equipamento, no período de fechamento que a obra escolher, já com as quantidades reunidas dos apontamentos; o terceiro confere e assina pelo link, o engenheiro e o diretor aprovam e a conta a pagar nasce pelo valor líquido, sem novo lançamento. O saldo do contrato trava medições acima do contratado.</p>
       <section className="bloco"><div className="bloco-topo"><h3>Contratos de terceiros</h3>{escreve && <button onClick={novo}>+ Novo contrato</button>}</div>
       <div className="rolagem"><table><thead><tr><th>Nº</th><th>Terceiro</th><th>Objeto</th><th>Pagamento</th><th>Vigência</th><th className="dir">Retenções</th><th>Situação</th><th /></tr></thead>
         <tbody>{contratos.length === 0 && <tr><td colSpan={8} className="vazio">Nenhum contrato de terceiro nesta obra.</td></tr>}
@@ -86,7 +92,8 @@ export default function Terceiros() {
             { k: 'base', label: 'Quantidade da medição vem de', type: 'select', options: [['viagens', 'Viagens das fichas (carreteiro)'], ['momento', 'Momento de transporte das fichas'], ['volume', 'Volume transportado das fichas'], ['diarias', 'Dias com viagem (diária)'], ['horas', 'Horas trabalhadas das fichas'], ['producao', 'Produção do mês no serviço (mesma unidade)'], ['producao_volume', 'Produção em m³: largura × espessura × extensão (recicladora)'], ['ticket_momento', 'Entradas por ticket: quantidade × distância'], ['ticket_viagens', 'Entradas por ticket: número de viagens'], ['mensal', 'Valor mensal (proporcional aos dias de vigência no mês)']].map(([v, l]) => ({ v, l })), dica: 'Em branco: digitada na medição. Com origem definida, a medição sugere a quantidade do mês. Com equipamento no contrato, a produção conta só os lançamentos dele.', fmt: (x) => x || 'digitada' }]} />
           : <Saldos contrato={c} v={v} />}
         <Anexos tipo="terc_contrato" refId={c.id} obraId={obra.id} titulo="Documento do contrato" podeAnexar={escreve} podeRemover={eh('diretor')} sugestao="Contrato assinado" />
-        {c.status !== 'rascunho' && <MedicoesTerc contrato={c} escreve={escreve} aoMudar={() => setV((n) => n + 1)} v={v} />}
+        {c.status !== 'rascunho' && <MedicoesTerc contrato={c} escreve={escreve} aoMudar={() => setV((n) => n + 1)} v={v} contratos={contratos} eqs={eqs} nomeF={nomeF} abrirId={abrirMed} aoAbrir={() => setAbrirMed(null)} />}
+      </>}
       </>}
     </>
   )
@@ -104,18 +111,22 @@ function Saldos({ contrato, v }) {
         <td className="dir">{brl(soma(dados, (s) => s.em_aprovacao * s.preco))}</td><td /><td className="dir">{brl(soma(dados, (s) => s.saldo * s.preco))}</td></tr></tfoot></table></div></section>)
 }
 
-function MedicoesTerc({ contrato, escreve, aoMudar, v }) {
+function MedicoesTerc({ contrato, escreve, aoMudar, v, contratos, eqs, nomeF, abrirId, aoAbrir }) {
   const { obra, eh } = useApp()
   const [ab, setAb] = useState(null)
   const { dados, erro, recarregar } = useDados(() => q(sb.from('terc_medicoes').select('*, terc_medicao_itens(item_id, quantidade), terc_medicao_ajustes(tipo, valor)').eq('contrato_id', contrato.id).order('competencia', { ascending: false }).order('criado_em', { ascending: false })), [contrato.id, v])
   const { dados: itens } = useDados(() => q(sb.rpc('terc_saldos', { p_contrato: contrato.id })), [contrato.id, v])
   const mudou = () => { recarregar(); aoMudar() }
+  // situação da assinatura do terceiro e link, calculados no servidor (a assinatura só vale para a versão assinada)
+  const { dados: lista } = useDados(() => q(sb.rpc('terc_medicoes_lista', { p_obra: obra.id, p_ini: '2000-01-01', p_fim: '2100-01-01' })), [obra.id, contrato.id, v])
+  const assin = Object.fromEntries((lista || []).map((x) => [x.id, x]))
+  // veio da lista do período: abre a medição escolhida
+  useEffect(() => { if (!abrirId || !dados) return; const m = dados.find((x) => x.id === abrirId); if (m && ['rascunho', 'devolvida'].includes(m.status)) setAb(m); aoAbrir() /* eslint-disable-next-line */ }, [abrirId, dados])
   const nova = async () => {
-    const r = await perguntar('Nova medição do terceiro', [{ k: 'mes', label: 'Competência (mês da medição)', type: 'date', req: true, def: hojeISO() }, { k: 'documento', label: 'Número do boletim, NF ou recibo' },
-      { k: 'vencimento', label: 'Vencimento (em branco = fim do mês + prazo do fornecedor)', type: 'date' }])
-    if (!r) return
-    tentar(async () => { const [n] = await q(sb.from('terc_medicoes').insert({ contrato_id: contrato.id, obra_id: obra.id, competencia: r.mes.slice(0, 7) + '-01', documento: r.documento || null, vencimento: r.vencimento || null }).select('*, terc_medicao_itens(item_id, quantidade), terc_medicao_ajustes(tipo, valor)')); setAb(n) }, mudou)
+    const ult = (dados || []).filter((m) => m.status !== 'cancelada').map((m) => m.fim).sort().pop()
+    const n = await novaMedicao({ obra, contratos, eqs, nomeF, contrato, ultimoFim: ult }); if (n) { mudou(); setAb(n) }
   }
+  const documento = (m) => tentar(async () => imprimirMedicao(await q(sb.rpc('terc_medicao_memoria', { p_id: m.id }))))
   const transicao = async (m, a) => {
     let motivo = null
     if (a === 'devolver' || a === 'cancelar') { const r = await perguntar(a === 'devolver' ? 'Devolver a medição' : 'Cancelar a medição', [{ k: 'motivo', label: 'Motivo', type: 'textarea', req: true }], { perigo: a === 'cancelar' }); if (!r) return; motivo = r.motivo }
@@ -130,26 +141,29 @@ function MedicoesTerc({ contrato, escreve, aoMudar, v }) {
       : (m.status === 'aguardando_engenheiro' && eh('engenheiro', 'diretor')) || (m.status === 'aguardando_diretor' && eh('diretor')))
   return (<section className="bloco">
     <div className="bloco-topo"><h3>Medições do terceiro</h3>{escreve && contrato.status === 'aprovado' && <button onClick={nova}>+ Nova medição</button>}</div>
-    <div className="rolagem"><table><thead><tr><th>Competência</th><th>Documento</th><th className="dir">Apurado</th><th className="dir">Retenções</th><th className="dir">Créditos</th><th className="dir">Adiantamentos e descontos</th><th className="dir">A pagar</th><th>Situação</th><th /></tr></thead>
+    <div className="rolagem"><table><thead><tr><th>Período</th><th>Documento</th><th className="dir">Apurado</th><th className="dir">Retenções</th><th className="dir">Créditos</th><th className="dir" title="Adiantamentos e descontos">Abatimentos</th><th className="dir">A pagar</th><th>Situação e assinatura</th><th /></tr></thead>
       <tbody>{dados.length === 0 && <tr><td colSpan={9} className="vazio">Nenhuma medição neste contrato.</td></tr>}
-        {dados.map((m) => { const bruto = m.status === 'aprovada' ? m.bruto : soma(m.terc_medicao_itens, (i) => i.quantidade * ((itens || []).find((s) => s.item_id === i.item_id)?.preco || 0))
-          const ret = m.status === 'aprovada' ? m.retencoes : bruto * (Number(contrato.ret_iss_pct) + Number(contrato.ret_inss_pct) + Number(contrato.caucao_pct)) / 100
+        {dados.map((m) => { const L = m.status === 'cancelada' ? null : assin[m.id]   // valores do servidor, com o mesmo arredondamento do documento e do título
+          const bruto = m.status === 'aprovada' ? m.bruto : L ? Number(L.bruto) : soma(m.terc_medicao_itens, (i) => i.quantidade * ((itens || []).find((s) => s.item_id === i.item_id)?.preco || 0))
+          const ret = m.status === 'aprovada' ? m.retencoes : L ? Number(L.retencoes) : Math.round(bruto * (Number(contrato.ret_iss_pct) + Number(contrato.ret_inss_pct) + Number(contrato.caucao_pct))) / 100
           const cred = acerto(m.terc_medicao_ajustes, 'credito'), menos = acerto(m.terc_medicao_ajustes, 'adiantamento') + acerto(m.terc_medicao_ajustes, 'desconto')
-          return <tr key={m.id}><td>{mesBR(m.competencia)}</td><td>{m.documento || '—'}{m.anexo_path && <><br /><button className="link" onClick={() => abrirAnexo(m)}>Abrir documento</button></>}</td>
+          const sa = m.status === 'cancelada' ? null : assin[m.id]?.assinatura
+          return <tr key={m.id}><td style={{ whiteSpace: 'nowrap' }}>{periodoBR(m.ini, m.fim)}<br /><small className="nota">competência {mesBR(m.competencia)}{assin[m.id]?.sobreposta ? ' · período sobreposto a outra medição' : ''}</small></td><td>{m.documento || '—'}{m.anexo_path && <><br /><button className="link" onClick={() => abrirAnexo(m)}>Abrir documento</button></>}</td>
             <td className="dir">{brl(bruto)}</td><td className="dir">{brl(ret)}</td><td className="dir">{cred ? brl(cred) : '—'}</td><td className="dir">{menos ? brl(menos) : '—'}</td><td className="dir"><b>{brl(bruto - ret + cred - menos)}</b></td>
-            <td><Selo tom={ST_M[m.status][1]}>{ST_M[m.status][0]}</Selo>{m.motivo && <><br /><small className="nota">{m.motivo}</small></>}{m.aprovado_por && <><br /><small className="nota">{m.aprovado_por}</small></>}</td>
-            <td className="acoes">{escreve && ['rascunho', 'devolvida'].includes(m.status) && <button className="link" onClick={() => setAb(m)}>Preencher</button>}
+            <td><Selo tom={ST_M[m.status][1]}>{ST_M[m.status][0]}</Selo>{sa && <>{' '}<Selo tom={SIT_ASSIN[sa][1]}>{SIT_ASSIN[sa][0]}</Selo>{sa === 'aceita' && m.aceite_nome && <><br /><small className="nota">{m.aceite_nome}</small></>}</>}{m.motivo && <><br /><small className="nota">{m.motivo}</small></>}{m.aprovado_por && <><br /><small className="nota">{m.aprovado_por}</small></>}</td>
+            <td className="acoes" style={{ whiteSpace: 'normal' }}>{m.status !== 'cancelada' && <button className="link" onClick={() => documento(m)}>Documento</button>}{escreve && ['rascunho', 'devolvida'].includes(m.status) && <button className="link" onClick={() => setAb(m)}>Preencher</button>}
               {pode(m, 'enviar') && <button className="link" onClick={() => transicao(m, 'enviar')}>Enviar</button>}
               {pode(m, 'aprovar') && <><button className="link" onClick={() => transicao(m, 'aprovar')}>Aprovar</button><button className="link" onClick={() => transicao(m, 'devolver')}>Devolver</button></>}
               {pode(m, 'cancelar') && <button className="link perigo" onClick={() => transicao(m, 'cancelar')}>Cancelar</button>}</td></tr> })}</tbody></table></div>
     {ab && <Preencher m={ab} itens={itens || []} obra={obra} contrato={contrato} onClose={() => { setAb(null); mudou() }} />}
-    <p className="nota">Valor a pagar = apurado − retenções + créditos − adiantamentos e descontos. É este valor que vai para o contas a pagar quando o diretor aprova.</p>
+    <p className="nota">Valor a pagar = apurado − retenções + créditos − adiantamentos e descontos. É este valor que vai para o contas a pagar quando o diretor aprova. Para enviar à aprovação, a medição precisa da assinatura do terceiro pelo link ou do documento dele anexado.</p>
   </section>)
 }
 
 function Preencher({ m, itens, obra, contrato, onClose }) {
   const [qt, setQt] = useState(() => Object.fromEntries((m.terc_medicao_itens || []).map((i) => [i.item_id, String(i.quantidade)])))
-  const [anexo, setAnexo] = useState(m.anexo_path)
+  const { eh } = useApp()
+  const [anexo, setAnexo] = useState(m.anexo_path); const [vr, setVr] = useState(0)
   const n = (x) => Number(String(x || '').replace(',', '.')) || 0
   const { dados: aj, recarregar: recAj } = useDados(() => q(sb.from('terc_medicao_ajustes').select('*').eq('medicao_id', m.id).order('em')), [m.id])
   const novoAj = async (tipo) => { const r = await perguntar(AJ[tipo][0] + ' na medição', [{ k: 'descricao', label: 'Descrição', req: true, dica: tipo === 'adiantamento' ? 'Ex.: adiantamento pago em 10/12' : tipo === 'desconto' ? 'Ex.: diesel fornecido pela obra, peça, multa' : 'Ex.: reembolso, serviço extra combinado' },
@@ -157,30 +171,34 @@ function Preencher({ m, itens, obra, contrato, onClose }) {
     if (!r) return
     if (!(n(r.valor) > 0)) return avisar('Informe um valor maior que zero.', 'alerta')
     tentar(() => q(sb.from('terc_medicao_ajustes').insert({ medicao_id: m.id, tipo, descricao: r.descricao, valor: n(r.valor), data: r.data || null })), recAj) }
-  const tirarAj = async (a) => { if (await confirmar(a.origem === 'requisicao' ? `${a.descricao} (${brl(a.valor)}) sai desta medição e entra sozinha na medição do mês seguinte. Para desistir do acerto, cancele a requisição.` : `Remover ${AJ[a.tipo][0].toLowerCase()} "${a.descricao}" de ${brl(a.valor)}?`, { titulo: a.origem === 'requisicao' ? 'Deixar para a próxima medição' : 'Remover da medição', ok: a.origem === 'requisicao' ? 'Deixar para a próxima' : 'Remover' })) tentar(() => q(sb.from('terc_medicao_ajustes').delete().eq('id', a.id)), recAj) }
+  const tirarAj = async (a) => { if (await confirmar(a.origem === 'requisicao' ? `${a.descricao} (${brl(a.valor)}) sai desta medição e entra sozinha na medição seguinte. Para desistir do acerto, cancele a requisição.` : `Remover ${AJ[a.tipo][0].toLowerCase()} "${a.descricao}" de ${brl(a.valor)}?`, { titulo: a.origem === 'requisicao' ? 'Deixar para a próxima medição' : 'Remover da medição', ok: a.origem === 'requisicao' ? 'Deixar para a próxima' : 'Remover' })) tentar(() => q(sb.from('terc_medicao_ajustes').delete().eq('id', a.id)), () => { recAj(); setVr((x) => x + 1) }) }
   const bruto = soma(itens, (s) => Math.round(n(qt[s.item_id]) * s.preco * 100) / 100)
   const ret = Math.round(bruto * (Number(contrato.ret_iss_pct) + Number(contrato.ret_inss_pct) + Number(contrato.caucao_pct))) / 100
   const cred = acerto(aj, 'credito'), adi = acerto(aj, 'adiantamento'), desc = acerto(aj, 'desconto'), liq = bruto - ret + cred - adi - desc
-  const salvar = () => tentar(async () => {
+  const gravar = async () => {
     for (const s of itens) if (n(qt[s.item_id]) > Number(s.saldo) - Number(s.em_aprovacao)) throw new Error(`"${s.descricao}": a quantidade passa do saldo do contrato (${num(Number(s.saldo) - Number(s.em_aprovacao))} ${s.unidade}).`)
     // troca as quantidades numa transação só: se a conexão cair, a medição fica como estava
     await q(sb.rpc('terc_medicao_gravar', { p_medicao: m.id, p_itens: itens.filter((s) => n(qt[s.item_id]) > 0).map((s) => ({ item_id: s.item_id, quantidade: n(qt[s.item_id]) })) }))
-  }, onClose, 'Medição salva.')
+  }
+  const salvar = () => tentar(gravar, onClose, 'Medição salva.')
+  const periodo = async () => { const r = await perguntar('Período da medição', [{ k: 'ini', label: 'Início', type: 'date', req: true, def: m.ini }, { k: 'fim', label: 'Fim', type: 'date', req: true, def: m.fim }], { msg: 'Depois de mudar o período, use “Sugerir” para reunir as quantidades de novo.', ok: 'Gravar' })
+    r && tentar(() => q(sb.from('terc_medicoes').update({ ini: r.ini, fim: r.fim, competencia: r.fim.slice(0, 7) + '-01' }).eq('id', m.id)), onClose, 'Período alterado. Abra a medição de novo para conferir.') }
   // quantidade do mês puxada das fichas de viagens conferidas e da produção, para os itens que têm origem definida no contrato
   const sugerir = () => tentar(async () => { const sg = await q(sb.rpc('terc_sugestao', { p_medicao: m.id }))
     if (!sg.length) return avisar('Nenhum item deste contrato tem origem de quantidade definida. Informe “Quantidade da medição vem de” nos itens do contrato (em rascunho) ou digite.', 'alerta')
-    setQt((a) => ({ ...a, ...Object.fromEntries(sg.map((x) => [x.item_id, String(x.quantidade)])) })); avisar('Quantidades sugeridas pelas fichas de viagens, pelas entradas por ticket e pela produção do mês. Confira antes de salvar.', 'ok') })
+    setQt((a) => ({ ...a, ...Object.fromEntries(sg.map((x) => [x.item_id, String(x.quantidade)])) })); avisar('Quantidades sugeridas pelos apontamentos do equipamento, pelas fichas de viagens, pelas entradas por ticket e pela produção do período. Confira antes de salvar.', 'ok') })
   const anexar = (arq) => arq && tentar(async () => {
     const caminho = `${obra.id}/terceiros/${m.id}/${Date.now()}-${arq.name.replace(/[^\w.\-]/g, '_')}`; const { error } = await sb.storage.from('anexos').upload(caminho, arq); if (error) throw new Error(error.message)
     await q(sb.from('terc_medicoes').update({ anexo_path: caminho }).eq('id', m.id)); setAnexo(caminho) }, null, 'Documento anexado.')
   return (
-    <Modal titulo={'Medição de ' + mesBR(m.competencia)} onClose={onClose} largo>
+    <Modal titulo={'Medição de ' + periodoBR(m.ini, m.fim)} onClose={onClose} largo>
+      <p className="nota">Período de {periodoBR(m.ini, m.fim)} · competência {mesBR(m.competencia)} (mês em que o custo entra). <button type="button" className="link" onClick={periodo}>Alterar período</button></p>
       <div className="rolagem"><table><thead><tr><th>Item</th><th>Un.</th><th className="dir">Preço</th><th className="dir">Saldo disponível</th><th className="dir">Quantidade do mês</th><th className="dir">Valor</th></tr></thead>
         <tbody>{itens.map((s) => <tr key={s.item_id}><td>{s.descricao}</td><td>{s.unidade}</td><td className="dir">{brl(s.preco)}</td><td className="dir">{num(Number(s.saldo) - Number(s.em_aprovacao))}</td>
           <td className="dir"><input style={{ width: 110, textAlign: 'right' }} inputMode="decimal" value={qt[s.item_id] || ''} onChange={(e) => setQt({ ...qt, [s.item_id]: e.target.value })} aria-label={'Quantidade de ' + s.descricao} /></td>
           <td className="dir">{brl(n(qt[s.item_id]) * s.preco)}</td></tr>)}</tbody>
         <tfoot><tr><td colSpan={5}>Valor apurado</td><td className="dir">{brl(bruto)}</td></tr></tfoot></table></div>
-      <section className="bloco" style={{ marginTop: 12 }}><div className="bloco-topo"><h3>Créditos, adiantamentos e descontos</h3><small className="nota">As requisições aprovadas deste terceiro entram aqui sozinhas.</small>
+      <section className="bloco" style={{ marginTop: 12 }}><div className="bloco-topo"><h3>Créditos, adiantamentos e descontos</h3><small className="nota">As requisições aprovadas deste terceiro entram aqui sozinhas; diesel e manutenção fornecidos pela obra são descontados no quadro “Reunido no período”.</small>
         <div className="linha"><button type="button" className="sec" onClick={() => novoAj('credito')}>+ Crédito</button><button type="button" className="sec" onClick={() => novoAj('adiantamento')}>+ Adiantamento</button><button type="button" className="sec" onClick={() => novoAj('desconto')}>+ Desconto</button></div></div>
         <div className="rolagem"><table><thead><tr><th>Tipo</th><th>Descrição</th><th>Data</th><th className="dir">Valor</th><th /></tr></thead>
           <tbody>{(aj || []).length === 0 && <tr><td colSpan={5} className="vazio">Nenhum crédito, adiantamento ou desconto nesta medição.</td></tr>}
@@ -194,9 +212,12 @@ function Preencher({ m, itens, obra, contrato, onClose }) {
           <div className="kpi"><span>− Descontos</span><b>{brl(desc)}</b><small /></div>
           <div className="kpi"><span>= Valor a pagar</span><b className={liq < 0 ? 'neg' : ''}>{brl(liq)}</b><small>vai para o contas a pagar</small></div></div>
         {liq < 0 && <p className="erro">Os adiantamentos e descontos passam do valor a pagar. Deixe a diferença para a próxima medição: a medição não pode ser enviada negativa.</p>}</section>
-      <div className="form" style={{ marginTop: 12 }}><label><span>Medição assinada, NF ou recibo do terceiro {anexo ? '· já anexado' : '· obrigatório para enviar'}</span>
+      <Reuniao medicaoId={m.id} aberta v={vr} aoMudar={recAj} />
+      <Assinatura medicaoId={m.id} aberta escreve={eh('diretor', 'engenheiro', 'controller')} antes={gravar} v={vr} />
+      <Anexos tipo="terc_medicao" refId={m.id} obraId={obra.id} titulo="Notas, boletins e fotos da medição" podeAnexar podeRemover={eh('diretor', 'engenheiro')} sugestao="Nota fiscal do terceiro" />
+      <div className="form" style={{ marginTop: 12 }}><label><span>Medição assinada, NF ou recibo do terceiro {anexo ? '· já anexado' : '· obrigatório para enviar quando não há assinatura pelo link'}</span>
         <input type="file" accept=".pdf,image/*" onChange={(e) => anexar(e.target.files[0])} aria-label="Documento do terceiro" /></label></div>
-      <div className="form-acoes"><button type="button" className="sec" onClick={onClose}>Fechar</button><button type="button" className="sec" onClick={sugerir}>Sugerir pelas viagens, tickets e produção</button><button type="button" onClick={salvar}>Salvar quantidades</button></div>
+      <div className="form-acoes"><button type="button" className="sec" onClick={onClose}>Fechar</button><button type="button" className="sec" onClick={sugerir}>Sugerir pelos apontamentos, viagens, tickets e produção</button><button type="button" onClick={salvar}>Salvar quantidades</button></div>
     </Modal>
   )
 }

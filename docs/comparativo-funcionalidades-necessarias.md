@@ -136,6 +136,8 @@ Entregue no lote 8 (tela "Requisições de compra"): os quatro itens passam a "A
 | 9.4 | Assinatura digital das duas partes | Falta | Assinatura |
 | 9.4 | Envio ao financeiro sem novo lançamento | Atende | |
 
+Entregue no lote 9 (tela "Contratos de terceiros", aba "Medições do período", e página pública de assinatura): os seis itens passam a "Atende", com as ressalvas de "O que ficou de fora". Ver "Ordem de implantação".
+
 ## 10. Financeiro
 
 | Item | Exigência | Situação inicial | O que falta |
@@ -224,25 +226,34 @@ A implantação segue a ordem do documento: seção 1, depois 2, e assim por dia
 | 6 | Seção 6, resumo diário de produção: diário de obra (dia programado, condição, clima, chuva, efetivo, motivo de parada), resumo do dia montado sozinho (trecho, planejado, realizado, eficiência, acumulado no mês e na obra, horas, parada mecânica, combustível, ocorrências), observações e validação do controller com justificativa obrigatória do desvio, destinatários por obra, envio por e-mail com registro, quadro do mês com um dia por linha e aviso automático às 7h | Entregue em 23/12/2026 (migração 0123 e função resumo-email) |
 | 7 | Seção 7, combustível: aba Abastecimentos com lançamento por equipamento e placa, litros, horímetro ou odômetro, encerrante da bomba, quem abasteceu e foto (câmera no celular); consumo sobre o uso desde o abastecimento anterior com alerta na hora e notificação, sem bloquear; conferência do encerrante; tanques com entradas, saídas e saldo do mês; consumo médio por equipamento; histórico de preço, litros e valor por combustível, com o preço a cada compra | Entregue em 23/12/2026 (migração 0124) |
 | 8 | Seção 8, requisições de compra: tela "Requisições de compra" com solicitação pelo campo (ADM, apontador de equipamentos, controller), numeração R-0001 por obra, aprovação do engenheiro ou do diretor com aviso ao solicitante, autorização de compra impressa com fornecedor, item, valor exato, validade e assinaturas; classificação em adiantamento, fornecimento sem desconto, manutenção preventiva e crédito; vínculo com o terceiro pelo contrato ou pelo equipamento (o contrato único do equipamento vem sozinho); adiantamento abate e crédito soma na medição do terceiro sem redigitar (ao aprovar, ao abrir a medição e ao enviar), com opção de deixar para a medição seguinte; em equipamento alugado sem contrato, o desconto entra em "outros descontos" da medição de locação; atendimento com nota ou cupom e anexos; fechamento mensal por fornecedor com conferência, extrato para impressão e geração das contas a pagar (custo da obra já aprovado e título de adiantamento sem custo), com cancelamento; quatro regras da empresa (quem aprova, limite do engenheiro, manutenção em equipamento de terceiro, validade da autorização) | Entregue (migração 0125) |
+| 9 | Seção 9, medição de terceiros: medição gerada por contrato ou por equipamento com período de fechamento livre (até três meses; a competência é o mês em que o custo entra); nasce com as quantidades reunidas dos apontamentos do equipamento (horas trabalhadas + à disposição da obra, diárias), das fichas de viagens, dos tickets e da produção do período, e com as requisições aprovadas; quadro "Reunido no período" com horas, paradas, disponibilidade mecânica, utilização, abastecimentos e manutenções, com desconto do diesel (litros × preço médio das compras) e da manutenção em um clique, uma vez só; documento "Resumo e memória de cálculo" para imprimir ou salvar em PDF, com código de verificação; assinatura eletrônica do terceiro por link (nome, CPF ou CNPJ com dígito verificador, data, hora e endereço de rede), com contestação, aviso ao controller e ao engenheiro e invalidação automática quando a medição muda; registro de quem conferiu, do engenheiro e do diretor; a assinatura pelo link vale como documento do terceiro para enviar à aprovação; vários anexos por medição (notas, boletins, fotos); lista única das medições do período com as de locação; crédito de requisição na medição de locação (pendência do lote 8) e correção do custo × conta a pagar da locação quando há adiantamento de requisição; quatro regras novas em "Regras da empresa" | Entregue (migração 0126) |
 
-### O que ficou de fora dos lotes 1 a 8
+### O que ficou de fora dos lotes 1 a 9
 
 - Filtro "só os materiais do serviço" (item 12.2): vale nas fichas do apontador; no lançamento direto da produção diária e em compras a lista continua completa.
 - Saída de óleo de queima e retirada de areia são fichas de controle: ainda não baixam nem dão entrada no estoque sozinhas (use a requisição avulsa e a entrada por ticket).
 - Encerrante inicial e final do comboio: entra com a seção 7.
-- Créditos e adiantamentos das requisições aprovadas entram sozinhos na medição (lote 8); os demais continuam digitados, e a entrada automática de abastecimentos e manutenções vem com a seção 9.
+- Créditos e adiantamentos das requisições aprovadas entram sozinhos na medição (lote 8). Abastecimentos e manutenções do equipamento do contrato aparecem na medição (lote 9) e viram desconto com um clique; o desconto automático do diesel é a regra "Descontar sozinho o diesel fornecido ao equipamento do terceiro". A manutenção não tem valor no apontamento: quem desconta informa o valor.
 - O frete do ticket entra na medição do terceiro pela sugestão de quantidade (item do contrato com origem "entradas por ticket"); o preço usado é o do item do contrato.
-- Medição por período livre e documento com memória de cálculo para assinatura: seção 9.
+- Medição de terceiros (lote 9): a assinatura é eletrônica simples, por link, com nome, CPF ou CNPJ, data, hora e endereço de rede; não é certificado ICP-Brasil nem plataforma de assinatura contratada. O link é enviado por cópia ou WhatsApp; o envio por e-mail depende do serviço de e-mail da empresa. As aprovações da empresa (controller, engenheiro e diretor) ficam registradas pelo login de cada um.
+- Medição de terceiros: a tabela de indicadores por equipamento do período (disponibilidade, utilização, valor por hora) em um relatório único é da seção 11; hoje os indicadores aparecem dentro de cada medição.
+- Medição de locação (equipamento alugado sem contrato de terceiro) continua mensal, pela tela de Equipamentos; aparece na lista única do período, sem link de assinatura (vale a fatura do locador).
 - Envio automático do resumo diário pelo servidor: depende de a empresa configurar o serviço de e-mail (chave e remetente). Até lá, o botão "Abrir no programa de e-mail" monta a mensagem pronta para os destinatários e registra o envio.
 - O resumo não sai sozinho por e-mail às 8h: o documento pede a validação do controller antes do envio. Às 7h o sistema avisa o controller e a diretoria de que o resumo de ontem está montado.
 - Combustível: a foto fica anexada ao abastecimento, mas a leitura automática da foto (litros e medidor) é da seção 12. A ficha de abastecimento em branco para imprimir não entrou nas fichas do apontador.
 - Combustível: abastecimento em posto sem o combustível informado aparece no histórico como "Combustível não informado"; o cartão combustível entra com o nome do produto que vier no extrato.
 
-- Requisições: crédito a favor de equipamento alugado que não tem contrato de terceiro não tem onde entrar na medição de locação (ela só tem descontos); fica aguardando até a medição unificada da seção 9. Com contrato de terceiro, entra normalmente.
+- Requisições: crédito a favor de equipamento alugado sem contrato de terceiro passou a entrar na medição de locação (lote 9), somando no valor a pagar e no custo.
 - Requisições: o pagamento ao fornecedor nasce do fechamento mensal, em até dois títulos por fechamento (custo da obra e adiantamento por conta de terceiros). O confronto boleto × requisições é da seção 10.
 - Requisições: o envio da autorização ao fornecedor é por impressão ou PDF; não há envio automático por e-mail ou WhatsApp.
 
 ### Definições a confirmar com o cliente
+
+- Medição de terceiros: locação mensal em período quebrado. Dentro de um mês, o sistema paga dias de vigência ÷ dias do mês; período que atravessa meses, meses cheios + dias restantes ÷ 30 (a planilha modelo usa 30 como hipótese). Confirmar no contrato.
+- Medição de terceiros: horas pagas = horas trabalhadas + horas à disposição da obra; horas à disposição do proprietário e parada mecânica não são pagas. Confirmar a franquia e o mínimo de cada contrato.
+- Medição de terceiros: períodos sobrepostos no mesmo contrato são permitidos com aviso (para medição complementar); a regra "Bloquear medições com período sobreposto" passa a recusar.
+- Medição de terceiros: a assinatura pelo link ou o documento do terceiro anexado liberam o envio; a regra "Exigir assinatura digital do terceiro" torna a assinatura obrigatória. Confirmar se o cliente quer certificado ICP-Brasil ou plataforma de assinatura.
+- Medição de terceiros: o diesel fornecido é descontado pelo preço médio das compras dos 90 dias anteriores, salvo valor digitado. Confirmar o preço de cada contrato.
 
 - Folga de pagamento: o alerta conta dias corridos desde a última folga (padrão 60, aviso 10 dias antes; os dois números são regras da empresa). Confirmar se a contagem deve ser por dias corridos ou por dias efetivamente trabalhados.
 - Equipamentos durante a folga: o padrão é "à disposição da obra" (pagos). Confirmar a regra de cada contrato.
@@ -277,7 +288,7 @@ Planilha com dados fictícios, usada só como modelo de telas e de cálculo: nad
 | Ap Qualidade e Ensaios | Não existe | Novo: ensaios com limite mínimo e máximo não estavam no documento de funcionalidades; proposto junto da seção 11 |
 | Ap Combustível | Equipamentos e diesel, aba Abastecimentos | Entregue no lote 7 |
 | Requisições | Tela "Requisições de compra" com número, fornecedor, prefixo (equipamento), tipo, descrição, valor, quem aprovou e efeito na medição (lote 8) | |
-| Medição | Contratos de terceiros | Medição por equipamento com disponibilidade, utilização e memória: seção 9 |
+| Medição | Contratos de terceiros, aba "Medições do período": medição por equipamento com horas, paradas, disponibilidade, utilização e memória de cálculo (lote 9) | Tabela única de indicadores por equipamento: seção 11 |
 | Avanço físico | Produção diária, avanço por trecho | Grupos de 25 estacas com percentual por camada: seção 11 |
 | Painel e Indicadores | Painel da obra e relatórios | Seção 11 (dias trabalhados e impraticáveis, médias, previsão de término, cargas na espessura, custo direto por serviço, pendências a revisar) |
 | Parâmetros | Cadastro da obra, usina e Regras da empresa | Estacas, comprimento, densidade e folga já existem |

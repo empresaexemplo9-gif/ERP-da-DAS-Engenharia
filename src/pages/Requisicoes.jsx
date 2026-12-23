@@ -116,7 +116,7 @@ function efeitoCelula(r, regra) {
   if (ef === 'nenhum') return <small className="nota">não altera · custo da obra</small>
   const onde = r.status === 'solicitada' ? 'depois de aprovada'
     : r.medicao_id && r.medicao_status !== 'cancelada' ? `${r.medicao_tipo === 'locacao' ? 'locação' : 'medição'} de ${mesBR(r.medicao_comp)} · ${ST_MED[r.medicao_status] || r.medicao_status}`
-      : r.medir_apos ? `deixada para depois de ${mesBR(r.medir_apos)}` : 'aguarda a medição do terceiro'
+      : r.medir_apos ? `deixada para a medição depois de ${dataBR(r.medir_apos)}` : 'aguarda a medição do terceiro'
   return <><b style={{ whiteSpace: 'nowrap' }}>{ef === 'soma' ? '+ ' : '− '}{brl(r.valor)}</b><br /><small className="nota">{onde}</small></>
 }
 

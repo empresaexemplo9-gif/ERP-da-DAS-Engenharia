@@ -85,7 +85,7 @@ export function MedicoesDoMes({ comp }) {
   const { obra } = useApp()
   const { dados, erro } = useDados(async () => {
     const [eq, tc] = await Promise.all([
-      q(sb.from('equip_medicoes').select('id, status, horas, dias_obra, bruto, valor_final, documento, equipamentos(codigo, descricao, locador)').eq('obra_id', obra.id).eq('competencia', comp)),
+      q(sb.from('equip_medicoes').select('id, status, horas, dias_obra, bruto, creditos, valor_final, documento, equipamentos(codigo, descricao, locador)').eq('obra_id', obra.id).eq('competencia', comp)),
       q(sb.from('terc_medicoes').select('id, status, bruto, retencoes, liquido, documento, terc_contratos(objeto, fornecedores(razao))').eq('obra_id', obra.id).eq('competencia', comp))])
     return { eq, tc }
   }, [obra.id, comp])
@@ -97,7 +97,7 @@ export function MedicoesDoMes({ comp }) {
       <table><thead><tr><th>Tipo</th><th>Quem</th><th>O quê</th><th>Documento</th><th>Situação</th><th className="dir">Bruto</th><th className="dir">Descontos / retenções</th><th className="dir">Valor final</th></tr></thead>
         <tbody>
           {dados.eq.map((m) => <tr key={m.id}><td>Locação</td><td>{m.equipamentos?.locador || '—'}</td><td>{m.equipamentos?.codigo} · {m.equipamentos?.descricao} <small className="nota">({num(m.horas)} h, {m.dias_obra} dias)</small></td><td>{m.documento || '—'}</td><td>{st(m.status)}</td>
-            <td className="dir">{brl(m.bruto)}</td><td className="dir">{brl(Number(m.bruto) - Number(m.valor_final))}</td><td className="dir">{brl(m.valor_final)}</td></tr>)}
+            <td className="dir">{brl(m.bruto)}</td><td className="dir">{brl(Number(m.bruto) + Number(m.creditos || 0) - Number(m.valor_final))}{Number(m.creditos) > 0 && <><br /><small className="nota">+ {brl(m.creditos)} de créditos</small></>}</td><td className="dir">{brl(m.valor_final)}</td></tr>)}
           {dados.tc.map((m) => <tr key={m.id}><td>Subempreiteiro</td><td>{m.terc_contratos?.fornecedores?.razao || '—'}</td><td>{m.terc_contratos?.objeto}</td><td>{m.documento || '—'}</td><td>{st(m.status)}</td>
             <td className="dir">{brl(m.bruto)}</td><td className="dir">{brl(m.retencoes)}</td><td className="dir">{brl(m.liquido)}</td></tr>)}
           <tr className="total"><td colSpan="5">Total</td><td className="dir">{brl(soma(dados.eq, (m) => m.bruto) + soma(dados.tc, (m) => m.bruto))}</td><td /><td className="dir">{brl(soma(dados.eq, (m) => m.valor_final) + soma(dados.tc, (m) => m.liquido))}</td></tr></tbody></table>

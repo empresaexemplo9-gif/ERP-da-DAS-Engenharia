@@ -360,3 +360,23 @@ tbody tr.acima > td { background: #fdf3e6 !important; } tbody tr.acima > td:firs
 a.botao.sec { color: var(--asfalto); background: #fff; border-color: var(--borda2); box-shadow: none; }
 a.botao.desativado { opacity: .45; pointer-events: none; }
 tr.clicavel.sel > td { background: var(--ambar-suave); font-weight: 600; }
+
+/* Medição de terceiros: documento com resumo, memória de cálculo e assinaturas */
+a.botao.sec { background: #fff; color: var(--texto); border-color: var(--borda2); box-shadow: 0 1px 2px rgba(40,32,12,.08); font-size: inherit; }
+.doc-med { display: flex; flex-direction: column; gap: 6px; }
+.doc-med h4 { margin-top: 14px; padding-bottom: 3px; border-bottom: 1px solid var(--borda2); }
+.doc-med h5 { margin: 8px 0 0; font-size: 13px; font-weight: 600; }
+.doc-med table.cab th { width: 14%; white-space: nowrap; }
+.doc-med table.cab td { width: 36%; }
+.doc-med .ass { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.doc-med .ass > div { border: 1px solid var(--borda2); border-radius: 8px; padding: 10px 12px; font-size: 13px; line-height: 1.5; }
+details > summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
+button.sec.perigo { color: var(--ruim); border-color: rgba(180,35,24,.45); background: #fff; }
+button.sec.perigo:hover { background: #fdf1ef; border-color: var(--ruim); }
+@media (max-width: 640px) {
+  .doc-med table.cab, .doc-med table.cab tbody, .doc-med table.cab tr, .doc-med table.cab th, .doc-med table.cab td { display: block; width: auto; }
+  .doc-med table.cab th { padding-bottom: 0; border-bottom: 0; background: none; }
+  .doc-med table { font-size: 12.5px; }
+  .doc-med th, .doc-med td { padding: 5px 6px; }
+  .doc-med thead th { letter-spacing: 0; font-size: 10px; }
+}
