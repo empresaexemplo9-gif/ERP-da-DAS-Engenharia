@@ -217,12 +217,13 @@ A implantação segue a ordem do documento: seção 1, depois 2, e assim por dia
 | 1 | Seção 1, cadastros: estacas e trechos da obra, comprimento da estaca por obra, datas de entrada e saída e trava de equipamento desativado, número, forma de pagamento, equipamento e documento no contrato, período e materiais por serviço, preço e distância por fornecedor e material, depósito com estaca e afastamento, usina com traço, densidade e mudança de local, cubagem medida com validade por data | Entregue em 22/12/2026 (migração 0118) |
 | 2 | Seção 2, apontamento de equipamentos: operador e serviço sugeridos, quilômetros do dia e pagamento por km, horas de manutenção com descrição, dia sem trabalho com motivo e à disposição da obra ou do proprietário com efeito na diária, no mensal e na garantia, folga de pagamento por período, alerta do ciclo de 60 dias, valor do dia | Entregue em 22/12/2026 (migração 0119) |
 | 3 | Seção 3, materiais, estoque e transporte: entrada por ticket com junção posterior à nota e conferência nota × tickets, caminhão e transporte (do fornecedor ou contratado pela obra) no ticket e na nota, distância em três parcelas e valor de cada viagem, frete das entradas por transportador, consumo previsto × comprado, aviso de produção sem baixa de material, foto do ticket | Entregue em 22/12/2026 (migração 0120) |
+| 4 | Seção 4, produção diária: usina de origem, lado, motorista e espessura medida na aplicação de CBUQ, conferência da viagem dividida com o ticket da usina, pintura de ligação lançada junto (área × taxa do laboratório), aviso por linha e em toneladas, trecho de cada linha gravado na produção, origem e equipamento de carga ligados aos cadastros, cubagem na data da ficha, veículo inativo recusado, filtro dos materiais do serviço, campos das fichas do cliente e seis fichas novas (bota-dentro por escavadeira, viagens de CBUQ, monitoramento de viagens, pesagem, óleo de queima, retirada de areia) | Entregue em 23/12/2026 (migração 0121) |
 
-### O que ficou de fora dos lotes 1 e 2
+### O que ficou de fora dos lotes 1 a 4
 
-- Filtro "só os materiais do serviço" nos lançamentos (item 12.2): o vínculo já existe no cadastro; o filtro entra com a seção 4.
-- Fichas de campo ainda copiam a capacidade do veículo no momento do preenchimento; a busca pela cubagem na data da viagem já vale no resumo de carreteiros e entra nas fichas com a seção 4.
-- Veículo de terceiro inativo ainda é aceito se a placa for digitada na ficha; a trava entra com a seção 4.
+- Filtro "só os materiais do serviço" (item 12.2): vale nas fichas do apontador; no lançamento direto da produção diária e em compras a lista continua completa.
+- Saída de óleo de queima e retirada de areia são fichas de controle: ainda não baixam nem dão entrada no estoque sozinhas (use a requisição avulsa e a entrada por ticket).
+- Encerrante inicial e final do comboio: entra com a seção 7.
 
 ### Definições a confirmar com o cliente
 
