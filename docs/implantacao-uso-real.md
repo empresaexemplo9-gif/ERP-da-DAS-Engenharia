@@ -76,6 +76,11 @@ O detalhe de cada cadastro e a rotina do primeiro mês estão no [guia de primei
   fictícia e as contas de demonstração, que não existem mais na produção. Servem só como registro.
 - As contas `@demo.ear` foram apagadas.
 
+## Backup
+
+O backup externo voltou a funcionar em 24/12/2026, num armazenamento novo (`ear-backup-uso-real`). O histórico
+está em [backup-e-restauracao.md](backup-e-restauracao.md).
+
 ## Conferência
 
 `tests/aceite_uso_real.sql` roda a limpeza numa cópia do banco e confere que: não sobra obra, cadastro fictício

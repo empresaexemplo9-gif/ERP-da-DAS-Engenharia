@@ -9,7 +9,7 @@ O EAR faz a própria cópia de segurança, sem depender do plano pago do Supabas
 | **Dados** | Todas as tabelas do sistema, os usuários (login) e o índice dos arquivos. Cada tabela vira um ou mais arquivos de texto, com uma linha em JSON por registro. |
 | **Arquivos** | Tudo o que foi anexado (fotos de checklist, notas, comprovantes, documentos de admissão). Cada arquivo é copiado uma vez e de novo só se mudar. |
 | **Quando** | Todo dia às 03h20 (horário de Brasília). O diretor também pode pedir na hora em **Usuários e acessos › Cópia de segurança › Fazer backup agora**. |
-| **Para onde** | Armazenamento privado na Vercel (Blob `ear-backup-arquivos`, região São Paulo), fora do Supabase. Nada ali é público. |
+| **Para onde** | Armazenamento privado na Vercel (Blob `ear-backup-uso-real`, região São Paulo), fora do Supabase. Nada ali é público. |
 | **Por quanto tempo** | Cópias diárias dos últimos 30 dias; a do dia 1º de cada mês fica 400 dias. Os arquivos anexados não são apagados do backup, mesmo que saiam do sistema. |
 
 Organização no armazenamento:
@@ -62,7 +62,7 @@ A restauração é manual e deve ser feita por quem administra o sistema.
    ```bash
    BLOB_READ_WRITE_TOKEN=... node scripts/baixar-backup.mjs 2026-12-20 --arquivos
    ```
-   Também dá para baixar arquivo por arquivo no painel da Vercel (Storage › `ear-backup-arquivos`).
+   Também dá para baixar arquivo por arquivo no painel da Vercel (Storage › `ear-backup-uso-real`).
 3. **Dados.** Com a conexão direta do banco (usuário `postgres`):
    ```bash
    DATABASE_URL=postgres://... scripts/restaurar-backup.sh backup-2026-12-20 public,auth
@@ -79,8 +79,22 @@ A restauração é manual e deve ser feita por quem administra o sistema.
 - **Ensaio de restauração com o backup real (20/12/2026):** os 56 arquivos do backup de produção do dia foram baixados do armazenamento da Vercel (tamanhos conferidos um a um) e os dados restaurados com `restaurar-backup.sh` num banco vazio com a estrutura das migrações, fora do Supabase. As 118 tabelas do sistema conferem com o backup: 50 com dados idênticas (798 linhas) e 68 vazias. O anexo copiado tem o tamanho registrado e abre como imagem. Com o banco restaurado, as 26 telas e 63 abas abriram sem erro no perfil diretor.
 - **Não testado:** a restauração dentro de um projeto Supabase de verdade (logins, registro dos anexos e reenvio dos arquivos), porque a conta está no limite de projetos gratuitos; o roteiro `baixar-backup.mjs` (no ensaio os arquivos foram baixados pela porta de entrada da Vercel); a continuação automática de um backup com mais de 100 segundos (o banco atual é pequeno).
 
+## Armazenamento recriado em 24/12/2026
+
+O projeto `ear-backup` deixou de existir na Vercel em 22/12/2026 e o backup diário falhou por três dias (a tela
+do diretor mostrou o erro). Em 24/12/2026, com o início do uso real:
+
+- o projeto `ear-backup` foi criado de novo, com a mesma porta (`backup-vercel/`) e o mesmo endereço;
+- as cópias passam a ir para um armazenamento novo e vazio, `ear-backup-uso-real` (privado, São Paulo);
+- a chave do backup e a chave de acesso à porta foram trocadas por novas, guardadas só no cofre do banco e na Vercel;
+- o primeiro backup depois disso copiou 149 tabelas sem erro.
+
+O armazenamento antigo, `ear-backup-arquivos`, continua na conta da Vercel sem projeto ligado e só tem cópias da
+fase de demonstração. Pode ser apagado no painel (Storage). O único anexo que existia antes (um arquivo de teste)
+foi copiado para o armazenamento antigo e não está no novo.
+
 ## Limites
 
-- O plano gratuito da Vercel tem limite de armazenamento e de tráfego no Blob. Com muitas fotos, acompanhe o uso em Storage › `ear-backup-arquivos`.
+- O plano gratuito da Vercel tem limite de armazenamento e de tráfego no Blob. Com muitas fotos, acompanhe o uso em Storage › `ear-backup-uso-real`.
 - O backup depende de o projeto Supabase estar ativo: projeto gratuito pausado por inatividade não roda o agendamento.
 - O backup protege contra perda do banco ou do projeto. Um registro alterado por engano continua valendo a auditoria do sistema; o backup diário permite consultar como ele estava em cada dia.
