@@ -9,3 +9,5 @@ import '@fontsource/barlow-semi-condensed/600.css'
 import '@fontsource/barlow-semi-condensed/700.css'
 import './styles.css'
 createRoot(document.getElementById('root')).render(<App />)
+// aplicativo instalável e que abre sem internet: só na versão publicada
+if (import.meta.env.PROD && 'serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => null))

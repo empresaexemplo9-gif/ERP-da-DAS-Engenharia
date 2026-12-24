@@ -135,7 +135,8 @@ function autorizacao(r, obra) {
     <div class="ass"><div>Solicitante</div><div>Aprovação da obra</div><div>Fornecedor (recebido)</div></div>`)
 }
 
-function Formulario({ r, obra, forn, eqs, contratos, servicos, ccs, regra, onClose, salvo }) {
+// `gravar`: usado pela tela de campo para guardar a requisição no aparelho em vez de enviar na hora
+export function Formulario({ r, obra, forn, eqs, contratos, servicos, ccs, regra, onClose, salvo, gravar }) {
   const [f, setF] = useState({ data: r.data || hojeISO(), tipo: r.tipo || 'fornecimento', fornecedor_id: r.fornecedor_id || '', equipamento_id: r.equipamento_id || '', contrato_id: r.contrato_id || '', terceiro_id: r.terceiro_id || '',
     descricao: r.descricao || '', valor: r.valor != null ? String(r.valor).replace('.', ',') : '', servico: r.servico || '', cc: r.cc || '', validade: r.validade || '' })
   const [erro, setErro] = useState(null)
@@ -152,6 +153,7 @@ function Formulario({ r, obra, forn, eqs, contratos, servicos, ccs, regra, onClo
     if (custoObra && (!(f.servico || eq?.servico) || !(f.cc || eq?.cc))) return setErro('Informe o serviço e o centro de custo: esta compra é custo da obra.')
     const linha = { data: f.data, tipo: f.tipo, fornecedor_id: f.tipo === 'credito' ? null : f.fornecedor_id || null, equipamento_id: f.equipamento_id || null, contrato_id: f.contrato_id || null, terceiro_id: ct || eq?.locador_id ? null : f.terceiro_id || null,
       descricao: f.descricao.trim(), valor: v, servico: f.servico || null, cc: f.cc || null, validade: f.tipo === 'credito' ? null : f.validade || null }
+    if (gravar) return tentar(() => gravar(linha), salvo)
     tentar(() => q(r.id ? sb.from('requisicoes').update(linha).eq('id', r.id) : sb.from('requisicoes').insert({ ...linha, obra_id: obra.id })), salvo, r.id ? 'Requisição alterada.' : 'Requisição enviada para aprovação.') }
   const campo = (k) => ({ value: f[k], onChange: (e) => setF({ ...f, [k]: e.target.value }) })
   return (<Modal titulo={r.id ? `Editar ${numero(r)}` : 'Nova requisição de compra'} onClose={onClose} largo>
@@ -159,7 +161,7 @@ function Formulario({ r, obra, forn, eqs, contratos, servicos, ccs, regra, onClo
       <label><span>Data *</span><input type="date" required max={hojeISO()} {...campo('data')} /></label>
       <label><span>Tipo *</span><select required {...campo('tipo')} aria-label="Tipo da requisição">{Object.entries(TIPOS).map(([k, t]) => <option key={k} value={k}>{t[0]}</option>)}</select><small>{TIPOS[f.tipo][1]}</small></label>
       {f.tipo !== 'credito' && <label className="cheio"><span>Fornecedor local *</span><select required {...campo('fornecedor_id')} aria-label="Fornecedor local"><option value="">Escolha quem vai entregar…</option>{forn.map((x) => <option key={x.id} value={x.id}>{x.razao}{x.cnpj ? ' · ' + x.cnpj : ''}</option>)}</select>
-        <small>Fornecedor novo é cadastrado em Cadastros › Fornecedores.</small></label>}
+        <small>{gravar ? 'A lista é a que estava no aparelho na última vez com internet.' : 'Fornecedor novo é cadastrado em Cadastros › Fornecedores.'}</small></label>}
       <label><span>Equipamento</span><select value={f.equipamento_id} onChange={(e) => escolheEq(e.target.value)} aria-label="Equipamento"><option value="">Sem equipamento</option>{eqs.map((e) => <option key={e.id} value={e.id}>{[e.codigo, e.placa].filter(Boolean).join(' · ')} · {e.descricao}{e.propriedade === 'alugado' ? ' (alugado)' : ''}</option>)}</select></label>
       <label><span>Contrato do terceiro</span><select {...campo('contrato_id')} aria-label="Contrato do terceiro" disabled={f.tipo === 'fornecimento'}><option value="">{doEq.length === 1 && !f.contrato_id ? 'Pelo equipamento: ' + [doEq[0].numero, doEq[0].objeto].filter(Boolean).join(' · ') : 'Sem contrato'}</option>
         {contratos.filter((c) => !eq || !c.equipamento_id || c.equipamento_id === eq.id).map((c) => <option key={c.id} value={c.id}>{[c.numero, c.objeto].filter(Boolean).join(' · ')} · {nomeF(c.fornecedor_id) || ''}</option>)}</select>
@@ -174,7 +176,7 @@ function Formulario({ r, obra, forn, eqs, contratos, servicos, ccs, regra, onClo
         : !custoObra ? `Efeito: ${v > 0 ? brl(v) : 'o valor'} é pago ao fornecedor no fechamento do mês e abatido na medição de ${nomeF(terceiro) || 'o terceiro'}. Não é custo da obra.`
           : `Efeito: não altera a medição de terceiros. ${v > 0 ? brl(v) : 'O valor'} entra como custo da obra no fechamento do mês do fornecedor.`}</p>
       {erro && <p className="erro cheio">{erro}</p>}
-      <div className="form-acoes cheio"><button type="button" className="sec" onClick={onClose}>Voltar</button><button>{r.id ? 'Salvar' : 'Enviar para aprovação'}</button></div>
+      <div className="form-acoes cheio"><button type="button" className="sec" onClick={onClose}>Voltar</button><button>{gravar ? 'Guardar no aparelho e enviar' : r.id ? 'Salvar' : 'Enviar para aprovação'}</button></div>
     </form></Modal>)
 }
 

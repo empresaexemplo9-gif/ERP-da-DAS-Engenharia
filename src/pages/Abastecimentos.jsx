@@ -116,14 +116,15 @@ export default function Abastecimentos({ mes, eqs, ops, edita, aoMudar }) {
   </>)
 }
 
-function Formulario({ a, mes, eqs, ops, deps, combs, servicos, obra, exigeFoto, onClose, aoSalvar }) {
+// `gravar`: usado pela tela de campo para guardar o abastecimento (e as fotos) no aparelho em vez de enviar na hora
+export function Formulario({ a, mes, eqs, ops, deps, combs, servicos, obra, exigeFoto, onClose, aoSalvar, gravar }) {
   const novo = !a.id; const hoje = hojeISO()
   const [f, setF] = useState(() => ({ data: a.data || (hoje.slice(0, 7) === mes ? hoje : mes + '-01'), hora: a.hora || '', equipamento_id: a.equipamento_id || '', servico: a.servico || '', litros: a.litros ?? '', medidor: a.medidor ?? '',
     origem: a.origem || (deps.length ? 'tanque' : 'posto'), deposito_id: a.deposito_id || (deps.length === 1 ? deps[0].id : ''), comb_insumo_id: a.comb_insumo_id || '', encerrante_ini: a.encerrante_ini ?? '', encerrante_fim: a.encerrante_fim ?? '',
     responsavel: a.responsavel || '', operador_id: a.operador_id || '', obs: a.obs || '' }))
   const [arqs, setArqs] = useState([]); const [ant, setAnt] = useState(null); const [ocupado, setOcupado] = useState(false)
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }))
-  const { eh } = useApp(); const podeIA = eh('diretor', 'engenheiro', 'adm_equip'); const [ia, setIa] = useState(false); const [leitura, setLeitura] = useState(null)
+  const { eh } = useApp(); const podeIA = !gravar && eh('diretor', 'engenheiro', 'adm_equip'); const [ia, setIa] = useState(false); const [leitura, setLeitura] = useState(null)
   // leitura da foto: preenche litros, medidor e encerrantes para conferência; o equipamento e o serviço continuam sendo escolha de quem lança
   const usarLeitura = (d, leituraId, arquivo) => { const x = d.campos || {}
     setF((y) => ({ ...y, data: x.data || y.data, hora: x.abast_hora || y.hora, litros: x.litros || y.litros, medidor: x.medidor_abast || y.medidor, encerrante_ini: x.encerrante_ini || y.encerrante_ini, encerrante_fim: x.encerrante_fim || y.encerrante_fim }))
@@ -131,11 +132,11 @@ function Formulario({ a, mes, eqs, ops, deps, combs, servicos, obra, exigeFoto, 
     setLeitura({ id: leituraId, dados: d }); setIa(false); avisar('Leitura aplicada. Confira os valores com a foto e grave.', 'ok') }
   const eq = eqs.find((e) => e.id === f.equipamento_id); const odo = eq?.medidor === 'odometro'; const doTanque = ['tanque', 'comboio'].includes(f.origem)
   // último abastecimento do equipamento e última leitura da bomba do tanque: base da prévia do consumo e da sugestão do encerrante
-  useEffect(() => { let vivo = true; if (!f.equipamento_id || !f.data) { setAnt(null); return }
+  useEffect(() => { let vivo = true; if (!f.equipamento_id || !f.data || !navigator.onLine) { setAnt(null); return }
     (async () => { let c = sb.from('equip_apontamentos').select('id, data, medidor_abast, medidor_fim').eq('equipamento_id', f.equipamento_id).gt('litros', 0).lte('data', f.data).order('data', { ascending: false }).limit(5)
       const { data } = await c; const u = (data || []).find((x) => x.id !== a.id && (x.medidor_abast ?? x.medidor_fim) != null); if (vivo) setAnt(u ? { data: u.data, med: Number(u.medidor_abast ?? u.medidor_fim) } : null) })()
     return () => { vivo = false } }, [f.equipamento_id, f.data])
-  useEffect(() => { let vivo = true; if (!novo || !doTanque || !f.deposito_id || f.encerrante_ini !== '') return
+  useEffect(() => { let vivo = true; if (!novo || !doTanque || !f.deposito_id || f.encerrante_ini !== '' || !navigator.onLine) return
     sb.from('equip_apontamentos').select('encerrante_fim').eq('deposito_id', f.deposito_id).not('encerrante_fim', 'is', null).lte('data', f.data).order('data', { ascending: false }).order('encerrante_fim', { ascending: false }).limit(1)
       .then(({ data }) => { if (vivo && data?.[0]) setF((x) => (x.encerrante_ini === '' ? { ...x, encerrante_ini: String(data[0].encerrante_fim) } : x)) })
     return () => { vivo = false } }, [f.deposito_id, f.origem])
@@ -151,11 +152,12 @@ function Formulario({ a, mes, eqs, ops, deps, combs, servicos, obra, exigeFoto, 
     if (!(litros > 0)) return avisar('Informe os litros abastecidos.')
     if (doTanque && deps.length && !f.deposito_id) return avisar('Informe de qual tanque saiu o combustível.')
     if (ei != null && ef != null && ef < ei) return avisar('O encerrante final não pode ser menor que o inicial.')
-    if (exigeFoto && novo && !arqs.length) return avisar('Nesta obra o abastecimento só é lançado com foto (Regras da empresa).')
+    if (exigeFoto && novo && !arqs.length && !a.fotosGuardadas) return avisar('Nesta obra o abastecimento só é lançado com foto (Regras da empresa).')
     setOcupado(true)
     await tentar(async () => {
       const reg = { data: f.data, abast_hora: f.hora || null, equipamento_id: f.equipamento_id, servico: f.servico, litros, medidor_abast: med, abast_origem: f.origem, deposito_id: doTanque ? f.deposito_id || null : null,
         comb_insumo_id: doTanque ? null : f.comb_insumo_id || null, encerrante_ini: doTanque ? ei : null, encerrante_fim: doTanque ? ef : null, abast_resp: f.responsavel || null, operador_id: f.operador_id || null, obs: f.obs || null }
+      if (gravar) return gravar(reg, arqs)
       const id = novo ? (await q(sb.from('equip_apontamentos').insert({ ...reg, obra_id: obra.id, horas_trab: 0, horas_paradas: 0 }).select('id').single())).id : (await q(sb.from('equip_apontamentos').update(reg).eq('id', a.id).select('id').single())).id
       const falhas = []
       for (const arq of arqs) { const p = `${obra.id}/abastecimento/${id}/${Date.now()}-${arq.name.replace(/[^\w.\-]/g, '_')}`
@@ -193,13 +195,13 @@ function Formulario({ a, mes, eqs, ops, deps, combs, servicos, obra, exigeFoto, 
         <label><span>Quem abasteceu (operador da melosa ou frentista)</span><input value={f.responsavel} onChange={(e) => set('responsavel', e.target.value)} aria-label="Quem abasteceu" /></label>
         <label><span>Operador ou motorista do equipamento</span><select value={f.operador_id} onChange={(e) => set('operador_id', e.target.value)} aria-label="Operador ou motorista"><option value="">—</option>{ops.map((c) => <option key={c.id} value={c.id}>{`${c.chapa || ''} ${c.nome}`.trim()}</option>)}</select></label>
         <label style={{ gridColumn: 'span 2' }}><span>Foto do abastecimento{exigeFoto && novo ? ' *' : ''}</span><input type="file" accept="image/*" capture="environment" multiple onChange={(e) => setArqs([...e.target.files])} aria-label="Foto do abastecimento" />
-          <small>Bomba, medidor do equipamento ou cupom do posto. No celular, abre a câmera.{arqs.length ? ` ${arqs.length} arquivo(s) escolhido(s).` : ''}{!novo && a.fotos ? ` Já há ${a.fotos} foto(s) anexada(s).` : ''}{podeIA && <> <button type="button" className="link" onClick={() => setIa(true)}>Ler a foto e preencher</button></>}</small></label>
+          <small>Bomba, medidor do equipamento ou cupom do posto. No celular, abre a câmera.{arqs.length ? ` ${arqs.length} arquivo(s) escolhido(s).` : ''}{!novo && a.fotos ? ` Já há ${a.fotos} foto(s) anexada(s).` : ''}{gravar && a.fotosGuardadas ? ` ${a.fotosGuardadas} foto(s) já guardada(s) no aparelho.` : ''}{podeIA && <> <button type="button" className="link" onClick={() => setIa(true)}>Ler a foto e preencher</button></>}</small></label>
         {ia && <LeituraIA tipo="abastecimento" titulo="Leitura da foto do abastecimento" campos={ABAST_CAB} arquivo={arqs[0] || null} onUsar={usarLeitura} onClose={() => setIa(false)} />}
         <label style={{ gridColumn: '1 / -1' }}><span>Observação</span><input value={f.obs} onChange={(e) => set('obs', e.target.value)} aria-label="Observação" /></label>
       </div>
       {cons != null && <p className={foraPadrao ? 'aviso' : 'nota'} role="status"><b>Consumo desde o abastecimento anterior: {num(cons)} {odo ? 'km/L' : 'L/h'}</b> ({num(uso, 1)} {odo ? 'km' : 'h'} de uso).
         {limite != null ? (foraPadrao ? ` Fora do padrão: referência ${num(ref)}, limite ${num(limite)}. O abastecimento será gravado mesmo assim e o alerta segue para o engenheiro, o controller e o administrativo de equipamentos.` : ` Dentro do padrão (referência ${num(ref)}, limite ${num(limite)}).`) : ' Sem consumo padrão no cadastro do equipamento para comparar.'}</p>}
       {uso != null && uso <= 0 && <p className="aviso">A leitura do medidor não avançou sobre o abastecimento anterior ({num(ant.med, 1)}). Confira a leitura; o consumo deste abastecimento não será calculado.</p>}
-      <div className="form-acoes"><button type="button" className="sec" onClick={onClose}>Cancelar</button><button type="submit" disabled={ocupado}>{ocupado ? 'Gravando…' : novo ? 'Lançar abastecimento' : 'Salvar'}</button></div>
+      <div className="form-acoes"><button type="button" className="sec" onClick={onClose}>Cancelar</button><button type="submit" disabled={ocupado}>{ocupado ? 'Gravando…' : gravar ? 'Guardar no aparelho e enviar' : novo ? 'Lançar abastecimento' : 'Salvar'}</button></div>
     </form></Modal>)
 }

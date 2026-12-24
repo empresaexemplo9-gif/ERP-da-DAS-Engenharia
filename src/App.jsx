@@ -1,6 +1,6 @@
-import { useEffect, useState, createContext, useContext } from 'react'
+import { useEffect, useRef, useState, createContext, useContext } from 'react'
 import { sb, q, configurado, modoTeste } from './lib/sb'
-import { PERFIS, Erro, Avisos, Dialogos, Limite, Carregando, avisar, senhaFraca } from './lib/util'
+import { PERFIS, Erro, Avisos, Dialogos, Limite, Carregando, avisar, confirmar, senhaFraca } from './lib/util'
 import { tabelasParaExcel } from './lib/xlsx'
 import Painel from './pages/Painel'
 import Cadastros from './pages/Cadastros'
@@ -34,6 +34,9 @@ import Validar from './pages/Validar'
 import AssinarMedicao from './pages/AssinarMedicao'
 import Usuarios from './pages/Usuarios'
 import Auditoria from './pages/Auditoria'
+import Campo from './pages/Campo'
+import Integracoes from './pages/Integracoes'
+import { usuarioGuardado, lerPacote, montarPacote, apagarPacote, sincronizar, pendentes, aoMudarFila, semRede, temCampo } from './lib/campo'
 
 // quem chega pelo link de redefinição de senha do e-mail (o endereço traz a marca antes de a sessão ser montada)
 const veioRedefinir = typeof window !== 'undefined' && /type=recovery/.test(window.location.hash + window.location.search)
@@ -48,8 +51,10 @@ const TELAS = [
   { id: 'producao', grupo: 'Campo', nome: 'Produção diária', C: Producao, perfis: ['diretor', 'engenheiro', 'controller'] },
   { id: 'resumo', grupo: 'Campo', nome: 'Diário e resumo do dia', C: ResumoDiario, perfis: ['diretor', 'engenheiro', 'controller'] },
   { id: 'fichas', grupo: 'Campo', nome: 'Fichas do apontador', C: Fichas, perfis: ['diretor', 'engenheiro', 'controller'] },
+  { id: 'campo', grupo: 'Campo', nome: 'Campo sem internet', C: Campo, perfis: ['diretor', 'engenheiro', 'controller', 'adm', 'adm_equip'] },
   { id: 'equipamentos', grupo: 'Campo', nome: 'Equipamentos e diesel', C: Equipamentos, perfis: ['diretor', 'engenheiro', 'controller', 'adm_equip'] },
   { id: 'requisicoes', grupo: 'Campo', nome: 'Requisições de compra', C: Requisicoes, perfis: ['diretor', 'engenheiro', 'controller', 'adm', 'adm_equip', 'financeiro'] },
+  { id: 'integracoes', grupo: 'Campo', nome: 'Integrações: bomba e balança', C: Integracoes, perfis: ['diretor', 'engenheiro', 'controller', 'adm', 'adm_equip'] },
   { id: 'compras', grupo: 'Campo', nome: 'Compras e NF', C: Compras, perfis: ['diretor', 'engenheiro', 'controller', 'adm', 'adm_equip', 'financeiro'] },
   { id: 'estoque', grupo: 'Campo', nome: 'Materiais e estoque', C: Estoque, perfis: ['diretor', 'engenheiro', 'controller', 'adm', 'adm_equip'] },
   { id: 'terceiros', grupo: 'Campo', nome: 'Contratos de terceiros', C: Terceiros, perfis: ['diretor', 'engenheiro', 'controller', 'financeiro'] },
@@ -103,6 +108,8 @@ const ICONES = {
   dgp: 'M4 12a8 8 0 0114-5.3L20 9M20 4v5h-5M20 12a8 8 0 01-14 5.3L4 15M4 20v-5h5',
   auditoria: 'M12 22a10 10 0 100-20 10 10 0 000 20zM12 6v6l4 2',
   regras: 'M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 4v4M9 10v4M17 16v4',
+  campo: 'M8 2h8a1 1 0 011 1v18a1 1 0 01-1 1H8a1 1 0 01-1-1V3a1 1 0 011-1zM11 19h2M12 6v7M9.5 10.5L12 13l2.5-2.5',
+  integracoes: 'M9 2v5M15 2v5M7 7h10v4a5 5 0 01-10 0zM12 16v6',
 }
 const Icone = ({ id }) => <svg className="icone" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONES[id]} /></svg>
 // marca do sistema: uma pista em perspectiva, com a faixa central
@@ -155,7 +162,7 @@ function Login() {
         if (error) throw new Error(error.message)
         if (!data.session) { setAviso('Conta criada. Confirme pelo link enviado ao seu e-mail e depois entre.'); setModo('entrar') }
       }
-    } catch (x) { setErro(x.message) } finally { setOcupado(false) }
+    } catch (x) { setErro(semRede(x) ? 'Sem internet. Para entrar neste aparelho pela primeira vez é preciso conexão; depois disso os lançamentos de campo funcionam sem internet.' : x.message) } finally { setOcupado(false) }
   }
   return (
     <div className="login">
@@ -191,12 +198,16 @@ export default function App() {
   const [obraId, setObraId] = useState(() => localStorage.getItem('obra') || '')
   const [menu, setMenu] = useState(false); const [seg, setSeg] = useState(false)
   const online = useOnline(); const [passou2, setPassou2] = useState(false); const [redefinir, setRedefinir] = useState(veioRedefinir)
+  // uso sem internet: cadastros copiados para o aparelho e quantos lançamentos esperam envio
+  const [pacote, setPacote] = useState(null); const [naFila, setNaFila] = useState(0); const foiOffline = useRef(false)
 
   useEffect(() => {
     if (!configurado) return
     if (modoTeste) { setSessao({ teste: true }); return }
-    sb.auth.getSession().then(({ data }) => setSessao(data.session))
-    const { data: sub } = sb.auth.onAuthStateChange((e, s) => { if (e === 'PASSWORD_RECOVERY') setRedefinir(true); setSessao(s) })
+    // sem internet o login anterior não pode ser renovado: vale a sessão guardada no aparelho, só para os lançamentos de campo
+    const guardada = () => { const u = usuarioGuardado(); return u ? { user: u, guardada: true } : null }
+    sb.auth.getSession().then(({ data }) => setSessao(data.session || guardada()), () => setSessao(guardada()))
+    const { data: sub } = sb.auth.onAuthStateChange((e, s) => { if (e === 'PASSWORD_RECOVERY') setRedefinir(true); setSessao(s || (e === 'SIGNED_OUT' ? null : guardada())) })
     return () => sub.subscription.unsubscribe()
   }, [])
   useEffect(() => { const f = () => setTela(location.hash.slice(1) || 'painel'); window.addEventListener('hashchange', f); return () => window.removeEventListener('hashchange', f) }, [])
@@ -215,12 +226,37 @@ export default function App() {
       // regras configuráveis da empresa e nível de autenticação da sessão (segunda etapa)
       const regras = await sb.from('regras').select('chave, obra_id, valor').then((r) => r.data || [])
       const aal = modoTeste ? 'aal2' : await sb.auth.mfa.getAuthenticatorAssuranceLevel().then((r) => r.data?.currentLevel || 'aal1', () => 'aal1')
-      setApp({ eu, obras, servicos, ccs, regras, aal, campo })
+      const novo = { eu, obras, servicos, ccs, regras, aal, campo, offline: false }
+      setApp(novo); setErro(null)
+      if (foiOffline.current) { foiOffline.current = false; setPassou2(false) }   // voltou a internet: a verificação em duas etapas é conferida de novo
+      if (eu.user_id) { localStorage.setItem('ear-usuario', eu.user_id); if (temCampo(eu.perfil)) montarPacote(novo).then(setPacote, () => lerPacote(eu.user_id).then(setPacote)) }
       // diretor com pasta de backup vinculada neste computador: a cópia do dia roda sozinha, sem travar a tela
       if (eu?.perfil === 'diretor' && !modoTeste) setTimeout(() => import('./lib/backupLocal').then((m) => m.backupAutomatico(avisar)), 8000)
-    } catch (e) { setErro(e.message) }
+    } catch (e) {
+      // sem conexão: abre com os cadastros guardados no aparelho, só com os lançamentos de campo
+      const uid = modoTeste ? localStorage.getItem('ear-usuario') : sessao?.user?.id
+      const pc = semRede(e) && uid ? await lerPacote(uid) : null
+      if (pc) { foiOffline.current = true; setPacote(pc); setApp({ eu: pc.eu, obras: pc.obras || [], servicos: pc.servicos || [], ccs: pc.ccs || [], regras: pc.regras || [], aal: 'aal1', campo: pc.campo, offline: true }); setErro(null) }
+      else setErro(e.message)
+    }
   }
-  useEffect(() => { if (sessao) carregar(); else { setApp(null); setPassou2(false) } /* eslint-disable-next-line */ }, [sessao?.user?.id, sessao?.teste])
+  useEffect(() => { if (sessao) carregar(); else { setApp(null); setPacote(null); setPassou2(false) } /* eslint-disable-next-line */ }, [sessao?.user?.id, sessao?.teste])
+
+  // em modo sem internet: quando a conexão volta, recarrega o sistema completo (sem derrubar um formulário aberto)
+  useEffect(() => { if (!app?.offline) return
+    const voltar = () => { if (navigator.onLine && !document.querySelector('.modal')) carregar() }
+    const t = setInterval(voltar, 15000); window.addEventListener('online', voltar)
+    return () => { clearInterval(t); window.removeEventListener('online', voltar) } /* eslint-disable-next-line */ }, [app?.offline])
+  // envia sozinho o que foi lançado sem internet: ao abrir, quando a conexão volta e a cada minuto enquanto houver pendência
+  const uid = app?.eu?.user_id; const usaCampo = !!uid && temCampo(app.eu.perfil)
+  useEffect(() => { if (!usaCampo) return
+    const contar = () => pendentes(uid).then((l) => setNaFila(l.length), () => null)
+    const rodar = async () => { if (!navigator.onLine || !(await pendentes(uid).catch(() => [])).some((x) => x.situacao === 'pendente')) return
+      const r = await sincronizar(uid, { comErros: false }).catch(() => null); if (!r || r.avisado) return; r.avisado = true
+      if (r.enviados) avisar(`${r.enviados} lançamento(s) feito(s) sem internet ${r.enviados > 1 ? 'foram enviados' : 'foi enviado'} ao sistema.`, 'ok')
+      if (r.falhas) avisar(`${r.falhas} lançamento(s) não ${r.falhas > 1 ? 'foram aceitos' : 'foi aceito'} pelo sistema. Veja o motivo em “Campo sem internet”.`, 'alerta') }
+    contar(); rodar(); const t = setInterval(rodar, 60000); window.addEventListener('online', rodar); const tirar = aoMudarFila(contar)
+    return () => { clearInterval(t); window.removeEventListener('online', rodar); tirar() } }, [uid, usaCampo])
 
   // página pública do dono do equipamento: abre pelo link, sem login
   if (configurado && tela.startsWith('validar/')) return <Validar token={tela.slice(8)} />
@@ -228,7 +264,7 @@ export default function App() {
   if (!configurado) return <div className="login"><div className="cartao"><Marca /><Erro msg="Aplicação sem conexão configurada com o banco de dados (variáveis VITE_SUPABASE_URL e VITE_SUPABASE_KEY)." /></div></div>
   if (sessao === undefined) return <div className="login"><Carregando /></div>
   if (!sessao) return <Login />
-  if (!modoTeste && !passou2) return <PortaDuasEtapas key={sessao.user.id} marca={<Marca />}><Liberar ok={() => setPassou2(true)} /></PortaDuasEtapas>
+  if (!modoTeste && !passou2 && online && !app?.offline) return <PortaDuasEtapas key={sessao.user.id} marca={<Marca />}><Liberar ok={() => setPassou2(true)} /></PortaDuasEtapas>
   // chegou pelo link do e-mail: antes de qualquer tela, define a nova senha
   if (redefinir) return (
     <div className="login"><div className="cartao">
@@ -243,7 +279,12 @@ export default function App() {
     <button onClick={() => { setErro(null); carregar() }}>Tentar de novo</button><button className="link" onClick={() => sb.auth.signOut()}>Sair</button></div></div>
   if (!app) return <div className="login"><Carregando /></div>
 
-  const sair = () => sb.auth.signOut()
+  const sair = async () => {
+    if (naFila && !(await confirmar(`Há ${naFila} lançamento(s) guardado(s) neste aparelho que ainda não ${naFila > 1 ? 'foram enviados' : 'foi enviado'}. Eles continuam guardados e serão enviados quando você entrar de novo com internet.`, { titulo: 'Sair com lançamentos pendentes', ok: 'Sair mesmo assim' }))) return
+    if (app?.eu?.user_id) apagarPacote(app.eu.user_id)
+    const r = await sb.auth.signOut().catch((e) => ({ error: e }))
+    // sem internet o servidor não confirma a saída: apaga a sessão guardada no aparelho
+    if (r?.error) { Object.keys(localStorage).filter((k) => /^sb-.*-auth-token/.test(k)).forEach((k) => localStorage.removeItem(k)); setSessao(null) } }
   if (app.eu.perfil === 'pendente') return (
     <div className="login"><div className="cartao">
       <Marca /><div className="faixa" />
@@ -256,7 +297,7 @@ export default function App() {
   const p = app.eu.perfil
   const regraDe = (chave, padrao, obraRef) => { const rs = app.regras || []; const r = rs.find((x) => x.chave === chave && obraRef && x.obra_id === obraRef) || rs.find((x) => x.chave === chave && x.obra_id == null); return r ? r.valor : padrao }
   // perfil com segunda etapa obrigatória e sessão sem ela: o banco não entrega dados; a tela leva a ativar
-  if ((regraDe('mfa_perfis', []) || []).includes(p) && app.aal !== 'aal2') return (
+  if (!app.offline && (regraDe('mfa_perfis', []) || []).includes(p) && app.aal !== 'aal2') return (
     <div className="login"><div className="cartao">
       <Marca /><div className="faixa" />
       <h1>Verificação em duas etapas obrigatória</h1>
@@ -266,11 +307,12 @@ export default function App() {
     </div></div>
   )
   const veExtra = p === 'controller' && regraDe('controller_ve_pessoal', false, (app.obras.find((o) => o.id === obraId) || app.obras[0])?.id) === true ? ['colaboradores', 'ponto'] : []
-  const telas = p === 'apontador' ? TELAS.filter((t) => t.id === 'fichas') : TELAS.filter((t) => !t.perfis || t.perfis.includes(p) || veExtra.includes(t.id))
+  const telas = app.offline ? TELAS.filter((t) => t.id === 'campo') : p === 'apontador' ? TELAS.filter((t) => ['fichas', 'campo'].includes(t.id)) : TELAS.filter((t) => !t.perfis || t.perfis.includes(p) || veExtra.includes(t.id))
   const atual = telas.find((t) => t.id === tela) || telas[0]
   const obra = app.obras.find((o) => o.id === obraId) || app.obras[0] || null
   const escolherObra = (id) => { setObraId(id); localStorage.setItem('obra', id) }
-  const ctx = { ...app, perfil: p, obra, eh: (...ps) => ps.includes(p), recarregarApp: carregar, regra: (chave, padrao) => regraDe(chave, padrao, obra?.id) }
+  const ctx = { ...app, perfil: p, obra, eh: (...ps) => ps.includes(p), recarregarApp: carregar, regra: (chave, padrao) => regraDe(chave, padrao, obra?.id),
+    offline: !!app.offline, pacote, atualizarPacote: () => montarPacote(app).then((x) => { setPacote(x); return x }) }
   const C = atual.C
 
   const gruposNav = [...new Set(telas.map((t) => t.grupo))]
@@ -299,7 +341,8 @@ export default function App() {
             <button className="sec excel" title="Baixa em Excel as tabelas que estão na tela (ou na janela aberta), uma aba por tabela"
               onClick={() => { const jan = [...document.querySelectorAll('.modal:not(.dialogo)')].pop(); const nome = `${atual.nome}${obra ? ' ' + obra.codigo : ''}`.replace(/[^\wÀ-ú]+/g, '_')
                 if (!tabelasParaExcel(jan || document.querySelector('.conteudo'), nome)) avisar('Não há tabela com dados nesta tela para exportar.', 'alerta') }}>Excel</button>
-            <Sino eu={app.eu} />
+            {naFila > 0 && <a className="fila-selo" href="#campo" title="Lançamentos guardados neste aparelho, aguardando envio">{naFila} a enviar</a>}
+            {!app.offline && <Sino eu={app.eu} />}
             <label className="obra-sel"><span>Obra</span>
               <select value={obra?.id || ''} onChange={(e) => escolherObra(e.target.value)}>
                 {!app.obras.length && <option value="">Nenhuma obra liberada</option>}
@@ -307,7 +350,9 @@ export default function App() {
               </select>
             </label>
           </header>
-          {!online && <div className="offline" role="status">Sem internet. O que você digitar agora só será gravado quando a conexão voltar e você salvar de novo.</div>}
+          {(!online || app.offline) && <div className="offline" role="status">{online ? 'A conexão voltou. O sistema completo é recarregado assim que o formulário aberto for fechado.'
+            : usaCampo ? <>Sem internet. Use <a href="#campo">Campo sem internet</a>: o que for lançado ali fica guardado neste aparelho e é enviado sozinho quando a conexão voltar. As outras telas precisam de internet.</>
+              : 'Sem internet. As telas do seu perfil precisam de conexão: o que for digitado agora não será gravado.'}</div>}
           <div className="conteudo">
             {!obra && !['cadastros', 'usuarios', 'auditoria'].includes(atual.id)
               ? <div className="aviso">Nenhuma obra disponível. {p === 'diretor' ? 'Cadastre a primeira obra em Cadastros → Obras.' : 'Peça ao diretor para liberar o seu acesso a uma obra.'}</div>

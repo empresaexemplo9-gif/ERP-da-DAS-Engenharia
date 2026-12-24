@@ -454,3 +454,18 @@ label.duvida > span { color: #8a5a00; font-weight: 600; }
 label.duvida input, label.duvida select, td.duvida input, td.duvida select { background: var(--ambar-suave); border-color: var(--ambar2); box-shadow: 0 0 0 2px rgba(242,169,0,.28); }
 @media (max-width: 900px) { .ia-grade { grid-template-columns: 1fr; } .ia-foto { position: static; max-height: 46vh; } }
 tr.apagado td { color: var(--suave); }
+
+/* lançamentos sem internet e integrações */
+.campo-botoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin: 12px 0; }
+.campo-botoes button { min-height: 58px; font-size: 16px; }
+.fila-selo { display: inline-flex; align-items: center; padding: 5px 10px; border-radius: 999px; background: var(--ambar); color: #000; font-weight: 700; font-size: 13px; text-decoration: none; white-space: nowrap; }
+.offline a { color: inherit; text-decoration: underline; }
+pre.guia { white-space: pre-wrap; word-break: break-word; background: #f4f4f2; border: 1px solid var(--linha, #ddd); border-radius: 8px; padding: 12px 14px; font-size: 12.5px; line-height: 1.5; max-height: 52vh; overflow: auto; }
+.campo-fila { display: grid; gap: 8px; margin: 8px 0; }
+.campo-item { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) auto; gap: 10px 14px; align-items: center; padding: 11px 13px; border: 1px solid var(--linha, #ddd); border-left: 4px solid var(--ambar); border-radius: 10px; background: #fff; }
+.campo-item.enviado { border-left-color: #2fbf7b; } .campo-item.erro { border-left-color: #c0392b; }
+.campo-acoes { display: flex; gap: 10px; align-items: center; justify-content: flex-end; }
+.campo-fila p.vazio { text-align: center; padding: 18px; margin: 0; color: var(--suave); }
+@media (max-width: 720px) { .campo-item { grid-template-columns: 1fr; } .campo-acoes { justify-content: flex-start; } }
+td.acoes.int-acoes { white-space: normal; min-width: 132px; } td.acoes.int-acoes button.link { display: block; margin: 0 0 4px auto; white-space: nowrap; }
+table.int-caixa { table-layout: fixed; width: 100%; min-width: 860px; } table.int-caixa td { overflow-wrap: anywhere; } table.int-caixa .selo { white-space: normal; }
