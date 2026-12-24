@@ -185,7 +185,7 @@ function Login() {
         <button type="button" className="link" onClick={() => { setModo(modo === 'entrar' ? 'criar' : 'entrar'); setErro(null) }}>
           {modo === 'entrar' ? 'Primeiro acesso? Criar conta' : modo === 'esqueci' ? 'Voltar para a entrada' : 'Já tenho conta'}
         </button>
-        <small>Contas novas ficam sem acesso até o diretor liberar o perfil e as obras.</small>
+        <small>Contas novas ficam aguardando até a presidência ou a diretoria liberar o setor e as obras.</small>
       </form>
     </div>
   )
