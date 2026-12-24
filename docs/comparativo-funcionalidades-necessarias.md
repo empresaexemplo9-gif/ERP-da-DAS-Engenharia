@@ -1,6 +1,6 @@
 # Comparativo: "ERP DAS: funcionalidades necessárias" × plataforma EAR
 
-Documento do cliente: levantamento de 19/12/2026 (14 seções). Comparação feita por leitura do código e das migrações em 22/12/2026.
+Documento do cliente: levantamento de 19/12/2026 (14 seções). Comparação feita por leitura do código e das migrações em 22/12/2026. Em 24/12/2026 a comparação foi refeita pelo uso das telas, com o sistema vazio, como cada setor vai usar; o resultado está na seção "Verificação pelas telas a partir do sistema vazio", no fim deste documento.
 
 Legenda: **Atende** = a plataforma já faz o que o item pede. **Parcial** = existe algo próximo e falta uma parte. **Falta** = não existe. A coluna "Situação" é atualizada a cada entrega; "Entregue" indica o lote em que o item foi concluído.
 
@@ -351,3 +351,45 @@ Diferenças de regra entre a planilha e a plataforma, a confirmar:
 - Locação mensal: a planilha divide por 30 dias fixos e paga pelas horas até a jornada de 8 h; a plataforma segue a garantia de horas e os dias do contrato de locação.
 - Eficiência: a planilha compara com meta por dia × dias com produção; a plataforma compara dia a dia com a programação do dia (ou o plano anual) e mostra 0% no dia programado sem produção.
 - Requisições: na planilha só adiantamento (desconta) e crédito (soma) alteram a medição; fornecimento e manutenção preventiva não alteram. A própria planilha pede para confirmar essa regra com a obra.
+
+## Verificação pelas telas a partir do sistema vazio (24/12/2026)
+
+As seções acima foram conferidas de novo, desta vez sem ler código: em uma cópia local da plataforma, vazia como a de produção (só serviços, centros de custo, modelos de checklist e tabelas de folha), cada item do documento do cliente foi executado pelas telas, com o perfil do setor que vai fazer aquele lançamento (presidência, engenharia, controller, ADM de equipamentos, apontador, DP, ADM da obra e financeiro). Os dados usados são fictícios e ficaram só na cópia local; nada foi carregado em produção.
+
+### Resultado por seção
+
+| Seção | O que foi executado pelas telas | Resultado |
+|---|---|---|
+| 1. Cadastros | Empresa, obra com rodovia e estacas (estaca de 20 m), trecho, insumos, fornecedores, funções, depósitos (usina com traço e densidade, jazida, caixa de empréstimo, tanque), equipe, preço e distância por fornecedor, caminhão de carreteiro com cubagem pelas medidas da caçamba, período previsto e materiais por serviço, itens do contrato, admissão completa de colaborador, frota (alugado, próprio, com data de saída), contrato de terceiro com itens e aprovação | Atende |
+| 2. Apontamento de equipamentos | Checklist de entrada com fotos, itens e assinaturas; apontamento com operador, leituras e horas; manutenção com descrição; dia parado à disposição da obra e do proprietário; folga de pagamento por período; alerta de 60 dias sem folga | Atende |
+| 3. Materiais, estoque e transporte | Entrada por ticket com fornecedor, material, caminhão, depósito, serviço e transporte contratado; distância e frete calculados sozinhos; transferência entre depósitos; saldos e produção sem baixa | Atende |
+| 4. Produção diária | Fichas do apontador (24 tipos), ficha de viagens puxando caminhão, cubagem e estacas do cadastro; conferência do controller lança na produção; produção direta com item, lado, estacas, largura, espessura, equipamento e material; programação do dia | Atende |
+| 5. Cálculos automáticos | Distância, momento de transporte, volume por cubagem, área, eficiência, valor da medição (apurado + créditos − adiantamentos − descontos) | Atende |
+| 6. Resumo diário | Montado sozinho com condição do dia, horas, parada mecânica, diesel, serviços (planejado, realizado, eficiência, acumulado) e ocorrências; validação pelo controller com justificativa quando o dia programado não teve produção | Atende; o envio por e-mail depende do serviço de e-mail da empresa |
+| 7. Combustível | Entrada de diesel no tanque, abastecimento por equipamento com foto, saldo do tanque, tabela mensal | Atende |
+| 8. Requisições de compra | Requisição classificada (adiantamento) com valor exato e contrato do terceiro; aprovação do engenheiro; autorização de compra; fechamento mensal por fornecedor | Atende |
+| 9. Medição de terceiros | Medição por contrato e período reunindo viagens das fichas e requisições; memória de cálculo; adiantamento abatido ou deixado para a próxima; link para o terceiro conferir e assinar sem login; aprovação do engenheiro e do diretor | Atende |
+| 10. Financeiro | Conta a pagar nasce da medição aprovada, sem redigitar, com fornecedor, item, mês de referência, centro de custo e observação; conta bancária; baixa do pagamento | Atende no que foi executado; boleto × ordens e conciliação não foram repetidos neste ensaio (cobertos pelos testes de aceite); remessa e retorno bancário dependem da homologação com o banco |
+| 11. Relatórios e painéis | Produção (dia, 7 dias, mês, acumulado, médias, previsão de término), equipamentos e caminhões, fechamento por serviço, avanço por grupo de 25 estacas, qualidade, divergências, painel da obra | Atende |
+| 12. Acesso e controle | Menu de cada setor (o apontador vê só as fichas e o campo sem internet); travas de cadastro incompleto recusando fornecedor sem CNPJ; relatório de divergências | Atende no que foi executado; a leitura de foto por IA não foi executada, depende da chave da empresa |
+| 13. Etapas seguintes | Campo sem internet, integrações, orçamento e projeção: as telas e todos os formulários abrem sem erro no sistema vazio (varredura das 32 telas); a gravação é coberta pelos testes de aceite do banco, não por este ensaio de telas | Abre sem erro; bomba e balança dependem dos fornecedores dos sistemas |
+
+### Defeitos de primeiro uso encontrados e corrigidos nesta verificação
+
+Nenhum item do documento estava faltando. O que apareceu foram bloqueios de quem começa do zero, que o ambiente de demonstração escondia:
+
+1. **Tela de obra sem obra cadastrada.** Todas as telas de obra mostravam o mesmo aviso de primeiros passos. Agora cada uma traz o formulário para cadastrar a primeira obra ali mesmo e abre em seguida.
+2. **Cadastro novo não aparecia nos outros formulários da mesma tela.** Um fornecedor ou caminhão recém-cadastrado só aparecia nas listas de escolha depois de recarregar a página. Agora toda lista é atualizada depois de qualquer gravação.
+3. **Equipamento que já estava na obra antes do sistema.** O apontamento só era aceito a partir da data do checklist de entrada. A diretoria ou a engenharia passam a informar, no checklist em rascunho, a data real de entrada com o motivo; fica gravado no checklist e na auditoria (migração 0132).
+4. **Aviso de previsto × aplicado no lançamento direto de produção.** Existia só nas fichas do apontador. Agora o formulário de produção avisa quando a espessura ou a quantidade lançada sai da tolerância da obra; o lançamento continua aceito.
+5. **Medições do período sem as ações de envio e aprovação.** A lista só abria a medição; enviar, aprovar e devolver ficavam em outra tela. Agora estão na própria lista, com as mesmas regras.
+6. **Lista de escolha vazia sem explicação.** Formulários que dependem de um cadastro ainda inexistente (equipamento, fornecedor, material, depósito, colaborador, função, contrato) agora dizem, embaixo do campo, onde fazer esse cadastro.
+7. **CNPJ ou CPF do fornecedor.** Já era obrigatório pela regra da empresa, mas o campo não estava marcado; agora aparece com o asterisco quando a regra está ligada.
+8. **Contrato de terceiro com número repetido.** Dois contratos em aberto com o mesmo número na mesma obra passam a ser recusados, com a orientação de abrir o existente (migração 0133).
+
+### Como foi conferido
+
+- Testes de aceite do banco: 81 arquivos, todos passando, já com as migrações 0132 e 0133 e com casos novos para a data real de entrada e para o número de contrato repetido.
+- Ensaio pelas telas com Playwright, nos oito perfis, do banco vazio até a conta a pagar baixada.
+- Não conferido: o acesso com as contas reais no site publicado (as senhas são dos usuários) e o envio real de e-mail, remessa bancária e leitura por IA, que dependem das chaves e homologações da empresa listadas em `docs/definicoes-pendentes-cliente.md`.
+

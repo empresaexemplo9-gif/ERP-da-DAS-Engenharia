@@ -37,6 +37,7 @@ import Auditoria from './pages/Auditoria'
 import Campo from './pages/Campo'
 import Integracoes from './pages/Integracoes'
 import Inicio, { PrimeiraObra } from './pages/Inicio'
+import { vigiarListasVazias } from './lib/listasVazias'
 import { usuarioGuardado, lerPacote, montarPacote, apagarPacote, sincronizar, pendentes, aoMudarFila, semRede, temCampo } from './lib/campo'
 
 // quem chega pelo link de redefinição de senha do e-mail (o endereço traz a marca antes de a sessão ser montada)
@@ -195,6 +196,7 @@ function Liberar({ ok }) { useEffect(() => { ok() }, []); return <div className=
 
 export default function App() {
   const [sessao, setSessao] = useState(undefined)
+  useEffect(() => vigiarListasVazias(), [])
   const [app, setApp] = useState(null)
   const [erro, setErro] = useState(null)
   const [tela, setTela] = useState(() => location.hash.slice(1) || 'painel')

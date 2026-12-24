@@ -83,13 +83,18 @@ function Ficha({ id, equips, onClose }) {
   const emailAuto = () => tentar(async () => { const { data, error } = await sb.functions.invoke('chk-email', { body: { id: c.id, link } }); if (error) throw new Error('Não foi possível chamar o envio automático. Use “Abrir e-mail”.')
     if (data?.erro === 'nao_configurado') throw new Error('O envio automático ainda não foi configurado pela empresa (serviço de e-mail e remetente). Use “Abrir e-mail” ou “Copiar link”.'); if (data?.erro) throw new Error(data.erro)
     avisar('E-mail enviado para ' + data.enviado + '. O envio ficou registrado.', 'ok') })
+  // implantação: a frota já está na obra, e o apontamento só vale a partir da data do checklist de entrada
+  const dataReal = async () => { const r = await perguntar('Data real de entrada na obra', [{ k: 'data', label: 'O equipamento está na obra desde', type: 'date', req: true, def: new Date(c.data_hora).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }) }, { k: 'motivo', label: 'Motivo do registro posterior', type: 'textarea', req: true, def: 'Equipamento já estava na obra no início do uso do sistema.' }],
+    { msg: 'Os apontamentos, abastecimentos e a medição deste equipamento passam a ser aceitos a partir desta data. As fotos e os itens abaixo registram a condição de hoje.', ok: 'Gravar data' })
+    r && tentar(() => q(sb.rpc('chk_data_real', { p_id: c.id, p_data: r.data, p_motivo: r.motivo })), carregar, 'Data real de entrada gravada.') }
   const mailto = `mailto:${encodeURIComponent(destino)}?subject=${encodeURIComponent(`Checklist de ${TIPO[c.tipo].toLowerCase()} · ${eq.codigo} · ${obra.codigo}`)}&body=${encodeURIComponent(`Olá,\n\nO checklist de ${TIPO[c.tipo].toLowerCase()} do equipamento ${eq.codigo} · ${eq.descricao} na obra ${obra.codigo} foi finalizado em ${dataHora(c.finalizado_em)}.\nHorímetro/odômetro: ${c.medidor} · Tanque: ${c.tanque}\n\nPara validar ou contestar, acesse:\n${link}\n\nSem resposta em ${obra.chk_prazo_dias} dias, o checklist é considerado validado.`)}`
   const faltaFoto = OBRIG.filter((t) => !fotos.some((f) => f.tipo === t))
 
   return (
     <Modal titulo={`${TIPO[c.tipo]} · ${eq.codigo} · ${eq.descricao}`} onClose={() => onClose(true)} largo>
       <div className="linha"><Selo tom={c.status === 'finalizado' ? 'ok' : 'alerta'}>{c.status === 'finalizado' ? 'Finalizado por ' + c.feito_por + ' em ' + dataHora(c.finalizado_em) : 'Rascunho'}</Selo>
-        {sit && <Selo tom={VAL[sit][1]}>{VAL[sit][0]}</Selo>}<span className="nota">Aberto em {dataHora(c.data_hora)}</span></div>
+        {sit && <Selo tom={VAL[sit][1]}>{VAL[sit][0]}</Selo>}<span className="nota">{c.tipo === 'entrada' ? 'Entrada em' : 'Aberto em'} {dataHora(c.data_hora)}</span>
+        {c.tipo === 'entrada' && c.status === 'rascunho' && eh('diretor', 'engenheiro') && <button className="link" onClick={dataReal}>O equipamento já estava na obra? Informar a data real de entrada</button>}</div>
       {pend.length > 0 && <div className="aviso"><b>{pend.length} pendência(s) em aberto neste equipamento</b> (item NÃO OK ou manutenção ainda não resolvida). Confira cada uma neste checklist; elas saem daqui quando a ocorrência for marcada como resolvida.
         <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>{pend.map((p) => <li key={p.id}>{p.descricao} <small className="nota">· desde {dataHora(p.parada_em)}</small></li>)}</ul></div>}
       {c.validacao_comentario && <p className={c.validacao === 'contestado' ? 'erro' : 'aviso'}>Dono do equipamento em {dataHora(c.respondido_em)}: {c.validacao_comentario}</p>}

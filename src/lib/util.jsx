@@ -24,11 +24,17 @@ export const STATUS_COMPRA = {
 }
 
 // carrega dados e recarrega sob demanda
+// Quando qualquer tela grava alguma coisa, as listas já carregadas (fornecedores, equipamentos, depósitos…) são relidas,
+// para o que acabou de ser cadastrado aparecer nos outros formulários sem recarregar a página.
+const ouvMud = new Set(); let tMud
+export const avisarMudanca = () => { clearTimeout(tMud); tMud = setTimeout(() => ouvMud.forEach((f) => f()), 150) }
+
 export function useDados(fn, deps = []) {
   const [dados, setDados] = useState(null)
   const [erro, setErro] = useState(null)
   const [n, setN] = useState(0)
   const recarregar = useCallback(() => setN((x) => x + 1), [])
+  useEffect(() => { ouvMud.add(recarregar); return () => { ouvMud.delete(recarregar) } }, [recarregar])
   useEffect(() => {
     let vivo = true
     setErro(null)
@@ -79,7 +85,7 @@ export function Carregando({ texto = 'Carregando…' }) { return <div className=
 
 // executa uma ação de botão; erro vira aviso na tela, sucesso chama "depois"
 export async function tentar(fn, depois, okMsg) {
-  try { await fn(); okMsg && avisar(okMsg, 'ok'); depois && depois() }
+  try { await fn(); okMsg && avisar(okMsg, 'ok'); depois && depois(); avisarMudanca() }
   catch (e) { avisar(/Failed to fetch|NetworkError|Load failed/i.test(e.message) ? 'Sem conexão com o servidor. Verifique a internet e tente de novo; nada foi gravado.' : e.message) }
 }
 

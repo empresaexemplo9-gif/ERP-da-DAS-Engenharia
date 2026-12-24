@@ -11,8 +11,17 @@ export default function Producao() {
   const eng = eh('engenheiro', 'diretor')   // conferência e mês previsto de medição são do engenheiro
   const { dados: frentes } = useDados(() => q(sb.from('equipes').select('nome, servico').eq('obra_id', obra.id).eq('ativo', true).order('nome')), [obra.id])
   const { dados: itens } = useDados(() => q(sb.from('contrato_itens').select('*').eq('obra_id', obra.id).order('codigo')), [obra.id])
-  const { dados: mat } = useDados(async () => { const [ins, deps, eqs, sm] = await Promise.all([q(sb.from('insumos').select('*').eq('estoque', true).order('descricao')), q(sb.from('depositos').select('*').eq('obra_id', obra.id).eq('ativo', true).order('nome')), sb.from('equipamentos').select('id, codigo, descricao').eq('ativo', true).order('codigo').then((r) => r.data || []), sb.from('servico_materiais').select('servico, insumo_id').then((r) => r.data || [])]); return { ins, deps, eqs, sm } }, [obra.id])
+  const { dados: mat } = useDados(async () => { const [ins, deps, eqs, sm, proj] = await Promise.all([q(sb.from('insumos').select('*').eq('estoque', true).order('descricao')), q(sb.from('depositos').select('*').eq('obra_id', obra.id).eq('ativo', true).order('nome')), sb.from('equipamentos').select('id, codigo, descricao').eq('ativo', true).order('codigo').then((r) => r.data || []), sb.from('servico_materiais').select('servico, insumo_id').then((r) => r.data || []), sb.from('obra_servicos').select('servico, espessura_proj_cm, densidade, largura_pista').eq('obra_id', obra.id).then((r) => r.data || [])]); return { ins, deps, eqs, sm, proj } }, [obra.id])
   const [mes, setMes] = useState(hojeISO().slice(0, 7)); const [n, setN] = useState(0)
+  // aviso no próprio lançamento: quantidade ou espessura aplicada diferente da prevista no projeto do serviço (Cadastros → Serviços)
+  const avisoPrevisto = (e) => { const pj = (mat?.proj || []).find((x) => x.servico === e.servico); const nn = (v) => Number(String(v ?? '').replace(',', '.')) || 0
+    const ext = nn(e.estaca_fim) > nn(e.estaca_ini) ? (nn(e.estaca_fim) - nn(e.estaca_ini)) * (Number(obra.estaca_m) || 20) : nn(e.km_fim) > nn(e.km_ini) ? (nn(e.km_fim) - nn(e.km_ini)) * 1000 : 0
+    if (!pj || !ext || !nn(e.largura)) return null
+    const tol = (Number(obra.desvio_pct) || 5) / 100; const espP = nn(pj.espessura_proj_cm) / 100; const area = ext * nn(e.largura); const av = []
+    if (espP && nn(e.espessura) && Math.abs(nn(e.espessura) - espP) / espP > tol) av.push(`Espessura aplicada de ${num(nn(e.espessura) * 100, 1)} cm; o projeto prevê ${num(espP * 100, 1)} cm.`)
+    const un = String(e.unidade || '').toLowerCase(); const prev = !espP ? 0 : un === 't' && nn(pj.densidade) ? area * espP * nn(pj.densidade) : un === 'm³' || un === 'm3' ? area * espP : 0
+    if (prev && nn(e.quantidade) && Math.abs(nn(e.quantidade) - prev) / prev > tol) av.push(`Quantidade lançada de ${num(nn(e.quantidade), 2)} ${e.unidade}; o previsto para ${num(area, 0)} m² é ${num(prev, 2)} ${e.unidade} (${nn(e.quantidade) > prev ? 'excesso' : 'falta'} de ${num(Math.abs(nn(e.quantidade) - prev), 2)}).`)
+    return av.length ? <small className="aviso" role="status" style={{ display: 'block' }}>{av.join(' ')} O lançamento é aceito; confira antes de salvar.</small> : null }
   const [libN, setLibN] = useState(0)
   const { dados: libs } = useDados(() => todos(() => sb.from('frente_liberacoes').select('servico, frente, data').eq('obra_id', obra.id).order('id')).catch(() => []), [obra.id, libN]); const nLib = (libs || []).length
   // mesma regra do banco: liberação do serviço até a data, para a frente do lançamento ou para todas (frente em branco)
@@ -62,7 +71,7 @@ export default function Producao() {
         { k: 'km_ini', label: 'Km inicial', type: 'number', hide: true }, { k: 'km_fim', label: 'Km final', type: 'number', hide: true },
         { k: 'largura', label: 'Largura (m)', type: 'number', hide: true }, { k: 'espessura', label: 'Espessura (m)', type: 'number', hide: true },
         { k: 'equipamento_id', label: 'Equipamento principal', type: 'select', hide: true, options: mat.eqs.map((e) => ({ v: e.id, l: `${e.codigo} · ${e.descricao}` })) },
-        { k: 'quantidade', label: 'Quantidade', type: 'number', dica: 'Em branco: calcula por estacas (1 estaca = 20 m) × largura × espessura.' },
+        { k: 'quantidade', label: 'Quantidade', type: 'number', dica: 'Em branco: calcula por estacas (1 estaca = 20 m) × largura × espessura.', dicaDe: (e) => avisoPrevisto(e) },
         { k: 'unidade', label: 'Un', def: 'un' },
         { k: 'mes_previsto_medicao', label: 'Mês previsto de medição', type: 'date', ro: !eng, fmt: (v) => (v ? mesBR(v) : '—'), dica: 'Preencha quando for executado e não medido (revisão em análise). Informado pelo engenheiro.' },
         { k: 'insumo_id', label: 'Material aplicado', type: 'select', hide: true, options: optMat, dica: 'Dá baixa no estoque físico do depósito.',

@@ -172,8 +172,8 @@ export function Formulario({ r, obra, forn, eqs, contratos, servicos, ccs, regra
       {f.tipo !== 'credito' && <label><span>Autorização válida até</span><input type="date" min={f.data} {...campo('validade')} /><small>Em branco: {regra('req_validade_dias', 7)} dias a partir da aprovação.</small></label>}
       {custoObra && <><label><span>Serviço *</span><select required {...campo('servico')} aria-label="Serviço"><option value="">Escolha…</option>{servicos.map((s) => <option key={s.codigo} value={s.codigo}>{s.codigo} · {s.nome}</option>)}</select></label>
         <label><span>Centro de custo *</span><select required {...campo('cc')} aria-label="Centro de custo"><option value="">Escolha…</option>{ccs.map((c) => <option key={c.codigo} value={c.codigo}>{c.codigo} · {c.nome}</option>)}</select></label></>}
-      <p className={'cheio ' + (precisaTerc || !custoObra ? 'aviso' : 'nota')}>{f.tipo === 'credito' ? `Efeito: ${v > 0 ? brl(v) : 'o valor'} soma na medição de ${nomeF(terceiro) || 'o terceiro'}. Crédito não gera compra nem autorização.`
-        : !custoObra ? `Efeito: ${v > 0 ? brl(v) : 'o valor'} é pago ao fornecedor no fechamento do mês e abatido na medição de ${nomeF(terceiro) || 'o terceiro'}. Não é custo da obra.`
+      <p className={'cheio ' + (precisaTerc || !custoObra ? 'aviso' : 'nota')}>{f.tipo === 'credito' ? `Efeito: ${v > 0 ? brl(v) : 'o valor'} soma na medição ${nomeF(terceiro) ? 'de ' + nomeF(terceiro) : 'do terceiro'}. Crédito não gera compra nem autorização.`
+        : !custoObra ? `Efeito: ${v > 0 ? brl(v) : 'o valor'} é pago ao fornecedor no fechamento do mês e abatido na medição ${nomeF(terceiro) ? 'de ' + nomeF(terceiro) : 'do terceiro'}. Não é custo da obra.`
           : `Efeito: não altera a medição de terceiros. ${v > 0 ? brl(v) : 'O valor'} entra como custo da obra no fechamento do mês do fornecedor.`}</p>
       {erro && <p className="erro cheio">{erro}</p>}
       <div className="form-acoes cheio"><button type="button" className="sec" onClick={onClose}>Voltar</button><button>{gravar ? 'Guardar no aparelho e enviar' : r.id ? 'Salvar' : 'Enviar para aprovação'}</button></div>

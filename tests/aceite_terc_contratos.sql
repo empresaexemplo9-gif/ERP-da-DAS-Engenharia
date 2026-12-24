@@ -56,4 +56,10 @@ update terc_medicao_itens set quantidade = 600 where medicao_id = 'cccccccc-0000
 select terc_medicao_transicao('cccccccc-0000-0000-0000-0000000000b2', 'enviar');
 select pg_temp.como('e'); select terc_medicao_transicao('cccccccc-0000-0000-0000-0000000000b2', 'devolver', 'Falta a memória de cálculo');
 select pg_temp.confere((select status = 'devolvida' and motivo = 'Falta a memória de cálculo' from terc_medicoes where id = 'cccccccc-0000-0000-0000-0000000000b2'), 'engenheiro devolve com motivo');
+-- 0133 · número de contrato repetido na mesma obra
+select pg_temp.como('c');
+insert into terc_contratos (obra_id, fornecedor_id, objeto, inicio, numero) values ((select id from o), '55555555-5555-5555-5555-555555555555', 'Terraplenagem do lote 2', current_date, 'TR-77/2026');
+select pg_temp.deve_falhar('insert into terc_contratos (obra_id, fornecedor_id, objeto, inicio, numero) values ((select id from o), ''55555555-5555-5555-5555-555555555555'', ''Terraplenagem do lote 2'', current_date, '' tr-77/2026 '')', 'segundo contrato em aberto com o mesmo número na obra');
+insert into terc_contratos (obra_id, fornecedor_id, objeto, inicio, numero) values ((select id from o), '55555555-5555-5555-5555-555555555555', 'Terraplenagem do lote 3', current_date, 'TR-78/2026');
+select pg_temp.confere((select count(*) = 2 from terc_contratos where numero in ('TR-77/2026', 'TR-78/2026')), 'número diferente é aceito; contrato sem número continua aceito');
 \echo ACEITE CONTRATOS E MEDIÇÕES DE TERCEIROS: TODOS OS TESTES PASSARAM

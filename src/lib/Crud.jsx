@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { sb, q } from './sb'
-import { useDados, Erro, Modal, Carregando, avisar, brl, num, dataBR, confirmar, perguntar, baixarCSV } from './util'
+import { useDados, avisarMudanca, Erro, Modal, Carregando, avisar, brl, num, dataBR, confirmar, perguntar, baixarCSV } from './util'
 import { lerCSV, numBR, dataISO } from './importar'
 
 const chaveTxt = (x) => String(x ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
@@ -56,7 +56,7 @@ export function Crud({ table, cols, filter = {}, defaults = {}, order = 'id', as
         const falta = colsImp.find((c) => c.req && (r[c.k] === undefined || r[c.k] === '')); if (falta) throw new Error(`Linha ${n + 2}: falta "${falta.label}".`)
         return antesSalvar ? antesSalvar(r) : r })
       if (!(await confirmar(`${regs.length} registro(s) serão incluídos em “${titulo || table}”. Se algum já existir ou estiver errado, nada é gravado.`, { titulo: 'Importar planilha', ok: 'Importar' }))) return
-      await q(sb.from(table).insert(regs)); avisar(`${regs.length} registro(s) importado(s).`, 'ok'); recarregar(); aoMudar && aoMudar()
+      await q(sb.from(table).insert(regs)); avisar(`${regs.length} registro(s) importado(s).`, 'ok'); recarregar(); aoMudar && aoMudar(); avisarMudanca()
     } catch (x) { avisar(x.message) } finally { setOcupado(false) }
   }
 
@@ -95,21 +95,21 @@ export function Crud({ table, cols, filter = {}, defaults = {}, order = 'id', as
         const j = await justificativa(); if (!j) throw x
         await q(sb.rpc('diretor_mes_fechado', { p_tabela: table, p_op: edit.__novo ? 'incluir' : 'alterar', p_id: edit.__novo ? null : (edit.__pk ?? edit[pk]), p_dados: edit.__novo ? { ...defaults, ...filter, ...reg } : reg, p_motivo: j }))
       }
-      setEdit(null); recarregar(); aoMudar && aoMudar()
+      setEdit(null); recarregar(); aoMudar && aoMudar(); avisarMudanca()
     } catch (x) { setErr(/Failed to fetch|NetworkError|Load failed/i.test(x.message) ? 'Sem conexão com o servidor. Nada foi gravado; tente de novo.' : x.message) }
     finally { setOcupado(false) }
   }
   const excluir = async (r) => {
     // produção e apontamento de equipamento só saem com motivo, que fica na auditoria junto com o registro
     if (COM_MOTIVO.includes(table)) { const m = await perguntar('Excluir registro', [{ k: 'motivo', label: 'Motivo da exclusão', type: 'textarea', req: true }], { msg: 'O registro excluído e o motivo ficam guardados na auditoria.', ok: 'Excluir', perigo: true }); if (!m) return
-      try { await q(sb.rpc('excluir_com_motivo', { p_tabela: table, p_id: r[pk], p_motivo: m.motivo })); recarregar(); aoMudar && aoMudar() }
+      try { await q(sb.rpc('excluir_com_motivo', { p_tabela: table, p_id: r[pk], p_motivo: m.motivo })); recarregar(); aoMudar && aoMudar(); avisarMudanca() }
       catch (x) { if (/Mês fechado/i.test(x.message) && MES_FECHADO.includes(table) && await ehDiretor()) { const j = await justificativa(); if (!j) return
-          try { await q(sb.rpc('diretor_mes_fechado', { p_tabela: table, p_op: 'excluir', p_id: r[pk], p_dados: {}, p_motivo: j })); recarregar(); aoMudar && aoMudar() } catch (y) { avisar(y.message) } return }
+          try { await q(sb.rpc('diretor_mes_fechado', { p_tabela: table, p_op: 'excluir', p_id: r[pk], p_dados: {}, p_motivo: j })); recarregar(); aoMudar && aoMudar(); avisarMudanca() } catch (y) { avisar(y.message) } return }
         if (!/excluir_com_motivo|schema cache/i.test(x.message)) return avisar(x.message)
-        try { await q(sb.from(table).delete().eq(pk, r[pk])); recarregar(); aoMudar && aoMudar() } catch (y) { avisar(y.message) } }   // banco ainda sem a função: exclui como antes
+        try { await q(sb.from(table).delete().eq(pk, r[pk])); recarregar(); aoMudar && aoMudar(); avisarMudanca() } catch (y) { avisar(y.message) } }   // banco ainda sem a função: exclui como antes
       return }
     if (!(await confirmar('Este registro será excluído. Deseja continuar?', { titulo: 'Excluir registro', ok: 'Excluir', perigo: true }))) return
-    try { await q(sb.from(table).delete().eq(pk, r[pk])); recarregar(); aoMudar && aoMudar() } catch (x) { avisar(x.message) }
+    try { await q(sb.from(table).delete().eq(pk, r[pk])); recarregar(); aoMudar && aoMudar(); avisarMudanca() } catch (x) { avisar(x.message) }
   }
   const pkEditavel = pk !== 'id' && cols.some((c) => c.k === pk && !c.ro)
   const abrirEdicao = (r) => { setEdit({ ...r, ...Object.fromEntries(cols.filter((c) => c.virtual).map((c) => [c.k, c.virtual(r)])), __pk: r[pk] }); setErr(null)

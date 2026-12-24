@@ -63,7 +63,8 @@ export function Cubagens({ edita, veiculos, equipamentos }) {
 }
 
 export default function Cadastros() {
-  const { eh, servicos, ccs, obras, obra, recarregarApp } = useApp()
+  const { eh, servicos, ccs, obras, obra, recarregarApp, regra } = useApp()
+  const travaOn = regra('trava_cadastro_incompleto', true) !== false
   const [negN, setNegN] = useState(0)
   const { dados: emps } = useDados(() => sb.from('empresas_cnpj').select('id, razao, cnpj').eq('ativo', true).order('razao').then((r) => r.data || []), [])
   const [insumoHist, setInsumoHist] = useState('')
@@ -176,7 +177,7 @@ export default function Cadastros() {
             {hist && hist.length > 0 && <tr className="total"><td colSpan="5">Preço médio ponderado · última compra</td><td className="dir">{brl(hist.reduce((a, h) => a + h.quantidade * h.valor_unit, 0) / hist.reduce((a, h) => a + Number(h.quantidade), 0))} · {brl(hist[0].valor_unit)}</td></tr>}</tbody></table></div>}
       </section>}
       {aba === 'fornecedores' && <Crud table="fornecedores" importavel titulo="Fornecedores e terceiros" order="razao" podeEditar={!eh('dp')} cols={[
-        { k: 'razao', label: 'Razão social', req: true }, { k: 'cnpj', label: 'CNPJ / CPF', dica: 'Obrigatório em fornecedor novo; sem ele, o fornecedor não entra em compra nem em contrato (Regras da empresa → Travas de cadastro).' },
+        { k: 'razao', label: 'Razão social', req: true }, { k: 'cnpj', label: travaOn ? 'CNPJ / CPF *' : 'CNPJ / CPF', dica: 'Obrigatório em fornecedor novo; sem ele, o fornecedor não entra em compra nem em contrato (Regras da empresa → Travas de cadastro).' },
         { k: 'tipo', label: 'Tipo', type: 'select', options: ['Fornecedor de material', 'Locador de equipamento', 'Transportador / carreteiro', 'Subempreiteiro', 'Prestador de serviço'].map((v) => ({ v, l: v })) },
         { k: 'prazo_dias', label: 'Prazo padrão (dias)', type: 'number' },
         { k: 'cubagem_m3', label: 'Carreteiro: cubagem do caminhão (m³)', type: 'number', hide: true }, { k: 'preco_km', label: 'Carreteiro: preço por unidade × km (R$)', type: 'number', hide: true, dica: 'Usado na medição do transportador.' },

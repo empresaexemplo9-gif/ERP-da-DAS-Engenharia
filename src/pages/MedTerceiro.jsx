@@ -209,11 +209,18 @@ export async function novaMedicao({ obra, contratos, eqs, nomeF, contrato, ultim
 
 // Lista única das medições do período: terceiros e locação, com assinatura e situação
 export function MedicoesPeriodo({ contratos, eqs, nomeF, escreve, v, abrir }) {
-  const { obra } = useApp()
+  const { obra, eh } = useApp()
   const [ini, setIni] = useState(hojeISO().slice(0, 8) + '01'); const [fim, setFim] = useState(fimDoMes(hojeISO())); const [busca, setBusca] = useState(''); const [k, setK] = useState(0)
   const { dados, erro } = useDados(() => (ini && fim && ini <= fim ? q(sb.rpc('terc_medicoes_lista', { p_obra: obra.id, p_ini: ini, p_fim: fim })) : []), [obra.id, ini, fim, v, k])
   const nova = async () => { const m = await novaMedicao({ obra, contratos, eqs, nomeF }); if (m) { setK((x) => x + 1); abrir(m.contrato_id, m.id) } }
   const doc = (id) => tentar(async () => imprimirMedicao(await q(sb.rpc('terc_medicao_memoria', { p_id: id }))))
+  // enviar, aprovar e devolver direto da lista do período (as mesmas regras da lista do contrato)
+  const pode = (m, a) => (a === 'enviar' ? escreve && ['rascunho', 'devolvida'].includes(m.status) : (m.status === 'aguardando_engenheiro' && eh('engenheiro', 'diretor')) || (m.status === 'aguardando_diretor' && eh('diretor')))
+  const transicao = async (m, a) => { let motivo = null
+    if (a === 'devolver') { const r = await perguntar('Devolver a medição', [{ k: 'motivo', label: 'Motivo', type: 'textarea', req: true }]); if (!r) return; motivo = r.motivo }
+    else if (a === 'enviar' && !(await confirmar('A medição segue para a aprovação do engenheiro e, depois, do diretor. Enquanto estiver em aprovação, não pode ser alterada.', { titulo: 'Enviar medição para aprovação', ok: 'Enviar' }))) return
+    else if (a === 'aprovar' && !(await confirmar(m.status === 'aguardando_diretor' ? 'A aprovação lança o custo na obra e gera a conta a pagar pelo líquido.' : 'A medição segue para a aprovação do diretor.', { titulo: 'Aprovar medição', ok: 'Aprovar' }))) return
+    tentar(() => q(sb.rpc('terc_medicao_transicao', { p_id: m.id, p_acao: a, p_motivo: motivo })), () => setK((x) => x + 1)) }
   const copiar = (token) => { const l = linkAssinatura(token); navigator.clipboard?.writeText(l).then(() => avisar('Link copiado.', 'ok'), () => avisar(l, 'alerta')) }
   if (erro) return <Erro msg={erro} />
   const t = busca.trim().toLowerCase()
@@ -243,7 +250,9 @@ export function MedicoesPeriodo({ contratos, eqs, nomeF, escreve, v, abrir }) {
               <td className="dir"><b className={n0(m.liquido) < 0 ? 'neg' : ''}>{brl(m.liquido)}</b></td>
               <td><Selo tom={ST_MED[m.status][1]}>{ST_MED[m.status][0]}</Selo>{' '}{m.tipo === 'locacao' ? <small className="nota">fatura do locador</small> : <><Selo tom={SIT_ASSIN[m.assinatura][1]}>{SIT_ASSIN[m.assinatura][0]}</Selo>{m.aceite_nome && m.assinatura === 'aceita' && <><br /><small className="nota">{m.aceite_nome} · {dataHora(m.aceite_em)}</small></>}</>}{m.anexos > 0 && <><br /><small className="nota">{m.anexos} anexo(s)</small></>}</td>
               <td className="acoes" style={{ whiteSpace: 'normal' }}>{m.tipo === 'terceiro'
-                ? <><button className="link" onClick={() => abrir(m.contrato_id, ['rascunho', 'devolvida'].includes(m.status) && escreve ? m.id : null)}>Abrir</button><button className="link" onClick={() => doc(m.id)}>Documento</button>{m.token && <button className="link" onClick={() => copiar(m.token)}>Copiar link</button>}</>
+                ? <><button className="link" onClick={() => abrir(m.contrato_id, ['rascunho', 'devolvida'].includes(m.status) && escreve ? m.id : null)}>Abrir</button><button className="link" onClick={() => doc(m.id)}>Documento</button>{m.token && <button className="link" onClick={() => copiar(m.token)}>Copiar link</button>}
+                  {pode(m, 'enviar') && <button className="link" onClick={() => transicao(m, 'enviar')}>Enviar para aprovação</button>}
+                  {pode(m, 'aprovar') && <><button className="link" onClick={() => transicao(m, 'aprovar')}>Aprovar</button><button className="link" onClick={() => transicao(m, 'devolver')}>Devolver</button></>}</>
                 : <small className="nota">em Equipamentos, medição de locação</small>}</td></tr>)}</tbody>
           {linhas.length > 0 && <tfoot><tr><td colSpan={3}>Total</td><td className="dir">{brl(soma(linhas, (m) => n0(m.bruto)))}</td><td className="dir">{brl(soma(linhas, (m) => n0(m.retencoes)))}</td><td className="dir">{brl(soma(linhas, (m) => n0(m.creditos)))}</td>
             <td className="dir">{brl(soma(linhas, (m) => n0(m.abatimentos)))}</td><td className="dir">{brl(soma(linhas, (m) => n0(m.liquido)))}</td><td colSpan={2} /></tr></tfoot>}</table></div></>}

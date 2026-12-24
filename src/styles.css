@@ -489,3 +489,5 @@ table.int-caixa { table-layout: fixed; width: 100%; min-width: 860px; } table.in
 .primeira-obra a.botao { text-decoration: none; display: inline-flex; align-items: center; }
 @media (max-width: 720px) { .primeira-obra .form { grid-template-columns: minmax(0, 1fr); } }
 .primeira-obra a.botao.sec { background: #fff; border-color: var(--borda2); box-shadow: none; color: inherit; }
+label[data-vazia]::after { content: attr(data-vazia); display: block; margin-top: 4px; font-size: 12px; line-height: 1.35; color: #6b6558; }
+label[data-vazia-req]::after { color: #8a4b00; background: #fff6df; border: 1px solid #f0d48a; border-radius: 6px; padding: 5px 8px; font-weight: 500; }

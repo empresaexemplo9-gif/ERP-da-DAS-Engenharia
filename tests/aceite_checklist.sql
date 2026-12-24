@@ -68,5 +68,26 @@ select pg_temp.deve_falhar('insert into equip_apontamentos (obra_id, equipamento
 select pg_temp.confere((select s.medidor - e.medidor = 668 from chk e, chk s where e.id = (select id from c) and s.id = (select id from s)), 'entrada × saída: 668 horas no horímetro');
 select pg_temp.como('c'); select pg_temp.confere((select count(*) = 3 from chk) and true, 'controller consulta os checklists da obra');
 select pg_temp.deve_falhar('select chk_novo(''55555555-5555-5555-5555-555555555555'', (select id from obras), ''entrada'')', 'controller abrir checklist');
+-- 0132 · equipamento que já estava na obra antes do primeiro checklist: data real de entrada informada pela diretoria ou engenharia
+select pg_temp.como('a');
+insert into equipamentos (id, codigo, descricao, propriedade, valor, obra_id, servico, modelo_id, email_dono, locador)
+  select '66666666-6666-6666-6666-666666666666', 'RP-02', 'Rolo que já estava na obra', 'alugado', 180, o.id, 'SER.PAV', m.id, 'dono@exemplo.com', 'Locadora de exemplo' from obras o, chk_modelos m where m.nome = 'Rolo compactador de pneu';
+create temp table c2 as select chk_novo('66666666-6666-6666-6666-666666666666', (select id from obras), 'entrada') id; grant select on c2 to authenticated, anon;
+select pg_temp.deve_falhar('select chk_data_real((select id from c2), current_date - 20, ''Equipamento já estava na obra.'')', 'ADM de equipamentos informar a data real de entrada');
+select pg_temp.como('d');
+select pg_temp.deve_falhar('select chk_data_real((select id from c2), current_date + 1, ''Equipamento já estava na obra.'')', 'data real de entrada no futuro');
+select pg_temp.deve_falhar('select chk_data_real((select id from c2), current_date - 20, ''ok'')', 'data real de entrada sem motivo');
+select pg_temp.deve_falhar('select chk_data_real((select id from c), current_date - 20, ''Equipamento já estava na obra.'')', 'data real em checklist já finalizado');
+select chk_data_real((select id from c2), current_date - 20, 'Equipamento já estava na obra no início do uso do sistema.');
+select pg_temp.confere((select dia_br(data_hora) = current_date - 20 and obs like '%Entrada real em%já estava na obra%' from chk where id = (select id from c2)), 'diretoria informa a data real de entrada, com o motivo gravado no checklist');
+select pg_temp.confere((select count(*) >= 1 from auditoria where tabela = 'chk' and registro_id = (select id from c2)::text and acao = 'UPDATE'), 'a mudança da data fica na auditoria');
+select pg_temp.como('a');
+update chk_respostas set resposta = 'ok' where chk_id = (select id from c2);
+update chk set medidor = 100, tanque = '1/2', origem_destino = 'Já na obra', assinatura_path = 'x/y/a.png', assinatura_operador_path = 'x/y/b.png' where id = (select id from c2);
+insert into chk_fotos (chk_id, tipo, path) select (select id from c2), t, 'x/y/' || t || '.jpg' from unnest(array['frente','traseira','lateral_esq','lateral_dir','painel','pneus','tanque']) t;
+select chk_finalizar((select id from c2));
+insert into equip_apontamentos (obra_id, equipamento_id, data, servico, horas_trab) select obra_id, id, current_date - 15, 'SER.PAV', 8 from equipamentos where codigo = 'RP-02';
+select pg_temp.confere((select count(*) = 1 from equip_apontamentos a join equipamentos e on e.id = a.equipamento_id where e.codigo = 'RP-02'), 'com a data real, o equipamento recebe apontamento dos dias anteriores ao checklist');
+select pg_temp.deve_falhar('insert into equip_apontamentos (obra_id, equipamento_id, data, servico, horas_trab) select obra_id, id, current_date - 25, ''SER.PAV'', 8 from equipamentos where codigo = ''RP-02''', 'apontamento antes da data real de entrada');
 reset role;
 select 'ACEITE CHECKLIST: TODOS OS TESTES PASSARAM' as resultado;
