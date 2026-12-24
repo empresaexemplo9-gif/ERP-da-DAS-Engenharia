@@ -36,7 +36,7 @@ import Usuarios from './pages/Usuarios'
 import Auditoria from './pages/Auditoria'
 import Campo from './pages/Campo'
 import Integracoes from './pages/Integracoes'
-import Inicio from './pages/Inicio'
+import Inicio, { PrimeiraObra } from './pages/Inicio'
 import { usuarioGuardado, lerPacote, montarPacote, apagarPacote, sincronizar, pendentes, aoMudarFila, semRede, temCampo } from './lib/campo'
 
 // quem chega pelo link de redefinição de senha do e-mail (o endereço traz a marca antes de a sessão ser montada)
@@ -359,7 +359,7 @@ export default function App() {
               : 'Sem internet. As telas do seu perfil precisam de conexão: o que for digitado agora não será gravado.'}</div>}
           <div className="conteudo">
             {!obra && !['inicio', 'cadastros', 'usuarios', 'auditoria'].includes(atual.id)
-              ? (p === 'diretor' ? <><div className="aviso">Ainda não há obra cadastrada. As telas de obra abrem depois do passo 2.</div><Inicio /></>
+              ? (p === 'diretor' ? <><PrimeiraObra tela={atual} key={atual.id} />{atual.id === 'painel' && <Inicio />}</>
                 : <div className="aviso">Nenhuma obra liberada para você. Peça a quem tem acesso total (presidência ou diretoria) para liberar o seu acesso em “Usuários e acessos”.</div>)
               : <Limite chave={(obra?.id || '') + atual.id}><C key={(obra?.id || '') + atual.id} /></Limite>}
           </div>

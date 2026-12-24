@@ -1,5 +1,6 @@
+import { useState } from 'react'
 import { sb, q } from '../lib/sb'
-import { useDados, Erro, Selo, PERFIS } from '../lib/util'
+import { useDados, Erro, Selo, PERFIS, avisar } from '../lib/util'
 import { useApp } from '../App'
 
 // Setores da empresa: cada perfil é um setor, e é ele que alimenta as telas liberadas para o perfil
@@ -30,6 +31,32 @@ export function QuemAlimenta({ contagem }) {
           <small>Perfil no sistema: {PERFIS[p]}</small>
           {p === 'diretor' ? <p className="setor-telas"><b>Todas as {ts.length} telas.</b></p> : <p className="setor-telas">{ts.map((t) => t.nome).join(' · ')}</p>}
         </article> })}</div>
+    </section>
+  )
+}
+
+// Sem nenhuma obra, as telas de obra não têm onde lançar. Em vez de mandar a pessoa procurar o cadastro,
+// a própria tela pede os dados mínimos da primeira obra e abre em seguida.
+export function PrimeiraObra({ tela }) {
+  const { recarregarApp } = useApp()
+  const [f, setF] = useState({ codigo: '', nome: '', cliente: '', contrato: '' }); const [err, setErr] = useState(null); const [ocupado, setOcupado] = useState(false)
+  const quem = !tela?.perfis ? 'todos os setores' : ORDEM.filter((p) => tela.perfis.includes(p)).map((p) => SETORES[p].nome).join(', ')
+  const salvar = async (e) => { e.preventDefault(); setErr(null); setOcupado(true)
+    try {
+      await q(sb.from('obras').insert({ codigo: f.codigo.trim(), nome: f.nome.trim(), cliente: f.cliente.trim() || null, contrato: f.contrato.trim() || null }))
+      avisar(`Obra ${f.codigo.trim()} cadastrada. As telas já estão abertas para lançamento.`, 'ok'); await recarregarApp()
+    } catch (x) { setErr(x.message); setOcupado(false) } }
+  const campo = (k, rotulo, req, dica) => <label><span>{rotulo}{req && ' *'}</span><input value={f[k]} required={req} maxLength={k === 'codigo' ? 20 : 120} placeholder={dica} onChange={(e) => setF({ ...f, [k]: e.target.value })} /></label>
+  return (
+    <section className="bloco primeira-obra">
+      <div className="bloco-topo"><h3>Cadastre a primeira obra para abrir {tela?.id === 'painel' ? 'o sistema' : `“${tela?.nome}”`}</h3></div>
+      <p className="nota">{tela?.id === 'painel' ? 'Os lançamentos de produção, equipamentos, compras, pessoal e financeiro são feitos dentro de uma obra.' : <>Esta tela é alimentada por: <b>{quem}</b>. Os lançamentos são feitos dentro de uma obra.</>} Preencha o mínimo agora; rodovia, trecho, estacas e demais dados podem ser completados depois em Cadastros → Obras.</p>
+      <form className="form" onSubmit={salvar}>
+        {campo('codigo', 'Código da obra', true, 'Ex.: OB-001')}{campo('nome', 'Nome da obra', true, 'Ex.: Restauração da rodovia…')}
+        {campo('cliente', 'Cliente', false, 'Órgão ou empresa contratante')}{campo('contrato', 'Nº do contrato', false, '')}
+        <Erro msg={err} />
+        <div className="form-acoes">{tela?.id !== 'painel' && <a className="botao sec" href="#inicio">Ver todos os primeiros passos</a>}<button type="submit" disabled={ocupado}>{ocupado ? 'Cadastrando…' : 'Cadastrar obra e abrir'}</button></div>
+      </form>
     </section>
   )
 }

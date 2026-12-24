@@ -485,3 +485,7 @@ table.int-caixa { table-layout: fixed; width: 100%; min-width: 860px; } table.in
 .setor-topo { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; } .setor p { margin: 0; line-height: 1.45; } .setor small { color: var(--suave); }
 .setor-telas { font-size: 13px; color: #333; border-top: 1px dashed var(--borda); padding-top: 8px; margin-top: 2px !important; }
 @media (max-width: 720px) { .passos li { grid-template-columns: 34px minmax(0, 1fr); } .passo-st { grid-column: 1 / -1; align-items: flex-start; text-align: left; flex-direction: row; flex-wrap: wrap; align-items: center; } }
+.primeira-obra { border-left: 4px solid var(--ambar); } .primeira-obra .form { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 6px; } .primeira-obra .form-acoes, .primeira-obra .erro { grid-column: 1 / -1; }
+.primeira-obra a.botao { text-decoration: none; display: inline-flex; align-items: center; }
+@media (max-width: 720px) { .primeira-obra .form { grid-template-columns: minmax(0, 1fr); } }
+.primeira-obra a.botao.sec { background: #fff; border-color: var(--borda2); box-shadow: none; color: inherit; }
