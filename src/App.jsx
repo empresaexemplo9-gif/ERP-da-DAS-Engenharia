@@ -36,6 +36,7 @@ import Usuarios from './pages/Usuarios'
 import Auditoria from './pages/Auditoria'
 import Campo from './pages/Campo'
 import Integracoes from './pages/Integracoes'
+import Inicio from './pages/Inicio'
 import { usuarioGuardado, lerPacote, montarPacote, apagarPacote, sincronizar, pendentes, aoMudarFila, semRede, temCampo } from './lib/campo'
 
 // quem chega pelo link de redefinição de senha do e-mail (o endereço traz a marca antes de a sessão ser montada)
@@ -72,6 +73,7 @@ const TELAS = [
   { id: 'financeiro', grupo: 'Gestão', nome: 'Financeiro', C: Financeiro, perfis: ['diretor', 'financeiro'] },
   { id: 'impostos', grupo: 'Gestão', nome: 'Impostos', C: Impostos, perfis: ['diretor', 'financeiro'] },
   { id: 'contabil', grupo: 'Gestão', nome: 'Contábil', C: Contabil, perfis: ['diretor', 'financeiro'] },
+  { id: 'inicio', grupo: 'Sistema', nome: 'Primeiros passos', C: Inicio, perfis: ['diretor'] },
   { id: 'cadastros', grupo: 'Sistema', nome: 'Cadastros', C: Cadastros, perfis: null },
   { id: 'usuarios', grupo: 'Sistema', nome: 'Usuários e acessos', C: Usuarios, perfis: ['diretor'] },
   { id: 'regras', grupo: 'Sistema', nome: 'Regras da empresa', C: Regras, perfis: ['diretor', 'engenheiro', 'controller', 'dp', 'financeiro'] },
@@ -108,6 +110,7 @@ const ICONES = {
   dgp: 'M4 12a8 8 0 0114-5.3L20 9M20 4v5h-5M20 12a8 8 0 01-14 5.3L4 15M4 20v-5h5',
   auditoria: 'M12 22a10 10 0 100-20 10 10 0 000 20zM12 6v6l4 2',
   regras: 'M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 4v4M9 10v4M17 16v4',
+  inicio: 'M5 21V4M5 4h11l-2 4 2 4H5M9 21H3',
   campo: 'M8 2h8a1 1 0 011 1v18a1 1 0 01-1 1H8a1 1 0 01-1-1V3a1 1 0 011-1zM11 19h2M12 6v7M9.5 10.5L12 13l2.5-2.5',
   integracoes: 'M9 2v5M15 2v5M7 7h10v4a5 5 0 01-10 0zM12 16v6',
 }
@@ -289,7 +292,7 @@ export default function App() {
     <div className="login"><div className="cartao">
       <Marca /><div className="faixa" />
       <h1>Acesso pendente</h1>
-      <p>A sua conta foi criada, mas ainda não tem perfil liberado. Peça ao diretor para definir o seu perfil e as obras em “Usuários e acessos”.</p>
+      <p>A sua conta foi criada e quem tem acesso total (presidência ou diretoria) já foi avisado. O acesso abre assim que o seu setor e as suas obras forem definidos em “Usuários e acessos”.</p>
       <button onClick={carregar}>Verificar de novo</button><button className="link" onClick={sair}>Sair</button>
     </div></div>
   )
@@ -308,10 +311,11 @@ export default function App() {
   )
   const veExtra = p === 'controller' && regraDe('controller_ve_pessoal', false, (app.obras.find((o) => o.id === obraId) || app.obras[0])?.id) === true ? ['colaboradores', 'ponto'] : []
   const telas = app.offline ? TELAS.filter((t) => t.id === 'campo') : p === 'apontador' ? TELAS.filter((t) => ['fichas', 'campo'].includes(t.id)) : TELAS.filter((t) => !t.perfis || t.perfis.includes(p) || veExtra.includes(t.id))
+  // sem nenhuma obra, quem tem acesso total cai nos primeiros passos em vez do painel vazio
   const atual = telas.find((t) => t.id === tela) || telas[0]
   const obra = app.obras.find((o) => o.id === obraId) || app.obras[0] || null
   const escolherObra = (id) => { setObraId(id); localStorage.setItem('obra', id) }
-  const ctx = { ...app, perfil: p, obra, eh: (...ps) => ps.includes(p), recarregarApp: carregar, regra: (chave, padrao) => regraDe(chave, padrao, obra?.id),
+  const ctx = { ...app, perfil: p, obra, telas: TELAS, eh: (...ps) => ps.includes(p), recarregarApp: carregar, regra: (chave, padrao) => regraDe(chave, padrao, obra?.id),
     offline: !!app.offline, pacote, atualizarPacote: () => montarPacote(app).then((x) => { setPacote(x); return x }) }
   const C = atual.C
 
@@ -329,7 +333,7 @@ export default function App() {
               {telas.filter((t) => t.grupo === g).map((t) => <a key={t.id} href={'#' + t.id} className={t.id === atual.id ? 'ativo' : ''} aria-current={t.id === atual.id ? 'page' : undefined} onClick={() => setMenu(false)}><Icone id={t.id} />{t.nome}</a>)}</div>)}
           </nav>
           <div className="quem"><span className="avatar">{(app.eu.nome || app.eu.email || '?').slice(0, 1).toUpperCase()}</span>
-            <div><b>{app.eu.nome || app.eu.email}</b><span>{PERFIS[p]}</span></div>
+            <div><b>{app.eu.nome || app.eu.email}</b><span>{app.eu.cargo || PERFIS[p]}</span></div>
             {!modoTeste && <><button className="link" onClick={() => setSeg(true)} title="Verificação em duas etapas">Segurança</button><button className="link" onClick={sair}>Sair</button></>}</div>
           {seg && <DuasEtapas onClose={() => setSeg(false)} />}
         </aside>
@@ -354,8 +358,9 @@ export default function App() {
             : usaCampo ? <>Sem internet. Use <a href="#campo">Campo sem internet</a>: o que for lançado ali fica guardado neste aparelho e é enviado sozinho quando a conexão voltar. As outras telas precisam de internet.</>
               : 'Sem internet. As telas do seu perfil precisam de conexão: o que for digitado agora não será gravado.'}</div>}
           <div className="conteudo">
-            {!obra && !['cadastros', 'usuarios', 'auditoria'].includes(atual.id)
-              ? <div className="aviso">Nenhuma obra disponível. {p === 'diretor' ? 'Cadastre a primeira obra em Cadastros → Obras.' : 'Peça ao diretor para liberar o seu acesso a uma obra.'}</div>
+            {!obra && !['inicio', 'cadastros', 'usuarios', 'auditoria'].includes(atual.id)
+              ? (p === 'diretor' ? <><div className="aviso">Ainda não há obra cadastrada. As telas de obra abrem depois do passo 2.</div><Inicio /></>
+                : <div className="aviso">Nenhuma obra liberada para você. Peça a quem tem acesso total (presidência ou diretoria) para liberar o seu acesso em “Usuários e acessos”.</div>)
               : <Limite chave={(obra?.id || '') + atual.id}><C key={(obra?.id || '') + atual.id} /></Limite>}
           </div>
         </main>

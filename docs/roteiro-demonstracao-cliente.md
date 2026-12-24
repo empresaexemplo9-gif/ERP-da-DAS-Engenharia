@@ -1,5 +1,7 @@
 # Roteiro de demonstração · EAR
 
+> **Atenção:** desde 24/12/2026 a produção está em uso real. A obra fictícia `DEMO-001` e as contas de demonstração citadas aqui foram removidas; este roteiro fica como registro. Veja [implantacao-uso-real.md](implantacao-uso-real.md).
+
 Este documento apresenta o que será mostrado na demonstração do **EAR**, o sistema de gestão de obras da DAS Engenharia, e o que precisamos definir juntos na reunião.
 
 - **Duração:** cerca de 65 minutos, mais o tempo de perguntas.

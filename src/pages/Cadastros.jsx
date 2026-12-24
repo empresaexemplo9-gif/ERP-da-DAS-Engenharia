@@ -86,7 +86,8 @@ export default function Cadastros() {
     eh('diretor', 'financeiro', 'engenheiro', 'controller') && ['indices', 'Índices de reajuste'],
     obra && eh('diretor', 'engenheiro', 'controller', 'adm', 'adm_equip') && ['pend', 'Pendências'],
   ].filter(Boolean)
-  const [aba, setAba] = useState(abas[0][0])
+  // os primeiros passos mandam abrir direto numa aba
+  const [aba, setAba] = useState(() => { const pedida = sessionStorage.getItem('ear-aba-cadastros'); sessionStorage.removeItem('ear-aba-cadastros'); return abas.some(([id]) => id === pedida) ? pedida : abas[0][0] })
   const dir = eh('diretor')
 
   return (

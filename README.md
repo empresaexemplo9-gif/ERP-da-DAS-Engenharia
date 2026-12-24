@@ -37,7 +37,7 @@ A lista completa do que a especificação pede e ainda está pendente ou parcial
 [`docs/comparativo-especificacao.md`](docs/comparativo-especificacao.md).
 O que entrou em cada lote da segunda auditoria, e como foi conferido, está em [`docs/revisao-especificacao.md`](docs/revisao-especificacao.md).
 
-Roteiro para apresentar o sistema ao cliente: [docs/roteiro-demonstracao.md](docs/roteiro-demonstracao.md).
+Roteiro para apresentar o sistema ao cliente: [docs/roteiro-demonstracao.md](docs/roteiro-demonstracao.md). Ele usa a obra fictícia e as contas de demonstração, que saíram da produção no início do uso real; hoje serve como registro.
 
 
 Integrações que já existem: leitura do **XML da NF-e** na compra (fornecedor pelo CNPJ, número, data, itens com frete, IPI,
@@ -99,5 +99,7 @@ O primeiro usuário que criar conta vira diretor. Os demais ficam pendentes até
 
 ## Dados
 
-A obra `DEMO-001` é fictícia (contrato de 100 un, 80 executadas, 60 medidas). Não usar planilhas reais como dados de desenvolvimento.
+A produção está em uso real desde 24/12/2026: começa vazia e é alimentada pelos usuários da empresa, cada um no seu setor, ou pela presidência e diretoria, com acesso total. Veja [docs/implantacao-uso-real.md](docs/implantacao-uso-real.md).
+
+A obra `DEMO-001` (contrato de 100 un, 80 executadas, 60 medidas) é fictícia e existe só no banco criado pelas migrações, para os testes automáticos. Não usar planilhas reais como dados de desenvolvimento.
 - [Guia de primeiro uso](docs/guia-primeiro-uso.md): o que decidir e cadastrar antes de usar com dados reais.

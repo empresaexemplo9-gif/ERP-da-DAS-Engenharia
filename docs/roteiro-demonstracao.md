@@ -1,5 +1,7 @@
 # Roteiro de demonstração · EAR (DAS Engenharia)
 
+> **Atenção:** desde 24/12/2026 a produção está em uso real. A obra fictícia `DEMO-001` e as contas de demonstração citadas aqui foram removidas; este roteiro fica como registro. Veja [implantacao-uso-real.md](implantacao-uso-real.md).
+
 Roteiro para apresentar o sistema ao cliente em cerca de **65 minutos**, usando só a obra fictícia `DEMO-001`.
 Endereço: https://erp-das-engenharia.onrender.com
 
