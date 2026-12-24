@@ -49,7 +49,7 @@ export default function MedLocacao({ comp, mes }) {
           <td><Selo tom={ST[m.status][1]}>{ST[m.status][0]}</Selo>{m.motivo && aberta(m) && <><br /><small className="nota">{m.motivo}</small></>}{m.aprovado_por && <><br /><small className="nota">{m.aprovado_por} · {dataHora(m.aprovado_em)}</small></>}</td>
           <td className="acoes">{edita && aberta(m) && <><button className="link" onClick={() => setAb(m)}>Preencher</button><button className="link" onClick={() => transicao(m, 'enviar')}>Enviar</button><button className="link perigo" onClick={() => transicao(m, 'cancelar')}>Cancelar</button></>}
             {((m.status === 'aguardando_engenheiro' && eh('engenheiro', 'diretor')) || (m.status === 'aguardando_diretor' && eh('diretor'))) && <><button className="link" onClick={() => transicao(m, 'aprovar')}>Aprovar</button><button className="link" onClick={() => transicao(m, 'devolver')}>Devolver</button></>}</td></tr>)}
-          {!dados.length && <tr><td colSpan="11" className="vazio">Nenhuma medição de locação neste mês. Gere o custo do mês acima e depois as medições.</td></tr>}</tbody>
+          {!dados.length && <tr><td colSpan="11" className="vazio">Nenhuma medição de locação neste mês. Primeiro use “Fechar medição do mês → custo”, no quadro “Medição de {mes}” mais abaixo nesta tela; depois, “Gerar ou atualizar medições”.</td></tr>}</tbody>
       </table></div>
       {ab && <Preencher m={ab} obra={obra} onClose={() => { setAb(null); recarregar() }} />}
     </section>

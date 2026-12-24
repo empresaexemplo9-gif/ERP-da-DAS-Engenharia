@@ -192,21 +192,23 @@ function Pedido({ obra, edita }) {
 // marmitas entregues por equipe no dia (o que o fornecedor deixou) × refeições marcadas no ponto
 function Marmitas({ obra, dia, edita }) {
   const { dados, erro, recarregar } = useDados(async () => {
-    const [eqs, ms, conf] = await Promise.all([q(sb.from('equipes').select('id, nome').eq('obra_id', obra.id).eq('ativo', true).order('nome')), q(sb.from('alim_marmitas').select('*').eq('obra_id', obra.id).eq('data', dia)),
-      q(sb.rpc('alim_marmitas_conf', { p_obra: obra.id, p_ini: dia, p_fim: dia }))])
-    return { eqs, ms, conf }
+    const [eqs, ms, conf, fechado] = await Promise.all([q(sb.from('equipes').select('id, nome').eq('obra_id', obra.id).eq('ativo', true).order('nome')), q(sb.from('alim_marmitas').select('*').eq('obra_id', obra.id).eq('data', dia)),
+      q(sb.rpc('alim_marmitas_conf', { p_obra: obra.id, p_ini: dia, p_fim: dia })), q(sb.rpc('mes_fechado', { o: obra.id, d: dia }))])
+    return { eqs, ms, conf, fechado }
   }, [obra.id, dia])
   if (erro) return <Erro msg={erro} />
   if (!dados || !dados.eqs.length) return null
   const reg = (e) => dados.ms.find((m) => m.equipe_id === e.id) || {}
   const marc = (e, r) => dados.conf.find((c) => c.equipe_id === e.id && c.refeicao === r)?.marcadas || 0
-  const gravar = (e, r, v) => tentar(() => q(sb.from('alim_marmitas').upsert({ obra_id: obra.id, equipe_id: e.id, data: dia, cafe: reg(e).cafe || 0, almoco: reg(e).almoco || 0, lanche: reg(e).lanche || 0, jantar: reg(e).jantar || 0, [r]: Math.max(0, Math.round(Number(v) || 0)) })), recarregar)
+  // grava só a coluna digitada: quem passa de um campo ao outro com Tab não perde o valor anterior ainda em gravação
+  const gravar = (e, r, v) => tentar(() => q(sb.from('alim_marmitas').upsert({ obra_id: obra.id, equipe_id: e.id, data: dia, [r]: Math.max(0, Math.round(Number(v) || 0)) }, { onConflict: 'equipe_id,data' })), recarregar)
   return (<><h4 style={{ margin: '16px 0 6px' }}>Marmitas entregues por equipe em {dataBR(dia)}</h4>
     <div className="rolagem"><table><thead><tr><th>Equipe</th>{ORD.map((r) => <th key={r} className="dir">{REF[r]}<br /><small>entregues / marcadas no ponto</small></th>)}</tr></thead>
       <tbody>{dados.eqs.map((e) => <tr key={e.id}><td>{e.nome}</td>{ORD.map((r) => { const q0 = reg(e)[r] || 0, m = marc(e, r); return <td key={r} className="dir">
-        {edita ? <input type="number" min="0" step="1" style={{ width: 70, textAlign: 'right' }} defaultValue={q0 || ''} key={e.id + r + q0} onBlur={(ev) => Number(ev.target.value || 0) !== q0 && gravar(e, r, ev.target.value)} aria-label={`${REF[r]} ${e.nome}`} /> : q0 || ''}
+        {edita && !dados.fechado ? <input type="number" min="0" step="1" style={{ width: 70, textAlign: 'right' }} defaultValue={q0 || ''} key={e.id + r + q0} onBlur={(ev) => Number(ev.target.value || 0) !== q0 && gravar(e, r, ev.target.value)} aria-label={`${REF[r]} ${e.nome}`} /> : q0 || ''}
         {' '}/ {m}{q0 !== m && (q0 > 0 || m > 0) && <> <Selo tom={q0 > m ? 'ruim' : 'alerta'}>{q0 > m ? '+' : '−'}{Math.abs(q0 - m)}</Selo></>}</td> })}</tr>)}</tbody></table></div>
-    <p className="nota">Lance o que o fornecedor entregou a cada equipe. A diferença para as refeições marcadas no ponto aparece ao lado e precisa ser explicada antes de pagar a nota.</p>
+    <p className="nota">{dados.fechado ? 'Mês fechado: as marmitas deste dia não podem mais ser alteradas. Para corrigir, o diretor reabre o mês na tela de fechamento.'
+      : 'Lance o que o fornecedor entregou a cada equipe. A diferença para as refeições marcadas no ponto aparece ao lado e precisa ser explicada antes de pagar a nota.'}</p>
     <MapaMarmitas obra={obra} dia={dia} /></>)
 }
 

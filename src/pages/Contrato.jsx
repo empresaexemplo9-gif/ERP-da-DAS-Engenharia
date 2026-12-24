@@ -52,6 +52,8 @@ export default function Contrato() {
                 </td>)}
                 <td className="dir">{vigente ? brl((Number(qtd(vigente, i)) || 0) * i.preco_unit) : '—'}</td></tr>
             ))}
+            {dados && vigente && dados.itens.length > 0 && <tr className="total"><td colSpan={3 + dados.revs.length}>Valor do contrato a preço inicial, pela revisão vigente ({vigente.nome})</td>
+              <td className="dir">{brl(dados.itens.reduce((t, i) => t + (Number(qtd(vigente, i)) || 0) * i.preco_unit, 0))}</td></tr>}
             {dados && (!dados.itens.length || !dados.revs.length) && <tr><td colSpan="9" className="vazio">Cadastre itens e ao menos a revisão 0 (projeto original).</td></tr>}
           </tbody>
         </table></div>

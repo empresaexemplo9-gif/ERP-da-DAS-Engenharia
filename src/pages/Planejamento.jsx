@@ -108,7 +108,8 @@ export default function Planejamento() {
   }
   const puxarImposto = () => tentar(async () => { const v = await q(sb.rpc('imposto_pct', { p_obra: obra.id, p_data: `${ano}-01-01` })); await q(sb.from('planejamentos').update({ imposto_pct: Number(v) }).eq('id', pl.id)) }, recarregar, 'Alíquota atualizada pelo módulo de impostos.')
   const distDe = (sid, mes) => dados.dist.find((d) => d.plan_servico_id === sid && d.mes === mes) || { pct_custo: 0, pct_fat: 0 }
-  const gravarDist = (sid, mes, campo, v) => tentar(() => q(sb.from('plan_dist').upsert({ ...{ pct_custo: distDe(sid, mes).pct_custo, pct_fat: distDe(sid, mes).pct_fat }, plan_servico_id: sid, mes, [campo]: Number(v) || 0 })), recarregar)
+  // grava só o percentual digitado: quem passa de um campo ao outro com Tab não sobrescreve o vizinho ainda em gravação
+  const gravarDist = (sid, mes, campo, v) => tentar(() => q(sb.from('plan_dist').upsert({ plan_servico_id: sid, mes, [campo]: Number(v) || 0 }, { onConflict: 'plan_servico_id,mes' })), recarregar)
   const mensal = MESES.map((_, i) => ({
     custo: soma(servs, (s) => s.custo_total * distDe(s.id, i + 1).pct_custo / 100) + soma(servs, (s) => s.faturamento * distDe(s.id, i + 1).pct_fat / 100) * ((pl?.adm_central_pct || 0) + (pl?.imposto_pct || 0)) / 100,
     fat: soma(servs, (s) => s.faturamento * distDe(s.id, i + 1).pct_fat / 100),
@@ -219,7 +220,7 @@ export default function Planejamento() {
                     ? <input type="number" step="any" style={{ minWidth: 52 }} defaultValue={distDe(s.id, i + 1)[campo] || ''} key={s.id + campo + i + distDe(s.id, i + 1)[campo]} aria-label={`${s.servico} ${campo} ${m}`}
                       onBlur={(e) => Number(e.target.value || 0) !== Number(distDe(s.id, i + 1)[campo]) && gravarDist(s.id, i + 1, campo, e.target.value)} />
                     : (distDe(s.id, i + 1)[campo] ? num(distDe(s.id, i + 1)[campo]) : '')}</td>)}
-                  <td className={'dir ' + (tot > 100.001 ? 'neg' : '')}>{num(tot)}%</td></tr>
+                  <td className={'dir ' + (tot > 100.001 || (tot <= 0 && Number(campo === 'pct_custo' ? s.custo_total : s.faturamento) > 0) ? 'neg' : '')} title={tot <= 0 && Number(campo === 'pct_custo' ? s.custo_total : s.faturamento) > 0 ? 'Sem nenhum mês: este valor fica fora do fluxo mensal e da projeção' : undefined}>{num(tot)}%</td></tr>
               }))}
               {servs.filter((s) => MESES.some((_m, i) => Number(distDe(s.id, i + 1).qtd_fisica))).map((s) => <tr key={s.id + 'fis'}><td>{s.servico}</td><td>físico</td>{MESES.map((m, i) => <td key={m} className="dir">{Number(distDe(s.id, i + 1).qtd_fisica) ? num(distDe(s.id, i + 1).qtd_fisica) : ''}</td>)}<td className="dir">{num(MESES.reduce((a, _m, i) => a + Number(distDe(s.id, i + 1).qtd_fisica || 0), 0))} {s.unidade}</td></tr>)}
               <tr className="total"><td>Custo no mês</td><td />{mensal.map((m, i) => <td key={i} className="dir">{m.custo ? num(m.custo, 0) : ''}</td>)}<td className="dir">{num(soma(mensal, (m) => m.custo), 0)}</td></tr>

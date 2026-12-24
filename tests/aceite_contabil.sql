@@ -57,5 +57,10 @@ select pg_temp.confere((select coalesce(sum(valor), 0) from ctb_lancamentos_cnpj
   and (select count(*) = 0 from ctb_lancamentos_cnpj('2026-11-01', '2026-11-30') l where l.obra_id = (select id from obras where codigo = 'DEMO-001')), 'a obra passa para o CNPJ que a fatura e sai da empresa principal');
 select pg_temp.confere((select coalesce(sum(debitos), 0) = coalesce(sum(creditos), 0) and count(*) > 0 from ctb_balancete_cnpj('2026-11-01', '2026-11-30', 'e1e1e1e1-0000-0000-0000-000000000001')), 'balancete por CNPJ fecha débitos e créditos');
 select pg_temp.como('c'); select pg_temp.confere((select count(*) = 0 from ctb_balancete_cnpj('2026-11-01', '2026-11-30', 'e1e1e1e1-0000-0000-0000-000000000001')) and (select count(*) = 0 from ctb_lancamentos_cnpj('2026-11-01', '2026-11-30', 'e1e1e1e1-0000-0000-0000-000000000001')), 'controller não vê a contabilidade por CNPJ');
+-- histórico do imposto sobre o faturamento: alíquota com no máximo 4 casas e vírgula, mesmo quando vem de divisão (migração 0135)
+select pg_temp.como('d');
+insert into regras (chave, obra_id, valor) values ('imposto_pct_obra', (select id from obras where codigo = 'DEMO-001'), '11.7300000000000000000000');
+select pg_temp.confere((select count(*) = 1 and bool_and(historico like '% · 11,73\% sobre o faturamento' and valor = 7038) from ctb_lancamentos('2026-01-01', '2026-12-31') where evento = 'Impostos sobre o faturamento'),
+  'histórico do imposto sobre o faturamento mostra a alíquota sem zeros à direita (11,73%), e o valor continua 11,73% de R$ 60.000');
 reset role;
 select 'ACEITE CONTÁBIL: TODOS OS TESTES PASSARAM' as resultado;

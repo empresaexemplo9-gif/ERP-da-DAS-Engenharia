@@ -164,7 +164,10 @@ export default function Compras() {
     let c = sb.from('compras').select('*, fornecedores(razao), compra_itens(*), compra_parcelas(*), compra_eventos(*)').order('data_emissao', { ascending: false }).limit(500)
     if (!todas) c = c.eq('obra_id', obra.id)
     if (filtro) c = c.eq('status', filtro)
-    const [equips, compras, fornecedores, insumos, depositos] = await Promise.all([sb.from('equipamentos').select('id, codigo, descricao, servico').eq('ativo', true).order('codigo').then((r) => r.data || []),q(c), q(sb.from('fornecedores').select('*').order('razao')), q(sb.from('insumos').select('*').order('codigo')), q(sb.from('depositos').select('*').eq('obra_id', obra.id).eq('ativo', true).order('nome'))])
+    const [equips, compras, fornecedores, insumos, depositos] = await Promise.all([sb.from('equipamentos').select('id, codigo, descricao, servico').eq('ativo', true).order('codigo').then(async (r) => {
+      // o ADM da obra não lê o cadastro de frota, mas precisa destinar a peça ou o serviço ao equipamento: usa a mesma lista curta das requisições
+      if (r.data?.length) return r.data
+      const op = await sb.rpc('req_opcoes', { p_obra: obra.id }); return op.data?.equipamentos || [] }),q(c), q(sb.from('fornecedores').select('*').order('razao')), q(sb.from('insumos').select('*').order('codigo')), q(sb.from('depositos').select('*').eq('obra_id', obra.id).eq('ativo', true).order('nome'))])
     const [ocs, materiais] = await Promise.all([sb.from('ocorrencias').select('id, equipamento_id, descricao').eq('obra_id', obra.id).eq('status', 'aberta').then((r) => r.data || []), sb.from('servico_materiais').select('servico, insumo_id').then((r) => r.data || [])])
     return { compras, fornecedores, insumos, depositos, equips, ocs, materiais }
   }, [obra.id, filtro, todas])

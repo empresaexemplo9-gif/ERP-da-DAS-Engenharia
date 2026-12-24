@@ -19,9 +19,57 @@ Legenda: ✅ atendido · ⚙ atendido como regra configurável (padrão igual ao
 Uma terceira auditoria, com cinco leitores independentes cobrindo as 1.084 linhas e os anexos, apontou mais 45 lacunas (nenhuma estava nesta lista). As 45 foram fechadas (lotes 23 a 25).
 Não há ponto em aberto sem dependência do cliente; 2 estão atendidos em parte (fotos na página do dono, à espera de um teste com foto real, e senha forte/2FA, checadas só na tela), e cerca de 25 definições dependem da DAS.
 
-**Como foi conferido.** Cada lote tem teste de aceite no banco (69 roteiros em `tests/`), e as funções em produção foram comparadas com as testadas.
+**Como foi conferido.** Cada lote tem teste de aceite no banco (82 roteiros em `tests/`), e as funções em produção foram comparadas com as testadas.
+Em 24/12/2026 os 12 módulos foram ensaiados pelas telas a partir do sistema vazio; o resultado está na seção seguinte.
 As telas foram abertas num navegador local com a obra fictícia DEMO-001; a função das fotos do checklist foi chamada já publicada; o site publicado não foi aberto nesta revisão, e parte das telas só foi conferida por compilação
 (os casos estão indicados em cada lote de `revisao-especificacao.md`).
+
+## Ensaio pelas telas a partir do sistema vazio (24/12/2026)
+
+Os 12 módulos foram percorridos pelas telas, na ordem do roteiro da especificação, numa cópia local do sistema com o mesmo código e as
+mesmas migrações da produção, começando sem nenhum dado e entrando com o perfil de cada setor (diretor, engenheiro, controller,
+administrativo da obra, DP, financeiro, administrador de equipamentos e apontador). Os números de cada passo foram conferidos com a
+conta feita à mão pelas regras do documento. Ao final, todas as telas e abas dos oito perfis foram abertas de novo (122 telas e 272
+abas) sem erro de página nem resposta recusada, e os 82 roteiros de aceite do banco passaram.
+
+O site publicado não foi aberto com conta real neste ensaio: o acesso é dos usuários da DAS. O que está publicado é o mesmo código e
+as mesmas funções do banco conferidas aqui (as funções alteradas em produção têm a mesma impressão digital das testadas).
+
+| Módulo | O que foi feito nas telas | Resultado |
+|---|---|---|
+| M0 Cadastros | Revisão 0 do contrato (RPFO) com quantidades e aprovação do cliente; índices de reajuste lançados pelo financeiro; data-base da obra pelo diretor; grupo de reajuste no item | Revisão aprovada fica congelada; valor do contrato R$ 1.788.000,00 (3.000 m³ × 180 + 2.400 t × 520) |
+| M1 Planejamento | Parâmetros, plano de ataque, recursos, envio, aprovação e congelamento, cópia e comparação de versões, custo unitário × preço por item, plano do ano seguinte pelo saldo | Regras de cálculo da seção 4.2 conferem; CBUQ R$ 434,89/t direto e R$ 505,08/t com indireto; plano de 2027 nasce com 2.310 t (2.400 − 90 medidas); um só plano aprovado por obra e ano |
+| M2 Produção | Os quatro exemplos numéricos da seção 5.7 digitados nas fichas; ficha conferida lançada na produção; executado e não medido | 12 viagens × 16,38 m³ = 196,56 m³ e momento 904,176 m³·km; ticket 42,80 − 17,60 = 25,20 t; 25 t em 350 m² = 3,008 cm (fora da tolerância aparece em vermelho); bandeja = 1,20 kg/m²; 49,3 t não medidas = R$ 25.636,00, com previsão no contas a receber |
+| M3 Equipamentos | Apontamento, ocorrência mecânica, fechamento da medição do mês, medição de locação com fatura do locador e desconto de parada, aprovação em dois níveis | Apontamento exige checklist de entrada; locação R$ 1.500,00 − R$ 100,00 = R$ 1.400,00 no contas a pagar; aluguel interno R$ 2.340,00 só no gerencial |
+| M4 Compras | NF com dois itens e duas parcelas, anexo, devolução com motivo, aprovação do engenheiro e do diretor, compra em mês fechado | Sem anexo não segue; histórico com usuário e hora; entrada no estoque; parcelas no contas a pagar sem redigitar; mês fechado recusa a data e aceita com o mês de custo informado |
+| M5 Pessoal | Exemplos de ponto da seção 8.5, envio e aprovação do ponto, folha, DGP, alimentação | Horas e extras iguais aos exemplos; folha conferida à mão (custo R$ 4.030,88); guias e líquido no contas a pagar; DGP só com documento |
+| M6 Medições | Prévia do mês, sugestão pela produção, aprovação com NF, medição com reajustamento | Saldo do RPFO 2.400 → 2.310; fator 105,25 ÷ 100 = 1,0525; valor a preço inicial R$ 25.636,00 e reajuste R$ 1.345,89 em colunas separadas (total R$ 26.981,89) |
+| M7 Fechamento | Realizado × Projetado I × Projetado II, justificativas, lançamentos de cada linha, reclassificação, fechamento e reabertura | Não fecha com justificativa pendente; reclassificação exige justificativa; mês fechado recusa lançamento novo; só o diretor reabre, com justificativa registrada |
+| M8 Projeção | Nova projeção, realizado vindo do fechamento, saldo do contrato, considerações, salvar | Dezembro entra com o realizado do fechamento; projeção salva fica congelada no histórico |
+| M9 Impostos | ISS do município, regras de retenção, apuração do mês, guia | Retenções sugeridas na NF (ISS 5% e IR 1,5%); alíquota efetiva 11,73%; a recolher R$ 2.447,64; guia no contas a pagar sem duplicar custo |
+| M10 Financeiro | Conta bancária, programação, pagamento, recebimento, fluxo de caixa, extrato OFX e conciliação | Saldo do sistema igual ao do extrato (R$ 50.583,00) depois de conciliar e lançar a tarifa |
+| M11 Contábil | Lançamentos automáticos, balancete, razão, exportação, gerencial × contábil, conta nova, de-para, validação pelo contador | Balancete fecha (débitos = créditos); diferença não explicada R$ 0,00; mudar o de-para muda a conta do lançamento sem redigitar |
+
+**Corrigido neste ensaio** (migrações 0134 e 0135, em produção):
+
+- Planejamento: serviço sem prazo (o custo indireto) ficava com 0% em todos os meses ao usar “Distribuir pelos meses”, e a projeção partia de um custo R$ 25.000,00 menor que o plano. Agora ele é repartido em partes iguais nos meses que o plano ocupa, a soma aparece em vermelho quando um serviço com custo está sem mês, e o plano não segue para aprovação nessa situação nem com mais de 100%.
+- Planejamento e alimentação: quem digitava um campo e passava ao seguinte com Tab podia perder o valor anterior nas grades de distribuição mensal e de marmitas entregues. Cada campo agora grava só a sua coluna.
+- Alimentação: em mês fechado a grade de marmitas aceitava digitar e respondia que o perfil não tinha permissão. Agora fica só para leitura e diz que o mês está fechado.
+- Compras: o administrativo da obra não conseguia escolher o equipamento de destino da peça (a lista vinha vazia). Passa a usar a mesma lista curta das requisições.
+- Contábil: o histórico do imposto sobre o faturamento saía com 40 casas decimais (no razão e no arquivo do contador). Agora sai “11,73% sobre o faturamento”; o valor lançado não mudou.
+- Contrato: a tabela de quantidades por revisão ganhou a linha com o valor do contrato a preço inicial pela revisão vigente.
+- Equipamentos: a orientação da medição de locação apontava para um quadro “acima” que fica abaixo na tela.
+
+**Não exercitado neste ensaio:** criação de usuário e convite por e-mail (dependem do serviço de autenticação e do serviço de e-mail);
+lançamentos complementares do ponto gravados (só o formulário foi conferido), férias, 13º e rescisão; nota de alimentação com a trava
+de 5%; caixa da obra (só a abertura da aba); cartão combustível e alertas de diesel; checklists de saída e diário e a cadeia de
+subempreiteiros (cobertos no ensaio das 14 seções do documento de funcionalidades, não repetidos); distribuição manual do saldo e
+comparação entre duas projeções salvas.
+
+**Observações deixadas como estão, para decisão da DAS:** horas de manutenção digitadas no apontamento não abrem ocorrência mecânica
+sozinhas (a ocorrência nasce do checklist com item reprovado ou do lançamento manual); na aprovação da medição, o valor da NF em
+branco vale o calculado, mas a lista continua oferecendo “informar valor da NF”; a medição mostra o fator e os valores, não o preço
+unitário reajustado.
 
 ## 1. Perfis, alçadas e cadastros (spec 1–173)
 
