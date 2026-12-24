@@ -3,6 +3,12 @@ import { sb, q } from '../lib/sb'
 import { useDados, Erro, Modal, brl, num, dataBR, dataHora, hojeISO, soma, Selo, STATUS_COMPRA, tentar, Carregando, avisar, confirmar, perguntar } from '../lib/util'
 import { useApp } from '../App'
 import { lerNFe } from '../lib/importar'
+import { LeituraIA, aplicarLeitura } from '../lib/LeituraIA'
+
+// campos da nota lidos pela foto
+const NOTA_CAB = [{ k: 'cnpj', l: 'CNPJ ou CPF do emitente', d: 'somente os dígitos' }, { k: 'razao', l: 'Razão social do emitente' }, { k: 'numero', l: 'Número do documento' }, { k: 'serie', l: 'Série' },
+  { k: 'data_emissao', l: 'Data de emissão', t: 'd' }, { k: 'valor_total', l: 'Valor total do documento', t: 'n' }, { k: 'vencimento', l: 'Primeiro vencimento', t: 'd' }]
+const NOTA_LIN = [{ k: 'descricao', l: 'Descrição do item' }, { k: 'quantidade', l: 'Quantidade', t: 'n' }, { k: 'unidade', l: 'Unidade' }, { k: 'valor_unit', l: 'Valor unitário', t: 'n' }]
 
 const TOM = { rascunho: '', aguardando_engenheiro: 'alerta', aguardando_diretor: 'alerta', devolvida: 'ruim', aprovada: 'ok', programada: 'azul', paga: 'ok', cancelada: 'ruim' }
 const itemVazio = () => ({ descricao: '', insumo_id: '', quantidade: 1, unidade: 'un', valor_unit: 0, servico: '', cc: '', deposito_id: '', equipamento_id: '', ocorrencia_id: '', frete_insumo_id: '' })
@@ -14,6 +20,20 @@ function Form({ compra, onClose, cad }) {
   const [parc, setParc] = useState(compra?.compra_parcelas?.length ? compra.compra_parcelas : [{ numero: 1, vencimento: '', valor: '' }])
   const [arq, setArq] = useState(null); const [err, setErr] = useState(null); const [ocupado, setOcupado] = useState(false)
   const [forns, setForns] = useState(cad.fornecedores); const [nfe, setNfe] = useState(null)
+  const [ia, setIa] = useState(false); const [leitura, setLeitura] = useState(null); const [todosMat, setTodosMat] = useState(false)
+  // materiais ligados a cada serviço (Cadastros → Serviços): a lista de insumos acompanha o serviço do item e a de serviços, o insumo
+  const sm = cad.materiais || []
+  const insDe = (i) => { const ids = i.servico ? sm.filter((m) => m.servico === i.servico).map((m) => m.insumo_id) : []; return todosMat || !ids.length ? cad.insumos : cad.insumos.filter((x) => ids.includes(x.id) || x.id === i.insumo_id) }
+  const servDe = (i) => { const cods = i.insumo_id ? sm.filter((m) => m.insumo_id === i.insumo_id).map((m) => m.servico) : []; return todosMat || !cods.length ? servicos : servicos.filter((s) => cods.includes(s.codigo) || s.codigo === i.servico) }
+  // leitura da nota por foto: preenche o formulário para conferência; o serviço e o centro de custo continuam sendo escolha de quem lança
+  const usarLeitura = async (d, leituraId, arquivo) => { const x = d.campos || {}; const dig = String(x.cnpj || '').replace(/\D/g, ''); const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '')
+    const forn = dig ? forns.find((o) => String(o.cnpj || '').replace(/\D/g, '') === dig) : null
+    setC((y) => ({ ...y, fornecedor_id: forn?.id || y.fornecedor_id, numero: x.numero || y.numero, serie: x.serie || y.serie, data_emissao: x.data_emissao || y.data_emissao }))
+    if ((d.linhas || []).length) setItens(d.linhas.map((l) => { const ins = cad.insumos.find((o) => norm(o.descricao) === norm(l.descricao)); return { ...itemVazio(), descricao: String(l.descricao || '').slice(0, 200), quantidade: l.quantidade || 1, unidade: l.unidade || ins?.unidade || 'un', valor_unit: l.valor_unit || 0, insumo_id: ins?.id || '', cc: ins?.cc || '' } }))
+    if (x.valor_total || x.vencimento) setParc([{ numero: 1, vencimento: x.vencimento || '', valor: x.valor_total ? Number(x.valor_total).toFixed(2) : '' }])
+    if (arquivo && !arq) setArq(arquivo)
+    setLeitura({ id: leituraId, dados: d }); setIa(false)
+    avisar(forn || !dig ? 'Leitura aplicada. Confira os dados, escolha o serviço e o centro de custo de cada item e salve.' : `Leitura aplicada. O emitente (CNPJ ${x.cnpj}${x.razao ? ', ' + x.razao : ''}) não está no cadastro: use “+ cadastrar” ao lado de Fornecedor.`, forn || !dig ? 'ok' : 'info') }
   // lê o XML da NF-e e preenche fornecedor, número, data, itens e duplicatas; serviço e CC continuam sendo escolha de quem lança
   const lerXml = async (e) => {
     const f = e.target.files[0]; e.target.value = ''
@@ -74,6 +94,7 @@ function Form({ compra, onClose, cad }) {
         if (error) throw new Error('Compra salva, mas o anexo não foi enviado (' + error.message + '). Edite a compra e anexe de novo.')
         await q(sb.from('compras').update({ anexo_path: caminho }).eq('id', id))
       }
+      if (leitura) await aplicarLeitura(leitura.id, leitura.dados, 'compras', id)
       avisar('Compra salva como rascunho.', 'ok')
       onClose(true)
     } catch (x) { setErr(x.message) } finally { setOcupado(false) }
@@ -82,7 +103,9 @@ function Form({ compra, onClose, cad }) {
     <Modal titulo={c.id ? 'Editar compra' : 'Nova compra'} onClose={() => onClose(false)} largo>
       <form onSubmit={salvar} className="form">
         {!c.id && <div className="cheio linha"><label className="botao sec" style={{ cursor: 'pointer' }}>Ler XML da NF-e<input type="file" accept=".xml,text/xml,application/xml" hidden onChange={lerXml} aria-label="XML da NF-e" /></label>
-          <small className="nota">{nfe ? `NF-e ${nfe.numero} de ${nfe.emitente.nome} · chave ${nfe.chave} · o XML fica anexado à compra.` : 'Opcional: o XML preenche fornecedor, número, data, itens e vencimentos, e já fica como anexo.'}</small></div>}
+          <button type="button" className="sec" onClick={() => setIa(true)}>Ler foto ou PDF da nota</button>
+          <small className="nota">{nfe ? `NF-e ${nfe.numero} de ${nfe.emitente.nome} · chave ${nfe.chave} · o XML fica anexado à compra.` : leitura ? 'Nota lida pela foto: confira os campos antes de salvar. O arquivo fica anexado à compra.' : 'Opcional: o XML preenche fornecedor, número, data, itens e vencimentos, e já fica como anexo. Sem XML, a foto ou o PDF da nota pode ser lido para você conferir.'}</small></div>}
+        {ia && <LeituraIA tipo="nota" titulo="Leitura da nota por foto" campos={NOTA_CAB} linhas={NOTA_LIN} arquivo={arq && !nfe ? arq : null} onUsar={usarLeitura} onClose={() => setIa(false)} />}
         <label><span>Fornecedor * <button type="button" className="link" onClick={novoFornecedor}>+ cadastrar</button></span><select required value={c.fornecedor_id} onChange={(e) => setC({ ...c, fornecedor_id: e.target.value })}><option value="">—</option>{forns.map((f) => <option key={f.id} value={f.id}>{f.razao}</option>)}</select></label>
         <label><span>Tipo de documento *</span><select value={c.tipo_doc} onChange={(e) => setC({ ...c, tipo_doc: e.target.value })}>{['NF-e', 'NFS-e', 'Recibo', 'RPA', 'Fatura de locação', 'Guia de imposto'].map((t) => <option key={t}>{t}</option>)}</select></label>
         <label><span>Número *</span><input required value={c.numero} onChange={(e) => setC({ ...c, numero: e.target.value })} /></label>
@@ -93,16 +116,17 @@ function Form({ compra, onClose, cad }) {
         <label><span>Transporte do material</span><select value={c.transporte || ''} onChange={(e) => setC({ ...c, transporte: e.target.value })}><option value="">Não informado</option><option value="fornecedor">Do fornecedor (material posto na obra)</option><option value="obra">Contratado pela obra (frete à parte)</option></select><small>Por conta do fornecedor, a nota não entra no frete esperado. Material que chegou por ticket é juntado à nota em Estoque › Entradas por ticket.</small></label>
         <label><span>Arquivo da NF (PDF ou XML) {c.anexo_path ? '· já anexado' : arq && nfe ? '· ' + arq.name : '*'}</span><input type="file" accept=".pdf,.xml,image/*" onChange={(e) => setArq(e.target.files[0] || null)} /></label>
         <label className="cheio"><span>Justificativa da compra *</span><textarea required value={c.obs} onChange={(e) => setC({ ...c, obs: e.target.value })} /></label>
-        <div className="cheio rolagem"><h4>Itens</h4><table>
+        <div className="cheio rolagem"><h4>Itens</h4>
+          {sm.length > 0 && <p className="nota">{todosMat ? 'Mostrando todos os insumos e serviços. ' : 'Com o serviço escolhido, a lista de insumos mostra só os materiais ligados a ele; com o insumo escolhido, a de serviços mostra só os que usam esse material (Cadastros → Serviços). '}<button type="button" className="link" onClick={() => setTodosMat(!todosMat)}>{todosMat ? 'Mostrar só os ligados' : 'Mostrar todos'}</button></p>}<table>
           <thead><tr><th>Insumo</th><th>Descrição *</th><th>Qtd *</th><th>Un</th><th>Valor unit. *</th><th className="dir">Total</th><th>Serviço *</th><th>CC *</th><th>Depósito</th><th>Equipamento</th><th>Frete de</th><th /></tr></thead>
           <tbody>{itens.map((i, k) => <tr key={k}>
-            <td><select value={i.insumo_id} onChange={(e) => setItem(k, 'insumo_id', e.target.value)} aria-label="Insumo"><option value="">(livre)</option>{cad.insumos.map((x) => <option key={x.id} value={x.id}>{x.codigo}</option>)}</select></td>
+            <td><select value={i.insumo_id} onChange={(e) => setItem(k, 'insumo_id', e.target.value)} aria-label="Insumo"><option value="">(livre)</option>{insDe(i).map((x) => <option key={x.id} value={x.id}>{x.codigo}</option>)}</select></td>
             <td><input type="text" style={{ textAlign: 'left', minWidth: 160 }} required value={i.descricao} onChange={(e) => setItem(k, 'descricao', e.target.value)} aria-label="Descrição" /></td>
             <td><input type="number" step="any" required value={i.quantidade} onChange={(e) => setItem(k, 'quantidade', e.target.value)} aria-label="Quantidade" /></td>
             <td><input type="text" style={{ minWidth: 50 }} value={i.unidade} onChange={(e) => setItem(k, 'unidade', e.target.value)} aria-label="Unidade" /></td>
             <td><input type="number" step="any" required value={i.valor_unit} onChange={(e) => setItem(k, 'valor_unit', e.target.value)} aria-label="Valor unitário" /></td>
             <td className="dir">{brl(i.quantidade * i.valor_unit)}</td>
-            <td><select required value={i.servico} onChange={(e) => setItem(k, 'servico', e.target.value)} aria-label="Serviço"><option value="">—</option>{servicos.map((s) => <option key={s.codigo}>{s.codigo}</option>)}</select></td>
+            <td><select required value={i.servico} onChange={(e) => setItem(k, 'servico', e.target.value)} aria-label="Serviço"><option value="">—</option>{servDe(i).map((s) => <option key={s.codigo}>{s.codigo}</option>)}</select></td>
             <td><select required value={i.cc} onChange={(e) => setItem(k, 'cc', e.target.value)} style={{ maxWidth: 190 }} aria-label="CC"><option value="">—</option>{ccs.map((x) => <option key={x.codigo} value={x.codigo}>{x.codigo} · {x.nome}</option>)}</select></td>
             <td>{cad.insumos.find((x) => x.id === i.insumo_id)?.estoque ? <select value={i.deposito_id} onChange={(e) => setItem(k, 'deposito_id', e.target.value)} aria-label="Depósito de destino" style={{ maxWidth: 140 }}><option value="">(escolha o depósito)</option>{cad.depositos.map((d) => <option key={d.id} value={d.id}>{d.nome}</option>)}</select> : <small className="nota">—</small>}</td>
             <td><select value={i.equipamento_id || ''} onChange={(e) => setItem(k, 'equipamento_id', e.target.value)} aria-label="Equipamento de destino" style={{ maxWidth: 130 }} title="Peça, serviço ou diesel destinado a um equipamento"><option value="">—</option>{cad.equips.map((e) => <option key={e.id} value={e.id}>{e.codigo}</option>)}</select>
@@ -141,8 +165,8 @@ export default function Compras() {
     if (!todas) c = c.eq('obra_id', obra.id)
     if (filtro) c = c.eq('status', filtro)
     const [equips, compras, fornecedores, insumos, depositos] = await Promise.all([sb.from('equipamentos').select('id, codigo, descricao, servico').eq('ativo', true).order('codigo').then((r) => r.data || []),q(c), q(sb.from('fornecedores').select('*').order('razao')), q(sb.from('insumos').select('*').order('codigo')), q(sb.from('depositos').select('*').eq('obra_id', obra.id).eq('ativo', true).order('nome'))])
-    const ocs = await sb.from('ocorrencias').select('id, equipamento_id, descricao').eq('obra_id', obra.id).eq('status', 'aberta').then((r) => r.data || [])
-    return { compras, fornecedores, insumos, depositos, equips, ocs }
+    const [ocs, materiais] = await Promise.all([sb.from('ocorrencias').select('id, equipamento_id, descricao').eq('obra_id', obra.id).eq('status', 'aberta').then((r) => r.data || []), sb.from('servico_materiais').select('servico, insumo_id').then((r) => r.data || [])])
+    return { compras, fornecedores, insumos, depositos, equips, ocs, materiais }
   }, [obra.id, filtro, todas])
   if (erro) return <Erro msg={erro} />
   if (!dados) return <Carregando />

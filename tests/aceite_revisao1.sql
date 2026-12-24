@@ -56,7 +56,7 @@ select pg_temp.deve_falhar('select ficha_conferir_ext(''88888888-8888-8888-8888-
 -- 3. aluguel interno só pelo diretor
 select pg_temp.como('d');
 insert into equipamentos (codigo, descricao, tipo, propriedade, valor, valor_unidade, obra_id) select 'PRP-T1', 'Rolo próprio de teste', 'rolo', 'proprio', 100, 'hora', id from obras;
-insert into equipamentos (codigo, descricao, tipo, propriedade, valor, valor_unidade, obra_id) select 'ALG-T1', 'Rolo alugado de teste', 'rolo', 'alugado', 100, 'hora', id from obras;
+insert into equipamentos (codigo, descricao, tipo, propriedade, valor, valor_unidade, obra_id, locador) select 'ALG-T1', 'Rolo alugado de teste', 'rolo', 'alugado', 100, 'hora', id, 'Locadora de exemplo' from obras;
 select pg_temp.como('e');
 select pg_temp.deve_falhar('update equipamentos set valor = 150 where codigo = ''PRP-T1''', 'engenheiro altera aluguel interno do próprio');
 select pg_temp.deve_falhar('update equipamentos set valor = 150 where codigo = ''ALG-T1''', 'engenheiro altera valor do alugado já cadastrado');

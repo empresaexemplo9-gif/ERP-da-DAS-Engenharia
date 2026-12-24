@@ -4,6 +4,11 @@ import { Anexos } from '../lib/Anexos'
 import { pedirMotivo, excluirMotivo } from '../lib/Crud'
 import { useDados, Erro, Carregando, Selo, Modal, brl, num, dataBR, mesBR, hojeISO, fimDoMes, soma, tentar, avisar } from '../lib/util'
 import { useApp } from '../App'
+import { LeituraIA, aplicarLeitura } from '../lib/LeituraIA'
+
+// campos do abastecimento lidos pela foto (bomba, cupom ou ficha): as chaves são as colunas do lançamento, para a comparação foto × lançado
+const ABAST_CAB = [{ k: 'data', l: 'Data', t: 'd' }, { k: 'abast_hora', l: 'Hora', t: 'h' }, { k: 'litros', l: 'Litros abastecidos', t: 'n' }, { k: 'medidor_abast', l: 'Horímetro ou odômetro do equipamento', t: 'n' },
+  { k: 'encerrante_ini', l: 'Encerrante inicial da bomba', t: 'n' }, { k: 'encerrante_fim', l: 'Encerrante final da bomba', t: 'n' }]
 
 const ORIGEM = { tanque: 'Tanque da obra', comboio: 'Comboio', posto: 'Posto', cartao: 'Cartão combustível' }
 const SIT = { ok: ['dentro do padrão', 'ok'], fora: ['fora do padrão', 'ruim'], primeiro: ['primeiro abastecimento', ''], sem_medidor: ['sem leitura do medidor', 'alerta'], sem_avanco: ['medidor não avançou', 'alerta'], sem_referencia: ['sem referência no cadastro', ''] }
@@ -118,6 +123,12 @@ function Formulario({ a, mes, eqs, ops, deps, combs, servicos, obra, exigeFoto, 
     responsavel: a.responsavel || '', operador_id: a.operador_id || '', obs: a.obs || '' }))
   const [arqs, setArqs] = useState([]); const [ant, setAnt] = useState(null); const [ocupado, setOcupado] = useState(false)
   const set = (k, v) => setF((x) => ({ ...x, [k]: v }))
+  const { eh } = useApp(); const podeIA = eh('diretor', 'engenheiro', 'adm_equip'); const [ia, setIa] = useState(false); const [leitura, setLeitura] = useState(null)
+  // leitura da foto: preenche litros, medidor e encerrantes para conferência; o equipamento e o serviço continuam sendo escolha de quem lança
+  const usarLeitura = (d, leituraId, arquivo) => { const x = d.campos || {}
+    setF((y) => ({ ...y, data: x.data || y.data, hora: x.abast_hora || y.hora, litros: x.litros || y.litros, medidor: x.medidor_abast || y.medidor, encerrante_ini: x.encerrante_ini || y.encerrante_ini, encerrante_fim: x.encerrante_fim || y.encerrante_fim }))
+    if (arquivo && !arqs.some((a) => a.name === arquivo.name && a.size === arquivo.size)) setArqs((a) => [...a, arquivo])
+    setLeitura({ id: leituraId, dados: d }); setIa(false); avisar('Leitura aplicada. Confira os valores com a foto e grave.', 'ok') }
   const eq = eqs.find((e) => e.id === f.equipamento_id); const odo = eq?.medidor === 'odometro'; const doTanque = ['tanque', 'comboio'].includes(f.origem)
   // último abastecimento do equipamento e última leitura da bomba do tanque: base da prévia do consumo e da sugestão do encerrante
   useEffect(() => { let vivo = true; if (!f.equipamento_id || !f.data) { setAnt(null); return }
@@ -151,6 +162,7 @@ function Formulario({ a, mes, eqs, ops, deps, combs, servicos, obra, exigeFoto, 
         const { error } = await sb.storage.from('anexos').upload(p, arq)
         if (error) { falhas.push(arq.name); continue }
         const r = await sb.from('anexos_doc').insert({ obra_id: obra.id, tipo: 'abastecimento', ref_id: id, descricao: 'Foto do abastecimento', path: p }); if (r.error) falhas.push(arq.name) }
+      if (leitura) await aplicarLeitura(leitura.id, leitura.dados, 'equip_apontamentos', id)
       const c = (await q(sb.rpc('abast_conferir', { p_id: id })))[0]
       if (falhas.length) avisar(`Abastecimento gravado, mas ${falhas.length} foto(s) não subiram (${falhas.join(', ')}). Anexe de novo pela coluna Foto.`, 'alerta')
       if (c?.situacao === 'fora') avisar(`Abastecimento gravado. Atenção: consumo de ${num(c.consumo)} ${c.unidade}, fora do padrão (referência ${num(c.referencia)}, limite ${num(c.limite)}). Confira a leitura do medidor e os litros.`, 'alerta')
@@ -181,7 +193,8 @@ function Formulario({ a, mes, eqs, ops, deps, combs, servicos, obra, exigeFoto, 
         <label><span>Quem abasteceu (operador da melosa ou frentista)</span><input value={f.responsavel} onChange={(e) => set('responsavel', e.target.value)} aria-label="Quem abasteceu" /></label>
         <label><span>Operador ou motorista do equipamento</span><select value={f.operador_id} onChange={(e) => set('operador_id', e.target.value)} aria-label="Operador ou motorista"><option value="">—</option>{ops.map((c) => <option key={c.id} value={c.id}>{`${c.chapa || ''} ${c.nome}`.trim()}</option>)}</select></label>
         <label style={{ gridColumn: 'span 2' }}><span>Foto do abastecimento{exigeFoto && novo ? ' *' : ''}</span><input type="file" accept="image/*" capture="environment" multiple onChange={(e) => setArqs([...e.target.files])} aria-label="Foto do abastecimento" />
-          <small>Bomba, medidor do equipamento ou cupom do posto. No celular, abre a câmera.{arqs.length ? ` ${arqs.length} arquivo(s) escolhido(s).` : ''}{!novo && a.fotos ? ` Já há ${a.fotos} foto(s) anexada(s).` : ''}</small></label>
+          <small>Bomba, medidor do equipamento ou cupom do posto. No celular, abre a câmera.{arqs.length ? ` ${arqs.length} arquivo(s) escolhido(s).` : ''}{!novo && a.fotos ? ` Já há ${a.fotos} foto(s) anexada(s).` : ''}{podeIA && <> <button type="button" className="link" onClick={() => setIa(true)}>Ler a foto e preencher</button></>}</small></label>
+        {ia && <LeituraIA tipo="abastecimento" titulo="Leitura da foto do abastecimento" campos={ABAST_CAB} arquivo={arqs[0] || null} onUsar={usarLeitura} onClose={() => setIa(false)} />}
         <label style={{ gridColumn: '1 / -1' }}><span>Observação</span><input value={f.obs} onChange={(e) => set('obs', e.target.value)} aria-label="Observação" /></label>
       </div>
       {cons != null && <p className={foraPadrao ? 'aviso' : 'nota'} role="status"><b>Consumo desde o abastecimento anterior: {num(cons)} {odo ? 'km/L' : 'L/h'}</b> ({num(uso, 1)} {odo ? 'km' : 'h'} de uso).

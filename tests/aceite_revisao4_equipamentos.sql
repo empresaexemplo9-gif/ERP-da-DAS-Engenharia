@@ -22,8 +22,8 @@ create temp table s2 as select codigo from servicos where codigo <> 'SER.PAV' or
 -- equipamentos fictícios: alugado por hora (garantia 200 h, franquia 0), próprio mensal e alugado com checklist noturno
 select pg_temp.como('d');
 insert into equipamentos (codigo, descricao, propriedade, valor, valor_unidade, garantia_horas, obra_id, servico, cc, parada_franquia_h, locador) values ('R4-HOR','Escavadeira de exemplo','alugado',150,'hora',200,(select id from o),'SER.PAV','CC0033',0,'Locadora de exemplo');
-insert into equipamentos (codigo, descricao, propriedade, valor, valor_unidade, obra_id, servico, cc) values ('R4-MES','Rolo de exemplo','proprio',30000,'mes',(select id from o),'SER.PAV','CC0033'),
-  ('R4-SAI','Rolo que sai','proprio',30000,'mes',(select id from o),'SER.PAV','CC0033'), ('R4-TZ','Rolo do turno da noite','alugado',100,'hora',(select id from o),'SER.PAV','CC0033');
+insert into equipamentos (codigo, descricao, propriedade, valor, valor_unidade, obra_id, servico, cc, locador) values ('R4-MES','Rolo de exemplo','proprio',30000,'mes',(select id from o),'SER.PAV','CC0033',null),
+  ('R4-SAI','Rolo que sai','proprio',30000,'mes',(select id from o),'SER.PAV','CC0033',null), ('R4-TZ','Rolo do turno da noite','alugado',100,'hora',(select id from o),'SER.PAV','CC0033','Locadora de exemplo');
 select pg_temp.root();
 update equip_alocacoes set de = '2026-10-01' where equipamento_id in (select id from equipamentos where codigo in ('R4-HOR','R4-SAI'));
 -- R4-MES: entrou em 10/10 e trocou de serviço em 20/10 (o dia 20 aparece nas duas alocações)
@@ -81,7 +81,7 @@ select pg_temp.confere((select sum(horas_real) >= 168 from equip_plan_real((sele
 select pg_temp.root();
 update insumos set combustivel = true, estoque = true, fator_conversao = 1000 where id = (select id from insumos order by codigo limit 1);
 insert into depositos (obra_id, nome, insumo_id) values ((select id from o), 'Tanque de exemplo', (select id from insumos order by codigo limit 1));
-insert into fornecedores (id, razao) values ('66666666-6666-6666-6666-666666666604', 'Distribuidora de exemplo');
+insert into fornecedores (id, razao, cnpj) values ('66666666-6666-6666-6666-666666666604', 'Distribuidora de exemplo', '22.333.444/0001-81');
 insert into compras (id, obra_id, fornecedor_id, numero, data_emissao, status, obs) values ('77777777-7777-7777-7777-777777777704', (select id from o), '66666666-6666-6666-6666-666666666604', 'D-1', '2026-10-02', 'aprovada', 'Diesel');
 insert into compra_itens (compra_id, insumo_id, descricao, quantidade, unidade, valor_unit, servico, cc, deposito_id) values ('77777777-7777-7777-7777-777777777704', (select id from insumos order by codigo limit 1), 'Diesel', 5, 'm3', 6000, 'SER.PAV', 'CC0033', (select id from depositos where nome = 'Tanque de exemplo'));
 select pg_temp.como('a');

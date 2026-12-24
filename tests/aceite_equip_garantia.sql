@@ -14,9 +14,9 @@ insert into auth.users (id, email) values ('00000000-0000-0000-0000-00000000000a
 select pg_temp.como('d');
 select usuario_definir('00000000-0000-0000-0000-00000000000a','adm_equip','Campo Teste', array(select id from obras));
 create temp table o as select id from obras where codigo = 'DEMO-001'; grant select on o to authenticated;
-insert into equipamentos (codigo, descricao, tipo, propriedade, valor, valor_unidade, garantia_horas, obra_id, servico, cc) select 'GAR-T1', 'Escavadeira com garantia', 'escavadeira', 'alugado', 10, 'hora', 100, id, 'SER.PAV', 'CC0011' from o;
+insert into equipamentos (codigo, descricao, tipo, propriedade, valor, valor_unidade, garantia_horas, obra_id, servico, cc, locador) select 'GAR-T1', 'Escavadeira com garantia', 'escavadeira', 'alugado', 10, 'hora', 100, id, 'SER.PAV', 'CC0011', 'Locadora de exemplo' from o;
 insert into equipamentos (codigo, descricao, tipo, propriedade, valor, valor_unidade, obra_id, servico, cc) select 'MES-T1', 'Caminhão próprio mensal', 'caminhao', 'proprio', 3100, 'mes', id, 'SER.PAV', 'CC0011' from o;
-insert into equipamentos (codigo, descricao, tipo, propriedade, valor, valor_unidade, garantia_horas, obra_id, servico, cc) select 'GAR-T2', 'Rolo com garantia e horas', 'rolo', 'alugado', 10, 'hora', 100, id, 'SER.PAV', 'CC0011' from o;
+insert into equipamentos (codigo, descricao, tipo, propriedade, valor, valor_unidade, garantia_horas, obra_id, servico, cc, locador) select 'GAR-T2', 'Rolo com garantia e horas', 'rolo', 'alugado', 10, 'hora', 100, id, 'SER.PAV', 'CC0011', 'Locadora de exemplo' from o;
 reset role; set session_replication_role = replica;
 update equip_alocacoes set de = '2026-12-01' where equipamento_id in (select id from equipamentos where codigo in ('GAR-T1','GAR-T2'));
 update equip_alocacoes set de = '2026-12-17' where equipamento_id = (select id from equipamentos where codigo = 'MES-T1');
@@ -32,9 +32,9 @@ select pg_temp.confere((select count(*) = 2 and sum(valor) = 1000 and sum(valor)
 select pg_temp.confere((select count(*) = 1 and sum(valor) = round(round(15::numeric / 31, 4) * 3100, 2) from lancamentos_custo where ref = 'MED-EQ 12/2026' and descricao like 'MES-T1%'), 'equipamento próprio mensal: proporcional aos 15 dias na obra, mesmo sem hora');
 -- terceira auditoria: diária rateada, mensal alugado sem desconto em dobro, custo só com checklist, troca de obra, tanque, odômetro e prazo do checklist
 select pg_temp.como('d');
-insert into equipamentos (codigo, descricao, tipo, propriedade, valor, valor_unidade, obra_id, servico, cc) select 'DIA-T1', 'Caminhão por diária', 'caminhao', 'alugado', 400, 'dia', id, 'SER.PAV', 'CC0011' from o;
-insert into equipamentos (codigo, descricao, tipo, propriedade, valor, valor_unidade, obra_id, servico, cc, medidor) select 'MES-T3', 'Caminhão alugado mensal', 'caminhao', 'alugado', 3100, 'mes', id, 'SER.PAV', 'CC0011', 'odometro' from o;
-insert into equipamentos (codigo, descricao, tipo, propriedade, valor, valor_unidade, garantia_horas, obra_id, servico, cc) select 'SEM-CHK', 'Rolo sem checklist de entrada', 'rolo', 'alugado', 10, 'hora', 100, id, 'SER.PAV', 'CC0011' from o;
+insert into equipamentos (codigo, descricao, tipo, propriedade, valor, valor_unidade, obra_id, servico, cc, locador) select 'DIA-T1', 'Caminhão por diária', 'caminhao', 'alugado', 400, 'dia', id, 'SER.PAV', 'CC0011', 'Locadora de exemplo' from o;
+insert into equipamentos (codigo, descricao, tipo, propriedade, valor, valor_unidade, obra_id, servico, cc, medidor, locador) select 'MES-T3', 'Caminhão alugado mensal', 'caminhao', 'alugado', 3100, 'mes', id, 'SER.PAV', 'CC0011', 'odometro', 'Locadora de exemplo' from o;
+insert into equipamentos (codigo, descricao, tipo, propriedade, valor, valor_unidade, garantia_horas, obra_id, servico, cc, locador) select 'SEM-CHK', 'Rolo sem checklist de entrada', 'rolo', 'alugado', 10, 'hora', 100, id, 'SER.PAV', 'CC0011', 'Locadora de exemplo' from o;
 reset role; set session_replication_role = replica;
 update equip_alocacoes set de = '2026-12-01' where equipamento_id in (select id from equipamentos where codigo in ('DIA-T1','SEM-CHK'));
 update equip_alocacoes set de = '2026-12-17' where equipamento_id = (select id from equipamentos where codigo = 'MES-T3');

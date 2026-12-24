@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { sb, q, todos } from '../lib/sb'
 import { Crud } from '../lib/Crud'
-import { useDados, Erro, Carregando, Selo, Modal, num, brl, pct, dataBR, mesBR, hojeISO, fimDoMes, soma, avisar } from '../lib/util'
+import { useDados, Erro, Carregando, Selo, Modal, num, brl, pct, dataBR, mesBR, hojeISO, fimDoMes, soma, avisar, perguntar, confirmar, tentar } from '../lib/util'
 import { useApp } from '../App'
 import { tabelasParaExcel } from '../lib/xlsx'
 import Apresentacao from './RelApresentacao'
@@ -110,7 +110,7 @@ export default function Relatorios() {
         {painel.folga && <div className="kpi"><span>Próxima folga</span><b>{painel.folga.dias > 0 ? `${painel.folga.dias} dia(s)` : 'em curso'}</b><small>{dataBR(painel.folga.ini)} a {dataBR(painel.folga.fim)}</small></div>}
       </div>}
 
-      <div className="abas">{[['producao', 'Produção'], ['equip', 'Equipamentos e caminhões'], ['fechamento', 'Fechamento por serviço'], ['avanco', 'Avanço por estacas'], ['qualidade', 'Qualidade']].map(([k, l]) =>
+      <div className="abas">{[['producao', 'Produção'], ['equip', 'Equipamentos e caminhões'], ['fechamento', 'Fechamento por serviço'], ['avanco', 'Avanço por estacas'], ['qualidade', 'Qualidade'], ['diverg', 'Divergências']].map(([k, l]) =>
         <button key={k} className={aba === k ? 'ativo' : ''} onClick={() => setAba(k)}>{l}</button>)}</div>
 
       <div className="rel-corpo">
@@ -118,6 +118,7 @@ export default function Relatorios() {
         {aba === 'equip' && (!eq ? (ok && !erro && <Carregando />) : <AbaEquip eq={eq} periodoTxt={periodoTxt} desvio={Number(obra.consumo_desvio_pct ?? 10)} serv={serv} />)}
         {aba === 'fechamento' && (!fech ? (ok && !erro && <Carregando />) : <AbaFechamento linhas={serv ? fech.filter((l) => l.servico === serv) : fech} mes={mes} />)}
         {aba === 'avanco' && (!av ? (ok && !erro && <Carregando />) : <AbaAvanco linhas={av} fim={fim} tr={tr} liga={liga} obra={obra} grupo={regra ? regra('avanco_estacas_grupo', 25) : 25} tol={regra ? regra('avanco_material_tolerancia', 5) : 5} estacaM={Number(obra.estaca_m) || 20} />)}
+        {aba === 'diverg' && ok && <AbaDivergencias obra={obra} ini={ini} fim={fim} periodoTxt={periodoTxt} regra={regra} />}
         {aba === 'qualidade' && <AbaQualidade obra={obra} ini={ini} fim={fim} serv={serv} servicos={servicos} eh={eh} aoMudar={() => setN((x) => x + 1)} painel={painel} />}
       </div>
       {dica}
@@ -279,6 +280,43 @@ function AbaQualidade({ obra, ini, fim, serv, servicos, eh, aoMudar, painel }) {
 }
 
 // texto do período para e-mail ou mensagem; o Excel vai como anexo, baixado pelo botão ao lado
+// Divergências: o que a foto trazia × o que foi lançado, e o que foi lançado × o que o sistema calcula com os outros dados do mesmo registro.
+// Nada aqui bloqueia lançamento: cada linha é para alguém olhar, corrigir na tela de origem ou marcar como revisada com uma nota.
+const TELAS_DIV = { fichas: 'Fichas de campo', producao: 'Produção', equipamentos: 'Equipamentos e diesel', estoque: 'Materiais e estoque', compras: 'Compras e NF' }
+function AbaDivergencias({ obra, ini, fim, periodoTxt, regra }) {
+  const [grupo, setGrupo] = useState(''); const [rev, setRev] = useState(false); const [n, setN] = useState(0)
+  const { dados, erro } = useDados(() => q(sb.rpc('divergencias', { p_obra: obra.id, p_ini: ini, p_fim: fim })), [obra.id, ini, fim, n])
+  if (erro) return <Erro msg={erro} />
+  if (!dados) return <Carregando />
+  const abertas = dados.filter((d) => !d.revisada); const foto = abertas.filter((d) => d.grupo === 'foto'), calc = abertas.filter((d) => d.grupo === 'calculo')
+  const vis = dados.filter((d) => (rev || !d.revisada) && (!grupo || d.grupo === grupo)).sort((a, b) => (a.data < b.data ? 1 : a.data > b.data ? -1 : a.tipo.localeCompare(b.tipo)))
+  const tipos = Object.entries(abertas.reduce((m, d) => { m[d.tipo] = (m[d.tipo] || 0) + 1; return m }, {})).sort((a, b) => b[1] - a[1])
+  const revisar = async (d) => { const r = await perguntar('Marcar como revisada', [{ k: 'nota', label: 'O que foi verificado', type: 'textarea', req: true }], { msg: `${d.tipo} · ${d.referencia} · ${d.campo}: lançado ${d.lancado ?? '—'}, ${d.comparado_com} ${d.comparado ?? '—'}. A nota fica registrada com o seu nome; a divergência sai da lista de abertas, sem alterar o lançamento.`, ok: 'Marcar como revisada' })
+    r && tentar(() => q(sb.rpc('divergencia_revisar', { p_obra: obra.id, p_chave: d.chave, p_nota: r.nota })), () => setN((x) => x + 1), 'Divergência marcada como revisada.') }
+  const reabrir = async (d) => { if (await confirmar(`A divergência volta para a lista de abertas. Nota registrada por ${d.revisao_por || '—'}: “${d.revisao_nota}”.`, { titulo: 'Reabrir divergência?', ok: 'Reabrir' })) tentar(() => q(sb.rpc('divergencia_reabrir', { p_obra: obra.id, p_chave: d.chave })), () => setN((x) => x + 1)) }
+  const valor = (v) => (v == null || v === '' ? '—' : /^-?\d+(\.\d+)?$/.test(String(v)) ? num(Number(v), 4).replace(/,?0+$/, '') || '0' : String(v))
+  const tolPct = regra ? regra('divergencia_tolerancia_pct', 5) : 5; const jornada = Number(regra ? regra('equip_jornada_h', 0) : 0)
+  return (<>
+    <div className="cartoes rel-kpis">
+      <div className={'kpi' + (abertas.length ? ' destaque' : '')}><span>Divergências em aberto</span><b>{abertas.length}</b><small>{periodoTxt}</small></div>
+      <div className="kpi"><span>Foto × lançamento</span><b>{foto.length}</b><small>campo lido na foto diferente do que está gravado</small></div>
+      <div className="kpi"><span>Lançamento × calculado</span><b>{calc.length}</b><small>valor digitado diferente do que as outras informações indicam</small></div>
+      <div className="kpi"><span>Revisadas</span><b>{dados.length - abertas.length}</b><small>com nota de quem verificou</small></div>
+    </div>
+    <section className="bloco"><div className="bloco-topo"><h3>Divergências do período</h3>
+      <span className="linha"><select value={grupo} onChange={(e) => setGrupo(e.target.value)} aria-label="Tipo de comparação"><option value="">Todas as comparações</option><option value="foto">Foto × lançamento</option><option value="calculo">Lançamento × calculado</option></select>
+        <label className="linha"><input type="checkbox" checked={rev} onChange={(e) => setRev(e.target.checked)} /> mostrar revisadas</label></span></div>
+      <p className="nota">Foto × lançamento compara o que a leitura automática encontrou na foto com o que está gravado hoje, campo a campo. Lançamento × calculado confere a espessura com o projeto, a quantidade com as dimensões (tolerância de {num(tolPct, 1)}%), as horas com o horímetro{jornada > 0 ? ` e a jornada de ${num(jornada, 1)} h` : ''}, os litros com o encerrante, o aplicado com a pesagem da usina e a nota com os tickets. Tolerâncias em Regras da empresa.</p>
+      {tipos.length > 0 && <p className="linha" style={{ flexWrap: 'wrap' }}>{tipos.map(([t, q2]) => <Selo key={t} tom="alerta">{t}: {q2}</Selo>)}</p>}
+      <div className="rolagem"><table><thead><tr><th>Data</th><th>Comparação e referência</th><th>Campo</th><th className="dir">Lançado</th><th className="dir">Comparado com</th><th className="dir">Diferença</th><th>Onde corrigir</th><th /></tr></thead>
+        <tbody>{vis.map((d) => <tr key={d.chave} className={d.revisada ? 'apagado' : ''}><td>{dataBR(d.data)}</td><td><b>{d.tipo}</b><br /><small>{d.referencia}</small></td><td>{d.campo}</td><td className="dir">{valor(d.lancado)}</td>
+          <td className="dir">{valor(d.comparado)}<br /><small style={{ whiteSpace: 'nowrap' }}>{d.comparado_com}</small></td><td className="dir">{d.diferenca == null ? '—' : (d.diferenca > 0 ? '+' : '') + num(d.diferenca, 4).replace(/,?0+$/, '')}</td>
+          <td><a href={'#' + d.tela}>{TELAS_DIV[d.tela] || d.tela}</a></td>
+          <td className="acoes" style={{ whiteSpace: 'normal', minWidth: 110, maxWidth: 240 }}>{d.revisada ? <><Selo tom="ok">revisada</Selo><br /><small>{d.revisao_por || '—'}: {d.revisao_nota}</small><br /><button className="link" onClick={() => reabrir(d)}>Reabrir</button></> : <button className="link" onClick={() => revisar(d)} aria-label={`Marcar como revisada: ${d.tipo}, ${d.campo}`}>Revisar</button>}</td></tr>)}
+          {!vis.length && <tr><td colSpan="8" className="vazio">{dados.length ? 'Nenhuma divergência em aberto com estes filtros.' : 'Nenhuma divergência no período.'}</td></tr>}</tbody></table></div>
+    </section></>)
+}
+
 function textoRelatorio(obra, prod, painel, periodoTxt, filtrosTxt) {
   const L = [`Relatório de produção · ${obra.codigo}${obra.nome ? ' · ' + obra.nome : ''}`, `Período: ${periodoTxt}${filtrosTxt ? ' · ' + filtrosTxt : ''}`, '']
   if (painel) { const D = painel.dias, F = painel.frota

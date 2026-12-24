@@ -11,7 +11,7 @@ export default function Producao() {
   const eng = eh('engenheiro', 'diretor')   // conferência e mês previsto de medição são do engenheiro
   const { dados: frentes } = useDados(() => q(sb.from('equipes').select('nome, servico').eq('obra_id', obra.id).eq('ativo', true).order('nome')), [obra.id])
   const { dados: itens } = useDados(() => q(sb.from('contrato_itens').select('*').eq('obra_id', obra.id).order('codigo')), [obra.id])
-  const { dados: mat } = useDados(async () => { const [ins, deps, eqs] = await Promise.all([q(sb.from('insumos').select('*').eq('estoque', true).order('descricao')), q(sb.from('depositos').select('*').eq('obra_id', obra.id).eq('ativo', true).order('nome')), sb.from('equipamentos').select('id, codigo, descricao').eq('ativo', true).order('codigo').then((r) => r.data || [])]); return { ins, deps, eqs } }, [obra.id])
+  const { dados: mat } = useDados(async () => { const [ins, deps, eqs, sm] = await Promise.all([q(sb.from('insumos').select('*').eq('estoque', true).order('descricao')), q(sb.from('depositos').select('*').eq('obra_id', obra.id).eq('ativo', true).order('nome')), sb.from('equipamentos').select('id, codigo, descricao').eq('ativo', true).order('codigo').then((r) => r.data || []), sb.from('servico_materiais').select('servico, insumo_id').then((r) => r.data || [])]); return { ins, deps, eqs, sm } }, [obra.id])
   const [mes, setMes] = useState(hojeISO().slice(0, 7)); const [n, setN] = useState(0)
   const [libN, setLibN] = useState(0)
   const { dados: libs } = useDados(() => todos(() => sb.from('frente_liberacoes').select('servico, frente, data').eq('obra_id', obra.id).order('id')).catch(() => []), [obra.id, libN]); const nLib = (libs || []).length
@@ -46,6 +46,8 @@ export default function Producao() {
     if (topo === 'aviso' && r.servico && r.data && !liberada(r)) avisar(`Atenção: a topografia ainda não liberou ${r.frente ? 'a frente ' + r.frente : 'nenhuma frente'} para o serviço ${r.servico} em ${dataBR(r.data)}. O lançamento segue porque a regra da empresa só avisa.`, 'alerta')
     return r
   }
+  const optMat = mat.ins.map((i) => ({ v: i.id, l: `${i.descricao} (${i.unidade_consumo || i.unidade})` }))
+  const matDe = (servico) => (servico ? mat.sm.filter((m) => m.servico === servico).map((m) => m.insumo_id) : [])
   return (
     <>
       <p className="nota">Lançamento diário do controller a partir da ficha do apontador. Produção executada não equivale a item medido: a medição é feita em “Medição do cliente”.</p>
@@ -63,7 +65,10 @@ export default function Producao() {
         { k: 'quantidade', label: 'Quantidade', type: 'number', dica: 'Em branco: calcula por estacas (1 estaca = 20 m) × largura × espessura.' },
         { k: 'unidade', label: 'Un', def: 'un' },
         { k: 'mes_previsto_medicao', label: 'Mês previsto de medição', type: 'date', ro: !eng, fmt: (v) => (v ? mesBR(v) : '—'), dica: 'Preencha quando for executado e não medido (revisão em análise). Informado pelo engenheiro.' },
-        { k: 'insumo_id', label: 'Material aplicado', type: 'select', hide: true, options: mat.ins.map((i) => ({ v: i.id, l: `${i.descricao} (${i.unidade_consumo || i.unidade})` })), dica: 'Dá baixa no estoque físico do depósito.' },
+        { k: 'insumo_id', label: 'Material aplicado', type: 'select', hide: true, options: optMat, dica: 'Dá baixa no estoque físico do depósito.',
+          // só os materiais ligados ao serviço escolhido (Cadastros → Serviços); sem vínculo, a lista continua completa
+          optionsDe: (e) => { const ids = matDe(e.servico); return !ids.length || e.__todosMat ? optMat : optMat.filter((o) => ids.includes(o.v) || o.v === e.insumo_id) },
+          dicaDe: (e, set) => matDe(e.servico).length > 0 && <small>{e.__todosMat ? 'Mostrando todos os materiais de estoque. ' : `Mostrando só os materiais do serviço ${e.servico}. `}<button type="button" className="link" onClick={() => set({ ...e, __todosMat: !e.__todosMat })}>{e.__todosMat ? 'Mostrar só os do serviço' : 'Mostrar todos'}</button></small> },
         { k: 'material_qtd', label: 'Quantidade de material', type: 'number', hide: true }, { k: 'deposito_id', label: 'Depósito de origem', type: 'select', hide: true, options: mat.deps.map((d) => ({ v: d.id, l: d.nome })) },
         { k: 'conferido', label: 'Conferido pelo engenheiro', type: 'bool', ro: !eng }, { k: 'obs', label: 'Observação', type: 'textarea', hide: true },
       ]} />

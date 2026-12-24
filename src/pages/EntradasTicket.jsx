@@ -4,6 +4,12 @@ import { Crud } from '../lib/Crud'
 import { Anexos } from '../lib/Anexos'
 import { useDados, Erro, Carregando, Selo, num, brl, dataBR, hojeISO, fimDoMes, tentar, avisar, perguntar, confirmar } from '../lib/util'
 import { useApp } from '../App'
+import { LeituraIA, aplicarLeitura } from '../lib/LeituraIA'
+
+// campos do ticket lidos pela foto: as chaves iguais às colunas do lançamento entram na comparação foto × lançado
+const TICKET_CAB = [{ k: 'ticket', l: 'Número do ticket' }, { k: 'data', l: 'Data', t: 'd' }, { k: 'quantidade', l: 'Quantidade (peso líquido ou volume)', t: 'n', d: 'o valor líquido, na unidade impressa no ticket' },
+  { k: 'placa', l: 'Placa do caminhão' }, { k: 'motorista', l: 'Motorista' }, { k: 'fornecedor', l: 'Fornecedor (quem emitiu o ticket)' }, { k: 'material', l: 'Material' }]
+const semAcento = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '')
 
 const TRANSP = [{ v: 'fornecedor', l: 'Do fornecedor (material posto na obra)' }, { v: 'obra', l: 'Contratado pela obra (frete à parte)' }]
 const MODAL = { momento: 'quantidade × km', viagem: 'por viagem', diaria: 'por diária', hora: 'por hora' }
@@ -16,6 +22,7 @@ export function EntradasTicket({ obra, deps, ins, aoMudar }) {
   const [mes, setMes] = useState(hojeISO().slice(0, 7)); const [n, setN] = useState(0); const [tk, setTk] = useState('')
   const ini = mes + '-01', fim = fimDoMes(ini)
   const mudou = () => { setN((x) => x + 1); aoMudar && aoMudar() }
+  const [ia, setIa] = useState(false); const [pre, setPre] = useState(null); const [lidos, setLidos] = useState({})
   const { dados, erro } = useDados(async () => {
     const [forn, vts, eqs, pend, conf, frete, notas, doMes] = await Promise.all([
       q(sb.from('fornecedores').select('id, razao').order('razao')),
@@ -50,10 +57,27 @@ export function EntradasTicket({ obra, deps, ins, aoMudar }) {
   const soltarUm = (r) => tentar(() => q(sb.from('entradas_material').update({ compra_id: null }).eq('id', r.id)), mudou, 'Ticket solto da nota.')
   const distancia = (v, r) => (v == null ? '—' : <span title={r.dist_manual ? 'Distância informada à mão' : `Fornecedor até o trecho ${num(r.dist_forn_km, 2)} km + percurso no trecho ${num(r.dist_trecho_km, 3)} km + afastamento do depósito ${num(r.dist_afast_km, 3)} km`}>{num(v, 2)} km{r.dist_manual ? ' (informada)' : ''}</span>)
   const frete = (v, r) => (r.transporte !== 'obra' ? 'do fornecedor' : v != null ? brl(v) : ['diaria', 'hora'].includes(r.frete_modalidade) ? MODAL[r.frete_modalidade] : <Selo tom="alerta">sem preço</Selo>)
+  // leitura do ticket por foto: abre o formulário já preenchido; fornecedor e material só são escolhidos quando o nome lido bate com o cadastro
+  const usarLeitura = (d, leituraId, arquivo) => { const x = d.campos || {}; const fo = semAcento(x.fornecedor), ma = semAcento(x.material)
+    const forn = fo ? dados.forn.find((f) => semAcento(f.razao) === fo) || dados.forn.find((f) => semAcento(f.razao).includes(fo) || fo.includes(semAcento(f.razao))) : null
+    const mat = ma ? ins.find((i) => semAcento(i.descricao) === ma) || ins.find((i) => semAcento(i.descricao).includes(ma) || ma.includes(semAcento(i.descricao))) : null
+    setLidos((l) => ({ ...l, [leituraId]: { dados: d, arquivo } })); setIa(false)
+    if (x.data && x.data.slice(0, 7) !== mes) setMes(x.data.slice(0, 7))
+    setPre({ n: Date.now(), valores: { ...(x.data ? { data: x.data } : {}), ticket: x.ticket || '', quantidade: x.quantidade || '', placa: String(x.placa || '').toUpperCase(), motorista: x.motorista || '', fornecedor_id: forn?.id || '', insumo_id: mat?.id || '', __leitura: leituraId } })
+    avisar('Leitura aplicada. Confira os dados, complete o depósito e o serviço e salve.', 'ok') }
+  // ticket gravado a partir de uma leitura: liga a leitura ao lançamento e guarda a foto junto do ticket
+  const aposInserir = async (row, ed) => { const l = ed.__leitura && lidos[ed.__leitura]; if (!l) return
+    await aplicarLeitura(ed.__leitura, l.dados, 'entradas_material', row.id)
+    if (l.arquivo) { const p = `${obra.id}/entrada_ticket/${row.id}/${Date.now()}-${l.arquivo.name.replace(/[^\w.\-]/g, '_')}`
+      const { error } = await sb.storage.from('anexos').upload(p, l.arquivo)
+      const r = error ? { error } : await sb.from('anexos_doc').insert({ obra_id: obra.id, tipo: 'entrada_ticket', ref_id: row.id, descricao: 'Foto do ticket (lida automaticamente)', path: p })
+      if (r.error) avisar('Ticket gravado, mas a foto não foi anexada. Anexe em “Arquivos do ticket”.', 'alerta') } }
   return (<>
-    <label className="linha">Mês <input type="month" value={mes} onChange={(e) => e.target.value && setMes(e.target.value)} aria-label="Mês das entradas" /></label>
+    <div className="linha"><label className="linha">Mês <input type="month" value={mes} onChange={(e) => e.target.value && setMes(e.target.value)} aria-label="Mês das entradas" /></label>
+      {pode && <button className="sec" onClick={() => setIa(true)}>Ler ticket por foto</button>}</div>
+    {ia && <LeituraIA tipo="ticket" titulo="Leitura do ticket por foto" campos={TICKET_CAB} onUsar={usarLeitura} onClose={() => setIa(false)} />}
     <Crud table="entradas_material" importavel={false} titulo={'Entradas por ticket de ' + obra.codigo} filter={{ obra_id: obra.id }} defaults={{ obra_id: obra.id }} consulta={(c) => c.gte('data', ini).lte('data', fim)} chave={mes + '·' + n}
-      order="data" asc={false} podeEditar={pode} podeCriar={pode} podeExcluir={pode} aoMudar={mudou} vazio="Nenhuma entrada por ticket neste mês."
+      order="data" asc={false} podeEditar={pode} podeCriar={pode} podeExcluir={pode} aoMudar={mudou} vazio="Nenhuma entrada por ticket neste mês." novoCom={pre} aposInserir={aposInserir}
       acoes={(r) => pode && r.compra_id && <button className="link" onClick={() => soltarUm(r)}>Soltar da nota</button>}
       cols={[{ k: 'data', label: 'Data', type: 'date', req: true, def: hojeISO() }, { k: 'ticket', label: 'Ticket', req: true },
         { k: 'fornecedor_id', label: 'Fornecedor', type: 'select', req: true, options: dados.forn.map((f) => ({ v: f.id, l: f.razao })), fmt: nomeF },

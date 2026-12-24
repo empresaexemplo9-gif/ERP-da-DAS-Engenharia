@@ -17,7 +17,7 @@ const justificativa = async () => { const r = await perguntar('Mês fechado: gra
 
 // Tabela + formulário genéricos. cols: {k, label, type, options, req, hide, fmt, ro, def}
 export function Crud({ table, cols, filter = {}, defaults = {}, order = 'id', asc = true, podeEditar = true, podeExcluir = true, podeCriar = true,
-  titulo, pk = 'id', aoMudar, acoes, travada, vazio = 'Nenhum registro.', antesSalvar, limite = 500, consulta, chave = '', importavel = false }) {
+  titulo, pk = 'id', aoMudar, acoes, travada, vazio = 'Nenhum registro.', antesSalvar, limite = 500, consulta, chave = '', importavel = false, novoCom = null, aposInserir }) {
   const [busca, setBusca] = useState('')
   // lista maior que o limite: a busca passa a ser feita no servidor, nos campos de texto, para alcançar o que não foi carregado
   const [termoSrv, setTermoSrv] = useState(''); const [truncado, setTruncado] = useState(false); const [srv, setSrv] = useState(false)
@@ -87,7 +87,8 @@ export function Crud({ table, cols, filter = {}, defaults = {}, order = 'id', as
       }
       if (antesSalvar) reg = antesSalvar(reg)
       try {
-        if (edit.__novo) await q(sb.from(table).insert({ ...defaults, ...filter, ...reg }))
+        if (edit.__novo && aposInserir) await aposInserir(await q(sb.from(table).insert({ ...defaults, ...filter, ...reg }).select().single()), edit)
+        else if (edit.__novo) await q(sb.from(table).insert({ ...defaults, ...filter, ...reg }))
         else await q(sb.from(table).update(reg).eq(pk, edit.__pk ?? edit[pk]))
       } catch (x) {   // mês fechado: o diretor pode gravar com justificativa, sem reabrir o mês
         if (!(/Mês fechado/i.test(x.message) && MES_FECHADO.includes(table) && await ehDiretor())) throw x
@@ -118,6 +119,11 @@ export function Crud({ table, cols, filter = {}, defaults = {}, order = 'id', as
     for (const c of cols) base[c.k] = c.def !== undefined ? (typeof c.def === 'function' ? c.def() : c.def) : (c.type === 'bool' ? false : '')
     setEdit(base); setErr(null)
   }
+  // abre o formulário de novo registro já preenchido (ex.: dados lidos de uma foto), para a pessoa conferir e salvar
+  useEffect(() => { if (!novoCom) return
+    const base = { __novo: true }
+    for (const c of cols) base[c.k] = c.def !== undefined ? (typeof c.def === 'function' ? c.def() : c.def) : (c.type === 'bool' ? false : '')
+    setEdit({ ...base, ...novoCom.valores }); setErr(null) /* eslint-disable-next-line */ }, [novoCom])
 
   const termo = busca.trim().toLowerCase()
   const linhas = dados && termo && !srv ? dados.filter((r) => visiveis.some((c) => String(mostrar(c, r) ?? '').toLowerCase().includes(termo))) : dados
@@ -167,7 +173,7 @@ export function Crud({ table, cols, filter = {}, defaults = {}, order = 'id', as
                 ) : c.type === 'select' ? (
                   <select value={edit[c.k] ?? ''} required={c.req} onChange={(e) => setEdit({ ...edit, [c.k]: e.target.value, ...(c.aoEscolher ? c.aoEscolher(e.target.value) : {}) })}>
                     <option value="">—</option>
-                    {c.options?.map((o) => <option key={o.v} value={o.v}>{o.l}</option>)}
+                    {(c.optionsDe ? c.optionsDe(edit) : c.options)?.map((o) => <option key={o.v} value={o.v}>{o.l}</option>)}
                   </select>
                 ) : c.type === 'bool' ? (
                   <input type="checkbox" checked={!!edit[c.k]} onChange={(e) => setEdit({ ...edit, [c.k]: e.target.checked })} />
@@ -183,6 +189,7 @@ export function Crud({ table, cols, filter = {}, defaults = {}, order = 'id', as
                 {!edit.__novo && c.k === pk && pkEditavel && edit.__pkTravado && <small>Já está em uso em lançamentos e não pode mais mudar. Os demais campos continuam editáveis; para deixar de usar, marque como inativo ou cadastre outro.</small>}
                 {c.lista && <datalist id={'lista-' + c.k}>{c.lista.map((v) => <option key={v} value={v} />)}</datalist>}
                 {c.dica && <small>{c.dica}</small>}
+                {c.dicaDe && c.dicaDe(edit, setEdit)}
               </label>
             ))}
             <Erro msg={err} />

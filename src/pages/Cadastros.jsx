@@ -1,12 +1,27 @@
 import { useState } from 'react'
 import { sb, q, todos } from '../lib/sb'
 import { Crud } from '../lib/Crud'
-import { useDados, Erro, brl, num, dataBR, tentar, avisar, perguntar } from '../lib/util'
+import { useDados, Erro, Carregando, Selo, brl, num, dataBR, tentar, avisar, perguntar } from '../lib/util'
 import { useApp } from '../App'
 import Indices from './Indices'
 import { Anexos } from '../lib/Anexos'
 
 const REGIMES = ['Lucro presumido', 'Lucro real', 'Simples Nacional', 'Consórcio / SCP'].map((v) => ({ v, l: v }))
+
+// Cadastros incompletos da obra: o que já impede lançamentos (trava) e o que deixa relatórios e cálculos sem base (aviso)
+function Pendencias() {
+  const { obra, regra } = useApp()
+  const { dados, erro } = useDados(() => q(sb.rpc('cadastro_pendencias', { p_obra: obra.id })), [obra.id])
+  const travaOn = regra('trava_cadastro_incompleto', true) !== false
+  if (erro) return <Erro msg={erro} />
+  if (!dados) return <Carregando />
+  const grupos = [...new Set(dados.map((d) => d.grupo))]; const nT = dados.filter((d) => d.gravidade === 'trava').length
+  return <section className="bloco"><div className="bloco-topo"><h3>Pendências de cadastro em {obra.codigo}</h3><span className="linha">{nT > 0 && <Selo tom="ruim">{nT} para corrigir</Selo>}{dados.length - nT > 0 && <Selo tom="alerta">{dados.length - nT} para completar</Selo>}{!dados.length && <Selo tom="ok">tudo completo</Selo>}</span></div>
+    <p className="nota">{travaOn ? 'O sistema não aceita cadastro novo incompleto (fornecedor sem CNPJ ou CPF, trecho sem estacas, equipamento alugado sem locador e valor) nem compra ou contrato com fornecedor sem documento.' : 'As travas de cadastro incompleto estão desligadas em Regras da empresa: o sistema só avisa.'} Esta lista mostra o que já estava cadastrado antes e ainda falta completar. “Corrigir” impede novos lançamentos ou tira o item dos relatórios; “completar” deixa algum cálculo sem base.</p>
+    <div className="rolagem"><table><thead><tr><th>Situação</th><th>Cadastro</th><th>Item</th><th>O que falta</th><th>Onde resolver</th></tr></thead>
+      <tbody>{grupos.flatMap((g) => dados.filter((d) => d.grupo === g).map((d, i) => <tr key={g + i}><td><Selo tom={d.gravidade === 'trava' ? 'ruim' : 'alerta'}>{d.gravidade === 'trava' ? 'corrigir' : 'completar'}</Selo></td><td>{d.grupo}</td><td>{d.item}</td><td>{d.falta}</td><td>{d.onde}</td></tr>))}
+        {!dados.length && <tr><td colSpan="5" className="vazio">Nenhuma pendência de cadastro nesta obra.</td></tr>}</tbody></table></div></section>
+}
 
 // caminhões e equipamentos de carreteiros e locadores: cada placa com o seu volume e a forma de pagamento
 function VeiculosTerceiros({ edita }) {
@@ -69,6 +84,7 @@ export default function Cadastros() {
     ['servicos', 'Serviços'], ['ccs', 'Centros de custo'], eh('diretor') && ['gcc', 'Grupos (GCC)'], eh('diretor') && ['param', 'Parâmetros com vigência'], ['insumos', 'Insumos'], ['fornecedores', 'Fornecedores'],
     eh('diretor', 'engenheiro', 'dp') && ['funcoes', 'Funções'],
     eh('diretor', 'financeiro', 'engenheiro', 'controller') && ['indices', 'Índices de reajuste'],
+    obra && eh('diretor', 'engenheiro', 'controller', 'adm', 'adm_equip') && ['pend', 'Pendências'],
   ].filter(Boolean)
   const [aba, setAba] = useState(abas[0][0])
   const dir = eh('diretor')
@@ -76,6 +92,7 @@ export default function Cadastros() {
   return (
     <>
       <div className="abas">{abas.map(([id, n]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{n}</button>)}</div>
+      {aba === 'pend' && <Pendencias />}
       {aba === 'empresa' && <><p className="nota">Dados da empresa que aparecem nos documentos e arquivos gerados. As contas bancárias ficam em Financeiro → Bancos e conciliação.</p>
         <Crud table="empresa" pk="id" titulo="Empresa" podeExcluir={false} podeCriar={false} cols={[
           { k: 'razao', label: 'Razão social', req: true }, { k: 'cnpj', label: 'CNPJ' },
@@ -158,7 +175,7 @@ export default function Cadastros() {
             {hist && hist.length > 0 && <tr className="total"><td colSpan="5">Preço médio ponderado · última compra</td><td className="dir">{brl(hist.reduce((a, h) => a + h.quantidade * h.valor_unit, 0) / hist.reduce((a, h) => a + Number(h.quantidade), 0))} · {brl(hist[0].valor_unit)}</td></tr>}</tbody></table></div>}
       </section>}
       {aba === 'fornecedores' && <Crud table="fornecedores" importavel titulo="Fornecedores e terceiros" order="razao" podeEditar={!eh('dp')} cols={[
-        { k: 'razao', label: 'Razão social', req: true }, { k: 'cnpj', label: 'CNPJ / CPF' },
+        { k: 'razao', label: 'Razão social', req: true }, { k: 'cnpj', label: 'CNPJ / CPF', dica: 'Obrigatório em fornecedor novo; sem ele, o fornecedor não entra em compra nem em contrato (Regras da empresa → Travas de cadastro).' },
         { k: 'tipo', label: 'Tipo', type: 'select', options: ['Fornecedor de material', 'Locador de equipamento', 'Transportador / carreteiro', 'Subempreiteiro', 'Prestador de serviço'].map((v) => ({ v, l: v })) },
         { k: 'prazo_dias', label: 'Prazo padrão (dias)', type: 'number' },
         { k: 'cubagem_m3', label: 'Carreteiro: cubagem do caminhão (m³)', type: 'number', hide: true }, { k: 'preco_km', label: 'Carreteiro: preço por unidade × km (R$)', type: 'number', hide: true, dica: 'Usado na medição do transportador.' },

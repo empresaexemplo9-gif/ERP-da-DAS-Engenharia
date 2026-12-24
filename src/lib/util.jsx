@@ -16,7 +16,7 @@ export const soma = (arr, f) => arr.reduce((s, x) => s + (Number(f(x)) || 0), 0)
 
 export const PERFIS = {
   pendente: 'Pendente (sem acesso)', diretor: 'Diretor', engenheiro: 'Engenheiro', controller: 'Controller',
-  adm: 'ADM da obra', adm_equip: 'ADM de equipamentos', financeiro: 'Financeiro', dp: 'Coordenador de DP',
+  adm: 'ADM da obra', adm_equip: 'ADM de equipamentos', financeiro: 'Financeiro', dp: 'Coordenador de DP', apontador: 'Apontador',
 }
 export const STATUS_COMPRA = {
   rascunho: 'Rascunho', aguardando_engenheiro: 'Aguardando engenheiro', aguardando_diretor: 'Aguardando diretor',

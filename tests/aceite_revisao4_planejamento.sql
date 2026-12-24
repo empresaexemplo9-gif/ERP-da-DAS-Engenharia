@@ -110,7 +110,7 @@ select ficha_reabrir('ffffffff-0000-0000-0000-000000000004');
 select pg_temp.confere((select count(*) = 0 from frente_liberacoes where ficha_id = 'ffffffff-0000-0000-0000-000000000004'), 'reabrir a ficha de topografia retira a liberação');
 
 -- medição de terceiro: quantidades trocadas numa chamada só
-insert into fornecedores (id, razao) values ('55555555-5555-5555-5555-555555555555', 'Subempreiteiro de exemplo');
+insert into fornecedores (id, razao, cnpj) values ('55555555-5555-5555-5555-555555555555', 'Subempreiteiro de exemplo', '11.222.333/0001-81');
 insert into terc_contratos (id, obra_id, fornecedor_id, objeto, inicio) values ('cccccccc-0000-0000-0000-000000000001', (select id from o), '55555555-5555-5555-5555-555555555555', 'Drenagem', '2031-03-01');
 insert into terc_itens (id, contrato_id, descricao, unidade, quantidade, preco, servico, cc) values ('cccccccc-0000-0000-0000-0000000000a1', 'cccccccc-0000-0000-0000-000000000001', 'Dreno', 'm', 1000, 20, 'SER.DREN', 'CC0047'), ('cccccccc-0000-0000-0000-0000000000a2', 'cccccccc-0000-0000-0000-000000000001', 'Boca', 'un', 10, 500, 'SER.DREN', 'CC0047');
 insert into terc_medicoes (id, contrato_id, obra_id, competencia) values ('cccccccc-0000-0000-0000-0000000000b1', 'cccccccc-0000-0000-0000-000000000001', (select id from o), '2031-03-01');

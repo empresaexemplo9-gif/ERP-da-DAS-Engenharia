@@ -3,6 +3,7 @@ import { sb, q } from '../lib/sb'
 import { useDados, Erro, Modal, Carregando, Selo, num, brl, dataBR, hojeISO, soma, tentar, avisar, confirmar, perguntar, fimDoMes } from '../lib/util'
 import { useApp } from '../App'
 import { pedirMotivo, excluirMotivo } from '../lib/Crud'
+import { LeituraIA, aplicarLeitura } from '../lib/LeituraIA'
 
 const n = (v) => { const x = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(x) ? x : 0 }
 // comprimento da estaca da obra (padrão 20 m); definido pela tela ao abrir, a partir do cadastro da obra
@@ -205,14 +206,16 @@ function imprimirEmBranco(tipo, f, obra) {
 }
 
 function Editor({ id, itens, insumos, depositos, veiculos, equipamentos, onClose }) {
-  const { obra, servicos } = useApp()
+  const { obra, servicos, eh, campo } = useApp()
+  const apont = eh('apontador')   // o apontador digita e anexa a foto; conferir, item do contrato e preços ficam com o controller
+  const [ia, setIa] = useState(false)
   const [ctx, setCtx] = useState({ tickets: [], mats: [], preco: null }); const [todosIns, setTodosIns] = useState(false)
   const [f, setF] = useState(null); const [ls, setLs] = useState([]); const [ids, setIds] = useState([]); const [err, setErr] = useState(null); const [ocupado, setOcupado] = useState(false); const [sujo, setSujo] = useState(false)
   const carregar = async () => { const [fi, li] = await Promise.all([q(sb.from('fichas').select('*').eq('id', id).single()), q(sb.from('ficha_linhas').select('*').eq('ficha_id', id).order('ordem'))])
     setF(fi); setLs(li.length ? li.map((l) => ({ ...l.dados })) : [{}]); setIds(li.map((l) => l.id)); setSujo(false)
     // tickets da usina no dia (conferência da aplicação) e materiais do serviço (filtro da lista de insumos)
-    const [tk, sm] = await Promise.all([fi.tipo === 'aplicacao' ? sb.rpc('usina_tickets_dia', { p_obra: fi.obra_id, p_data: fi.data }).then((x) => x.data || []) : [], sb.from('servico_materiais').select('insumo_id').eq('servico', fi.servico).then((x) => (x.data || []).map((y) => y.insumo_id))])
-    const pr = fi.tipo === 'viagens' && fi.cabecalho?.veiculo_id ? (await sb.rpc('viagem_preco', { p_obra: fi.obra_id, p_veiculo: fi.cabecalho.veiculo_id, p_data: fi.data })).data?.[0] || null : null
+    const [tk, sm] = await Promise.all([fi.tipo === 'aplicacao' ? sb.rpc('usina_tickets_dia', { p_obra: fi.obra_id, p_data: fi.data }).then((x) => x.data || []) : [], apont ? (campo?.materiais || []).filter((m) => m.servico === fi.servico).map((m) => m.insumo_id) : sb.from('servico_materiais').select('insumo_id').eq('servico', fi.servico).then((x) => (x.data || []).map((y) => y.insumo_id))])
+    const pr = !apont && fi.tipo === 'viagens' && fi.cabecalho?.veiculo_id ? (await sb.rpc('viagem_preco', { p_obra: fi.obra_id, p_veiculo: fi.cabecalho.veiculo_id, p_data: fi.data })).data?.[0] || null : null
     setCtx({ tickets: tk, mats: sm, preco: pr }) }
   useEffect(() => { carregar().catch((e) => setErr(e.message)) /* eslint-disable-next-line */ }, [id])
   if (!f) return <Modal titulo="Ficha" onClose={() => onClose(false)}>{err ? <Erro msg={err} /> : <Carregando />}</Modal>
@@ -238,10 +241,10 @@ function Editor({ id, itens, insumos, depositos, veiculos, equipamentos, onClose
     setCabs({ origem_id: d.id, destino: d.nome, ...(loc.estaca != null ? { estaca_origem: loc.estaca } : {}), ...(loc.afastamento_m != null ? { afast: loc.afastamento_m } : {}) }) }
   const escolherVeiculo = async (idV) => { const v = veiculos.find((x) => x.id === idV); if (!v) { setCtx((c) => ({ ...c, preco: null })); return setCabs({ veiculo_id: '' }) }
     const cub = (await sb.rpc('cubagem_em', { p_veiculo: v.id, p_data: f.data })).data   // cubagem em vigor na data da ficha
-    sb.rpc('viagem_preco', { p_obra: f.obra_id, p_veiculo: v.id, p_data: f.data }).then((x) => setCtx((c) => ({ ...c, preco: x.data?.[0] || null })))   // preço contratado do transportador
+    if (!apont) sb.rpc('viagem_preco', { p_obra: f.obra_id, p_veiculo: v.id, p_data: f.data }).then((x) => setCtx((c) => ({ ...c, preco: x.data?.[0] || null })))   // preço contratado do transportador
     setCabs({ veiculo_id: v.id, placa: v.placa + (v.prefixo ? ' / ' + v.prefixo : ''), contratada: v.fornecedores?.razao || '', capacidade: cub ?? v.cubagem_m3 ?? f.cabecalho?.capacidade ?? '' }) }
   const salvar = async () => {
-    await q(sb.from('fichas').update({ cabecalho: f.cabecalho, frente: f.frente || null, item_id: f.item_id || null, obs: f.obs || null }).eq('id', id))
+    await q(sb.from('fichas').update({ cabecalho: f.cabecalho, frente: f.frente || null, ...(apont ? {} : { item_id: f.item_id || null }), obs: f.obs || null }).eq('id', id))
     // grava as linhas novas antes de apagar as antigas, para nunca ficar sem nada se a conexão cair no meio
     const novas = validas.length ? await q(sb.from('ficha_linhas').insert(validas.map((d, i) => ({ ficha_id: id, ordem: i + 1, dados: d }))).select('id')) : []
     if (ids.length) await q(sb.from('ficha_linhas').delete().in('id', ids))
@@ -283,6 +286,11 @@ function Editor({ id, itens, insumos, depositos, veiculos, equipamentos, onClose
   const anexar = (arq) => arq && tentar(async () => { if (arq.size > 15 * 1024 * 1024) throw new Error('O arquivo passa de 15 MB.')
     const caminho = `${obra.id}/fichas/${id}/${Date.now()}-${arq.name.replace(/[^\w.\-]/g, '_')}`; const { error } = await sb.storage.from('anexos').upload(caminho, arq); if (error) throw new Error(error.message)
     await q(sb.rpc('ficha_anexar', { p_id: id, p_path: caminho })); setF((x) => ({ ...x, anexo_path: caminho })) }, null, 'Ficha em papel anexada.')
+  // leitura por foto: os campos lidos entram na ficha para conferência; continuam sem gravar até "Salvar"
+  const usarLeitura = async (d, leituraId) => { const cabLido = Object.fromEntries(Object.entries(d.campos || {}).filter(([, v]) => v !== '' && v != null))
+    if ((d.linhas || []).length && validas.length && !(await confirmar(`A ficha já tem ${validas.length} linha(s) digitada(s). Elas serão trocadas pelas ${d.linhas.length} linha(s) lidas da foto.`, { titulo: 'Substituir as linhas digitadas?', ok: 'Substituir pelas lidas' }))) return
+    setF((x) => ({ ...x, cabecalho: { ...x.cabecalho, ...cabLido } })); if ((d.linhas || []).length) setLs(d.linhas); setSujo(true); setIa(false)
+    aplicarLeitura(leituraId, d, 'fichas', id); avisar('Leitura aplicada à ficha. Confira e salve.', 'ok') }
   const verAnexo = () => tentar(async () => { const { data, error } = await sb.storage.from('anexos').createSignedUrl(f.anexo_path, 300); if (error) throw new Error(error.message); window.open(data.signedUrl, '_blank', 'noopener') })
 
   return (
@@ -291,7 +299,7 @@ function Editor({ id, itens, insumos, depositos, veiculos, equipamentos, onClose
         <button className="sec" onClick={() => imprimirEmBranco(f.tipo, f, obra)}>Imprimir ficha em branco</button></div>
       <div className="form">
         <label><span>Frente / equipe</span><input disabled={!edita} value={f.frente || ''} onChange={(e) => { setF({ ...f, frente: e.target.value }); setSujo(true) }} /></label>
-        <label><span>Item do contrato</span><select disabled={!edita} value={f.item_id || ''} onChange={(e) => { setF({ ...f, item_id: e.target.value }); setSujo(true) }}><option value="">—</option>{itens.map((i) => <option key={i.id} value={i.id}>{i.codigo} · {i.descricao}</option>)}</select></label>
+        {!apont && <label><span>Item do contrato</span><select disabled={!edita} value={f.item_id || ''} onChange={(e) => { setF({ ...f, item_id: e.target.value }); setSujo(true) }}><option value="">—</option>{itens.map((i) => <option key={i.id} value={i.id}>{i.codigo} · {i.descricao}</option>)}</select></label>}
         {f.tipo === 'viagens' && <label><span>Veículo cadastrado (carreteiro)</span><select disabled={!edita} value={f.cabecalho?.veiculo_id || ''} aria-label="Veículo cadastrado"
           onChange={(e) => escolherVeiculo(e.target.value)}>
           <option value="">(digitar placa, contratada e capacidade)</option>{veiculos.map((v) => <option key={v.id} value={v.id}>{v.placa}{v.prefixo ? ' / ' + v.prefixo : ''} · {v.fornecedores?.razao} · {v.cubagem_m3 || '?'} m³</option>)}</select>
@@ -304,8 +312,8 @@ function Editor({ id, itens, insumos, depositos, veiculos, equipamentos, onClose
         {f.tipo === 'aplicacao' && <>
           <label><span>Usina de origem da massa</span><select disabled={!edita} value={f.cabecalho?.usina_id || ''} aria-label="Usina" onChange={(e) => { const d = depositos.find((x) => x.id === e.target.value); setCabs({ usina_id: d?.id || '', ...(d?.densidade ? { densidade: d.densidade } : {}) }) }}>
             <option value="">—</option>{depositos.filter((d) => d.tipo === 'Usina' && d.ativo !== false).map((d) => <option key={d.id} value={d.id}>{d.nome}</option>)}</select><small>Usina cadastrada em Materiais e estoque → Depósitos, com o traço e a densidade da massa.</small></label>
-          <label><span>Serviço da pintura de ligação (lançada junto)</span><select disabled={!edita} value={f.cabecalho?.pintura_servico || ''} aria-label="Serviço da pintura" onChange={(e) => setCab('pintura_servico', e.target.value)}><option value="">(não lançar a pintura)</option>{servicos.map((x) => <option key={x.codigo} value={x.codigo}>{x.codigo} · {x.nome}</option>)}</select></label>
-          <label><span>Item do contrato da pintura</span><select disabled={!edita} value={f.cabecalho?.pintura_item || ''} aria-label="Item da pintura" onChange={(e) => setCab('pintura_item', e.target.value)}><option value="">—</option>{itens.filter((i) => unNorm(i.unidade) === 'm2').map((i) => <option key={i.id} value={i.id}>{i.codigo} · {i.descricao}</option>)}</select></label></>}
+          {!apont && <><label><span>Serviço da pintura de ligação (lançada junto)</span><select disabled={!edita} value={f.cabecalho?.pintura_servico || ''} aria-label="Serviço da pintura" onChange={(e) => setCab('pintura_servico', e.target.value)}><option value="">(não lançar a pintura)</option>{servicos.map((x) => <option key={x.codigo} value={x.codigo}>{x.codigo} · {x.nome}</option>)}</select></label>
+          <label><span>Item do contrato da pintura</span><select disabled={!edita} value={f.cabecalho?.pintura_item || ''} aria-label="Item da pintura" onChange={(e) => setCab('pintura_item', e.target.value)}><option value="">—</option>{itens.filter((i) => unNorm(i.unidade) === 'm2').map((i) => <option key={i.id} value={i.id}>{i.codigo} · {i.descricao}</option>)}</select></label></>}</>}
         {T.cab.map((c) => <label key={c.k}><span>{c.l}</span><input type={tipoInput(c)} step="any" disabled={!edita} value={f.cabecalho?.[c.k] ?? ''} onChange={(e) => setCab(c.k, e.target.value)} />{c.d && <small>{c.d}</small>}</label>)}
       </div>
       <div className="rolagem"><table className="ficha">
@@ -320,7 +328,9 @@ function Editor({ id, itens, insumos, depositos, veiculos, equipamentos, onClose
       </table></div>
       <div className="form"><label className="cheio"><span>Observações do apontador (chuva, parada, retrabalho, motivo de baixa produção)</span><textarea disabled={!edita} value={f.obs || ''} onChange={(e) => { setF({ ...f, obs: e.target.value }); setSujo(true) }} /></label>
         <label><span>Foto ou PDF da ficha em papel {f.anexo_path ? '· já anexada' : ''}</span><input type="file" accept=".pdf,image/*" onChange={(e) => anexar(e.target.files[0])} aria-label="Foto da ficha" /></label>
-        {f.anexo_path && <label><span>&nbsp;</span><button type="button" className="sec" onClick={verAnexo}>Abrir a ficha anexada</button></label>}</div>
+        {f.anexo_path && <div className="linha" style={{ alignSelf: 'end' }}><button type="button" className="sec" onClick={verAnexo}>Abrir a ficha anexada</button>
+          {edita && <button type="button" className="sec" onClick={() => setIa(true)} title="Lê a foto anexada e preenche a ficha para você conferir">Ler a foto e preencher</button>}</div>}</div>
+      {ia && <LeituraIA tipo="ficha" subtipo={T.nome} titulo={`Leitura da foto · ${T.nome}`} campos={T.cab.map(({ k, l, t, op }) => ({ k, l, t, op }))} linhas={T.lin.map(({ k, l, t, op }) => ({ k, l, t, op }))} caminho={f.anexo_path} onUsar={usarLeitura} onClose={() => setIa(false)} />}
       {edita && <div><button className="sec" onClick={() => setLs([...ls, {}])}>+ Linha</button> <small className="nota">Enter no último campo abre a próxima linha.</small></div>}
       <div className="cartoes">{r.res.map(([l, v, u]) => <div className="kpi" key={l}><span>{l}</span><b>{num(v, 3)}</b><small>{u}</small></div>)}</div>
       {pv && <p className="nota"><b>Valor das viagens: {valorViagens == null ? 'pago por ' + pv.unidade : brl(valorViagens)}</b>{valorViagens != null && (pv.modalidade === 'viagem' ? ` = ${validas.length} viagem(ns) × ${brl(pv.preco)}` : ` = ${num(r.momento || 0, 2)} m³·km × ${brl(pv.preco)} por ${pv.unidade}`)}{valorViagens == null && ` (${brl(pv.preco)} por ${pv.unidade}); o valor entra pela medição do terceiro`}. Preço: {pv.origem}.</p>}
@@ -341,19 +351,23 @@ function Editor({ id, itens, insumos, depositos, veiculos, equipamentos, onClose
       <Erro msg={err} />
       <div className="form-acoes">
         {edita ? <><button className="link perigo" onClick={excluir}>Excluir ficha</button><button className="sec" disabled={ocupado} onClick={() => acao(false)}>{sujo ? 'Salvar' : 'Salvo'}</button>
-          <button disabled={ocupado || !validas.length} onClick={() => acao(true)}>{r.qtd == null ? 'Marcar como conferida' : 'Conferir e lançar na produção'}</button></>
-          : <button className="sec" onClick={reabrir}>Reabrir conferência</button>}</div>
+          {!apont && <button disabled={ocupado || !validas.length} onClick={() => acao(true)}>{r.qtd == null ? 'Marcar como conferida' : 'Conferir e lançar na produção'}</button>}</>
+          : !apont && <button className="sec" onClick={reabrir}>Reabrir conferência</button>}</div>
     </Modal>
   )
 }
 
 export default function Fichas() {
-  const { obra, servicos } = useApp()
+  const { obra, servicos, eh, campo } = useApp()
+  const apont = eh('apontador')
   defEstaca(obra.estaca_m)
   const [ed, setEd] = useState(null); const [filtro, setFiltro] = useState(''); const [aba, setAba] = useState('fichas'); const [mes, setMes] = useState(hojeISO().slice(0, 7))
   const { dados: car } = useDados(async () => (aba === 'car' ? q(sb.rpc('carreteiros_resumo', { p_obra: obra.id, p_ini: mes + '-01', p_fim: fimDoMes(mes + '-01') })) : null), [obra.id, aba, mes])
   const { dados: rel } = useDados(async () => (aba === 'car' ? q(sb.rpc('viagens_relatorio', { p_obra: obra.id, p_ini: mes + '-01', p_fim: fimDoMes(mes + '-01') })) : null), [obra.id, aba, mes])
   const { dados, erro, recarregar } = useDados(async () => {
+    // apontador: cadastros vêm do contexto de campo, sem contrato nem preços
+    if (apont) return { fichas: await q(sb.from('fichas').select('*, ficha_linhas(dados, ordem)').eq('obra_id', obra.id).order('data', { ascending: false }).limit(400)), itens: [], insumos: campo?.insumos || [],
+      depositos: (campo?.depositos || []).filter((d) => d.obra_id === obra.id), veiculos: campo?.veiculos || [], equipamentos: (campo?.equipamentos || []).filter((e) => e.obra_id === obra.id) }
     const [fichas, itens, insumos, depositos, veiculos, equipamentos] = await Promise.all([q(sb.from('fichas').select('*, ficha_linhas(dados, ordem)').eq('obra_id', obra.id).order('data', { ascending: false }).limit(400)), q(sb.from('contrato_itens').select('*').eq('obra_id', obra.id).order('codigo')),
       q(sb.from('insumos').select('id, codigo, descricao, unidade, unidade_consumo').order('codigo')), q(sb.from('depositos').select('id, nome, tipo, estaca, afastamento_m, densidade, ativo').eq('obra_id', obra.id).order('nome')),
       q(sb.from('veiculos_terceiros').select('id, placa, prefixo, cubagem_m3, fornecedores(razao)').eq('ativo', true).order('placa')).catch(() => []),
@@ -368,16 +382,17 @@ export default function Fichas() {
     if (soImprimir) return imprimirEmBranco(r.tipo, { data: r.data, servico: r.servico, frente: r.frente, cabecalho: {} }, obra)
     const cab = Object.fromEntries(TIPOS[r.tipo].cab.filter((c) => c.def != null).map((c) => [c.k, c.def]))
     // parâmetros técnicos do planejamento aprovado do ano viram o padrão da ficha
-    const pp = (await sb.from('planejamentos').select('parametros').eq('obra_id', obra.id).eq('ano', Number(r.data.slice(0, 4))).eq('status', 'aprovado').order('versao', { ascending: false }).limit(1)).data?.[0]?.parametros || {}
+    const pp = apont ? (await sb.rpc('campo_parametros', { p_obra: obra.id, p_data: r.data })).data || {}
+      : (await sb.from('planejamentos').select('parametros').eq('obra_id', obra.id).eq('ano', Number(r.data.slice(0, 4))).eq('status', 'aprovado').order('versao', { ascending: false }).limit(1)).data?.[0]?.parametros || {}
     const MAPA = { aplicacao: { densidade: 'densidade_cbuq', esp_projeto: 'esp_cbuq_cm', tolerancia: 'tol_esp_cm' }, usina: { teor_projeto: 'teor_cap_pct' }, imprimacao: { taxa_projeto: 'taxa_imprimacao' },
       tsd: { taxa_brita: 'taxa_brita_tsd', taxa_emulsao: 'taxa_emulsao_tsd' }, micro: { densidade: 'densidade_micro', esp_projeto: 'esp_micro_mm' } }[r.tipo] || {}
     for (const [campo, chave] of Object.entries(MAPA)) if (pp[chave] != null && pp[chave] !== '') cab[campo] = pp[chave]
     // densidade do CBUQ com vigência (Cadastros → Parâmetros com vigência) tem prioridade sobre a do plano
-    if (r.tipo === 'aplicacao') { const d = (await sb.rpc('parametro_vigente', { p_obra: obra.id, p_chave: 'densidade_cbuq', p_data: r.data })).data; if (d != null) cab.densidade = Number(d) }
+    if (r.tipo === 'aplicacao' && !apont) { const d = (await sb.rpc('parametro_vigente', { p_obra: obra.id, p_chave: 'densidade_cbuq', p_data: r.data })).data; if (d != null) cab.densidade = Number(d) }
     tentar(async () => setEd((await q(sb.from('fichas').insert({ obra_id: obra.id, tipo: r.tipo, data: r.data, servico: r.servico, frente: r.frente || null, cabecalho: cab }).select().single())).id), recarregar) }
   const lista = dados.fichas.filter((f) => !filtro || f.tipo === filtro)
   return (<>
-    <div className="abas">{[['fichas', 'Fichas'], ['car', 'Resumo de carreteiros']].map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{l}</button>)}</div>
+    {!apont && <div className="abas">{[['fichas', 'Fichas'], ['car', 'Resumo de carreteiros']].map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{l}</button>)}</div>}
     {aba === 'car' && <section className="bloco"><div className="bloco-topo"><h3>Carreteiros de {mes}: viagens para pagamento</h3><input type="month" value={mes} onChange={(e) => e.target.value && setMes(e.target.value)} aria-label="Mês dos carreteiros" /></div>
       <p className="nota">Soma das fichas de viagens conferidas no mês, por contratada e placa. Veículo cadastrado é pago pela sua modalidade (viagem, diária, hora ou momento de transporte); sem cadastro, vale o preço por m³·km (ou t·km) do fornecedor com o mesmo nome da contratada. Na medição do contrato do transportador (tela Terceiros), “Sugerir pelas viagens e produção” traz estas quantidades.</p>
       <div className="rolagem"><table><thead><tr><th>Contratada</th><th>Placa</th><th className="dir">Viagens</th><th className="dir">Volume (m³)</th><th className="dir">Momento de transporte</th><th className="dir">Dias</th><th className="dir">Horas</th><th className="dir">Preço</th><th className="dir">Valor</th></tr></thead>
@@ -392,7 +407,7 @@ export default function Fichas() {
       <div className="bloco-topo"><h3>Fichas do apontador de {obra.codigo}</h3>
         <select value={filtro} onChange={(e) => setFiltro(e.target.value)} aria-label="Tipo de ficha"><option value="">Todas as fichas</option>{Object.entries(TIPOS).map(([v, t]) => <option key={v} value={v}>{t.nome}</option>)}</select>
         <button className="sec" onClick={() => nova(true)}>Imprimir ficha em branco</button><button onClick={() => nova(false)}>+ Nova ficha</button></div>
-      <p className="nota">O apontador preenche em papel no campo e entrega no fim do dia; o controller digita aqui no mesmo dia. Cada ficha calcula o seu resumo (volume, momento de transporte, toneladas, espessura, taxa) e, ao ser conferida, lança na produção diária a quantidade e o trecho de cada linha (estacas, lado, largura).</p>
+      <p className="nota">{apont ? 'Digite a ficha do dia na mesma ordem do papel, ou anexe a foto e use “Ler a foto e preencher”. O controller confere e lança na produção; depois de conferida, a ficha não pode mais ser alterada por aqui. ' : 'O apontador preenche em papel no campo e entrega no fim do dia; o controller digita aqui no mesmo dia (ou o próprio apontador digita, com o perfil Apontador). '}Cada ficha calcula o seu resumo (volume, momento de transporte, toneladas, espessura, taxa) e, ao ser conferida, lança na produção diária a quantidade e o trecho de cada linha (estacas, lado, largura).</p>
       <div className="rolagem"><table>
         <thead><tr><th>Data</th><th>Ficha</th><th>Serviço</th><th>Frente</th><th className="dir">Linhas</th><th>Resumo</th><th>Situação</th><th>Digitada por</th><th /></tr></thead>
         <tbody>{lista.map((f) => { const T = TIPOS[f.tipo]; const r = T ? T.calc(f.cabecalho || {}, [...f.ficha_linhas].sort((a, b) => a.ordem - b.ordem).map((l) => l.dados)) : { res: [] }

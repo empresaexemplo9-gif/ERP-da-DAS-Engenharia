@@ -203,17 +203,19 @@ export default function App() {
 
   const carregar = async () => {
     try {
-      const [perfis, obras, servicos, ccs] = await Promise.all([
-        q(sb.from('perfis').select('*')), q(sb.from('obras').select('*').order('codigo')),
-        q(sb.from('servicos').select('*').order('ordem')), q(sb.from('centros_custo').select('*').order('ordem')),
-      ])
+      const perfis = await q(sb.from('perfis').select('*'))
       let eu
       if (modoTeste) { const p = await q(sb.rpc('meu_perfil')); eu = perfis.find((x) => x.perfil === p) || { perfil: p, nome: 'Teste' } }
       else eu = perfis.find((p) => p.user_id === sessao.user.id) || { perfil: 'pendente', nome: '' }
+      // o apontador recebe só o que a ficha de campo precisa (sem valores de contrato, preços ou dados de fornecedor)
+      const campo = eu.perfil === 'apontador' ? await q(sb.rpc('campo_contexto')) : null
+      const [obras, servicos, ccs] = campo ? [campo.obras || [], campo.servicos || [], []] : await Promise.all([
+        q(sb.from('obras').select('*').order('codigo')), q(sb.from('servicos').select('*').order('ordem')), q(sb.from('centros_custo').select('*').order('ordem')),
+      ])
       // regras configuráveis da empresa e nível de autenticação da sessão (segunda etapa)
       const regras = await sb.from('regras').select('chave, obra_id, valor').then((r) => r.data || [])
       const aal = modoTeste ? 'aal2' : await sb.auth.mfa.getAuthenticatorAssuranceLevel().then((r) => r.data?.currentLevel || 'aal1', () => 'aal1')
-      setApp({ eu, obras, servicos, ccs, regras, aal })
+      setApp({ eu, obras, servicos, ccs, regras, aal, campo })
       // diretor com pasta de backup vinculada neste computador: a cópia do dia roda sozinha, sem travar a tela
       if (eu?.perfil === 'diretor' && !modoTeste) setTimeout(() => import('./lib/backupLocal').then((m) => m.backupAutomatico(avisar)), 8000)
     } catch (e) { setErro(e.message) }
@@ -264,7 +266,7 @@ export default function App() {
     </div></div>
   )
   const veExtra = p === 'controller' && regraDe('controller_ve_pessoal', false, (app.obras.find((o) => o.id === obraId) || app.obras[0])?.id) === true ? ['colaboradores', 'ponto'] : []
-  const telas = TELAS.filter((t) => !t.perfis || t.perfis.includes(p) || veExtra.includes(t.id))
+  const telas = p === 'apontador' ? TELAS.filter((t) => t.id === 'fichas') : TELAS.filter((t) => !t.perfis || t.perfis.includes(p) || veExtra.includes(t.id))
   const atual = telas.find((t) => t.id === tela) || telas[0]
   const obra = app.obras.find((o) => o.id === obraId) || app.obras[0] || null
   const escolherObra = (id) => { setObraId(id); localStorage.setItem('obra', id) }

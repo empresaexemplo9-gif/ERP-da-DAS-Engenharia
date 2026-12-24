@@ -17,7 +17,7 @@ select usuario_definir('00000000-0000-0000-0000-00000000000c','controller','Cont
 select usuario_definir('00000000-0000-0000-0000-000000000003','financeiro','Fin Teste', '{}');
 reset role; select set_config('request.jwt.claim.sub','',false);
 create temp table o as select id from obras where codigo = 'DEMO-001'; grant select on o to authenticated;
-insert into fornecedores (id, razao, prazo_dias) values ('55555555-5555-5555-5555-555555555555', 'Subempreiteiro de exemplo', 20);
+insert into fornecedores (id, razao, prazo_dias, cnpj) values ('55555555-5555-5555-5555-555555555555', 'Subempreiteiro de exemplo', 20, '11.222.333/0001-81');
 insert into fin_contas (id, nome, saldo_inicial, data_saldo) values ('44444444-4444-4444-4444-444444444444', 'Conta movimento', 100000, '2026-11-01');
 
 select pg_temp.como('c');

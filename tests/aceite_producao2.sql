@@ -17,7 +17,7 @@ select usuario_definir('00000000-0000-0000-0000-000000000001','dp','DP Teste', '
 reset role; select set_config('request.jwt.claim.sub','',false);
 create temp table o as select id from obras where codigo = 'DEMO-001'; grant select on o to authenticated;
 create temp table e as select id from equipamentos where codigo = 'EQ-DEMO'; grant select on e to authenticated;
-insert into fornecedores (id, razao, tipo, cubagem_m3, preco_km, preco_km_unidade) values ('55555555-5555-5555-5555-555555555555', 'Carreteiro de exemplo', 'Transportador / carreteiro', 16.38, 1.5, 'm³·km');
+insert into fornecedores (id, razao, tipo, cubagem_m3, preco_km, preco_km_unidade, cnpj) values ('55555555-5555-5555-5555-555555555555', 'Carreteiro de exemplo', 'Transportador / carreteiro', 16.38, 1.5, 'm³·km', '11.222.333/0001-81');
 
 select pg_temp.como('c');
 -- ficha de viagens (exemplo do documento: 12 viagens × 16,38 m³ = 196,56 m³; × 4,6 km = 904,18 m³·km)

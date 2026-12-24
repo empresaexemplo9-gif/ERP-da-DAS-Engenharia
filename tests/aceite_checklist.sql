@@ -18,8 +18,8 @@ select pg_temp.confere((select count(*) = 6 from chk_modelos) and (select count(
   and (select count(*) = 29 from chk_itens i join chk_modelos m on m.id = i.modelo_id where m.nome = 'Caminhão espargidor'), 'seis modelos dos anexos 24 a 29, com os itens de cada tipo');
 
 select pg_temp.como('a');
-insert into equipamentos (id, codigo, descricao, propriedade, valor, obra_id, servico, modelo_id, email_dono)
-  select '55555555-5555-5555-5555-555555555555', 'RP-01', 'Rolo de pneu alugado', 'alugado', 180, o.id, 'SER.PAV', m.id, 'dono@exemplo.com' from obras o, chk_modelos m where m.nome = 'Rolo compactador de pneu';
+insert into equipamentos (id, codigo, descricao, propriedade, valor, obra_id, servico, modelo_id, email_dono, locador)
+  select '55555555-5555-5555-5555-555555555555', 'RP-01', 'Rolo de pneu alugado', 'alugado', 180, o.id, 'SER.PAV', m.id, 'dono@exemplo.com', 'Locadora de exemplo' from obras o, chk_modelos m where m.nome = 'Rolo compactador de pneu';
 select pg_temp.deve_falhar('insert into equip_apontamentos (obra_id, equipamento_id, data, servico, horas_trab) select obra_id, id, current_date, ''SER.PAV'', 8 from equipamentos where codigo = ''RP-01''', 'apontar horas sem checklist de entrada');
 select pg_temp.deve_falhar('select chk_novo(''55555555-5555-5555-5555-555555555555'', (select id from obras), ''diario'')', 'checklist diário antes do de entrada');
 create temp table c as select chk_novo('55555555-5555-5555-5555-555555555555', (select id from obras), 'entrada') id; grant select on c to authenticated, anon;
