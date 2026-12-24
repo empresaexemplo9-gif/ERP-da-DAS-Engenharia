@@ -469,3 +469,5 @@ pre.guia { white-space: pre-wrap; word-break: break-word; background: #f4f4f2; b
 @media (max-width: 720px) { .campo-item { grid-template-columns: 1fr; } .campo-acoes { justify-content: flex-start; } }
 td.acoes.int-acoes { white-space: normal; min-width: 132px; } td.acoes.int-acoes button.link { display: block; margin: 0 0 4px auto; white-space: nowrap; }
 table.int-caixa { table-layout: fixed; width: 100%; min-width: 860px; } table.int-caixa td { overflow-wrap: anywhere; } table.int-caixa .selo { white-space: normal; }
+/* campo com opção comprida não empurra o formulário para fora da janela no celular */
+.dialogo .form { grid-template-columns: minmax(0, 1fr); } .form label { min-width: 0; } .form select, .form input, .form textarea { min-width: 0; max-width: 100%; }

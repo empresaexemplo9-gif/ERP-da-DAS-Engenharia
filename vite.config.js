@@ -10,7 +10,7 @@ function aplicativoOffline() {
       const arquivos = Object.keys(pacote).filter((f) => /\.(js|css|woff2)$/.test(f) && !/vietnamese|latin-ext|cyrillic|greek/.test(f)).map((f) => '/' + f)
       const versao = arquivos.find((f) => /assets\/index-.*\.js$/.test(f)) || String(arquivos.length)
       const fonte = `const CACHE = 'ear-${versao.replace(/[^\w-]/g, '')}'
-const ARQUIVOS = ${JSON.stringify(['/', '/manifest.webmanifest', '/icone-192.png', '/icone-512.png', ...arquivos])}
+const ARQUIVOS = ${JSON.stringify(['/', '/manifest.json', '/icone-192.png', '/icone-512.png', ...arquivos])}
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => Promise.all(ARQUIVOS.map((u) => c.add(new Request(u, { cache: 'reload' })).catch(() => null)))).then(() => self.skipWaiting())) })
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('ear-') && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())) })
 self.addEventListener('fetch', (e) => {
