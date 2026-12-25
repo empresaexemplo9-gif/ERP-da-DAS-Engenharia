@@ -156,6 +156,13 @@ select pg_temp.confere((select count(*) from divergencias(:'obra', '2026-12-01',
 select pg_temp.como('b');
 select pg_temp.confere((select count(*) from divergencias(:'obra', '2026-12-01', '2026-12-31')) = 0, 'apontador não recebe divergências');
 select pg_temp.deve_falhar(format('select divergencia_revisar(%L, ''x'', ''nota'')', :'obra'), 'apontador marcar divergência como revisada');
+-- estaca fora dos limites da obra entra nas divergências (revisar estacas)
+reset role;
+update obras set estaca_ini = 0, estaca_fim = 500 where id = :'obra';
+insert into producao (obra_id, data, servico, quantidade, unidade, estaca_ini, estaca_fim) values (:'obra', '2026-12-20', 'SER.PAV', 10, 't', 480, 520), (:'obra', '2026-12-20', 'SER.PAV', 10, 't', 100, 120);
+select pg_temp.como('c');
+select pg_temp.confere((select count(*) = 1 and bool_and(lancado = '480 a 520' and comparado = '0 a 500' and diferenca = 20 and tela = 'producao') from divergencias(:'obra', '2026-12-20', '2026-12-20') where tipo = 'Estacas fora dos limites da obra'),
+  'produção com estaca 520 numa obra que vai até a 500 aparece nas divergências; a que está dentro dos limites não');
 reset role;
 select pg_temp.confere((select count(distinct tabela) from auditoria where tabela in ('leituras_ia', 'divergencia_revisoes')) = 2, 'leituras e revisões de divergência ficam na auditoria');
 select 'ACEITE SEÇÃO 12: TODOS OS TESTES PASSARAM' as resultado;

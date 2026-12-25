@@ -45,6 +45,41 @@ export function lerCSV(texto) {
   if (cel !== '' || lin.length) { lin.push(cel); linhas.push(lin) }
   return linhas.map((l) => l.map((x) => x.trim())).filter((l) => l.some((x) => x !== ''))
 }
+// Planilha do Excel (.xlsx) lida no navegador, sem biblioteca: o arquivo é um ZIP com XML dentro. Lê a primeira aba e devolve
+// as linhas como texto, no mesmo formato do lerCSV (número com vírgula decimal e data como dd/mm/aaaa).
+async function inflar(bytes) { const s = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw')); return new Uint8Array(await new Response(s).arrayBuffer()) }
+export async function lerXlsx(buf) {
+  const b = new Uint8Array(buf), dv = new DataView(buf), td = new TextDecoder()
+  let e = b.length - 22; while (e >= 0 && dv.getUint32(e, true) !== 0x06054b50) e--
+  if (e < 0) throw new Error('O arquivo não é uma planilha .xlsx válida.')
+  const arqs = {}; let p = dv.getUint32(e + 16, true)
+  for (let i = dv.getUint16(e + 10, true); i > 0 && dv.getUint32(p, true) === 0x02014b50; i--) { const nl = dv.getUint16(p + 28, true)
+    arqs[td.decode(b.subarray(p + 46, p + 46 + nl))] = { met: dv.getUint16(p + 10, true), tc: dv.getUint32(p + 20, true), off: dv.getUint32(p + 42, true) }
+    p += 46 + nl + dv.getUint16(p + 30, true) + dv.getUint16(p + 32, true) }
+  const abrir = async (nome) => { const a = arqs[nome]; if (!a) return null; const ini = a.off + 30 + dv.getUint16(a.off + 26, true) + dv.getUint16(a.off + 28, true)
+    const d = b.subarray(ini, ini + a.tc); return td.decode(a.met === 0 ? d : await inflar(d)) }
+  const xml = (x) => new DOMParser().parseFromString(x, 'application/xml'); const tags = (n, t) => [...n.getElementsByTagName(t)]
+  const ss = await abrir('xl/sharedStrings.xml'); const textos = ss ? tags(xml(ss), 'si').map((si) => tags(si, 't').map((x) => x.textContent).join('')) : []
+  // estilos: quais formatos de célula são data (códigos internos do Excel ou formato próprio com dia, mês e ano)
+  const st = await abrir('xl/styles.xml'); let ehData = []
+  if (st) { const d = xml(st); const proprios = {}; for (const f of tags(d, 'numFmt')) proprios[f.getAttribute('numFmtId')] = f.getAttribute('formatCode') || ''
+    const cx = d.getElementsByTagName('cellXfs')[0]
+    ehData = cx ? tags(cx, 'xf').map((x) => { const id = Number(x.getAttribute('numFmtId')); const cod = (proprios[id] || '').replace(/"[^"]*"|\[[^\]]*\]/g, ''); return (id >= 14 && id <= 22) || (id >= 45 && id <= 47) || (/[dy]/i.test(cod) && /m/i.test(cod)) }) : [] }
+  const folha = Object.keys(arqs).filter((k) => /^xl\/worksheets\/sheet\d+\.xml$/.test(k)).sort((x, y) => Number(x.match(/(\d+)\.xml/)[1]) - Number(y.match(/(\d+)\.xml/)[1]))[0]
+  if (!folha) throw new Error('A planilha .xlsx não tem abas com dados.')
+  const linhas = []
+  for (const r of tags(xml(await abrir(folha)), 'row')) { const lin = []
+    for (const c of tags(r, 'c')) { let ci = 0; for (const ch of (c.getAttribute('r') || '').replace(/\d+/g, '')) ci = ci * 26 + ch.charCodeAt(0) - 64
+      const t = c.getAttribute('t'), v = c.getElementsByTagName('v')[0]?.textContent ?? ''
+      let val = t === 's' ? (textos[Number(v)] ?? '') : t === 'inlineStr' ? tags(c, 't').map((x) => x.textContent).join('') : t === 'b' ? (v === '1' ? 'sim' : 'não') : v
+      if (!t || t === 'n') { if (v !== '' && ehData[Number(c.getAttribute('s'))] && Number(v) > 59) val = new Date(Math.round((Number(v) - 25569) * 86400000)).toISOString().slice(0, 10).split('-').reverse().join('/')
+        else if (v !== '' && Number.isFinite(Number(v))) val = String(Math.round(Number(v) * 1e6) / 1e6).replace('.', ',') }
+      while (lin.length < ci - 1) lin.push(''); lin[Math.max(ci - 1, lin.length)] = String(val) }
+    linhas.push(lin) }
+  return linhas.map((l) => Array.from(l, (x) => String(x ?? '').trim())).filter((l) => l.some((x) => x !== ''))
+}
+// planilha de importação: aceita o .xlsx do Excel direto ou o CSV
+export async function lerPlanilha(arq) { return /\.xlsx$/i.test(arq.name || '') ? lerXlsx(await arq.arrayBuffer()) : lerCSV(await arq.text()) }
 const semAcento = (x) => String(x).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
 export const numBR = (x) => { const v = String(x ?? '').replace(/[R$\s]/g, ''); if (!v) return null
   const k = v.includes(',') || /^-?\d{1,3}(\.\d{3})+$/.test(v) ? v.replace(/\./g, '').replace(',', '.') : v;   // 45.210 = quarenta e cinco mil; 45.5 = decimal

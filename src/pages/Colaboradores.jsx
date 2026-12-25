@@ -3,7 +3,7 @@ import { sb, q, todos } from '../lib/sb'
 import { Crud } from '../lib/Crud'
 import { useDados, Erro, Modal, Carregando, Selo, brl, dataBR, hojeISO, tentar, avisar, confirmar, perguntar, baixarCSV } from '../lib/util'
 import { useApp } from '../App'
-import { lerCSV, numBR, dataISO } from '../lib/importar'
+import { lerPlanilha, numBR, dataISO } from '../lib/importar'
 import { pedirMotivo, excluirMotivo } from '../lib/Crud'
 
 export const DOCS = ['CPF', 'Título de eleitor', 'Certidão de alistamento militar ou reservista', 'Cartão cidadão, PIS/PASEP ou inscrição no INSS', 'RG',
@@ -161,7 +161,7 @@ const chaveImp = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f
 async function importarColab(arq, obra, recarregar) {
   if (!arq) return
   try {
-    const linhas = lerCSV(await arq.text()); if (linhas.length < 2) throw new Error('A planilha precisa da linha de títulos e de ao menos uma linha de dados.')
+    const linhas = await lerPlanilha(arq); if (linhas.length < 2) throw new Error('A planilha precisa da linha de títulos e de ao menos uma linha de dados.')
     const cab = linhas[0].map(chaveImp); const pos = IMP.map(([k, l]) => cab.findIndex((h) => h === chaveImp(l) || h === chaveImp(k) || h === chaveImp(l.split(' (')[0])))
     const falt = IMP.filter(([k], i) => ['chapa', 'nome', 'servico', 'admissao', 'salario', 'cpf'].includes(k) && pos[i] < 0).map(([, l]) => l)
     if (falt.length) throw new Error('Faltam na planilha as colunas: ' + falt.join(', ') + '. Baixe o modelo para ver os títulos.')
@@ -203,7 +203,7 @@ export default function Colaboradores() {
         <div className="bloco-topo"><h3>Colaboradores de {obra.codigo}</h3>
           <select value={filtro} onChange={(e) => setFiltro(e.target.value)} aria-label="Situação"><option value="">Todas as situações</option>{Object.entries(SIT).map(([v, [l]]) => <option key={v} value={v}>{l}</option>)}</select>
           {vePriv && <button onClick={() => setFicha({})}>+ Nova admissão</button>}
-          {eh('dp', 'diretor') && <><button className="link" onClick={() => baixarCSV('modelo_colaboradores.csv', IMP.map((c) => c[1]), [])}>Baixar modelo</button><label className="botao sec">Carga inicial por planilha<input type="file" accept=".csv,.txt" hidden onChange={(e) => { importarColab(e.target.files[0], obra, recarregar); e.target.value = '' }} aria-label="Importar colaboradores" /></label></>}</div>
+          {eh('dp', 'diretor') && <><button className="link" onClick={() => baixarCSV('modelo_colaboradores.csv', IMP.map((c) => c[1]), [])}>Baixar modelo</button><label className="botao sec">Carga inicial por planilha<input type="file" accept=".xlsx,.csv,.txt" hidden onChange={(e) => { importarColab(e.target.files[0], obra, recarregar); e.target.value = '' }} aria-label="Importar colaboradores" /></label></>}</div>
         <p className="nota">A obra levanta os documentos e envia ao DP; o DP registra no eSocial, informa a matrícula e devolve o colaborador ativo. Só colaborador ativo recebe ponto.</p>
         <div className="rolagem"><table>
           <thead><tr><th>Chapa</th><th>Nome</th><th>Função</th><th>Equipe</th><th>Serviço</th><th>Admissão</th>{vePriv && <th className="dir">Salário</th>}<th>Documentos</th><th>Situação</th><th /></tr></thead>

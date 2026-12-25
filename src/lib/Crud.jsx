@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { sb, q } from './sb'
 import { useDados, avisarMudanca, Erro, Modal, Carregando, avisar, brl, num, dataBR, confirmar, perguntar, baixarCSV } from './util'
-import { lerCSV, numBR, dataISO } from './importar'
+import { lerPlanilha, numBR, dataISO } from './importar'
 
 const chaveTxt = (x) => String(x ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
 
@@ -41,7 +41,7 @@ export function Crud({ table, cols, filter = {}, defaults = {}, order = 'id', as
     if (!arq) return
     setErr(null); setOcupado(true)
     try {
-      const linhas = lerCSV(await arq.text()); if (linhas.length < 2) throw new Error('A planilha precisa da linha de títulos e de ao menos uma linha de dados.')
+      const linhas = await lerPlanilha(arq); if (linhas.length < 2) throw new Error('A planilha precisa da linha de títulos e de ao menos uma linha de dados.')
       const cab = linhas[0].map(chaveTxt); const mapa = colsImp.map((c) => [c, cab.findIndex((h) => h === chaveTxt(c.label) || h === chaveTxt(c.k))])
       const falt = mapa.filter(([c, i]) => c.req && i < 0 && c.def === undefined && filter[c.k] === undefined && defaults[c.k] === undefined).map(([c]) => c.label)
       if (falt.length) throw new Error('Faltam na planilha as colunas obrigatórias: ' + falt.join(', ') + '. Baixe o modelo para ver os títulos.')
@@ -133,7 +133,7 @@ export function Crud({ table, cols, filter = {}, defaults = {}, order = 'id', as
       <div className="bloco-topo">
         {titulo ? <h3>{titulo}</h3> : <span style={{ flex: 1 }} />}
         {dados && (dados.length > 8 || srv || busca) && <input type="search" className="busca" placeholder="Buscar…" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label={'Buscar em ' + (titulo || table)} />}
-        {importavel && podeEditar && podeCriar && <><button className="link" onClick={modelo}>Baixar modelo</button><label className="botao sec">Importar planilha<input type="file" accept=".csv,.txt" hidden disabled={ocupado} onChange={(e) => { importarArq(e.target.files[0]); e.target.value = '' }} aria-label={'Importar planilha em ' + (titulo || table)} /></label></>}
+        {importavel && podeEditar && podeCriar && <><button className="link" onClick={modelo}>Baixar modelo</button><label className="botao sec" title="Aceita a planilha do Excel (.xlsx) ou CSV, com os títulos das colunas na primeira linha">Importar planilha<input type="file" accept=".xlsx,.csv,.txt" hidden disabled={ocupado} onChange={(e) => { importarArq(e.target.files[0]); e.target.value = '' }} aria-label={'Importar planilha em ' + (titulo || table)} /></label></>}
         {podeEditar && podeCriar && <button onClick={novo}>+ Novo</button>}
       </div>
       <Erro msg={erro} />

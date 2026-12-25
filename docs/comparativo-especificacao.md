@@ -305,6 +305,14 @@ conferido no texto do documento e no sistema antes de virar mudança. O que foi 
 - Executado e não medido: campo "mês previsto de medição" na produção e relatório próprio.
 - Exclusão: o registro é apagado com motivo obrigatório e a linha inteira fica guardada na auditoria (forma diferente de "exclusão lógica", mesmo efeito de rastreio).
 
+**Segundo pacote da revisão (fichas, estacas e importação)**
+- Fichas do apontador, iguais ao papel enviado: coluna "Observação" por linha em doze fichas; a ficha de reparo ganhou trecho, equipamento
+  e operador; a de reciclagem aceita o serviço por linha e o cimento em sacos (peso do saco no cabeçalho, 50 kg por padrão); a folha em
+  branco de BGS sai com 30 linhas.
+- Estacas fora dos limites da obra: o lançamento de produção com estaca antes do início ou depois do fim cadastrados na obra aparece em
+  Divergências como "Estacas fora dos limites da obra", com o quanto passou (migração 0142, teste em `tests/aceite_secao12.sql`).
+- Importação de planilhas (cadastros, colaboradores e integrações por arquivo): aceita a planilha do Excel (.xlsx) direto, além do CSV.
+
 **Depende de definição ou de terceiros (segue na lista de definições pendentes)**
 - Nomes dos centros de custo de avarias e desgaste; eSocial oficial (certificado e homologação); arquivo bancário (homologação do banco);
   dois fatores obrigatório por perfil (hoje é regra que a empresa liga); divisor fixo da locação mensal (a planilha marca como hipótese);

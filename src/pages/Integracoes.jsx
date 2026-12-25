@@ -3,7 +3,7 @@
 // (ou sozinho, se a empresa ligar a regra "lançar sozinho o que chega completo").
 import { useState } from 'react'
 import { sb, q } from '../lib/sb'
-import { lerCSV } from '../lib/importar'
+import { lerPlanilha } from '../lib/importar'
 import { useApp } from '../App'
 import { useDados, Erro, Carregando, Selo, Modal, num, dataBR, dataHora, hojeISO, tentar, avisar, confirmar, perguntar, baixarCSV } from '../lib/util'
 
@@ -149,8 +149,8 @@ function Importar({ obra, podeAb, aoImportar }) {
   const ler = async (arq) => { if (!arq) return
     setOcupado(true); setRes(null)
     await tentar(async () => {
-      if (!/\.(csv|txt)$/i.test(arq.name)) throw new Error('Envie o arquivo em CSV (no Excel: Salvar como → CSV). O cabeçalho das colunas precisa estar na primeira linha.')
-      const tab = lerCSV(await arq.text()).filter((l) => l.some((x) => String(x).trim())); if (tab.length < 2) throw new Error('O arquivo não tem linhas de dados depois do cabeçalho.')
+      if (!/\.(csv|txt|xlsx)$/i.test(arq.name)) throw new Error('Envie a planilha do Excel (.xlsx) ou um arquivo CSV. O cabeçalho das colunas precisa estar na primeira linha.')
+      const tab = (await lerPlanilha(arq)).filter((l) => l.some((x) => String(x).trim())); if (tab.length < 2) throw new Error('O arquivo não tem linhas de dados depois do cabeçalho.')
       const cab = tab[0].map((x) => String(x).trim()); const itens = tab.slice(1).map((l) => Object.fromEntries(cab.map((k, i) => [k, String(l[i] ?? '').trim()]).filter(([k, v]) => k && v !== '')))
       const tot = { recebidos: 0, repetidos: 0, lancados_sozinhos: 0, recusados: [], linhas: itens.length }
       for (let i = 0; i < itens.length; i += 500) { const r = await q(sb.rpc('integracao_importar', { p_obra: obra.id, p_tipo: tipo, p_itens: itens.slice(i, i + 500), p_origem: arq.name }))
@@ -163,7 +163,7 @@ function Importar({ obra, podeAb, aoImportar }) {
     <p className="nota">Para quando o sistema de bomba ou de balança não envia sozinho: exporte o relatório em CSV e envie aqui. As linhas caem na caixa de entrada, com a mesma conferência. Linha já importada antes não entra de novo. O extrato da operadora do cartão combustível continua na tela Equipamentos e diesel.</p>
     <div className="form">
       <label><span>Tipo do arquivo</span><select value={tipo} onChange={(e) => { setTipo(e.target.value); setRes(null) }} aria-label="Tipo do arquivo">{podeAb && <option value="abastecimento">Abastecimentos (bomba, comboio, controle de frota)</option>}<option value="pesagem">Pesagens (balança)</option></select></label>
-      <label><span>Arquivo CSV</span><input type="file" accept=".csv,.txt" disabled={ocupado} onChange={(e) => { ler(e.target.files[0]); e.target.value = '' }} aria-label="Arquivo CSV" /></label>
+      <label><span>Planilha (.xlsx ou CSV)</span><input type="file" accept=".xlsx,.csv,.txt" disabled={ocupado} onChange={(e) => { ler(e.target.files[0]); e.target.value = '' }} aria-label="Arquivo CSV" /></label>
     </div>
     <p className="nota">Colunas reconhecidas ({TIPO[tipo].toLowerCase()}): <b>{COLUNAS[tipo].join(', ')}</b>. Também valem nomes parecidos (prefixo, frota, placa, horímetro, odômetro, peso bruto, peso líquido, produto, emitente…). Datas em DD/MM/AAAA ou AAAA-MM-DD; números com vírgula ou ponto. {tipo === 'pesagem' ? 'Peso em kg ou t: informe a coluna “unidade” ou, sem ela, valor acima de 500 é lido como kg. ' : ''}
       <button className="link" onClick={() => baixarCSV(`modelo_${tipo}.csv`, COLUNAS[tipo], [COLUNAS[tipo].map((k) => EXEMPLO[tipo].itens[0][k] ?? '')])}>Baixar o modelo</button></p>
