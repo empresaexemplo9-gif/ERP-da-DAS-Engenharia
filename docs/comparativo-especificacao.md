@@ -63,7 +63,9 @@ as mesmas funções do banco conferidas aqui (as funções alteradas em produç�
 ### Ensaio complementar: os fluxos que tinham ficado de fora (24 e 25/12/2026)
 
 Os fluxos abaixo não tinham sido percorridos no ensaio dos 12 módulos. Foram feitos agora pelas telas, no mesmo ambiente local, com o
-perfil de cada setor, e os valores foram conferidos com a conta feita à mão. Ao final, os 83 roteiros de aceite do banco passaram.
+perfil de cada setor, e os valores foram conferidos com a conta feita à mão. Ao final, os 83 roteiros de aceite do banco passaram e
+todas as telas e abas dos oito perfis foram abertas de novo sobre os dados do ensaio (122 telas e 290 abas), sem erro de página nem
+resposta recusada. As sete funções do banco alteradas ou criadas em produção têm a mesma impressão digital das testadas.
 
 | Fluxo | O que foi feito nas telas | Resultado |
 |---|---|---|
