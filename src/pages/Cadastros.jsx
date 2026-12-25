@@ -52,7 +52,7 @@ export function Cubagens({ edita, veiculos, equipamentos }) {
       delete x.volume_m3; return { ...x, altura_m: Math.round(m * 1000) / 1000, placa_carreta: x.placa_carreta ? String(x.placa_carreta).trim().toUpperCase() : null } }}
     cols={[
       { k: 'alvo', label: 'Caminhão', type: 'select', req: true, options: alvo, fmt: (_, r) => nomeAlvo(r), virtual: (r) => (r.veiculo_id ? 'v:' + r.veiculo_id : r.equipamento_id ? 'e:' + r.equipamento_id : '') },
-      { k: 'data', label: 'Data da medição (vale a partir de)', type: 'date', req: true },
+      { k: 'data', label: 'Data da medição (vale a partir de)', type: 'date', req: true }, { k: 'hora', label: 'Hora da medição', type: 'time', hide: true, fmt: (v) => (v ? String(v).slice(0, 5) : '—') },
       { k: 'comprimento_m', label: 'Comprimento da caçamba (m)', type: 'number', req: true }, { k: 'largura_m', label: 'Largura (m)', type: 'number', req: true },
       { k: 'alturas', label: 'Alturas medidas (m)', req: true, hide: true, dica: 'Como na ficha: três linhas com três pontos cada. Separe por ponto e vírgula; o sistema usa a média. Ex.: 1,20; 1,22; 1,18; 1,21; 1,20; 1,19' },
       { k: 'altura_m', label: 'Altura média (m)', type: 'number', ro: true }, { k: 'volume_m3', label: 'Volume (m³)', type: 'number', ro: true },
@@ -61,6 +61,8 @@ export function Cubagens({ edita, veiculos, equipamentos }) {
       { k: 'placa_carreta', label: 'Placa da carreta', hide: true }, { k: 'motorista', label: 'Motorista', hide: true }, { k: 'obs', label: 'Observação', hide: true }, { k: 'por', label: 'Medido por', ro: true }]} />
     <p className="nota">Volume = comprimento × largura × altura média. A medição nova passa a valer na sua data: as viagens de antes continuam calculadas com a cubagem anterior.</p></>
 }
+
+export const TIPOS_CLIENTE = [{ v: 'federal', l: 'Órgão público federal' }, { v: 'estadual', l: 'Órgão público estadual' }, { v: 'municipal', l: 'Órgão público municipal' }, { v: 'concessionaria', l: 'Concessionária' }, { v: 'privado', l: 'Empresa privada' }]
 
 export default function Cadastros() {
   const { eh, servicos, ccs, obras, obra, recarregarApp, regra } = useApp()
@@ -119,7 +121,7 @@ export default function Cadastros() {
         { k: 'estaca_ini', label: 'Estaca inicial', type: 'number', hide: true }, { k: 'estaca_fim', label: 'Estaca final', type: 'number', hide: true },
         { k: 'estaca_m', label: 'Comprimento da estaca (m)', type: 'number', def: 20, req: true, hide: true, dica: 'Padrão: 20 m. Usado em todos os cálculos de extensão e de distância.' },
         { k: 'localiza_por', label: 'Lançamentos localizados por', type: 'select', def: 'estaca', req: true, hide: true, options: [{ v: 'estaca', l: 'Estaca' }, { v: 'km', l: 'Quilômetro' }], dica: 'Define o campo sugerido primeiro nos lançamentos. Os dois continuam aceitos.' },
-        { k: 'municipio', label: 'Município(s)', hide: true }, { k: 'cliente', label: 'Cliente' }, { k: 'empresa_cnpj_id', label: 'Empresa que fatura (CNPJ)', type: 'select', hide: true, options: (emps || []).map((e) => ({ v: e.id, l: `${e.razao} · ${e.cnpj}` })), dica: 'Em branco = a empresa principal. Cadastre filiais, consórcios e SPEs em “Empresas e CNPJs”.' }, { k: 'contrato', label: 'Nº do contrato' }, { k: 'processo', label: 'Nº do processo', hide: true },
+        { k: 'municipio', label: 'Município(s)', hide: true }, { k: 'cliente', label: 'Cliente' }, { k: 'tipo_cliente', label: 'Tipo de cliente', type: 'select', hide: true, options: TIPOS_CLIENTE, dica: 'Usado para sugerir as retenções na fonte da nota de serviço (Impostos → Retenções na fonte).' }, { k: 'empresa_cnpj_id', label: 'Empresa que fatura (CNPJ)', type: 'select', hide: true, options: (emps || []).map((e) => ({ v: e.id, l: `${e.razao} · ${e.cnpj}` })), dica: 'Em branco = a empresa principal. Cadastre filiais, consórcios e SPEs em “Empresas e CNPJs”.' }, { k: 'contrato', label: 'Nº do contrato' }, { k: 'processo', label: 'Nº do processo', hide: true },
         { k: 'engenheiro_id', label: 'Engenheiro responsável', type: 'select', hide: true, options: (ap?.perfis || []).map((p) => ({ v: p.user_id, l: p.nome || p.user_id })) },
         { k: 'data_inicio', label: 'Início', type: 'date' }, { k: 'prazo_dias', label: 'Prazo (dias)', type: 'number', hide: true },
         { k: 'tipo', label: 'Tipo', type: 'select', def: 'obra', req: true, options: [{ v: 'obra', l: 'Obra' }, { v: 'projeto', l: 'Projeto' }] },

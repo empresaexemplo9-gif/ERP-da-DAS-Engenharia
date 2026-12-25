@@ -25,6 +25,18 @@ select pg_temp.confere((select t = 0 from antes), 'cenário sem CBUQ aplicado an
 select pg_temp.confere((select (j->>'t_com_projeto')::numeric = 86.1 and (j->>'prevista')::numeric = 84 and round(((j->>'t_com_projeto')::numeric / (j->>'prevista')::numeric - 1) * 100, 1) = 2.5
   from (select rel_painel((select id from o), hoje_br() - 1, hoje_br())->'cbuq' j) x), 'painel: massa prevista de 84 t e variação de massa de +2,5%');
 select pg_temp.confere((select (j->>'dias')::int = 1 and (j->>'t')::numeric - 42 >= 0 from (select rel_painel((select id from o), hoje_br(), hoje_br())->'cbuq' j) x), 'painel: o período de um dia conta um dia com asfalto');
+-- taxa de ligante: imprimação de 350 m² com 500 de ligante para 1,2 por m² de projeto (420 previstos): 19% acima
+reset role;
+insert into insumos (id, codigo, descricao, unidade) values ('aaaaaaaa-0000-0000-0000-0000000000c9', 'LIG-T1', 'Ligante de teste', 'L');
+select pg_temp.como('c');
+insert into fichas (id, obra_id, tipo, data, servico, cabecalho) select 'dddddddd-0000-0000-0000-0000000000c3', id, 'imprimacao', hoje_br(), 'SER.PAV', '{"material":"CM-30","taxa_projeto":1.2}' from o;
+insert into ficha_linhas (ficha_id, ordem, dados) values ('dddddddd-0000-0000-0000-0000000000c3', 1, '{"estaca_ini":0,"estaca_fim":5,"largura":3.5,"litros":500}');
+select ficha_conferir_ext('dddddddd-0000-0000-0000-0000000000c3', 350, 'm²', null, '{"trechos":[{"lado":"LD","estaca_ini":0,"estaca_fim":5,"largura":3.5,"quantidade":350}],"materiais":[{"insumo_id":"aaaaaaaa-0000-0000-0000-0000000000c9","quantidade":500}]}');
+select pg_temp.confere((select (rel_painel((select id from o), hoje_br() - 1, hoje_br())->'pendencias'->>'taxas_fora')::int = 1), 'painel: um trecho com a taxa de ligante fora da tolerância padrão de 10%');
+select pg_temp.como('d');
+insert into regras (chave, valor) values ('ligante_tolerancia_pct', '25'::jsonb);
+select pg_temp.como('c');
+select pg_temp.confere((select (rel_painel((select id from o), hoje_br() - 1, hoje_br())->'pendencias'->>'taxas_fora')::int = 0), 'com a tolerância configurada em 25%, o trecho deixa de ser pendência');
 select pg_temp.como('a');
 select pg_temp.confere(rel_painel((select id from o), hoje_br() - 1, hoje_br()) is null, 'apontador não recebe o painel');
 reset role;

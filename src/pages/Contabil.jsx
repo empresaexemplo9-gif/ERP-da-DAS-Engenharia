@@ -159,6 +159,21 @@ function Depreciacao() {
 const ORIG = { compra: 'Compras (fornecedores)', terceiro: 'Terceiros', terc_med: 'Medições de terceiros', locacao: 'Locação de equipamentos', folha: 'Folha (salários líquidos)', evento: 'Férias, 13º e rescisão', dgp: 'DGP', guia_folha: 'Guias da folha', avulso: 'Guias e avulsos', medicao: 'Notas de medição (clientes)' }
 // posição de contas a pagar e a receber no último dia do mês, para conferir com o razão de fornecedores, clientes e obrigações
 // impostos retidos pelo cliente em cada NF de medição emitida no mês
+// folha fechada do mês por rubrica: totais para a contabilidade, sem valor por pessoa
+function FolhaApoio({ mes, pObra }) {
+  const { dados, erro } = useDados(() => q(sb.rpc('ctb_apoio_folha', { p_comp: mes + '-01', p_obra: pObra })), [mes, pObra])
+  if (erro) return <Erro msg={erro} />
+  if (!dados) return <Carregando />
+  const grupos = [...new Set(dados.map((x) => x.grupo))]
+  const exportar = () => baixarCSV(`folha_rubricas_${mes}.csv`, ['Grupo', 'Rubrica', 'Valor', 'Pessoas'], dados.map((x) => [x.grupo, x.rubrica, Number(x.valor), x.pessoas]))
+  return (<section className="bloco"><div className="bloco-topo"><h3>Folha de {mesBR(mes + '-01')} por rubrica</h3>{dados.length > 0 && <button className="link" onClick={exportar}>Exportar para Excel (CSV)</button>}</div>
+    <p className="nota">Totais da folha fechada do mês e das férias, 13º e rescisões aprovados com competência no mês. Não mostra o valor de cada pessoa. Serve para conferir os lançamentos de salários, encargos e provisões no balancete.</p>
+    <div className="rolagem"><table><thead><tr><th>Rubrica</th><th className="dir">Pessoas</th><th className="dir">Valor</th></tr></thead>
+      <tbody>{grupos.flatMap((g) => [<tr key={g} className="nivel1"><td colSpan="3">{g}</td></tr>,
+        ...dados.filter((x) => x.grupo === g).map((x) => <tr key={g + x.rubrica}><td>{x.rubrica}</td><td className="dir">{x.pessoas}</td><td className="dir">{brl(x.valor)}</td></tr>)])}
+        {!dados.length && <tr><td colSpan="3" className="vazio">Nenhuma folha fechada neste mês.</td></tr>}</tbody></table></div></section>)
+}
+
 function Retencoes({ mes, fim, pObra }) {
   const { dados, erro } = useDados(() => q(sb.rpc('retencoes_nf', { p_ini: mes + '-01', p_fim: fim, p_obra: pObra })), [mes, fim, pObra])
   if (erro) return <Erro msg={erro} />
@@ -188,5 +203,5 @@ function Apoio({ fim, mes, pObra, obras }) {
           {!ts.length && <tr><td colSpan="7" className="vazio">Nada em aberto nesta data.</td></tr>}</tbody></table></div></section> }
   return (<><p className="nota">Posição no último dia do mês escolhido: entra o título cuja origem (emissão do documento, competência da folha, data da nota) é até essa data e que ainda não estava pago nela, mesmo que tenha sido pago depois. Serve para conferir com o saldo de fornecedores, clientes, salários e impostos a recolher no balancete. Projeções, compras ainda não aprovadas e prévias de medição não entram.
       {' '}<button className="link" onClick={exportar} disabled={!dados.length}>Exportar para Excel (CSV)</button></p>
-    {bloco('pagar', 'Contas a pagar')}{bloco('receber', 'Contas a receber')}<Retencoes mes={mes} fim={fim} pObra={pObra} /></>)
+    {bloco('pagar', 'Contas a pagar')}{bloco('receber', 'Contas a receber')}<FolhaApoio mes={mes} pObra={pObra} /><Retencoes mes={mes} fim={fim} pObra={pObra} /></>)
 }

@@ -27,7 +27,9 @@ const E = [{ k: 'estaca_ini', l: 'Estaca inicial', t: 'n' }, { k: 'estaca_fim', 
 const LADO = ['LD', 'LE', 'Eixo']
 const nn = (v) => (v === '' || v == null ? null : n(v))
 const espAp = (l, c) => (ext(l) * n(l.largura) && n(c.densidade) ? n(l.peso) / (ext(l) * n(l.largura)) / n(c.densidade) * 100 : 0)   // espessura (cm) pela tonelagem, área e densidade
-const fora10 = (x, p) => !!(n(p) && x && Math.abs(x - n(p)) / n(p) > 0.1)
+let TOL_LIG = 10   // tolerância da taxa de ligante e agregado, em % (Regras)
+export const defTolLig = (p) => { TOL_LIG = Number(p) > 0 ? Number(p) : 10 }
+const fora10 = (x, p) => !!(n(p) && x && Math.abs(x - n(p)) / n(p) * 100 > TOL_LIG)
 // ligante da linha, em litros: o medido ou área × taxa informada (taxa em kg/m² é convertida pela densidade do ligante)
 const ligL = (l, c) => n(l.litros) || ext(l) * n(l.largura) * n(l.taxa) / (c?.taxa_un === 'kg/m²' ? n(c.dens_lig) || 1 : 1)
 // distância de cada viagem: a DMT informada ou a diferença de estacas (origem da linha ou do cabeçalho) mais o afastamento; viagem sem estaca usa a média das outras; nunca menos que o DT mínimo
@@ -112,7 +114,7 @@ export const TIPOS = {
     calc: (c, ls) => { const a = soma(ls, (l) => ext(l) * n(l.largura)), b = soma(ls, tsdB), e = soma(ls, (l) => tsdE(l, c))
       const tb = a ? b / a : 0, te = a ? e / a : 0
       return { mat: [['Brita', b, 'kg'], ['Emulsão', e, 'L']], res: [['Área executada', a, 'm²'], ['Brita aplicada', b, 'kg'], ['Taxa de brita no campo', tb, 'kg/m²'], ...(n(c.taxa_brita) ? [['Brita: diferença para o projeto', tb - n(c.taxa_brita), 'kg/m²']] : []), ['Emulsão aplicada', e, 'L'], ['Taxa de emulsão no campo', te, 'L/m²'], ...(n(c.taxa_emulsao) ? [['Emulsão: diferença para o projeto', te - n(c.taxa_emulsao), 'L/m²']] : [])], qtd: a, un: 'm²',
-        alerta: fora10(tb, c.taxa_brita) || fora10(te, c.taxa_emulsao) ? 'Taxa de campo mais de 10% diferente da taxa de projeto.' : null } } },
+        alerta: fora10(tb, c.taxa_brita) || fora10(te, c.taxa_emulsao) ? `Taxa de campo mais de ${num(TOL_LIG)}% diferente da taxa de projeto.` : null } } },
   bgs: { nome: 'BGS: base e sub-base de brita graduada', linhasPapel: 30, cab: [{ k: 'capacidade', l: 'Capacidade do caminhão (m³)', t: 'n' }, { k: 'h_trab', l: 'Horas trabalhadas do caminhão (pagamento por hora)', t: 'n' }, { k: 'estaca_jazida', l: 'Estaca da jazida / pátio de BGS', t: 'n', d: 'Com a estaca, a ficha calcula o momento de transporte das viagens.' }],
     lin: [...E, { k: 'lado', l: 'Lado', op: LADO }, { k: 'largura', l: 'Largura (m)', t: 'n' }, { k: 'espessura', l: 'Espessura (m)', t: 'n' }, { k: 'viagens', l: 'Viagens', t: 'n' }, { k: 'horarios', l: 'Horários das viagens (07:10, 07:55…)' }, { k: 'placa', l: 'Placa / prefixo' }, { k: 'material', l: 'Tipo de material' }, { k: 'obs', l: 'Observação' }],
     lc: [['Volume aplicado (m³)', (l) => ext(l) * n(l.largura) * n(l.espessura)], ['Viagens contadas', (l) => vg(l)]],
@@ -137,7 +139,7 @@ export const TIPOS = {
       const ta = a ? ag / a : 0, te = a ? em / a : 0; const esp = a && n(c.densidade) ? (ag + fi) / 1000 / n(c.densidade) / a * 1000 : 0
       return { mat: [['Agregado', ag, 'kg'], ['Emulsão', em, 'L'], ['Fíler', fi, 'kg']], res: [['Área executada', a, 'm²'], ...(mv ? [['Massa pelas viagens das usinas', mv, 't'], ['Taxa pela massa das viagens', a ? mv * 1000 / a : 0, 'kg/m²']] : []), ['Agregado', ag, 'kg'], ['Taxa de agregado no campo', ta, 'kg/m²'], ...(n(c.taxa_agregado) ? [['Agregado: diferença para o projeto', ta - n(c.taxa_agregado), 'kg/m²']] : []),
         ['Emulsão', em, 'L'], ['Taxa de emulsão no campo', te, 'L/m²'], ...(n(c.taxa_emulsao) ? [['Emulsão: diferença para o projeto', te - n(c.taxa_emulsao), 'L/m²']] : []), ['Espessura estimada', esp, 'mm']], qtd: a, un: 'm²',
-        alerta: fora10(ta, c.taxa_agregado) || fora10(te, c.taxa_emulsao) ? 'Taxa de campo mais de 10% diferente da taxa de projeto.' : n(c.esp_projeto) && esp && Math.abs(esp - n(c.esp_projeto)) / n(c.esp_projeto) > 0.15 ? `Espessura estimada de ${num(esp)} mm mais de 15% diferente do projeto (${num(c.esp_projeto)} mm).` : null } } },
+        alerta: fora10(ta, c.taxa_agregado) || fora10(te, c.taxa_emulsao) ? `Taxa de campo mais de ${num(TOL_LIG)}% diferente da taxa de projeto.` : n(c.esp_projeto) && esp && Math.abs(esp - n(c.esp_projeto)) / n(c.esp_projeto) > 0.15 ? `Espessura estimada de ${num(esp)} mm mais de 15% diferente do projeto (${num(c.esp_projeto)} mm).` : null } } },
   imprimacao: { nome: 'Imprimação e pintura de ligação', linhasPapel: 15, cab: [{ k: 'material', l: 'Ligante (CM-30, emulsão…)' }, { k: 'taxa_projeto', l: 'Taxa de projeto (L/m²)', t: 'n' },
       { k: 'taxa_un', l: 'Taxa da ficha anotada em', op: ['L/m²', 'kg/m²'], def: 'L/m²', d: 'A ficha de pintura de ligação em papel traz a taxa em kg/m².' }, { k: 'dens_lig', l: 'Densidade do ligante (kg/L)', t: 'n', def: 1, d: 'Só para taxa em kg/m²: litros = área × taxa ÷ densidade.' }],
     lin: [...E, { k: 'lado', l: 'Lado', op: LADO }, { k: 'largura', l: 'Largura (m)', t: 'n' }, { k: 'material', l: 'Material' }, { k: 'litros', l: 'Ligante aplicado (L)', t: 'n' }, { k: 'taxa', l: 'Taxa informada', t: 'n' }, { k: 'obs', l: 'Observação' }],
@@ -145,7 +147,7 @@ export const TIPOS = {
     ql: (l) => ext(l) * n(l.largura),
     calc: (c, ls) => { const a = soma(ls, (l) => ext(l) * n(l.largura)), lt = soma(ls, (l) => ligL(l, c)); const tx = a ? lt / a : 0
       return { mat: [[c.material || 'Ligante', lt, 'L']], res: [['Área executada', a, 'm²'], ['Ligante aplicado', lt, 'L'], ['Taxa de campo', tx, 'L/m²'], ...(n(c.taxa_projeto) ? [['Diferença para o projeto', tx - n(c.taxa_projeto), 'L/m²']] : [])], qtd: a, un: 'm²',
-        alerta: fora10(tx, c.taxa_projeto) ? `Taxa de ${num(tx)} L/m² mais de 10% diferente do projeto (${num(c.taxa_projeto)}).` : null } } },
+        alerta: fora10(tx, c.taxa_projeto) ? `Taxa de ${num(tx)} L/m² mais de ${num(TOL_LIG)}% diferente do projeto (${num(c.taxa_projeto)}).` : null } } },
   reparo: { nome: 'Reparo profundo e remendos', linhasPapel: 15, cab: [{ k: 'trecho', l: 'Trecho / local' }, { k: 'equipamento', l: 'Equipamento (código de frota)' }, { k: 'operador', l: 'Operador' }, { k: 'area_revisao', l: 'Área da revisão de projeto (m²)', t: 'n', d: 'Quantidade aprovada ou em análise na revisão de projeto.' }, { k: 'preco', l: 'Preço unitário do item (R$/m²)', t: 'n', d: 'Para calcular o reflexo financeiro da diferença.' }],
     lin: [{ k: 'segmento', l: 'Estaca inicial / segmento' }, { k: 'lado', l: 'Lado', op: LADO }, { k: 'posicao', l: 'Posição', op: ['Bordo', 'Eixo'] }, { k: 'solucao', l: 'Solução' }, { k: 'comprimento', l: 'Comprimento (m)', t: 'n' }, { k: 'largura', l: 'Largura (m)', t: 'n' }, { k: 'espessura', l: 'Espessura (cm ou m)', t: 'n' }, { k: 'area_projeto', l: 'Área de projeto (m²)', t: 'n' }, { k: 'obs', l: 'Observação' }],
     lc: [['Área (m²)', (l) => n(l.comprimento) * n(l.largura)], ['Espessura (cm)', (l) => espCm(l.espessura), null, null, 1], ['Volume (m³)', (l) => n(l.comprimento) * n(l.largura) * espCm(l.espessura) / 100]],
@@ -246,7 +248,8 @@ function imprimirEmBranco(tipo, f, obra) {
 
 // `local`: a ficha ainda está só neste aparelho (lançamento sem internet). Digita e guarda; conferir, preço e leitura por foto ficam para depois do envio.
 export function Editor({ id, itens, insumos, depositos, veiculos, equipamentos, onClose, local }) {
-  const { obra, servicos, eh, campo } = useApp()
+  const { obra, servicos, eh, campo, regra } = useApp()
+  defTolLig(regra ? regra('ligante_tolerancia_pct', 10) : 10)
   const apont = eh('apontador') || !!local; const [foto, setFoto] = useState(null)   // o apontador digita e anexa a foto; conferir, item do contrato e preços ficam com o controller
   const [ia, setIa] = useState(false)
   const [ctx, setCtx] = useState({ tickets: [], mats: [], preco: null, forn: [] }); const [todosIns, setTodosIns] = useState(false)
@@ -424,7 +427,8 @@ export function Editor({ id, itens, insumos, depositos, veiculos, equipamentos, 
 }
 
 export default function Fichas() {
-  const { obra, servicos, eh, campo } = useApp()
+  const { obra, servicos, eh, campo, regra } = useApp()
+  defTolLig(regra ? regra('ligante_tolerancia_pct', 10) : 10)
   const apont = eh('apontador')
   defEstaca(obra.estaca_m, obra.localiza_por)
   const [ed, setEd] = useState(null); const [filtro, setFiltro] = useState(''); const [aba, setAba] = useState('fichas'); const [mes, setMes] = useState(hojeISO().slice(0, 7))

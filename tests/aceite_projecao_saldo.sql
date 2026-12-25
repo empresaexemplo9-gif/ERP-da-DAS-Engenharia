@@ -16,8 +16,8 @@ reset role; select set_config('request.jwt.claim.sub','',false);
 create temp table o as select id from obras where codigo = 'DEMO-001'; grant select on o to authenticated;
 select pg_temp.como('e');
 create temp table pj as select projecao_nova((select id from o), 2026) id; grant select on pj to authenticated;
-select pg_temp.confere((select count(*) = 1 and bool_and(saldo_qtd = 40 and preco = 1000 and valor = 40000 and pct[11] = 60 and pct[12] = 40) from projecao_itens where projecao_id = (select id from pj)),
-  'projeção nasce com o saldo a medir do contrato (40 un × R$ 1.000) distribuído como no planejamento');
+select pg_temp.confere((select count(*) = 1 and bool_and(saldo_qtd = 40 and preco = 1000 and valor = 40000 and qtd_exec = 20 and pct[11] = 30 and pct[12] = 70) from projecao_itens where projecao_id = (select id from pj)),
+  'projeção nasce com o saldo a medir do contrato (40 un × R$ 1.000): os 20 já executados no mês previsto de medição (dezembro) e o resto como no planejamento');
 select pg_temp.deve_falhar('select projecao_item_dist((select id from pj), (select item_id from projecao_itens), ''{0,0,0,0,0,0,0,0,0,0,50,70}'')', 'distribuir mais de 100% do saldo');
 select pg_temp.deve_falhar('update projecao_itens set valor = 1', 'alterar o saldo do item direto na tabela');
 select projecao_item_dist((select id from pj), (select item_id from projecao_itens), '{0,0,0,0,0,0,0,0,0,0,25,50}');

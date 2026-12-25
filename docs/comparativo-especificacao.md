@@ -336,6 +336,37 @@ conferido no texto do documento e no sistema antes de virar mudança. O que foi 
   testes antigos que fecham o mês passaram a lançar a justificativa da sobra antes de fechar, como o engenheiro faz na tela.
 - Conferido pelas telas no ambiente de ensaio (fichas, fechamento, regras, painel e fluxo de caixa). Não conferido com login no site publicado.
 
+**Quarto pacote da revisão (impostos, fechamento, contábil, projeção e painel)**
+- Retenções na fonte por tipo de cliente: a obra ganha o campo "Tipo de cliente" (órgão federal, estadual, municipal, concessionária ou
+  empresa privada) e a regra de retenção pode valer para um tipo. Prioridade na sugestão: regra com o nome do cliente, depois a do tipo,
+  depois a geral.
+- RD do mês: filtros de serviço e de grupo de custo no quadro Realizado × Projetado I × Projetado II, com o subtotal do filtro e o total
+  do mês mantido. A consolidação de várias obras continua no RD do ano.
+- Arredondamento: valor da nota e retenções da medição, pagamentos parciais, movimentos de conta, juros, multa e desconto das baixas,
+  boletos, reposição de caixa, requisições e ajustes de medição de terceiros passam a gravar com 2 casas; quantidade da medição de
+  terceiros com até 4.
+- Apoio à contabilidade: bloco "Folha do mês por rubrica" (proventos, descontos, encargos da empresa, totais e férias, 13º e rescisões
+  aprovados), sem valor por pessoa, com exportação. Visível para o financeiro e o diretor.
+- Projeção: ao gerar os itens de saldo, a parte já executada e ainda não medida é sugerida no mês previsto de medição informado pelo
+  engenheiro na produção; o resto do saldo segue o planejamento. O engenheiro continua podendo alterar os percentuais.
+- Taxa de ligante: a tolerância entre a taxa aplicada e a de projeto virou regra ("Tolerância da taxa de ligante e de agregado", 10% por
+  padrão); a ficha avisa por ela e o painel dos relatórios conta os trechos fora da tolerância nas pendências.
+- Cubagem do caminhão: campo "Hora da medição", como na ficha em papel.
+- Migrações 0147 e 0148; testes novos em `tests/aceite_retencoes_tipo_cliente.sql`, `tests/aceite_folha_rubricas.sql` e
+  `tests/aceite_projecao_nao_medido.sql`, mais casos em `tests/aceite_painel_cbuq.sql`. Bateria de aceite do banco: 95 arquivos, todos
+  passando (o teste de saldo da projeção passou a esperar o executado no mês previsto de medição).
+- Conferido pelas telas no ambiente de ensaio (fechamento, regras, impostos, contábil, relatórios e cadastro da obra). Não conferido com
+  login no site publicado.
+
+**Avaliado nesta revisão e mantido como está**
+- Mês fechado: a exceção do diretor é a reabertura do mês com motivo registrado e as funções próprias (reclassificação, mês de custo da
+  compra); não foi criada exceção por tabela.
+- Financeiro sem lançamento próprio: o financeiro só cria guia, reposição de caixa e adiantamento; qualquer outro título avulso é do diretor.
+- Imposto do RD: calculado sobre o faturamento do mês (nota emitida ou prévia) pelas alíquotas da obra, como pede a especificação.
+- Material por nota com transporte da obra: lançado como entradas por ticket (uma por viagem) e depois juntado à nota.
+- Dois fatores para diretor e financeiro: continua como regra que a empresa liga em Regras, para não bloquear quem ainda não tem o
+  aplicativo autenticador configurado.
+
 **Depende de definição ou de terceiros (segue na lista de definições pendentes)**
 - Nomes dos centros de custo de avarias e desgaste; eSocial oficial (certificado e homologação); arquivo bancário (homologação do banco);
   dois fatores obrigatório por perfil (hoje é regra que a empresa liga); divisor fixo da locação mensal (a planilha marca como hipótese);

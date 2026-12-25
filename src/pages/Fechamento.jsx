@@ -29,6 +29,7 @@ export default function Fechamento() {
   const [orig, setOrig] = useState(null)
   const [mes, setMes] = useState(() => { const d = new Date(); d.setDate(0); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` }) // mês anterior, pela data local
   const [det, setDet] = useState(null); const [txt, setTxt] = useState(''); const [rec, setRec] = useState(null)
+  const [fS, setFS] = useState(''); const [fG, setFG] = useState('')   // filtros do quadro: serviço e grupo de custo
   const comp = mes + '-01'; const ano = Number(mes.slice(0, 4))
   const { dados, erro, recarregar } = useDados(async () => {
     const plano = (await q(sb.from('planejamentos').select('*').eq('obra_id', obra.id).eq('ano', ano).eq('status', 'aprovado')))[0]
@@ -69,6 +70,7 @@ export default function Fechamento() {
   for (const r of dados.rd) L[r.servico + '|' + r.cc] = { servico: r.servico, cc: r.cc, real: Number(r.realizado), pend: 0, p1: Number(r.projetado1), p2: Number(r.projetado2), auto: r.servico === 'C.INDIRETO' && ['CC0028', 'CC0030'].includes(r.cc) }
   for (const c of dados.custos) { const l = L[c.servico + '|' + c.cc]; if (l && c.pendente) l.pend += Number(c.valor) }
   const linhas = Object.values(L)
+  const vis = linhas.filter((l) => (!fS || l.servico === fS) && (!fG || (ccs.find((c) => c.codigo === l.cc)?.gcc || 'Sem grupo') === fG))
   // decomposição da diferença (Realizado − Projetado II) de cada linha: Δ custo unitário (preço praticado × preço do plano, onde há análise de preço),
   // Δ produtividade (o que sobra nessas linhas: consumo e eficiência) e Δ indefinido (linhas sem dado físico para explicar). O Δ quantidade é Projetado II − Projetado I.
   const PR = {}; for (const r of dados.precos) if (r.diferenca != null) PR[r.servico + '|' + r.cc] = (PR[r.servico + '|' + r.cc] || 0) + Number(r.diferenca)
@@ -158,15 +160,17 @@ export default function Fechamento() {
       </section>
 
       <section className="bloco">
-        <div className="bloco-topo"><h3>Realizado × Projetado I × Projetado II</h3></div>
+        <div className="bloco-topo"><h3>Realizado × Projetado I × Projetado II</h3>
+          <label className="linha">Serviço <select value={fS} onChange={(e) => setFS(e.target.value)} aria-label="Filtrar o quadro por serviço"><option value="">Todos</option>{[...new Set(linhas.map((l) => l.servico))].sort((a, b) => ordServ(a) - ordServ(b)).map((sv) => <option key={sv} value={sv}>{sv} · {servicos.find((x) => x.codigo === sv)?.nome}</option>)}</select></label>
+          <label className="linha">Grupo de custo <select value={fG} onChange={(e) => setFG(e.target.value)} aria-label="Filtrar o quadro por grupo de custo"><option value="">Todos</option>{[...new Set(linhas.map((l) => gccDe(l.cc)))].sort().map((g) => <option key={g} value={g}>{g}</option>)}</select></label></div>
         <p className="nota"><b>Projetado I</b>: custo de 30 dias do planejamento (referência de preço). <b>Projetado II</b>: custo que o planejamento teria para produzir o que a obra produziu no mês (eficiência).
           Diferença = Realizado − Projetado II. Clique numa linha para ver os lançamentos e justificar.
           <b> Decomposição:</b> Realizado − Projetado I = efeito produção (Projetado II − Projetado I: produziu-se mais ou menos que 30 dias de plano) + diferença contra o Projetado II (preço, consumo e o que não foi explicado). O efeito de preço por recurso está detalhado mais abaixo.</p>
         <div className="rolagem"><table>
           <thead><tr><th>Serviço → Grupo → Centro de custo</th><th className="dir">Realizado</th><th className="dir">Projetado I</th><th className="dir">Projetado II</th><th className="dir" title="Realizado − Projetado II: o que não se explica pela quantidade produzida (preço, consumo, eficiência e o que ficou sem explicação)">Diferença R$<br /><small>preço, consumo e indefinido</small></th><th className="dir">%</th><th className="dir" title="Preço praticado × preço do plano, vezes a quantidade real: vem da análise de preço logo abaixo">Δ custo unitário</th><th className="dir" title="Nas linhas com análise de preço, o que sobra da diferença depois do preço: consumo e eficiência">Δ produtividade</th><th className="dir" title="Linhas sem dado físico ligado ao plano: a diferença fica sem explicação automática e pede justificativa">Δ indefinido</th><th className="dir" title="Projetado II − Projetado I: quanto do desvio vem de ter produzido mais ou menos que 30 dias de plano">Efeito produção<br /><small>Δ quantidade</small></th><th className="dir" title="Realizado − Projetado I">Realizado − PI</th><th>Justificativa</th></tr></thead>
           <tbody>
-            {[...new Set(linhas.map((l) => l.servico))].sort((a, b) => ordServ(a) - ordServ(b)).flatMap((sv) => {
-              const ls = linhas.filter((l) => l.servico === sv)
+            {[...new Set(vis.map((l) => l.servico))].sort((a, b) => ordServ(a) - ordServ(b)).flatMap((sv) => {
+              const ls = vis.filter((l) => l.servico === sv)
               return [<tr key={sv} className="nivel0"><td>{sv} · {servicos.find((x) => x.codigo === sv)?.nome}</td><Cel l={tot(ls)} /><td /></tr>,
                 ...[...new Set(ls.map((l) => gccDe(l.cc)))].sort().flatMap((g) => {
                   const lg = ls.filter((l) => gccDe(l.cc) === g)
@@ -176,7 +180,8 @@ export default function Fechamento() {
                       <td>{justDe(l).length ? <Selo tom="ok">justificado</Selo> : exige(l) ? <Selo tom="ruim">exige justificativa</Selo> : ''}</td></tr>)]
                 })]
             })}
-            <tr className="total"><td>Custo total</td><Cel l={T} /><td /></tr>
+            {(fS || fG) && <tr className="total"><td>Subtotal do filtro{fS ? ' · ' + fS : ''}{fG ? ' · ' + fG : ''}</td><Cel l={tot(vis)} /><td /></tr>}
+            <tr className="total"><td>Custo total{fS || fG ? ' da obra no mês' : ''}</td><Cel l={T} /><td /></tr>
             <tr className="total"><td>Faturamento</td><td className="dir">{brl(fatReal)}</td><td className="dir">{brl(fatP1)}</td><td className="dir">{brl(fatP2)}</td><td className="dir">{brl(fatReal - fatP2)}</td><td /><td /><td /><td /><td className="dir">{brl(fatP2 - fatP1)}</td><td className="dir">{brl(fatReal - fatP1)}</td><td /></tr>
             <tr className="total"><td>Resultado</td><td className="dir">{brl(fatReal - T.real)}</td><td className="dir">{brl(fatP1 - T.p1)}</td><td className="dir">{brl(fatP2 - T.p2)}</td><td /><td /><td /><td /><td /><td /><td /><td /></tr>
             <tr><td>Margem</td><td className="dir">{fatReal ? pct((fatReal - T.real) / fatReal * 100) : '—'}</td><td className="dir">{fatP1 ? pct((fatP1 - T.p1) / fatP1 * 100) : '—'}</td><td className="dir">{fatP2 ? pct((fatP2 - T.p2) / fatP2 * 100) : '—'}</td><td /><td /><td /><td /><td /><td /><td /><td /></tr>

@@ -10,7 +10,7 @@ export const SIT_PROD = { concluido: ['Concluído', 'ok'], no_prazo: ['No prazo'
   sem_prazo: ['Sem término previsto no cadastro', ''], sem_projeto: ['Sem quantidade de projeto', ''] }
 const COND = { trabalhado: 'Dia trabalhado', parcial: 'Dia parcial', impraticavel: 'Dia impraticável', folga: 'Folga' }
 const FONTE = { entrada: 'Entradas de material (tickets)', aplicacao: 'Cargas aplicadas na pista (fichas de aplicação)', viagem: 'Viagens (fichas de viagens)' }
-export const PEND = [['cargas_fora', 'Cargas ou trechos fora da espessura', 'fichas'], ['ensaios_fora', 'Ensaios fora do limite', null], ['consumo_acima', 'Equipamentos com consumo acima do padrão', 'equipamentos'],
+export const PEND = [['cargas_fora', 'Cargas ou trechos fora da espessura', 'fichas'], ['taxas_fora', 'Trechos com taxa de ligante fora da tolerância', 'fichas'], ['ensaios_fora', 'Ensaios fora do limite', null], ['consumo_acima', 'Equipamentos com consumo acima do padrão', 'equipamentos'],
   ['fichas_abertas', 'Fichas do apontador sem conferir', 'fichas'], ['producao_sem_conferir', 'Lançamentos de produção sem conferir', 'producao'],
   ['estoque_negativo', 'Materiais com saldo negativo', 'estoque'], ['dias_sem_diario', 'Dias sem diário de obra', 'resumo']]
 export const addDias = (iso, n) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10) }

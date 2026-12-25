@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { sb, q } from '../lib/sb'
 import { Crud } from '../lib/Crud'
 import { useDados, Erro, Carregando, Selo, brl, num, dataBR, mesBR, hojeISO, soma, tentar, confirmar } from '../lib/util'
+import { TIPOS_CLIENTE } from './Cadastros'
 import { useApp } from '../App'
 
 const vig = [{ k: 'vigencia_ini', label: 'Vigência a partir de', type: 'date', req: true, def: () => '2000-01-01' }, { k: 'vigencia_fim', label: 'Vigência até', type: 'date', dica: 'Em branco = sem data de fim.' }]
@@ -70,9 +71,10 @@ export default function Impostos() {
         <Crud table="adm_central_taxas" titulo="Taxa de administração central por vigência" order="vigencia_ini" asc={false} aoMudar={mudou} cols={[
           { k: 'obra_id', label: 'Abrangência', type: 'select', options: [{ v: obra.id, l: 'Só ' + obra.codigo }], fmt: (v) => (v ? (v === obra.id ? 'Só ' + obra.codigo : 'Outra obra') : 'Todas as obras'), dica: 'Em branco = todas as obras.' },
           { k: 'pct', label: 'Taxa (%)', type: 'number', req: true }, { k: 'vigencia_ini', label: 'Vigência a partir de', type: 'date', req: true, def: () => new Date().toISOString().slice(0, 8) + '01' }, vig[1], { k: 'obs', label: 'Observação' }, { k: 'criado_por', label: 'Registrado por', ro: true }]} /></>}
-      {aba === 'ret' && <><p className="nota">Alíquotas que o cliente retém na NF de serviço. Servem para sugerir os valores em Financeiro → Contas a receber → Retenções; o financeiro confere e pode alterar. Com o cliente em branco, a regra vale para todos; uma regra com o nome do cliente tem prioridade.</p>
+      {aba === 'ret' && <><p className="nota">Alíquotas que o cliente retém na NF de serviço. Servem para sugerir os valores em Financeiro → Contas a receber → Retenções; o financeiro confere e pode alterar. Com o cliente e o tipo em branco, a regra vale para todos. Uma regra por tipo de cliente (o tipo é informado no cadastro da obra) tem prioridade sobre a geral, e uma regra com o nome do cliente tem prioridade sobre as duas.</p>
         <Crud table="imp_retencoes" titulo="Retenções na fonte" order="tributo" aoMudar={mudou} cols={[
           { k: 'cliente', label: 'Cliente', dica: `Exatamente como no cadastro da obra (ex.: ${obra.cliente || 'GOINFRA'}). Em branco = todos.`, fmt: (v) => v || 'Todos' },
+          { k: 'tipo_cliente', label: 'Tipo de cliente', type: 'select', options: TIPOS_CLIENTE, fmt: (v) => TIPOS_CLIENTE.find((x) => x.v === v)?.l || 'Todos', dica: 'Em branco = qualquer tipo.' },
           { k: 'tributo', label: 'Tributo', type: 'select', req: true, options: [['iss', 'ISS'], ['inss', 'INSS'], ['ir', 'IR'], ['pcc', 'PIS/COFINS/CSLL']].map(([v, l]) => ({ v, l })) },
           { k: 'aliquota', label: 'Alíquota (%)', type: 'number', req: true }, { k: 'base_pct', label: 'Base (% do valor da NF)', type: 'number', def: 100, dica: 'Ex.: 50 quando só a mão de obra é base do INSS.' }, ...vig]} /></>}
     </>
