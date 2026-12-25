@@ -6,7 +6,7 @@ import { baixarExcel } from '../lib/xlsx'
 import { useApp } from '../App'
 import { EntradasTicket, PrevistoComprado, SemBaixa } from './EntradasTicket'
 
-const ORIG = { compra: 'Compra', ticket: 'Entrada por ticket', producao: 'Aplicado na produção', requisicao: 'Requisição avulsa', transferencia: 'Transferência', inventario: 'Ajuste de inventário', abastecimento: 'Abastecimento de equipamento' }
+const ORIG = { compra: 'Compra', ticket: 'Entrada por ticket', producao: 'Aplicado na produção', requisicao: 'Requisição avulsa', transferencia: 'Transferência', inventario: 'Ajuste de inventário', abastecimento: 'Abastecimento de equipamento', ficha: 'Ficha de campo' }
 
 // pedidos de carga de diesel em aberto e recentes
 function PedidosCarga({ obra, n, deps, pode }) {

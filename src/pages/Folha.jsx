@@ -14,6 +14,23 @@ function Descontos({ hol, comp, L }) {
   return <>{Object.entries(g).map(([k, v]) => <L key={k} r={k} v={v} neg />)}{Math.abs(resto) > 0.005 && <L r="Outros descontos" v={resto} neg />}</>
 }
 
+// painel do DP: a situação do pessoal de todas as obras na competência (o DP da sede fecha todas as obras)
+const PONTO = { aberto: ['Ponto em digitação', 'alerta'], enviado: ['Ponto aguardando o engenheiro', 'alerta'], aprovado: ['Ponto aprovado: pronta para a folha', 'azul'], folha_fechada: ['Folha fechada', 'ok'] }
+function PainelDP({ comp }) {
+  const { eh } = useApp()
+  const { dados } = useDados(() => (eh('dp', 'diretor') && comp ? sb.rpc('dp_painel', { p_comp: comp }).then((r) => r.data || []) : Promise.resolve([])), [comp])
+  if (!dados || dados.length < 1) return null
+  const pend = (n, txt) => (n > 0 ? <Selo tom="alerta">{n} {txt}</Selo> : null)
+  return (<section className="bloco"><div className="bloco-topo"><h3>Todas as obras em {mesBR(comp)}</h3></div>
+    <div className="rolagem"><table><thead><tr><th>Obra</th><th className="dir">Ativos</th><th>Ponto e folha</th><th>Pendências para o DP</th><th className="dir">Folha calculada</th></tr></thead>
+      <tbody>{dados.map((o) => <tr key={o.obra_id}><td><b>{o.codigo}</b><br /><small className="nota">{o.nome}</small></td><td className="dir">{o.ativos}</td>
+        <td><Selo tom={PONTO[o.ponto_status]?.[1]}>{PONTO[o.ponto_status]?.[0] || o.ponto_status}</Selo></td>
+        <td>{pend(o.admissoes, 'admissão(ões) para conferir')} {pend(o.demissoes_pedidas, 'demissão(ões) pedida(s)')} {pend(o.transf_pedidas, 'transferência(s) pedida(s)')} {pend(o.dgp_aguardando, 'DGP para programar')} {pend(o.dgp_programados, 'DGP a pagar')}
+          {!(o.admissoes + o.demissoes_pedidas + o.transf_pedidas + o.dgp_aguardando + o.dgp_programados) && <small className="nota">nada pendente</small>}</td>
+        <td className="dir">{o.folha_itens ? <>{brl(o.folha_liquido)}<br /><small className="nota">{o.folha_itens} colaborador(es)</small></> : '—'}</td></tr>)}</tbody></table></div>
+    <p className="nota">Para trabalhar numa obra, escolha-a no seletor de obra no alto da tela. O DP recebe aviso quando a obra aprova o ponto, envia uma admissão, pede demissão ou transferência e quando o engenheiro aprova um DGP.</p></section>)
+}
+
 export default function Folha() {
   const { obra, eh } = useApp()
   const [mes, setMes] = useState(null); const [aba, setAba] = useState('folha'); const [hol, setHol] = useState(null); const [ano, setAno] = useState(new Date().getFullYear())
@@ -68,6 +85,7 @@ export default function Folha() {
     <>
       <div className="abas">{[['folha', 'Folha do mês'], ['rub', 'Rubricas'], ['tab', 'Tabelas e encargos']].map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{l}</button>)}</div>
       {aba === 'folha' && <>
+        <PainelDP comp={comp} />
         <section className="bloco">
           <div className="bloco-topo"><h3>Folha de {mesBR(comp)} · {obra.codigo} {st === 'folha_fechada' ? <Selo tom="ok">Fechada por {dados.periodo.fechado_por}</Selo> : st === 'aprovado' ? <Selo tom="azul">Ponto aprovado</Selo> : <Selo tom="alerta">Ponto ainda não aprovado</Selo>}</h3>
             <input type="month" value={mes} onChange={(e) => e.target.value && setMes(e.target.value)} aria-label="Mês da folha" />

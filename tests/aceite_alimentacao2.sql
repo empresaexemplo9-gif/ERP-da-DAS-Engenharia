@@ -47,4 +47,14 @@ select pg_temp.como('d');
 select pg_temp.deve_falhar('select compra_transicao(''77777777-7777-7777-7777-777777777777'', ''aprovar'')', 'aprovar nota de R$ 130 com R$ 100 apurados (tolerância de 5%)');
 select pg_temp.como('2'); update alim_nf set justificativa = 'Inclui 1 dia de visitantes da fiscalização';
 select pg_temp.como('d'); select pg_temp.confere(compra_transicao('77777777-7777-7777-7777-777777777777', 'aprovar') = 'aprovada', 'com justificativa registrada a nota é aprovada');
+-- trava: nota abaixo do apurado também pede justificativa (a diferença vale para os dois lados)
+reset role; select set_config('request.jwt.claim.sub','',false);
+delete from alim_nf; update compras set status = 'cancelada' where id = '77777777-7777-7777-7777-777777777777';
+insert into compras (id, obra_id, fornecedor_id, numero, data_emissao, status, obs) values ('77777777-7777-7777-7777-777777777778', (select id from o), '55555555-5555-5555-5555-555555555555', '902', '2026-12-10', 'aguardando_diretor', 'Refeições de 07 a 09/12');
+insert into compra_itens (compra_id, descricao, quantidade, valor_unit, servico, cc) values ('77777777-7777-7777-7777-777777777778', 'Almoço', 1, 60, 'SER.PAV', 'CC0003');
+insert into alim_nf (compra_id, obra_id, ini, fim) values ('77777777-7777-7777-7777-777777777778', (select id from o), '2026-12-07', '2026-12-09');
+select pg_temp.como('d');
+select pg_temp.deve_falhar('select compra_transicao(''77777777-7777-7777-7777-777777777778'', ''aprovar'')', 'aprovar nota de R$ 60 com R$ 100 apurados: abaixo do apurado também trava');
+select pg_temp.como('2'); update alim_nf set justificativa = 'Fornecedor faturou só a primeira quinzena';
+select pg_temp.como('d'); select pg_temp.confere(compra_transicao('77777777-7777-7777-7777-777777777778', 'aprovar') = 'aprovada', 'nota abaixo do apurado é aprovada com a justificativa');
 \echo ACEITE ALIMENTAÇÃO COMPLEMENTOS: TODOS OS TESTES PASSARAM

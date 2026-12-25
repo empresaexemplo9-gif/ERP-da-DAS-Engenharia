@@ -120,6 +120,11 @@ function efeitoCelula(r, regra) {
   return <><b style={{ whiteSpace: 'nowrap' }}>{ef === 'soma' ? '+ ' : '− '}{brl(r.valor)}</b><br /><small className="nota">{onde}</small></>
 }
 
+// a mesma autorização em texto, para mandar ao fornecedor pelo WhatsApp ou por e-mail sem imprimir
+const textoAutorizacao = (r, obra) => [`Autorização de compra ${numero(r)} · EAR · DAS Engenharia · ${obra.codigo} · ${obra.nome}`, `Fornecedor: ${r.fornecedor}${r.fornecedor_cnpj ? ' · CNPJ ' + r.fornecedor_cnpj : ''}`, `Item autorizado: ${r.descricao}`,
+  ...(r.equipamento ? [`Equipamento: ${r.equipamento}`] : []), `Valor exato autorizado: ${brl(r.valor)}`, ...(r.validade ? [`Válida até ${dataBR(r.validade)}`] : []), `Autorizado por ${r.aprovado_por || '—'}${r.aprovado_em ? ' em ' + dataHora(r.aprovado_em) : ''}`,
+  `Esta autorização vale somente para o item e o valor acima. Anote o número ${numero(r)} na nota ou no cupom.`].join('\n')
+
 function autorizacao(r, obra) {
   imprimir(`Autorização de compra ${numero(r)}`, `<div class="n">${numero(r)}</div><h1>Autorização de compra</h1><h2>EAR · DAS Engenharia · ${esc(obra.codigo)} · ${esc(obra.nome)}</h2>
     <table><tr><th>Fornecedor</th><td>${esc(r.fornecedor)}${r.fornecedor_cnpj ? ' · CNPJ ' + esc(r.fornecedor_cnpj) : ''}</td></tr>
@@ -192,7 +197,9 @@ function Detalhe({ r, obra, pede, aprova, fecha, agir, onClose }) {
       {r.atendida_em ? ` Atendida em ${dataBR(r.atendida_em)}${r.doc_fornecedor ? ' · ' + r.doc_fornecedor : ''}.` : ''}{r.motivo ? ` Motivo: ${r.motivo}.` : ''}{r.servico ? ` Custo em ${r.servico} · ${r.cc}.` : ''}{r.validade && r.status === 'aprovada' ? ` Autorização válida até ${dataBR(r.validade)}.` : ''}</p>
     {r.medir_apos && !r.medicao_id && ['aprovada', 'atendida'].includes(r.status) && <p className="aviso">Foi retirada da medição de {mesBR(r.medir_apos)} e ficou para a seguinte.{fecha && <> <button className="link" onClick={() => agir('reincluir')}>Voltar para a medição em aberto</button></>}</p>}
     {r.status !== 'solicitada' && r.tipo !== 'credito' && <Anexos tipo="requisicao" refId={r.id} obraId={obra.id} titulo="Nota, cupom ou foto da entrega" podeAnexar={pede && !['recusada', 'cancelada'].includes(r.status)} podeRemover={aprova} sugestao={`Comprovante da ${numero(r)}`} />}
-    <div className="form-acoes">{['aprovada', 'atendida'].includes(r.status) && r.tipo !== 'credito' && <button className="sec" onClick={() => autorizacao(r, obra)}>Imprimir autorização</button>}<button onClick={onClose}>Fechar</button></div>
+    <div className="form-acoes">{['aprovada', 'atendida'].includes(r.status) && r.tipo !== 'credito' && <><a className="botao sec" href={`https://wa.me/?text=${encodeURIComponent(textoAutorizacao(r, obra))}`} target="_blank" rel="noopener noreferrer">Enviar por WhatsApp</a>
+      <a className="botao sec" href={`mailto:?subject=${encodeURIComponent('Autorização de compra ' + numero(r))}&body=${encodeURIComponent(textoAutorizacao(r, obra))}`}>Enviar por e-mail</a>
+      <button className="sec" onClick={() => autorizacao(r, obra)}>Imprimir autorização</button></>}<button onClick={onClose}>Fechar</button></div>
   </Modal>)
 }
 

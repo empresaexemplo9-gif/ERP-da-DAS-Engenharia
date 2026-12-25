@@ -10,6 +10,11 @@ import Cartao from './Cartao'
 import Abastecimentos from './Abastecimentos'
 import MedLocacao from './MedLocacao'
 
+// tipos mais comuns e o centro de custo da locação pelo tipo: veículos e comboio no indireto (CC0026), máquinas e caminhões de produção no direto (CC0033)
+const TIPOS_EQ = ['Máquina', 'Caminhão basculante', 'Caminhão pipa', 'Caminhão espargidor', 'Caminhão prancha', 'Comboio', 'Veículo leve', 'Caminhonete', 'Ônibus / van', 'Usina', 'Rolo compactador', 'Vibroacabadora', 'Recicladora', 'Fresadora']
+const ccDoTipo = (tipo) => { const t = String(tipo || '').toLowerCase(); if (!t.trim()) return null
+  return /ve[ií]culo|caminhonete|pick-?up|carro|comboio|[oô]nibus|\bvan\b|moto|utilit/.test(t) ? 'CC0026' : 'CC0033' }
+
 export default function Equipamentos() {
   const { obra, obras, eh, servicos, ccs } = useApp()
   const edita = eh('diretor', 'engenheiro', 'adm_equip')
@@ -121,7 +126,7 @@ export default function Equipamentos() {
           { msg: 'A obra, a data e o medidor ficam no histórico do equipamento.', ok: 'Movimentar' }); if (!r) return
           tentar(() => q(sb.rpc('equip_mover', { p_equip: e.id, p_obra: r.obra === 'patio' ? null : r.obra, p_servico: null, p_medidor: Number(r.medidor), p_data: r.data, p_obs: r.obs || null })), () => setN((x) => x + 1), 'Equipamento movimentado.') }}>Movimentar</button>} cols={[
         { k: 'situacao', label: 'Situação', type: 'select', req: true, def: 'rodando', options: [{ v: 'rodando', l: 'Rodando' }, { v: 'a_disposicao', l: 'À disposição' }, { v: 'parado', l: 'Parado' }, { v: 'manutencao', l: 'Em manutenção' }] },
-        { k: 'codigo', label: 'Código de frota', req: true }, { k: 'placa', label: 'Placa', hide: true }, { k: 'descricao', label: 'Descrição', req: true }, { k: 'tipo', label: 'Tipo', hide: true }, { k: 'modelo', label: 'Fabricante e modelo', hide: true },
+        { k: 'codigo', label: 'Código de frota', req: true }, { k: 'placa', label: 'Placa', hide: true }, { k: 'descricao', label: 'Descrição', req: true }, { k: 'tipo', label: 'Tipo', hide: true, lista: TIPOS_EQ, dica: 'Veículo leve, caminhão de apoio e comboio vão para o centro de custo de veículos (indireto); máquinas e caminhões de produção, para o de máquinas e equipamentos (direto).' }, { k: 'modelo', label: 'Fabricante e modelo', hide: true },
         { k: 'operador_id', label: 'Operador habitual', type: 'select', hide: true, options: dados.ops.map((c) => ({ v: c.id, l: `${c.chapa || ''} ${c.nome}`.trim() })) },
         { k: 'modelo_id', label: 'Modelo de checklist', type: 'select', req: true, options: dados.modelos.map((m) => ({ v: m.id, l: m.nome })), fmt: (v) => dados.modelos.find((m) => m.id === v)?.nome || <Selo tom="ruim">definir</Selo> },
         { k: 'propriedade', label: 'Propriedade', type: 'select', req: true, def: 'proprio', options: [{ v: 'proprio', l: 'Próprio' }, { v: 'alugado', l: 'Alugado' }] },
@@ -139,7 +144,9 @@ export default function Equipamentos() {
         { k: 'medidor', label: 'Medidor', type: 'select', def: 'horimetro', req: true, hide: true, options: [{ v: 'horimetro', l: 'Horímetro' }, { v: 'odometro', l: 'Odômetro' }] },
         { k: 'obra_id', label: 'Obra atual', type: 'select', def: obra.id, options: obras.map((o) => ({ v: o.id, l: o.codigo })), fmt: (v) => obras.find((o) => o.id === v)?.codigo || 'Sem obra', dica: 'A troca de obra ou de serviço fica no histórico do equipamento.' },
         { k: 'servico', label: 'Serviço atual', type: 'select', options: optServ, hide: true },
-        { k: 'cc', label: 'CC do custo', type: 'select', req: true, def: 'CC0033', hide: true, options: ccs.filter((c) => ['CC0033', 'CC0026'].includes(c.codigo)).map((c) => ({ v: c.codigo, l: `${c.codigo} · ${c.nome}` })) },
+        { k: 'cc', label: 'CC do custo', type: 'select', req: true, def: 'CC0033', hide: true, options: ccs.filter((c) => ['CC0033', 'CC0026'].includes(c.codigo)).map((c) => ({ v: c.codigo, l: `${c.codigo} · ${c.nome}` })),
+          // a locação vai para o CC de máquinas (direto) ou de veículos e comboio (indireto), conforme o tipo do equipamento
+          dicaDe: (ed, setEd) => { const alvo = ccDoTipo(ed.tipo); return alvo && ccs.some((c) => c.codigo === alvo) && ed.cc !== alvo ? <small>Pelo tipo “{ed.tipo}”, o centro de custo indicado é {alvo} · {ccs.find((c) => c.codigo === alvo)?.nome}. <button type="button" className="link" onClick={() => setEd({ ...ed, cc: alvo })}>Usar {alvo}</button></small> : null } },
         { k: 'cubagem_m3', label: 'Caminhão: volume da caçamba (m³)', type: 'number', hide: true, dica: 'A cubagem medida, com data, fica em Cadastros › Fornecedores › Cubagem dos caminhões.' },
         { k: 'ativo', label: 'Ativo', type: 'bool', def: true, dica: 'Desativado não aceita novos apontamentos nem produção.' },
       ]} />}

@@ -69,10 +69,14 @@ export default function Fechamento() {
   for (const r of dados.rd) L[r.servico + '|' + r.cc] = { servico: r.servico, cc: r.cc, real: Number(r.realizado), pend: 0, p1: Number(r.projetado1), p2: Number(r.projetado2), auto: r.servico === 'C.INDIRETO' && ['CC0028', 'CC0030'].includes(r.cc) }
   for (const c of dados.custos) { const l = L[c.servico + '|' + c.cc]; if (l && c.pendente) l.pend += Number(c.valor) }
   const linhas = Object.values(L)
+  // decomposição da diferença (Realizado − Projetado II) de cada linha: Δ custo unitário (preço praticado × preço do plano, onde há análise de preço),
+  // Δ produtividade (o que sobra nessas linhas: consumo e eficiência) e Δ indefinido (linhas sem dado físico para explicar). O Δ quantidade é Projetado II − Projetado I.
+  const PR = {}; for (const r of dados.precos) if (r.diferenca != null) PR[r.servico + '|' + r.cc] = (PR[r.servico + '|' + r.cc] || 0) + Number(r.diferenca)
+  for (const l of linhas) { const d = l.real - l.p2, cu = PR[l.servico + '|' + l.cc]; l.dec = cu != null ? { cu, pr: d - cu, ind: 0 } : { cu: 0, pr: 0, ind: d } }
   const exige = (l) => { const d = l.real - l.p2; return Math.abs(d) > obra.desvio_valor && (l.p2 ? Math.abs(d) / Math.abs(l.p2) * 100 > obra.desvio_pct : true) }
   const justDe = (l) => dados.just.filter((j) => j.servico === l.servico && j.cc === l.cc)
   const faltam = linhas.filter((l) => exige(l) && !justDe(l).length)
-  const tot = (arr) => ({ real: soma(arr, (l) => l.real), pend: soma(arr, (l) => l.pend), p1: soma(arr, (l) => l.p1), p2: soma(arr, (l) => l.p2) })
+  const tot = (arr) => ({ real: soma(arr, (l) => l.real), pend: soma(arr, (l) => l.pend), p1: soma(arr, (l) => l.p1), p2: soma(arr, (l) => l.p2), dec: { cu: soma(arr, (l) => l.dec.cu), pr: soma(arr, (l) => l.dec.pr), ind: soma(arr, (l) => l.dec.ind) } })
   const T = tot(linhas)
   const gccDe = (cc) => ccs.find((c) => c.codigo === cc)?.gcc || 'Sem grupo'
   const ordServ = (s) => servicos.find((x) => x.codigo === s)?.ordem ?? 99
@@ -81,6 +85,7 @@ export default function Fechamento() {
     <td className="dir">{brl(l.real)}{l.pend > 0 && <><br /><Selo tom="alerta">{brl(l.pend)} pendente</Selo></>}</td>
     <td className="dir">{brl(l.p1)}</td><td className="dir">{brl(l.p2)}</td>
     <td className={'dir ' + (d > 0.005 ? 'neg' : d < -0.005 ? 'pos' : '')}>{brl(d)}</td><td className="dir">{l.p2 ? pct(d / l.p2 * 100) : '—'}</td>
+    {['cu', 'pr', 'ind'].map((k) => { const v = l.dec?.[k] || 0; return <td key={k} className={'dir ' + (v > 0.005 ? 'neg' : v < -0.005 ? 'pos' : '')}>{Math.abs(v) > 0.005 ? brl(v) : '—'}</td> })}
     <td className="dir">{brl(l.p2 - l.p1)}</td><td className={'dir ' + (l.real - l.p1 > 0.005 ? 'neg' : l.real - l.p1 < -0.005 ? 'pos' : '')}>{brl(l.real - l.p1)}</td></> }
 
   const fechar = async () => {
@@ -158,7 +163,7 @@ export default function Fechamento() {
           Diferença = Realizado − Projetado II. Clique numa linha para ver os lançamentos e justificar.
           <b> Decomposição:</b> Realizado − Projetado I = efeito produção (Projetado II − Projetado I: produziu-se mais ou menos que 30 dias de plano) + diferença contra o Projetado II (preço, consumo e o que não foi explicado). O efeito de preço por recurso está detalhado mais abaixo.</p>
         <div className="rolagem"><table>
-          <thead><tr><th>Serviço → Grupo → Centro de custo</th><th className="dir">Realizado</th><th className="dir">Projetado I</th><th className="dir">Projetado II</th><th className="dir" title="Realizado − Projetado II: o que não se explica pela quantidade produzida (preço, consumo, eficiência e o que ficou sem explicação)">Diferença R$<br /><small>preço, consumo e indefinido</small></th><th className="dir">%</th><th className="dir" title="Projetado II − Projetado I: quanto do desvio vem de ter produzido mais ou menos que 30 dias de plano">Efeito produção<br /><small>Δ quantidade</small></th><th className="dir" title="Realizado − Projetado I">Realizado − PI</th><th>Justificativa</th></tr></thead>
+          <thead><tr><th>Serviço → Grupo → Centro de custo</th><th className="dir">Realizado</th><th className="dir">Projetado I</th><th className="dir">Projetado II</th><th className="dir" title="Realizado − Projetado II: o que não se explica pela quantidade produzida (preço, consumo, eficiência e o que ficou sem explicação)">Diferença R$<br /><small>preço, consumo e indefinido</small></th><th className="dir">%</th><th className="dir" title="Preço praticado × preço do plano, vezes a quantidade real: vem da análise de preço logo abaixo">Δ custo unitário</th><th className="dir" title="Nas linhas com análise de preço, o que sobra da diferença depois do preço: consumo e eficiência">Δ produtividade</th><th className="dir" title="Linhas sem dado físico ligado ao plano: a diferença fica sem explicação automática e pede justificativa">Δ indefinido</th><th className="dir" title="Projetado II − Projetado I: quanto do desvio vem de ter produzido mais ou menos que 30 dias de plano">Efeito produção<br /><small>Δ quantidade</small></th><th className="dir" title="Realizado − Projetado I">Realizado − PI</th><th>Justificativa</th></tr></thead>
           <tbody>
             {[...new Set(linhas.map((l) => l.servico))].sort((a, b) => ordServ(a) - ordServ(b)).flatMap((sv) => {
               const ls = linhas.filter((l) => l.servico === sv)
@@ -172,9 +177,9 @@ export default function Fechamento() {
                 })]
             })}
             <tr className="total"><td>Custo total</td><Cel l={T} /><td /></tr>
-            <tr className="total"><td>Faturamento</td><td className="dir">{brl(fatReal)}</td><td className="dir">{brl(fatP1)}</td><td className="dir">{brl(fatP2)}</td><td className="dir">{brl(fatReal - fatP2)}</td><td /><td className="dir">{brl(fatP2 - fatP1)}</td><td className="dir">{brl(fatReal - fatP1)}</td><td /></tr>
-            <tr className="total"><td>Resultado</td><td className="dir">{brl(fatReal - T.real)}</td><td className="dir">{brl(fatP1 - T.p1)}</td><td className="dir">{brl(fatP2 - T.p2)}</td><td /><td /><td /><td /><td /></tr>
-            <tr><td>Margem</td><td className="dir">{fatReal ? pct((fatReal - T.real) / fatReal * 100) : '—'}</td><td className="dir">{fatP1 ? pct((fatP1 - T.p1) / fatP1 * 100) : '—'}</td><td className="dir">{fatP2 ? pct((fatP2 - T.p2) / fatP2 * 100) : '—'}</td><td /><td /><td /><td /><td /></tr>
+            <tr className="total"><td>Faturamento</td><td className="dir">{brl(fatReal)}</td><td className="dir">{brl(fatP1)}</td><td className="dir">{brl(fatP2)}</td><td className="dir">{brl(fatReal - fatP2)}</td><td /><td /><td /><td /><td className="dir">{brl(fatP2 - fatP1)}</td><td className="dir">{brl(fatReal - fatP1)}</td><td /></tr>
+            <tr className="total"><td>Resultado</td><td className="dir">{brl(fatReal - T.real)}</td><td className="dir">{brl(fatP1 - T.p1)}</td><td className="dir">{brl(fatP2 - T.p2)}</td><td /><td /><td /><td /><td /><td /><td /><td /></tr>
+            <tr><td>Margem</td><td className="dir">{fatReal ? pct((fatReal - T.real) / fatReal * 100) : '—'}</td><td className="dir">{fatP1 ? pct((fatP1 - T.p1) / fatP1 * 100) : '—'}</td><td className="dir">{fatP2 ? pct((fatP2 - T.p2) / fatP2 * 100) : '—'}</td><td /><td /><td /><td /><td /><td /><td /><td /></tr>
           </tbody>
         </table></div>
       </section>

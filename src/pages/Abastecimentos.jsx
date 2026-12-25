@@ -16,6 +16,21 @@ const ENC = { ok: ['confere', 'ok'], difere: ['não fecha com os litros', 'ruim'
 const nn = (x) => (x === '' || x == null ? null : Number(String(x).replace(',', '.')))
 const mesesAtras = (comp, n) => { const [a, m] = comp.split('-').map(Number); return new Date(Date.UTC(a, m - 1 - n, 1)).toISOString().slice(0, 10) }
 const placaDe = (e) => [e.codigo, e.placa].filter(Boolean).join(' · ')
+const escH = (x) => String(x ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]))
+// ficha de abastecimento em branco, para o operador da melosa ou do tanque preencher no campo; as colunas são as do controle usado na obra
+function fichaEmBranco(obra) {
+  const w = window.open('', '_blank'); if (!w) { avisar('O navegador bloqueou a janela de impressão. Permita pop-ups para este site.', 'ruim'); return }
+  const cols = ['Data', 'Prefixo / placa', 'Hodômetro / horímetro do equipamento', 'Quantidade (L)', 'Encerrante inicial', 'Encerrante final', 'Assinatura do operador da melosa', 'Assinatura do motorista / operador', 'Observação']
+  w.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Ficha de abastecimento · ${escH(obra.codigo)}</title><style>
+    @page{size:A4 landscape;margin:10mm} body{font:12px Arial,sans-serif;color:#000;margin:0} h1{font-size:16px;margin:0 0 2px} h2{font-size:12px;font-weight:normal;margin:0 0 8px}
+    .cab{display:grid;grid-template-columns:repeat(4,1fr);gap:6px 18px;margin:0 0 8px} .cab div{border-bottom:1px solid #000;padding:10px 0 2px;font-size:11px}
+    table{width:100%;border-collapse:collapse} th,td{border:1px solid #000;padding:4px} th{background:#eee;font-size:10px} td{height:24px}
+    .ass{display:grid;grid-template-columns:repeat(3,1fr);gap:30px;margin-top:34px;text-align:center} .ass div{border-top:1px solid #000;padding-top:4px;font-size:11px}
+  </style></head><body><h1>Controle de abastecimento</h1><h2>EAR · DAS Engenharia · ${escH(obra.codigo)} · ${escH(obra.nome)}</h2>
+  <div class="cab"><div>Tanque / comboio:</div><div>Combustível:</div><div>Encerrante no início do dia:</div><div>Encerrante no fim do dia:</div></div>
+  <table><thead><tr>${cols.map((c) => `<th>${c}</th>`).join('')}</tr></thead><tbody>${Array.from({ length: 18 }, () => `<tr>${cols.map(() => '<td></td>').join('')}</tr>`).join('')}</tbody></table>
+  <div class="ass"><div>Operador da melosa / frentista</div><div>ADM de equipamentos (lançamento)</div><div>Encarregado</div></div><script>window.onload=()=>window.print()</script></body></html>`); w.document.close()
+}
 
 // Combustível: abastecimento por equipamento (placa, litros, medidor, encerrante e foto), consumo entre abastecimentos com alerta que não bloqueia,
 // tanques com entradas, saídas e saldo, e histórico de preço, litros e valor por combustível.
@@ -68,7 +83,7 @@ export default function Abastecimentos({ mes, eqs, ops, edita, aoMudar }) {
 
     <section className="bloco"><div className="bloco-topo"><h3>Abastecimentos de {mesBR(comp)}</h3>
       <div className="linha"><input className="busca" style={{ width: 260 }} placeholder="Filtrar por código, placa ou descrição" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Filtrar abastecimentos" />
-        <button className="sec" onClick={() => window.print()}>Imprimir</button>{edita && <button onClick={() => setForm({})}>+ Abastecimento</button>}</div></div>
+        <button className="sec" onClick={() => window.print()}>Imprimir</button><button className="sec" onClick={() => fichaEmBranco(obra)}>Ficha em branco</button>{edita && <button onClick={() => setForm({})}>+ Abastecimento</button>}</div></div>
       <div className="rolagem"><table><thead><tr><th>Data</th><th>Equipamento e placa</th><th>Origem</th><th className="dir">Litros</th><th className="dir">Medidor</th><th className="dir">Uso</th><th className="dir">Consumo</th><th>Encerrante</th><th className="dir">Valor</th><th>Foto</th><th /></tr></thead>
         <tbody>{vis.map((a) => <tr key={a.id} className={a.situacao === 'fora' ? 'acima' : ''}><td>{dataBR(a.data)}{a.hora && <><br /><small className="nota">{a.hora}</small></>}</td>
           <td><span style={{ whiteSpace: 'nowrap' }}><b>{a.codigo}</b>{a.placa ? ' · ' + a.placa : ''}</span><br /><small className="nota">{a.descricao}{a.responsavel ? ' · abastecido por ' + a.responsavel : ''}</small></td>

@@ -78,7 +78,7 @@ export function Crud({ table, cols, filter = {}, defaults = {}, order = 'id', as
     try {
       let reg = {}
       for (const c of cols) {
-        if (c.ro) continue
+        if (c.ro || c.soTela) continue   // soTela: campo de apoio do formulário (ex.: puxar do cadastro), não é coluna da tabela
         let v = edit[c.k]
         if (v === '' || v === undefined) v = null
         if (v != null && (c.type === 'number' || c.type === 'money')) v = Number(v)
@@ -171,7 +171,7 @@ export function Crud({ table, cols, filter = {}, defaults = {}, order = 'id', as
                     if (error) setErr(error.message); else setEdit((x) => ({ ...x, [c.k]: caminho })) }} />
                   {edit[c.k] && <small>Arquivo anexado.</small>}</>
                 ) : c.type === 'select' ? (
-                  <select value={edit[c.k] ?? ''} required={c.req} onChange={(e) => setEdit({ ...edit, [c.k]: e.target.value, ...(c.aoEscolher ? c.aoEscolher(e.target.value) : {}) })}>
+                  <select value={edit[c.k] ?? ''} required={c.req} onChange={(e) => setEdit({ ...edit, [c.k]: e.target.value, ...(c.aoEscolher ? c.aoEscolher(e.target.value, edit) : {}) })}>
                     <option value="">—</option>
                     {(c.optionsDe ? c.optionsDe(edit) : c.options)?.map((o) => <option key={o.v} value={o.v}>{o.l}</option>)}
                   </select>

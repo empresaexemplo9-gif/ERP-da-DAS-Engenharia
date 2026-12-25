@@ -254,6 +254,62 @@ unitário reajustado.
 - ✅ DGP de hora extra calculado como a folha: salário mais insalubridade ou periculosidade, percentual da obra e DSR do período de referência. O serviço do custo continua sendo o do cadastro atual do colaborador.
 - ✅ Marmitas: mapa do mês por fornecedor; quando o valor das marmitas difere do ponto além da tolerância, a nota do período não é aprovada sem acerto ou justificativa.
 
+## Revisão independente contra os dois documentos (25/12/2026)
+
+Cinco leituras independentes, requisito por requisito, dos dois documentos do cliente (a especificação com os 29 anexos e
+"Funcionalidades necessárias" com as fichas e a planilha-modelo) contra o código e o banco. Saíram 74 apontamentos; cada um foi
+conferido no texto do documento e no sistema antes de virar mudança. O que foi implantado nesta rodada:
+
+**Planejamento (seção 4)**
+- Roteiro em 11 passos na tela (dados e parâmetros, plano de ataque, equipamentos, equipe, materiais, terceiros, mobilização,
+  indiretos, resumo, custo unitário × preço, distribuição mensal), com navegação entre os passos.
+- Diesel e lubrificante calculados sozinhos a partir da linha do equipamento (consumo L/h × horas × preço do diesel do plano; lubrificante
+  = % do diesel). As linhas acompanham qualquer mudança do equipamento, do preço ou do percentual e somem se o equipamento sair.
+- Recursos puxam os cadastros: equipamento (aluguel, garantia, consumo padrão), função (salário de referência) e insumo (preço, unidade, CC).
+- Horas extras previstas por dia ou por mês, com a função do cadastro; mobilização por viagens de prancha × preço por viagem.
+- Teor de CAP por faixa (B e C) nos parâmetros e no alerta da ficha de usina; imposto do plano nasce com a alíquota do módulo de impostos.
+- Ao digitar o percentual de um mês, a quantidade física e os dias trabalhados do mês são recalculados; quadro "Folha prevista por mês".
+
+**Equipamentos e diesel (seção 6)**
+- Corrigido: o relatório de consumo dividia litros por km para veículo por odômetro e comparava com o padrão em km/L. Agora o consumo sai
+  em km/L (veículo) ou L/h (máquina), na mesma unidade do cadastro, e a pendência "consumo fora do padrão" conta quem faz menos km por litro.
+- Checklist de entrada e de saída: ao finalizar, o e-mail vai sozinho ao dono (quando o serviço de e-mail da empresa estiver configurado),
+  para um ou vários endereços, com data, horímetro, tanque, itens NÃO OK, fotos e o link para validar ou contestar.
+- O prazo de "validado por falta de resposta" só corre depois de um envio registrado ao dono; checklist nunca enviado fica "falta enviar".
+- Última medição de locação: não segue sem o checklist de saída enviado ao dono; se o dono contestou, o diretor só aprova registrando
+  como a contestação foi tratada.
+- Centro de custo da locação sugerido pelo tipo do equipamento (veículo leve, caminhonete, comboio → CC0026; máquinas → CC0033).
+- Produção × horas extras: destaque também para hora extra alta com produção abaixo da metade da média da frente.
+
+**Compras e pessoal (seções 7 e 8)**
+- Negociação de preço (locação, agregado, frete): pelo padrão, só vale depois da aprovação do diretor (regra configurável).
+- Transferência entre obras pedida pela obra (ADM ou engenheiro) e executada pelo DP, no mesmo modelo do pedido de demissão.
+- Painel do DP com a situação de todas as obras na competência: ponto, folha, admissões, demissões e transferências pedidas, DGP.
+- Avisos: ao DP quando a obra aprova o ponto e quando o engenheiro aprova um DGP; ao engenheiro quando o ponto é enviado; ao ADM nas devoluções.
+- Nota de alimentação: a diferença contra o apurado no ponto trava a aprovação para os dois lados (acima e abaixo), até a justificativa.
+- Contrato do alojamento com o campo "uso" do imóvel.
+
+**Fechamento e relatórios (seções 10 e 15)**
+- Decomposição da diferença por linha em Δ custo unitário, Δ produtividade e Δ indefinido, além do Δ quantidade (Projetado II − Projetado I).
+- Botão PDF em todas as telas (impressão do navegador com cabeçalho de tela, obra e data), ao lado do Excel.
+
+**Fichas e materiais ("Funcionalidades necessárias")**
+- Fichas de óleo de queima (saída) e de areia (entrada) movimentam o estoque ao conferir, e a reabertura desfaz o movimento.
+- Temperatura na descarga na ficha de aplicação; entrada por ticket filtra o serviço pelo material; ficha de abastecimento em branco para imprimir;
+  autorização de requisição aprovada enviada por WhatsApp ou e-mail.
+
+**Conferido e mantido como está**
+- Requisição com um nível de aprovação (o segundo documento pede "solicitação, aprovação e emissão"); alçada configurável.
+- "Não se aplica" no checklist de admissão: só DP e diretor nos documentos obrigatórios; os condicionais a obra também marca.
+- Hora extra a 50% em dia útil e sábado e 100% em domingo e feriado, com carga e horário por dia da semana: já configuráveis por obra.
+- Executado e não medido: campo "mês previsto de medição" na produção e relatório próprio.
+- Exclusão: o registro é apagado com motivo obrigatório e a linha inteira fica guardada na auditoria (forma diferente de "exclusão lógica", mesmo efeito de rastreio).
+
+**Depende de definição ou de terceiros (segue na lista de definições pendentes)**
+- Nomes dos centros de custo de avarias e desgaste; eSocial oficial (certificado e homologação); arquivo bancário (homologação do banco);
+  dois fatores obrigatório por perfil (hoje é regra que a empresa liga); divisor fixo da locação mensal (a planilha marca como hipótese);
+  envio automático do resumo diário em horário fixo (o documento não define o horário).
+
 ## Limites conhecidos, já informados
 
 Arquivos do eSocial são rascunhos; a remessa bancária precisa de homologação do banco; as guias são estimativas;

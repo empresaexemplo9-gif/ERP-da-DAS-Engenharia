@@ -62,10 +62,13 @@ function Ficha({ col, cad, onClose }) {
   const pedirDemissao = async () => { const r = await perguntar('Pedir a demissão ao DP', [{ k: 'motivo', label: 'Motivo do pedido', type: 'textarea', req: true }],
     { msg: 'O DP é avisado e faz o desligamento. Até lá o colaborador segue ativo e recebendo ponto.', ok: 'Enviar pedido' }); r && fluxo('pedir_demissao', r, 'Pedido de demissão enviado ao DP.') }
   const transferir = async () => { const eqs = await q(sb.from('equipes').select('id, nome, obra_id').eq('ativo', true).order('nome')).catch(() => [])
-    const r = await perguntar('Transferir para outra obra', [{ k: 'obra_id', label: 'Obra de destino', req: true, options: obras.filter((o) => o.id !== c.obra_id).map((o) => ({ v: o.id, l: `${o.codigo} · ${o.nome}` })) },
+    const r = await perguntar('Transferir para outra obra', [{ k: 'obra_id', label: 'Obra de destino', req: true, def: c.transf_pedida_obra || undefined, options: obras.filter((o) => o.id !== c.obra_id).map((o) => ({ v: o.id, l: `${o.codigo} · ${o.nome}` })) },
     { k: 'data', label: 'A partir de (hoje ou data passada)', type: 'date', req: true, def: hojeISO() },
     { k: 'equipe_id', label: 'Equipe na obra de destino', options: eqs.filter((e) => e.obra_id !== c.obra_id).map((e) => ({ v: e.id, l: `${obras.find((o) => o.id === e.obra_id)?.codigo || ''} · ${e.nome}` })) }], { msg: 'O ponto da obra atual precisa estar lançado só até a véspera. A folha do mês sai pela obra de destino, e o custo é dividido entre as duas obras pelos dias de ponto de cada uma. As duas obras são avisadas e a transferência fica no histórico.', ok: 'Transferir' })
     r && fluxo('transferir', r, 'Colaborador transferido.') }
+  // a obra pede a transferência; quem transfere é o DP (mesmo modelo do pedido de demissão)
+  const pedirTransferencia = async () => { const r = await perguntar('Pedir a transferência ao DP', [{ k: 'obra_id', label: 'Obra de destino', req: true, options: obras.filter((o) => o.id !== c.obra_id).map((o) => ({ v: o.id, l: `${o.codigo} · ${o.nome}` })) }, { k: 'motivo', label: 'Motivo do pedido', type: 'textarea', req: true }],
+    { msg: 'O DP é avisado e faz a transferência, sem nova admissão. Até lá o colaborador segue nesta obra e recebendo ponto aqui.', ok: 'Enviar pedido' }); r && fluxo('pedir_transferencia', r, 'Pedido de transferência enviado ao DP.') }
   const adiantar = async () => { const r = await perguntar('Adiantamento salarial', [{ k: 'mes', label: 'Folha em que será descontado', type: 'month', req: true, def: hojeISO().slice(0, 7) }, { k: 'valor', label: 'Valor (R$)', type: 'number', req: true }, { k: 'data', label: 'Data do pagamento', type: 'date', req: true, def: hojeISO() }],
     { msg: 'Gera um título a pagar ao colaborador no financeiro e o desconto na folha do mês. Limite de 40% do salário por mês.', ok: 'Lançar adiantamento' }); if (!r) return
     tentar(() => q(sb.rpc('adiantamento_lancar', { p_colab: c.id, p_comp: r.mes + '-01', p_valor: Number(r.valor), p_data: r.data })), null, 'Adiantamento lançado: título no financeiro e desconto na folha.') }
@@ -85,6 +88,7 @@ function Ficha({ col, cad, onClose }) {
     <Modal titulo={novo ? 'Nova admissão' : `${c.chapa ? c.chapa + ' · ' : ''}${c.nome}`} onClose={() => onClose(false)} largo>
       {!novo && <div className="linha"><Selo tom={SIT[c.situacao][1]}>{SIT[c.situacao][0]}</Selo>
         {c.admissao && <span>Admissão {dataBR(c.admissao)}</span>}{c.demissao && <span>Demissão {dataBR(c.demissao)}</span>}{c.situacao === 'enviada_dp' && c.dp_conferida_em && <span>Documentação conferida por {c.dp_conferida_por} em {dataBR(c.dp_conferida_em.slice(0, 10))}: em registro</span>}{c.esocial_recibo && <span>eSocial {c.esocial_recibo}</span>}{c.esocial_recibo_deslig && <span>eSocial do desligamento {c.esocial_recibo_deslig}</span>}</div>}
+      {c.situacao === 'ativo' && c.transf_pedida_em && <p className="aviso">Transferência pedida pela obra em {dataBR(c.transf_pedida_em)} por {c.transf_pedida_por}, para {obras.find((o) => o.id === c.transf_pedida_obra)?.codigo || 'outra obra'}: {c.transf_pedida_motivo}</p>}
       {c.situacao === 'ativo' && c.demissao_pedida_em && <p className="aviso">Demissão pedida pela obra em {dataBR(c.demissao_pedida_em)} por {c.demissao_pedida_por}: {c.demissao_pedida_motivo}</p>}
       {c.motivo && <p className="aviso">{c.situacao === 'devolvida' ? 'Devolvida pelo DP: ' : ''}{c.motivo}</p>}
       <form className="form" onSubmit={salvar}>
@@ -144,6 +148,7 @@ function Ficha({ col, cad, onClose }) {
         {c.situacao === 'desligado' && eh('dp', 'diretor') && <button className="sec" onClick={esocialDeslig}>Desligamento para o eSocial (rascunho)</button>}
         {c.situacao === 'ativo' && eh('dp', 'diretor') && <button className="sec" onClick={adiantar}>Adiantamento salarial</button>}
         {c.situacao === 'ativo' && eh('dp', 'diretor') && obras.length > 1 && <button className="sec" onClick={transferir}>Transferir de obra</button>}
+        {c.situacao === 'ativo' && eh('adm', 'engenheiro') && !c.transf_pedida_em && <button className="sec" onClick={pedirTransferencia}>Pedir transferência ao DP</button>}
         {c.situacao === 'ativo' && eh('dp', 'diretor') && <button className="perigo" onClick={desligar}>Desligar</button>}
       </div>}
     </Modal>

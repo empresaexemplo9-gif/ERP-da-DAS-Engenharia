@@ -5,14 +5,14 @@ import { useApp } from '../App'
 import { situacaoVal } from './Checklist'
 
 const ST = { rascunho: ['Rascunho', ''], aguardando_engenheiro: ['Aguardando engenheiro', 'alerta'], aguardando_diretor: ['Aguardando diretor', 'alerta'], aprovada: ['Aprovada', 'ok'], devolvida: ['Devolvida', 'ruim'], cancelada: ['Cancelada', ''] }
-const VAL = { pendente: 'aguardando o dono', validado: 'validado pelo dono', contestado: 'contestado pelo dono', sem_resposta: 'validado por falta de resposta no prazo' }
+const VAL = { nao_enviado: 'ainda não enviado ao dono', pendente: 'aguardando o dono', validado: 'validado pelo dono', contestado: 'contestado pelo dono', sem_resposta: 'validado por falta de resposta no prazo' }
 
 // Medição de locação: documento por equipamento alugado e mês, com descontos, fatura do locador e aprovação antes de virar conta a pagar
 export default function MedLocacao({ comp, mes }) {
   const { obra, eh } = useApp()
   const [ab, setAb] = useState(null)
   const edita = eh('diretor', 'engenheiro', 'adm_equip')
-  const { dados, erro, recarregar } = useDados(() => q(sb.from('equip_medicoes').select('*, equipamentos(codigo, descricao, valor, valor_unidade, locador, tanque_l), ce:chk!equip_medicoes_chk_entrada_fkey(data_hora, medidor, tanque, validacao, enviado_em), cs:chk!equip_medicoes_chk_saida_fkey(data_hora, medidor, tanque, validacao, enviado_em)')
+  const { dados, erro, recarregar } = useDados(() => q(sb.from('equip_medicoes').select('*, equipamentos(codigo, descricao, valor, valor_unidade, locador, tanque_l), ce:chk!equip_medicoes_chk_entrada_fkey(data_hora, medidor, tanque, validacao, enviado_em, link_enviado_em), cs:chk!equip_medicoes_chk_saida_fkey(data_hora, medidor, tanque, validacao, enviado_em, link_enviado_em, validacao_comentario)')
     .eq('obra_id', obra.id).eq('competencia', comp).neq('status', 'cancelada').order('criado_em')), [obra.id, comp])
   // preço médio do litro nas compras dos últimos 90 dias, para valorizar o acerto de diesel com o locador
   const { dados: precoDiesel } = useDados(() => q(sb.rpc('diesel_preco', { p_obra: obra.id, p_data: comp.slice(0, 8) + String(new Date(Number(comp.slice(0, 4)), Number(comp.slice(5, 7)), 0).getDate()).padStart(2, '0') })).catch(() => null), [obra.id, comp])
@@ -25,6 +25,8 @@ export default function MedLocacao({ comp, mes }) {
   const transicao = async (m, a) => {
     let motivo = null
     if (a === 'devolver' || a === 'cancelar') { const r = await perguntar(a === 'devolver' ? 'Devolver a medição' : 'Cancelar a medição', [{ k: 'motivo', label: 'Motivo', type: 'textarea', req: true }], { perigo: a === 'cancelar' }); if (!r) return; motivo = r.motivo }
+    else if (a === 'aprovar' && m.status === 'aguardando_diretor' && m.cs?.validacao === 'contestado') {   // última medição com o checklist de saída contestado pelo dono: só fecha com o registro de como foi tratado
+      const r = await perguntar('Checklist de saída contestado pelo dono', [{ k: 'motivo', label: 'Como a contestação foi tratada', type: 'textarea', req: true }], { msg: `${m.cs.validacao_comentario ? `O dono escreveu: “${m.cs.validacao_comentario}”. ` : ''}Aprovando, a conta a pagar ao locador é liberada por ${brl(m.valor_final)} e esta justificativa fica na medição.`, ok: 'Aprovar' }); if (!r) return; motivo = r.motivo }
     else if (a === 'aprovar' && m.status === 'aguardando_diretor' && !(await confirmar(`A conta a pagar ao locador será liberada por ${brl(m.valor_final)}.`, { titulo: 'Aprovar medição de locação', ok: 'Aprovar' }))) return
     tentar(() => q(sb.rpc('equip_medicao_transicao', { p_id: m.id, p_acao: a, p_motivo: motivo })), recarregar)
   }

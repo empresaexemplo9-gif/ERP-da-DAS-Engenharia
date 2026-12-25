@@ -329,6 +329,9 @@ td.acoes button.link { margin-left: 2px; }
 
 @media (max-width: 860px) { .app { grid-template-columns: 1fr; } header { padding: 10px 14px; } .titulo h2 { font-size: 19px; overflow-wrap: anywhere; } .conteudo { padding: 16px 12px 60px; } nav a.ativo::before { left: -12px; } .kpi b { font-size: 24px; } }
 @media print { .conteudo { animation: none; } }
+/* cabeçalho que só sai no papel ou no PDF: tela, obra e data da emissão */
+.so-impressao { display: none; }
+@media print { .so-impressao { display: block; font-size: 12px; border-bottom: 1px solid #999; padding-bottom: 6px; margin-bottom: 10px; } .rolagem { max-height: none !important; overflow: visible !important; } }
 
 /* ---------- avisos (sino no topo) */
 .sino { position: relative; }

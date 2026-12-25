@@ -9,8 +9,9 @@ const TIPO = { entrada: 'Entrada na obra', saida: 'Saída da obra', diario: 'Di�
 const TANQUE = ['vazio', '1/4', '1/2', '3/4', 'cheio']
 const FOTOS = [['frente', 'Frente'], ['traseira', 'Traseira'], ['lateral_esq', 'Lateral esquerda'], ['lateral_dir', 'Lateral direita'], ['painel', 'Painel com horímetro'], ['pneus', 'Pneus'], ['tanque', 'Marcador do tanque'], ['avaria', 'Avaria (uma por avaria)']]
 const OBRIG = ['frente', 'traseira', 'lateral_esq', 'lateral_dir', 'painel', 'pneus', 'tanque']
-const VAL = { pendente: ['Aguardando validação do dono', 'alerta'], validado: ['Validado pelo dono', 'ok'], contestado: ['Contestado pelo dono', 'ruim'], sem_resposta: ['Validado por falta de resposta', ''] }
-export const situacaoVal = (c, prazo) => (c.validacao === 'pendente' && c.enviado_em && (Date.now() - new Date(c.enviado_em)) / 864e5 > prazo ? 'sem_resposta' : c.validacao)
+const VAL = { nao_enviado: ['Falta enviar ao dono para validação', 'alerta'], pendente: ['Aguardando validação do dono', 'alerta'], validado: ['Validado pelo dono', 'ok'], contestado: ['Contestado pelo dono', 'ruim'], sem_resposta: ['Validado por falta de resposta', ''] }
+// o prazo de resposta do dono só corre depois de um envio registrado (link copiado, e-mail aberto ou e-mail automático)
+export const situacaoVal = (c, prazo) => (c.validacao !== 'pendente' ? c.validacao : !c.link_enviado_em ? 'nao_enviado' : c.enviado_em && (Date.now() - new Date(c.enviado_em)) / 864e5 > prazo ? 'sem_resposta' : 'pendente')
 export const linkValidacao = (c) => `${location.origin}${location.pathname}#validar/${c.token}`
 const abrirFoto = (path) => tentar(async () => { const { data, error } = await sb.storage.from('equip').createSignedUrl(path, 300); if (error) throw new Error(error.message); window.open(data.signedUrl, '_blank', 'noopener') })
 
@@ -60,7 +61,12 @@ function Ficha({ id, equips, onClose }) {
           const blob = await new Promise((r) => cv.toBlob(r, 'image/png')); const p = `${obra.id}/${id}/${nome}-${Date.now()}.png`
           const { error } = await sb.storage.from('equip').upload(p, blob, { upsert: false }); if (error) throw new Error(error.message)
           await q(sb.from('chk').update({ [col]: p }).eq('id', id)) }
-        await q(sb.rpc('chk_finalizar', { p_id: id })); avisar('Checklist finalizado.' + (c.tipo !== 'diario' ? ' Envie o link de validação ao dono do equipamento.' : ''), 'ok')
+        await q(sb.rpc('chk_finalizar', { p_id: id }))
+        if (c.tipo === 'diario') avisar('Checklist finalizado.', 'ok')
+        else { // assim que o checklist de entrada ou de saída é finalizado, o e-mail vai sozinho ao dono; sem serviço de e-mail configurado, a tela avisa e fica o envio manual
+          const r = await sb.functions.invoke('chk-email', { body: { id, link: linkValidacao(c) } }).then((x) => x.data, () => null)
+          avisar(r?.enviado ? `Checklist finalizado. E-mail enviado ao dono (${r.enviado}) com o link de validação.`
+            : 'Checklist finalizado. O e-mail automático ao dono não saiu' + (r?.erro === 'nao_configurado' ? ' (o serviço de e-mail da empresa ainda não foi configurado)' : r?.erro ? ` (${r.erro})` : '') + ': envie o link de validação por “Abrir e-mail” ou “Copiar link”.', r?.enviado ? 'ok' : 'alerta') }
         if (c.tipo === 'saida' && await confirmar('O checklist de saída não tira o equipamento da obra sozinho: enquanto ele não for movimentado, continua alocado aqui. Registrar agora a saída para o pátio / devolução, com a data e a leitura deste checklist? Se o destino for outra obra, responda não e use “Movimentar” na frota.', { titulo: 'Retirar o equipamento da obra', ok: 'Registrar a saída' })) {
           try { await q(sb.rpc('equip_mover', { p_equip: c.equipamento_id, p_obra: null, p_servico: null, p_medidor: Number(c.medidor), p_data: new Date(c.data_hora).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }), p_obs: 'Saída pelo checklist' })); avisar('Equipamento retirado da obra.', 'ok') }
           catch (x) { avisar('O checklist foi finalizado, mas a saída não foi registrada: ' + x.message + ' Use “Movimentar” na frota.', 'erro') } }

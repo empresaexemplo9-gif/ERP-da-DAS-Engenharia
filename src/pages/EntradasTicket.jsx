@@ -24,7 +24,7 @@ export function EntradasTicket({ obra, deps, ins, aoMudar }) {
   const mudou = () => { setN((x) => x + 1); aoMudar && aoMudar() }
   const [ia, setIa] = useState(false); const [pre, setPre] = useState(null); const [lidos, setLidos] = useState({})
   const { dados, erro } = useDados(async () => {
-    const [forn, vts, eqs, pend, conf, frete, notas, doMes] = await Promise.all([
+    const [forn, vts, eqs, pend, conf, frete, notas, doMes, sm] = await Promise.all([
       q(sb.from('fornecedores').select('id, razao').order('razao')),
       sb.from('veiculos_terceiros').select('placa, ativo').then((r) => r.data || []),
       sb.from('equipamentos').select('placa').eq('obra_id', obra.id).not('placa', 'is', null).then((r) => r.data || []),
@@ -32,14 +32,19 @@ export function EntradasTicket({ obra, deps, ins, aoMudar }) {
       q(sb.rpc('entradas_nota_conferencia', { p_obra: obra.id })),
       veValor ? q(sb.rpc('entradas_frete_resumo', { p_obra: obra.id, p_ini: ini, p_fim: fim })) : [],
       sb.from('compras').select('id, tipo_doc, numero, data_emissao, fornecedor_id, compra_itens(insumo_id, quantidade)').eq('obra_id', obra.id).not('status', 'in', '(cancelada)').order('data_emissao', { ascending: false }).limit(300).then((r) => r.data || []),
-      q(sb.from('entradas_material').select('id, data, ticket').eq('obra_id', obra.id).gte('data', ini).lte('data', fim).order('data', { ascending: false }))])
-    return { forn, vts, eqs, pend, conf, frete, notas, doMes }
+      q(sb.from('entradas_material').select('id, data, ticket').eq('obra_id', obra.id).gte('data', ini).lte('data', fim).order('data', { ascending: false })),
+      sb.from('servico_materiais').select('servico, insumo_id').then((r) => r.data || [])])
+    return { forn, vts, eqs, pend, conf, frete, notas, doMes, sm }
   }, [obra.id, mes, n])
   if (erro) return <Erro msg={erro} />
   if (!dados) return <Carregando />
   const nomeF = (id) => dados.forn.find((f) => f.id === id)?.razao || '—'
   const insumo = (id) => ins.find((i) => i.id === id) || {}
   const un = (id) => insumo(id).unidade_consumo || insumo(id).unidade || ''
+  // só os materiais ligados ao serviço escolhido e só os serviços que usam o material escolhido (Cadastros → Serviços); sem vínculo, a lista continua completa
+  const matDe = (serv) => dados.sm.filter((x) => x.servico === serv).map((x) => x.insumo_id), servDe = (id) => dados.sm.filter((x) => x.insumo_id === id).map((x) => x.servico)
+  const optIns = ins.map((i) => ({ v: i.id, l: `${i.codigo} · ${i.descricao} (${i.unidade_consumo || i.unidade})` })), optServ = servicos.map((s) => ({ v: s.codigo, l: s.codigo }))
+  const trocaLista = (e, set, todos) => <button type="button" className="link" onClick={() => set({ ...e, __todosMat: !e.__todosMat })}>{todos ? 'Mostrar só os ligados' : 'Mostrar todos'}</button>
   const doc = (id) => { const c = dados.notas.find((x) => x.id === id); return c ? `${c.tipo_doc} ${c.numero}` : 'nota' }
   const placas = [...new Set([...dados.vts.filter((v) => v.ativo).map((v) => v.placa), ...dados.eqs.map((e) => e.placa)].filter(Boolean))].sort()
   // tickets ainda sem nota, por fornecedor e material
@@ -81,10 +86,14 @@ export function EntradasTicket({ obra, deps, ins, aoMudar }) {
       acoes={(r) => pode && r.compra_id && <button className="link" onClick={() => soltarUm(r)}>Soltar da nota</button>}
       cols={[{ k: 'data', label: 'Data', type: 'date', req: true, def: hojeISO() }, { k: 'ticket', label: 'Ticket', req: true },
         { k: 'fornecedor_id', label: 'Fornecedor', type: 'select', req: true, options: dados.forn.map((f) => ({ v: f.id, l: f.razao })), fmt: nomeF },
-        { k: 'insumo_id', label: 'Material', type: 'select', req: true, options: ins.map((i) => ({ v: i.id, l: `${i.codigo} · ${i.descricao} (${i.unidade_consumo || i.unidade})` })), fmt: (v) => insumo(v).descricao || '—' },
+        { k: 'insumo_id', label: 'Material', type: 'select', req: true, options: optIns, fmt: (v) => insumo(v).descricao || '—',
+          optionsDe: (e) => { const ids = matDe(e.servico); return !ids.length || e.__todosMat ? optIns : optIns.filter((o) => ids.includes(o.v) || o.v === e.insumo_id) },
+          dicaDe: (e, set) => matDe(e.servico).length > 0 && <small>{e.__todosMat ? 'Mostrando todos os materiais. ' : `Mostrando só os materiais do serviço ${e.servico}. `}{trocaLista(e, set, e.__todosMat)}</small> },
         { k: 'quantidade', label: 'Quantidade', type: 'number', req: true, fmt: (v, r) => `${num(v, 4)} ${un(r.insumo_id)}`, dica: 'Na unidade de consumo do material (t, m³, L), como está no ticket da balança.' },
         { k: 'deposito_id', label: 'Depósito de destino', type: 'select', req: true, options: deps.filter((d) => d.ativo).map((d) => ({ v: d.id, l: d.nome })), fmt: (v) => deps.find((d) => d.id === v)?.nome || '—' },
-        { k: 'servico', label: 'Serviço', type: 'select', req: true, options: servicos.map((s) => ({ v: s.codigo, l: s.codigo })) },
+        { k: 'servico', label: 'Serviço', type: 'select', req: true, options: optServ,
+          optionsDe: (e) => { const ss = servDe(e.insumo_id); return !ss.length || e.__todosMat ? optServ : optServ.filter((o) => ss.includes(o.v) || o.v === e.servico) },
+          dicaDe: (e, set) => !e.servico && servDe(e.insumo_id).length > 0 && <small>{e.__todosMat ? 'Mostrando todos os serviços. ' : 'Mostrando só os serviços que usam este material. '}{trocaLista(e, set, e.__todosMat)}</small> },
         { k: 'placa', label: 'Caminhão (placa)', lista: placas, dica: 'A placa de um veículo de terceiro cadastrado identifica o transportador e a forma de pagamento do frete.' }, { k: 'motorista', label: 'Motorista', hide: true },
         { k: 'transporte', label: 'Transporte', type: 'select', req: true, def: 'fornecedor', options: TRANSP, fmt: (v) => (v === 'obra' ? 'da obra' : 'do fornecedor') },
         { k: 'transportador_id', label: 'Transportador (quando contratado pela obra)', type: 'select', hide: true, options: dados.forn.map((f) => ({ v: f.id, l: f.razao })), dica: 'Em branco, vale o dono do veículo no cadastro de veículos de terceiros.' },

@@ -35,7 +35,7 @@ export default function OutrosCustos() {
         { k: 'descricao', label: 'Imóvel', req: true }, { k: 'endereco', label: 'Endereço', hide: true },
         { k: 'fornecedor_id', label: 'Locador (fornecedor)', type: 'select', req: true, options: (forn || []).map((f) => ({ v: f.id, l: f.razao })) },
         { k: 'valor_mensal', label: 'Aluguel mensal', type: 'money', req: true }, { k: 'dia_vencimento', label: 'Dia do vencimento', type: 'number', req: true, def: 10, dica: 'Do mês seguinte ao de competência.' },
-        { k: 'capacidade', label: 'Vagas', type: 'number' }, { k: 'inicio', label: 'Início', type: 'date', req: true, def: hojeISO }, { k: 'fim', label: 'Fim', type: 'date', fmt: (x) => (x ? dataBR(x) : 'em vigor') },
+        { k: 'uso', label: 'Uso', lista: ['Alojamento', 'Escritório', 'Canteiro', 'Depósito', 'Refeitório', 'República de encarregados'], dica: 'Para que o imóvel é usado.' }, { k: 'capacidade', label: 'Vagas', type: 'number' }, { k: 'inicio', label: 'Início', type: 'date', req: true, def: hojeISO }, { k: 'fim', label: 'Fim', type: 'date', fmt: (x) => (x ? dataBR(x) : 'em vigor') },
         { k: 'servico', label: 'Serviço', type: 'select', req: true, def: 'C.INDIRETO', hide: true, options: servicos.map((s) => ({ v: s.codigo, l: s.codigo })) },
         { k: 'cc', label: 'CC', type: 'select', req: true, def: 'CC0016', hide: true, options: ccs.map((c) => ({ v: c.codigo, l: `${c.codigo} · ${c.nome}` })) },
         { k: 'contrato_path', label: 'Contrato', type: 'file', bucket: 'anexos', pasta: `${obra.id}/alojamentos` }, { k: 'obs', label: 'Observação', hide: true }]} />}
