@@ -43,6 +43,9 @@ select pg_temp.deve_falhar('update indices set valor = 500 where mes = ''2025-11
 insert into indices values ('pav', '2026-12-01', 449.1); select pg_temp.confere(true, 'financeiro cadastra o índice de mês ainda aberto');
 select pg_temp.como('d'); update indices set valor = 446.8 where mes = '2026-11-01';
 select pg_temp.confere((select usuario_nome = 'diretor@teste' and antes->>'valor' = '446.752' from auditoria where tabela = 'indices' and acao = 'UPDATE' order by id desc limit 1), 'alteração do diretor fica na auditoria com o valor anterior');
+-- mês de referência do reajuste no planejamento: o último índice lançado até janeiro do ano do plano
+select pg_temp.confere(reajuste_mes_ref('pav', '2027-01-01') = '2026-12-01' and reajuste_mes_ref('pav', '2026-11-15') = '2026-11-01' and reajuste_mes_ref('grupo sem índice', '2027-01-01') = '2027-01-01',
+  'sem o índice de janeiro lançado, o plano usa o último índice disponível (e não o preço inicial)');
 select set_config('role', 'anon', false), set_config('request.jwt.claim.sub', '', false);
 select pg_temp.deve_falhar('select reajuste_fator(gen_random_uuid(), ''pav'', ''2026-11-01'')', 'visitante sem login chamar a função de reajuste');
 reset role;

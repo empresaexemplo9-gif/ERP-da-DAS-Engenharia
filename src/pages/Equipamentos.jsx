@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { sb, q, todos } from '../lib/sb'
 import { Crud } from '../lib/Crud'
-import { useDados, Erro, num, brl, dataBR, hojeISO, fimDoMes, soma, tentar, Selo, Carregando, avisar, confirmar, perguntar, MESES } from '../lib/util'
+import { useDados, Erro, num, brl, dataBR, mesBR, hojeISO, fimDoMes, soma, tentar, Selo, Carregando, avisar, confirmar, perguntar, MESES } from '../lib/util'
 import { useApp } from '../App'
 import { Anexos } from '../lib/Anexos'
 import { FolgaAviso } from '../lib/FolgaAviso'
@@ -56,7 +56,7 @@ export default function Equipamentos() {
   const foraPadrao = (r) => r.cons != null && r.e.consumo_padrao && (r.odo ? r.cons < r.e.consumo_padrao * (1 - desvio) : r.cons > r.e.consumo_padrao * (1 + desvio))
   const porServico = Object.entries(dados.ap.reduce((m, x) => { const k = x.servico; m[k] = m[k] || { h: 0, p: 0, d: 0, l: 0 }; m[k].h += Number(x.horas_trab); m[k].p += Number(x.horas_paradas); m[k].d += Number(x.horas_disposicao || 0); m[k].l += Number(x.litros); return m }, {}))
   const porMotivo = Object.entries(dados.ap.filter((x) => Number(x.horas_paradas) > 0).reduce((m, x) => { const k = x.motivo_parada || 'Sem motivo informado'; m[k] = (m[k] || 0) + Number(x.horas_paradas); return m }, {})).sort((a, b) => b[1] - a[1])
-  const fechar = async () => (await confirmar(`O custo de equipamentos de ${mes} será gerado a partir dos apontamentos. Uma medição anterior do mesmo mês é substituída.`, { titulo: 'Fechar medição de equipamentos', ok: 'Gerar custo' })) &&
+  const fechar = async () => (await confirmar(`O custo de equipamentos de ${mesBR(mes)} será gerado a partir dos apontamentos. Uma medição anterior do mesmo mês é substituída.`, { titulo: 'Fechar medição de equipamentos', ok: 'Gerar custo' })) &&
     tentar(async () => { const k = await q(sb.rpc('equip_fechar_medicao', { p_obra: obra.id, p_comp: comp })); avisar(`${k} lançamento(s) de custo gerado(s) por equipamento e serviço.`, 'ok') }, recarregar)
 
   return (
@@ -68,7 +68,7 @@ export default function Equipamentos() {
       {aba === 'mod' && <Modelos />}
       {aba === 'abast' && <Abastecimentos mes={mes} eqs={dados.eqs} ops={dados.ops} edita={edita} aoMudar={() => setN(n + 1)} />}
       {aba === 'cartao' && <Cartao mes={mes} eqs={dados.eqs} edita={edita} />}
-      {aba === 'apont' && <Crud key={mes} chave={mes} consulta={(c) => c.gte('data', comp).lte('data', fimDoMes(comp))} table="equip_apontamentos" titulo={'Horas e diesel de ' + mes} filter={{ obra_id: obra.id }} order="data" asc={false} podeEditar={edita} aoMudar={() => setN(n + 1)}
+      {aba === 'apont' && <Crud key={mes} chave={mes} consulta={(c) => c.gte('data', comp).lte('data', fimDoMes(comp))} table="equip_apontamentos" titulo={'Horas e diesel de ' + mesBR(mes)} filter={{ obra_id: obra.id }} order="data" asc={false} podeEditar={edita} aoMudar={() => setN(n + 1)}
         antesSalvar={(r) => { const eqS = dados.eqs.find((e) => e.id === r.equipamento_id); r.horas_manutencao = r.horas_manutencao || 0
           if (r.horas_manutencao > 0 && !r.manut_descricao) throw new Error('Descreva a ocorrência da manutenção mecânica.')
           const semTrab = !(r.horas_trab > 0) && !(r.medidor_ini != null && r.medidor_fim != null && r.medidor_fim > r.medidor_ini) && !(r.litros > 0) && !(r.lubrificante_l > 0) && !(r.horas_manutencao > 0)
@@ -95,7 +95,7 @@ export default function Equipamentos() {
       {aba === 'med' && eh('diretor', 'engenheiro', 'controller') && <EquipPlano key={'ep' + comp + n} obra={obra} comp={comp} mes={mes} />}
       {aba === 'med' && <EquipServico obra={obra} ano={Number(mes.slice(0, 4))} eqs={dados.eqs} podePreco={eh('diretor')} />}
       {aba === 'med' && <section className="bloco">
-        <div className="bloco-topo"><h3>Medição de {mes}: próprio e alugado geram custo</h3>{edita && <button onClick={fechar}>Fechar medição do mês → custo</button>}</div>
+        <div className="bloco-topo"><h3>Medição de {mesBR(mes)}: próprio e alugado geram custo</h3>{edita && <button onClick={fechar}>Fechar medição do mês → custo</button>}</div>
         <p className="nota">Período de medição: {dataBR(dados.per.ini)} a {dataBR(dados.per.fim)}. Depois de fechada a medição, a última coluna mostra o custo gerado; antes, uma prévia pela mesma regra (mensal proporcional aos dias na obra; diária por dia trabalhado, dividida entre os serviços do dia). Locação por hora paga o maior entre horas trabalhadas e garantia. Equipamento próprio é cobrado pelo aluguel interno. O custo vai para o CC do equipamento, no serviço apontado.</p>
         <table><thead><tr><th>Equipamento</th><th>Propriedade</th><th className="dir">Horas</th><th className="dir">Paradas</th><th className="dir">Disponib.</th><th className="dir">Diesel (L)</th><th className="dir">Consumo real</th><th className="dir">Padrão</th><th className="dir">Planejado</th><th className="dir">Diesel (R$)</th><th className="dir">Lubrif. (R$)</th><th className="dir">Manutenção (R$)</th><th className="dir">Valor unitário</th><th className="dir">Medição</th></tr></thead><tbody>
           {resumo.map((r) => { const { e, h, l, par, cons, valor, c, odo } = r; return <tr key={e.id}><td>{e.codigo} · {e.descricao}</td><td>{e.propriedade === 'proprio' ? 'Próprio' : 'Alugado'}</td>
@@ -178,7 +178,7 @@ function EquipPlano({ obra, comp, mes }) {
   if (erro) return <Erro msg={erro} />
   if (!dados) return null
   const cor = (v) => 'dir ' + (v > 0.005 ? 'neg' : v < -0.005 ? 'pos' : '')
-  return (<section className="bloco"><div className="bloco-topo"><h3>Equipamentos por serviço em {mes}: planejado × realizado</h3></div>
+  return (<section className="bloco"><div className="bloco-topo"><h3>Equipamentos por serviço em {mesBR(mes)}: planejado × realizado</h3></div>
     <div className="rolagem"><table><thead><tr><th>Serviço</th><th className="dir">Planejado (30 dias)</th><th className="dir">Ajustado pela produção</th><th className="dir">Realizado</th><th className="dir">Medido (locação aprovada)</th><th className="dir">Efeito da produção</th><th className="dir">Desvio de custo</th><th className="dir">· efeito do preço</th><th className="dir">· efeito das horas</th>
       <th className="dir">Diesel e lubrificante</th><th className="dir">Manutenção</th><th className="dir">Horas previstas</th><th className="dir">Horas apontadas</th><th className="dir">R$/h previsto</th><th className="dir">R$/h realizado</th></tr></thead>
       <tbody>{dados.map((r) => <tr key={r.servico}><td>{r.servico}</td><td className="dir">{brl(r.planejado)}</td><td className="dir">{brl(r.ajustado)}</td><td className="dir"><b>{brl(r.realizado)}</b></td><td className="dir">{Number(r.medido) ? brl(r.medido) : '—'}</td>

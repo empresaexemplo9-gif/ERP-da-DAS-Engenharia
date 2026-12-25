@@ -27,12 +27,13 @@ export default function Financeiro() {
   const [det, setDet] = useState(null); const [bol, setBol] = useState(null); const [cv, setCv] = useState(null)   // detalhe do título, boleto em registro e conciliação com vários títulos
   const { dados, erro, recarregar } = useDados(async () => {
     const pEmp = emp === 'principal' ? null : emp
-    const [comps, tit, contasTodas, movs, meds, extrato, caixa, repor, emps, info, boletos, anexos, obs] = await Promise.all([
+    const [comps, tit, contasTodas, movs, meds, extrato, caixa, repor, cx, emps, info, boletos, anexos, obs] = await Promise.all([
       todos(() => sb.from('fin_comprovantes').select('origem, origem_id, path').order('origem').order('origem_id')).catch(() => []),
       todos(() => (emp ? sb.rpc('fin_titulos_cnpj', { p_empresa: pEmp }) : sb.rpc('fin_titulos', { p_obra: todas ? null : obra.id })).order('origem').order('origem_id').order('vencimento').order('valor')), q(sb.from('fin_contas').select('*').order('nome')), todos(() => sb.from('fin_movimentos').select('*').order('data', { ascending: false }).order('id')),
       q(sb.from('medicoes').select('id, nf_data, medicao_nf(*)')), Promise.all([0, 1000].map((i) => q(sb.from('fin_extrato').select('*').order('data', { ascending: false }).order('id').range(i, i + 999)))).then((p) => p.flat()),
       todos(() => sb.from('lancamentos_custo').select('*').eq('obra_id', obra.id).eq('origem', 'caixa').eq('cancelado', false).order('data', { ascending: false }).order('id')),
       q(sb.rpc('caixa_a_repor', { p_obra: obra.id })),
+      q(sb.rpc('caixa_saldo', { p_obra: obra.id })).then((r) => (Array.isArray(r) ? r[0] : r)).catch(() => null),
       sb.from('empresas_cnpj').select('id, razao, cnpj').eq('ativo', true).order('razao').then((r) => r.data || []),
       // o que acompanha cada título: dados bancários, mês de referência, centro de custo, ordens de compra e documentos; boletos registrados; anexos e observações do financeiro
       todos(() => sb.rpc('fin_titulos_info', { p_obra: null }).order('origem').order('origem_id')).catch(() => []), q(sb.rpc('fin_boletos_lista')).catch(() => []),
@@ -42,7 +43,7 @@ export default function Financeiro() {
     // o saldo de uma conta bancária não depende do filtro: usa todos os títulos pagos nela, de qualquer obra ou empresa
     const titBanco = emp || !todas ? await todos(() => sb.rpc('fin_titulos', { p_obra: null }).order('origem').order('origem_id').order('vencimento').order('valor')) : tit
     const contas = emp ? contasTodas.filter((c) => (emp === 'principal' ? !c.empresa_cnpj_id : c.empresa_cnpj_id === emp)) : contasTodas
-    return { tit, titBanco, contas, movs, meds, extrato, caixa, repor: Number(repor) || 0, comps, emps, info, boletos: boletos || [], anexos, obs }
+    return { tit, titBanco, contas, movs, meds, extrato, caixa, repor: Number(repor) || 0, cx, comps, emps, info, boletos: boletos || [], anexos, obs }
   }, [obra.id, todas, emp])
   if (erro) return <Erro msg={erro} />
   if (!dados) return <Carregando />
@@ -341,10 +342,11 @@ export default function Financeiro() {
         <div className="bloco-topo"><h3>Caixa da obra {obra.codigo}</h3>{dados.repor > 0.005 && <button onClick={gerarReposicao}>Gerar reposição de {brl(dados.repor)}</button>}</div>
         <div className="cartoes">
           <div className="kpi"><span>Fundo fixo</span><b>{brl(obra.caixa_fundo)}</b><small>definido em Cadastros → Obras</small></div>
-          <div className={'kpi' + (dados.repor > 0.005 ? ' destaque' : '')}><span>Despesas a repor</span><b>{brl(dados.repor)}</b></div>
-          <div className="kpi"><span>Disponível no caixa</span><b className={obra.caixa_fundo - dados.repor < 0 ? 'neg' : ''}>{brl(obra.caixa_fundo - dados.repor)}</b></div>
+          <div className={'kpi' + (dados.repor > 0.005 ? ' destaque' : '')}><span>Despesas a repor</span><b>{brl(dados.repor)}</b><small>gastas e ainda sem título de reposição</small></div>
+          {dados.cx && <div className={'kpi' + (Number(dados.cx.aguardando) > 0.005 ? ' destaque' : '')}><span>Reposição aguardando pagamento</span><b>{brl(dados.cx.aguardando)}</b><small>título gerado, em contas a pagar</small></div>}
+          {dados.cx && <div className="kpi"><span>Saldo em mãos na obra</span><b className={Number(dados.cx.saldo) < 0 ? 'neg' : ''}>{brl(dados.cx.saldo)}</b><small>entregue {brl(dados.cx.entregue)} − gasto {brl(dados.cx.gasto)}</small></div>}
         </div>
-        <p className="nota">As pequenas despesas são lançadas pela obra em “Terceiros, caixa e ajustes”, com origem “Caixa da obra”, e já entram no custo. A reposição cria um título em contas a pagar e não gera custo de novo.</p>
+        <p className="nota">As pequenas despesas são lançadas pela obra em “Terceiros, caixa e ajustes”, com origem “Caixa da obra”, e já entram no custo. A reposição cria um título em contas a pagar e não gera custo de novo; quando o título é pago, o valor entra sozinho no dinheiro entregue à obra e o saldo em mãos volta ao fundo fixo.</p>
         <div className="rolagem"><table><thead><tr><th>Data</th><th>Descrição</th><th>Serviço</th><th>CC</th><th>Documento</th><th className="dir">Valor</th><th>Lançado por</th></tr></thead><tbody>
           {dados.caixa.map((l) => <tr key={l.id}><td>{dataBR(l.data)}</td><td>{l.descricao}</td><td>{l.servico}</td><td>{l.cc}</td><td>{l.ref || '—'}</td><td className="dir">{brl(l.valor)}</td><td>{l.criado_por_nome || '—'}</td></tr>)}
           {!dados.caixa.length && <tr><td colSpan="7" className="vazio">Nenhuma despesa de caixa lançada nesta obra.</td></tr>}</tbody></table></div>

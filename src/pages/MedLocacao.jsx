@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { sb, q } from '../lib/sb'
-import { useDados, Erro, Carregando, Selo, Modal, brl, num, dataBR, dataHora, tentar, avisar, confirmar, perguntar } from '../lib/util'
+import { useDados, Erro, Carregando, Selo, Modal, brl, num, dataBR, mesBR, dataHora, tentar, avisar, confirmar, perguntar } from '../lib/util'
 import { useApp } from '../App'
 import { situacaoVal } from './Checklist'
 
@@ -35,7 +35,7 @@ export default function MedLocacao({ comp, mes }) {
   const chk = (c) => (c ? <>{dataBR(c.data_hora)} · medidor {num(c.medidor)}<br /><small className="nota">{VAL[situacaoVal(c, obra.chk_prazo_dias)]}</small></> : <small className="nota">sem checklist</small>)
   return (
     <section className="bloco">
-      <div className="bloco-topo"><h3>Medições de locação de {mes}</h3>{edita && <button className="sec" onClick={gerar}>Gerar ou atualizar medições</button>}</div>
+      <div className="bloco-topo"><h3>Medições de locação de {mesBR(mes)}</h3>{edita && <button className="sec" onClick={gerar}>Gerar ou atualizar medições</button>}</div>
       <p className="nota">Uma medição por equipamento alugado, com o valor apurado nos apontamentos. Locação mensal paga só os dias em que o equipamento esteve na obra (checklists de entrada e saída e período de locação).
         Enquanto a medição não é aprovada pelo engenheiro e pelo diretor, a conta a pagar ao locador não aparece no financeiro.</p>
       <div className="rolagem"><table>
@@ -49,7 +49,7 @@ export default function MedLocacao({ comp, mes }) {
           <td><Selo tom={ST[m.status][1]}>{ST[m.status][0]}</Selo>{m.motivo && aberta(m) && <><br /><small className="nota">{m.motivo}</small></>}{m.aprovado_por && <><br /><small className="nota">{m.aprovado_por} · {dataHora(m.aprovado_em)}</small></>}</td>
           <td className="acoes">{edita && aberta(m) && <><button className="link" onClick={() => setAb(m)}>Preencher</button><button className="link" onClick={() => transicao(m, 'enviar')}>Enviar</button><button className="link perigo" onClick={() => transicao(m, 'cancelar')}>Cancelar</button></>}
             {((m.status === 'aguardando_engenheiro' && eh('engenheiro', 'diretor')) || (m.status === 'aguardando_diretor' && eh('diretor'))) && <><button className="link" onClick={() => transicao(m, 'aprovar')}>Aprovar</button><button className="link" onClick={() => transicao(m, 'devolver')}>Devolver</button></>}</td></tr>)}
-          {!dados.length && <tr><td colSpan="11" className="vazio">Nenhuma medição de locação neste mês. Primeiro use “Fechar medição do mês → custo”, no quadro “Medição de {mes}” mais abaixo nesta tela; depois, “Gerar ou atualizar medições”.</td></tr>}</tbody>
+          {!dados.length && <tr><td colSpan="11" className="vazio">Nenhuma medição de locação neste mês. Primeiro use “Fechar medição do mês → custo”, no quadro “Medição de {mesBR(mes)}” mais abaixo nesta tela; depois, “Gerar ou atualizar medições”.</td></tr>}</tbody>
       </table></div>
       {ab && <Preencher m={ab} obra={obra} onClose={() => { setAb(null); recarregar() }} />}
     </section>

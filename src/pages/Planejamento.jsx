@@ -62,6 +62,10 @@ export default function Planejamento() {
     const r = await q(sb.from('planejamentos').insert({ obra_id: obra.id, ano, versao, nome: versao === 1 ? 'Proposta inicial' : 'Versão ' + versao }).select().single())
     setSel(r.id)
   }, recarregar)
+  // serviço com custo e sem faturamento: depois de aprovado o plano não muda mais, então avisa antes de enviar
+  const enviar = async () => { const sem = servs.filter((s) => s.servico !== 'C.INDIRETO' && Number(s.custo_total) > 0 && !(Number(s.faturamento) > 0)).map((s) => s.servico)
+    if (sem.length && !(await confirmar(`Sem faturamento no plano: ${sem.join(', ')}. Depois de aprovado, o planejamento fica congelado e as comparações do ano (RD e projeção) usam esse valor. Se esses serviços são medidos no contrato, use “Puxar faturamento do contrato” antes de enviar.`, { titulo: 'Serviço com custo e sem faturamento', ok: 'Enviar assim mesmo', perigo: true }))) return
+    acao('enviar') }
   const acao = async (a, msg) => { if (!msg || await confirmar(msg, { titulo: 'Aprovar planejamento', ok: 'Aprovar e congelar' })) tentar(() => q(sb.rpc('plan_transicao', { p_id: pl.id, p_acao: a })), recarregar) }
   const duplicar = async () => { const r = await perguntar('Duplicar versão', [{ k: 'nome', label: 'Nome da nova versão', req: true, def: pl.nome + ' (cópia)' }], { msg: 'A cópia nasce como rascunho editável; a versão original não é alterada.', ok: 'Duplicar' })
     if (r) tentar(async () => { const id = await q(sb.rpc('plan_duplicar', { p_id: pl.id, p_nome: r.nome })); setSel(id) }, recarregar) }
@@ -72,7 +76,7 @@ export default function Planejamento() {
     tentar(async () => { const v = await q(sb.rpc('plan_faturamento', { p_plan: pl.id, p_base: r.base })); avisar(`Faturamento do plano: ${brl(v)}.`, 'ok') }, recarregar) }
   const distribuir = async () => (await confirmar('Cada serviço com mês de início é distribuído pelos meses conforme os dias corridos (30 por mês): percentual de custo, de faturamento, quantidade física e dias trabalhados. A distribuição digitada desses serviços é substituída.', { titulo: 'Distribuir pelos meses', ok: 'Distribuir' })) &&
     tentar(async () => { const n = await q(sb.rpc('plan_distribuir', { p_plan: pl.id })); avisar(n ? `${n} serviço(s) distribuído(s).` : 'Nenhum serviço tem mês de início e produção por dia. Informe-os no plano de ataque.', n ? 'ok' : 'alerta') }, recarregar)
-  const doSaldo = async () => (await confirmar(`Cria um rascunho para ${ano} a partir do plano aprovado mais recente de ano anterior: cada serviço entra com a quantidade que ainda falta medir no contrato, com os mesmos recursos e preços para você atualizar.`, { titulo: `Planejamento de ${ano} pelo saldo`, ok: 'Criar' })) &&
+  const doSaldo = async () => (await confirmar(`Cria um rascunho para ${ano} a partir do plano aprovado mais recente de ano anterior: cada serviço entra com a quantidade que ainda falta medir no contrato e o faturamento desse saldo (preço reajustado pelo último índice lançado até janeiro, com o deságio), com os mesmos recursos e preços para você atualizar.`, { titulo: `Planejamento de ${ano} pelo saldo`, ok: 'Criar' })) &&
     tentar(async () => { const id = await q(sb.rpc('plan_do_saldo', { p_obra: obra.id, p_ano: ano })); setSel(id)
       const obs = (await sb.from('planejamentos').select('obs').eq('id', id).single()).data?.obs || ''; const i = obs.indexOf('Mantidos com a quantidade')
       if (i >= 0) avisar(obs.slice(i) + ' Confira a quantidade desses serviços no plano de ataque.', 'alerta') }, recarregar)
@@ -135,7 +139,7 @@ export default function Planejamento() {
         <section className="bloco">
           <div className="bloco-topo">
             <h3>v{pl.versao} · {pl.nome} <Selo tom={TOM[pl.status]}>{ROT[pl.status]}</Selo></h3>
-            {eh('diretor', 'engenheiro') && pl.status === 'rascunho' && <button onClick={() => acao('enviar')}>Enviar para aprovação</button>}
+            {eh('diretor', 'engenheiro') && pl.status === 'rascunho' && <button onClick={enviar}>Enviar para aprovação</button>}
             {eh('diretor') && pl.status === 'enviado' && <>
               <button onClick={() => acao('aprovar', 'Aprovar este planejamento? Depois de aprovado ele fica congelado e nunca mais pode ser alterado.')}>Aprovar e congelar</button>
               <button className="sec" onClick={() => acao('devolver')}>Devolver</button></>}

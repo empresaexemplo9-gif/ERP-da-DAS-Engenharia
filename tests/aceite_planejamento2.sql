@@ -52,6 +52,7 @@ select pg_temp.confere((select ano = 2027 and status = 'rascunho' and versao = 1
   and (select quantidade = 40 from plan_servicos where plan_id = (select id from n) and servico = 'SER.PAV'), 'plano de 2027 nasce como rascunho, com SER.PAV = saldo a medir de 40 un');
 select pg_temp.confere((select count(*) from plan_recursos pr join plan_servicos ps on ps.id = pr.plan_servico_id where ps.plan_id = (select id from n))
   = (select count(*) from plan_recursos pr join plan_servicos ps on ps.id = pr.plan_servico_id join planejamentos p on p.id = ps.plan_id where p.status = 'aprovado'), 'os recursos e preços do plano aprovado são copiados');
+select pg_temp.confere((select sum(faturamento) = 40000 from plan_servicos where plan_id = (select id from n)), 'o plano pelo saldo já nasce com o faturamento do saldo, sem precisar puxar');
 select pg_temp.confere(plan_faturamento((select id from n)) = 40000, 'e o faturamento do novo plano é o do saldo');
 -- garantia de horas na linha de equipamento e preço reajustado por item
 insert into plan_recursos (id, plan_servico_id, cc, tipo, descricao, base, quantidade, coef, preco, garantia_h) select '9a9a9a9a-0000-0000-0000-000000000001', ps.id, 'CC0033', 'equipamento', 'Rolo com garantia de 200 h', 'dia', 1, 2, 100, 200 from plan_servicos ps where ps.plan_id = (select id from n) and ps.producao_dia > 0 limit 1;

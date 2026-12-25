@@ -24,6 +24,24 @@ select pg_temp.confere((select sum(custo) filter (where cc = 'CC0033') = 2400 an
 select pg_temp.confere((select saldo_qtd = 40 and qtd_exec = 20 from projecao_itens where projecao_id = (select id from pj)), 'a projeção guarda quanto do saldo já está executado e aguardando medição');
 select pg_temp.confere((select custo = 5000 from c where mes = 12 and cc = 'CC0001') and (select custo = 700 from c where mes = 12 and cc = 'CC0028')
   and (select coalesce(sum(custo), 0) = round(20000 * (select p from ip) / 100, 2) from c where mes = 12 and cc = 'CC0030'), 'indireto mensal do plano (R$ 5.000), adm. central de 3,5% (R$ 700) e impostos pela taxa vigente');
+-- serviço do contrato sem faturamento no plano: o custo acompanha o percentual do saldo (e não o custo mensal repetido em todo mês em aberto)
+reset role; select set_config('request.jwt.claim.sub','',false);
+create temp table fat0 as select id, faturamento from plan_servicos where servico = 'SER.PAV' and plan_id = (select id from planejamentos where status = 'aprovado' and ano = 2026 and obra_id = (select id from o));
+set session_replication_role = replica;   -- só no teste: simula um plano aprovado que ficou sem faturamento
+update plan_servicos set faturamento = 0 where id in (select id from fat0);
+set session_replication_role = origin;
+select pg_temp.como('e');
+create temp table c0 as select * from projecao_custo_cc((select id from pj)); grant select on c0 to authenticated;
+select pg_temp.confere((select sum(custo) filter (where cc = 'CC0033') = 6000 and sum(custo) filter (where cc = 'CC0031') = 4000 and sum(custo) filter (where cc = 'CC0045') = 7500 from c0 where mes = 12 and servico = 'SER.PAV'),
+  'plano sem faturamento no serviço: dezembro leva 25% do custo de cada recurso (50% do saldo, metade já executada)');
+select pg_temp.confere((select sum(custo) filter (where cc = 'CC0033') = 3000 and sum(custo) filter (where cc = 'CC0031') = 2000 and sum(custo) filter (where cc = 'CC0045') = 3750 from c0 where mes = 11 and servico = 'SER.PAV'),
+  'e novembro leva 12,5% (25% do saldo, metade já executada)');
+select pg_temp.confere((select coalesce(sum(custo), 0) = 0 from c0 where servico = 'SER.PAV' and mes not in (11, 12)), 'e mês sem saldo distribuído não recebe custo do serviço');
+reset role; select set_config('request.jwt.claim.sub','',false);
+set session_replication_role = replica;
+update plan_servicos p set faturamento = f.faturamento from fat0 f where f.id = p.id;
+set session_replication_role = origin;
+select pg_temp.como('e');
 select pg_temp.confere(projecao_aplicar_custo((select id from pj)) = (select sum(custo) from c), 'aplicar o custo devolve o total dos meses em aberto');
 select pg_temp.confere((select custo = (select sum(custo) from c where mes = 12) from projecao_meses where projecao_id = (select id from pj) and mes = 12)
   and (select custo = 0 from projecao_meses where projecao_id = (select id from pj) and mes = 10), 'o custo de cada mês em aberto passa a ser o calculado; mês sem faturamento projetado fica zerado');

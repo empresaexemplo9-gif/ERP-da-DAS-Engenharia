@@ -8,6 +8,7 @@ export default function OutrosCustos() {
   const { obra, servicos, ccs, eh } = useApp()
   const { dados: forn } = useDados(() => q(sb.from('fornecedores').select('id, razao').order('razao')), [])
   const { dados: cx, recarregar: recx } = useDados(() => q(sb.rpc('caixa_saldo', { p_obra: obra.id })).then((r) => (Array.isArray(r) ? r[0] : r)), [obra.id])
+  const { dados: pagas } = useDados(() => q(sb.rpc('caixa_reposicoes_pagas', { p_obra: obra.id })).catch(() => []), [obra.id])
   const [mesAloj, setMesAloj] = useState(hojeISO().slice(0, 7)); const [v, setV] = useState(0)
   const gerarAloj = () => tentar(async () => { const n = await q(sb.rpc('alojamento_gerar', { p_obra: obra.id, p_comp: mesAloj + '-01' })); avisar(n ? `${n} aluguel(éis) lançado(s) no custo e nas contas a pagar.` : 'Nenhum aluguel novo: os imóveis vigentes já foram lançados neste mês.', 'ok') }, () => setV((x) => x + 1))
   const soCaixa = eh('adm')   // o ADM da obra lança só o caixa da obra
@@ -17,13 +18,18 @@ export default function OutrosCustos() {
       <p className="nota">Custos que não nascem de NF de fornecedor: folha do mês (resumo por serviço e CC), medições de terceiros, caixa da obra e ajustes. Toda despesa do caixa precisa do comprovante anexado; o saldo em mãos é o que foi entregue ao responsável menos o que foi gasto.
         A medição de equipamentos é gerada na tela “Equipamentos e diesel”. A medição de terceiro e a locação de equipamento alugado viram conta a pagar no financeiro. A competência é a data do lançamento. Correções são feitas por cancelamento (exclusão lógica).</p>
       {cx && <div className="cartoes">
-        <div className="kpi"><span>Caixa da obra · entregue</span><b>{brl(cx.entregue)}</b><small>{cx.ultima_reposicao ? 'última reposição em ' + dataBR(cx.ultima_reposicao) : 'nenhuma reposição registrada'}</small></div>
-        <div className="kpi"><span>Gasto com comprovante</span><b>{brl(cx.gasto)}</b></div>
+        <div className="kpi"><span>Caixa da obra · entregue</span><b>{brl(cx.entregue)}</b><small>{cx.ultima_reposicao ? 'última entrega ou reposição em ' + dataBR(cx.ultima_reposicao) : 'nenhuma entrega registrada'}{Number(cx.reposto) > 0 ? ' · ' + brl(cx.reposto) + ' em reposições pagas pelo financeiro' : ''}</small></div>
+        <div className="kpi"><span>Gasto com comprovante</span><b>{brl(cx.gasto)}</b>{Number(cx.a_repor) > 0.005 || Number(cx.aguardando) > 0.005 ? <small>{[Number(cx.a_repor) > 0.005 && brl(cx.a_repor) + ' a repor', Number(cx.aguardando) > 0.005 && brl(cx.aguardando) + ' de reposição aguardando pagamento'].filter(Boolean).join(' · ')}</small> : null}</div>
         <div className={'kpi' + (Number(cx.saldo) < 0 ? ' destaque' : '')}><span>Saldo em mãos</span><b>{brl(cx.saldo)}</b><small>fundo fixo da obra: {brl(cx.fundo)}</small></div>
       </div>}
       <Crud table="caixa_reposicoes" titulo="Caixa da obra: dinheiro entregue ao responsável" filter={{ obra_id: obra.id }} order="data" asc={false} podeEditar={eh('diretor', 'controller')} aoMudar={recx} vazio="Nenhuma entrega de dinheiro registrada." cols={[
         { k: 'data', label: 'Data', type: 'date', req: true, def: hojeISO }, { k: 'valor', label: 'Valor entregue', type: 'money', req: true }, { k: 'responsavel', label: 'Responsável pelo caixa', req: true },
         { k: 'documento', label: 'Documento (PIX, cheque, recibo)' }, { k: 'obs', label: 'Observação', hide: true }, { k: 'criado_por', label: 'Registrado por', ro: true }]} />
+      {pagas && pagas.length > 0 && <section className="bloco"><div className="bloco-topo"><h3>Caixa da obra: reposições pagas pelo financeiro</h3></div>
+        <p className="nota">Entram sozinhas no dinheiro entregue quando o título de reposição é pago em contas a pagar. Não registre a mesma entrega de novo no quadro acima: ele é só para o fundo inicial e para entregas feitas fora do contas a pagar.</p>
+        <div className="rolagem"><table><thead><tr><th>Pago em</th><th>Título</th><th>Forma</th><th>Conta</th><th className="dir">Valor</th><th>Pago por</th></tr></thead><tbody>
+          {pagas.map((x, i) => <tr key={i}><td>{dataBR(x.data)}</td><td>{x.descricao}</td><td>{x.forma || '—'}</td><td>{x.conta || '—'}</td><td className="dir">{brl(x.valor)}</td><td>{x.por || '—'}</td></tr>)}</tbody></table></div>
+      </section>}
       {<Crud table="alojamentos" titulo="Alojamentos e imóveis alugados" filter={{ obra_id: obra.id }} order="inicio" asc={false} podeEditar={eh('diretor', 'engenheiro', 'controller', 'adm')} vazio="Nenhum imóvel alugado nesta obra."
         cols={[
         { k: 'descricao', label: 'Imóvel', req: true }, { k: 'endereco', label: 'Endereço', hide: true },

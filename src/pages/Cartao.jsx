@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { sb, q, todos } from '../lib/sb'
-import { useDados, Erro, Carregando, Selo, Modal, brl, num, dataBR, fimDoMes, soma, tentar, avisar, confirmar, perguntar } from '../lib/util'
+import { useDados, Erro, Carregando, Selo, Modal, brl, num, dataBR, mesBR, fimDoMes, soma, tentar, avisar, confirmar, perguntar } from '../lib/util'
 import { lerCartaoCombustivel } from '../lib/importar'
 import { useApp } from '../App'
 
@@ -58,7 +58,7 @@ export default function Cartao({ mes, eqs, edita }) {
   return (
     <>
       <section className="bloco">
-        <div className="bloco-topo"><h3>Cartão combustível × diesel apontado · {mes}</h3>
+        <div className="bloco-topo"><h3>Cartão combustível × diesel apontado · {mesBR(mes)}</h3>
           {edita && <><input ref={arq} type="file" accept=".csv,.txt" hidden onChange={abrir} aria-label="Arquivo do cartão combustível" /><button onClick={() => arq.current.click()}>Importar extrato (CSV)</button><button className="sec" onClick={manual}>Lançar manualmente</button></>}</div>
         <div className="cartoes">
           <div className="kpi"><span>Litros no cartão</span><b>{num(soma(dados.conf, (c) => c.litros_cartao))} L</b></div>
@@ -76,7 +76,7 @@ export default function Cartao({ mes, eqs, edita }) {
         </table></div>
         <p className="nota">Diferença positiva = o cartão registrou mais litros do que o campo apontou. Em vermelho, diferença acima de 5%. O extrato serve só para conferência: o custo do combustível entra pela fatura da operadora, em “Compras e NF”.</p>
       </section>
-      <section className="bloco"><div className="bloco-topo"><h3>Transações do cartão em {mes}</h3></div>
+      <section className="bloco"><div className="bloco-topo"><h3>Transações do cartão em {mesBR(mes)}</h3></div>
         <div className="rolagem"><table>
           <thead><tr><th>Data</th><th>Hora</th><th>Placa / frota</th><th>Equipamento</th><th>Serviço</th><th className="dir">Litros</th><th className="dir">Valor</th><th className="dir">R$/L</th><th className="dir">Medidor</th><th>Posto</th><th>Produto</th><th>Motorista</th><th /></tr></thead>
           <tbody>{dados.trans.map((t) => <tr key={t.id}><td>{dataBR(t.data)}</td><td>{t.hora || ''}</td><td>{t.placa}</td>

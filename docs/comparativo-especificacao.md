@@ -19,8 +19,8 @@ Legenda: ✅ atendido · ⚙ atendido como regra configurável (padrão igual ao
 Uma terceira auditoria, com cinco leitores independentes cobrindo as 1.084 linhas e os anexos, apontou mais 45 lacunas (nenhuma estava nesta lista). As 45 foram fechadas (lotes 23 a 25).
 Não há ponto em aberto sem dependência do cliente; 2 estão atendidos em parte (fotos na página do dono, à espera de um teste com foto real, e senha forte/2FA, checadas só na tela), e cerca de 25 definições dependem da DAS.
 
-**Como foi conferido.** Cada lote tem teste de aceite no banco (82 roteiros em `tests/`), e as funções em produção foram comparadas com as testadas.
-Em 24/12/2026 os 12 módulos foram ensaiados pelas telas a partir do sistema vazio; o resultado está na seção seguinte.
+**Como foi conferido.** Cada lote tem teste de aceite no banco (83 roteiros em `tests/`), e as funções em produção foram comparadas com as testadas.
+Em 24/12/2026 os 12 módulos foram ensaiados pelas telas a partir do sistema vazio e, em seguida, os fluxos que tinham ficado de fora (férias, 13º, rescisão, caixa da obra, cartão combustível, checklists, subempreiteiros, projeção e usuários); o resultado está na seção seguinte.
 As telas foram abertas num navegador local com a obra fictícia DEMO-001; a função das fotos do checklist foi chamada já publicada; o site publicado não foi aberto nesta revisão, e parte das telas só foi conferida por compilação
 (os casos estão indicados em cada lote de `revisao-especificacao.md`).
 
@@ -60,11 +60,39 @@ as mesmas funções do banco conferidas aqui (as funções alteradas em produç�
 - Contrato: a tabela de quantidades por revisão ganhou a linha com o valor do contrato a preço inicial pela revisão vigente.
 - Equipamentos: a orientação da medição de locação apontava para um quadro “acima” que fica abaixo na tela.
 
-**Não exercitado neste ensaio:** criação de usuário e convite por e-mail (dependem do serviço de autenticação e do serviço de e-mail);
-lançamentos complementares do ponto gravados (só o formulário foi conferido), férias, 13º e rescisão; nota de alimentação com a trava
-de 5%; caixa da obra (só a abertura da aba); cartão combustível e alertas de diesel; checklists de saída e diário e a cadeia de
-subempreiteiros (cobertos no ensaio das 14 seções do documento de funcionalidades, não repetidos); distribuição manual do saldo e
-comparação entre duas projeções salvas.
+### Ensaio complementar: os fluxos que tinham ficado de fora (24 e 25/12/2026)
+
+Os fluxos abaixo não tinham sido percorridos no ensaio dos 12 módulos. Foram feitos agora pelas telas, no mesmo ambiente local, com o
+perfil de cada setor, e os valores foram conferidos com a conta feita à mão. Ao final, os 83 roteiros de aceite do banco passaram.
+
+| Fluxo | O que foi feito nas telas | Resultado |
+|---|---|---|
+| Lançamentos complementares do ponto (seção 8.7) | ADM lança 12 h a 50%, reembolso de passagem e de alimentação, gratificação e desconto, com memória de cálculo; envio, aprovação do engenheiro e folha pelo DP | Sem memória de cálculo não grava; folha confere: HE R$ 180,00, DSR R$ 34,62, bruto R$ 2.824,62, INSS R$ 214,14, IRRF R$ 10,60, líquido R$ 2.499,88, custo R$ 4.295,08 nos centros de custo certos |
+| Férias | Cálculo com a média de variáveis sugerida pelas folhas, aprovação pelo DP | Bruto R$ 3.219,49, INSS R$ 285,16, IRRF R$ 58,71, líquido R$ 2.875,62; os 30 dias aparecem como férias no ponto; conta a pagar vence 2 dias antes do início |
+| 13º salário | 1ª e 2ª parcelas dos dois colaboradores | 1ª parcela sem descontos (R$ 1.207,31 e R$ 147,50); 2ª com INSS (R$ 1.011,17 e R$ 125,37); custo só dos encargos |
+| Rescisão | Dispensa sem justa causa com aviso indenizado, saldo do FGTS, ajuste manual com motivo, recibo e aprovação | Sem o saldo do FGTS não calcula; bruto R$ 4.177,78, multa do FGTS R$ 120,00; ajuste fica registrado com o motivo; colaborador passa a desligado; rescisão e FGTS rescisório no contas a pagar |
+| Nota de alimentação (trava de 5%) | Duas notas com período: uma 3,3% e outra 10% acima do apurado no ponto | Sem período a nota não é aprovada; até 5% passa; acima de 5% só com justificativa registrada |
+| Caixa da obra | Fundo fixo, entrega ao responsável, despesas com comprovante, reposição gerada e paga pelo financeiro | Despesa sem comprovante é recusada; o ADM não registra entrega; saldo em mãos R$ 724,50 e, depois da reposição paga, R$ 1.000,00 (corrigido neste ensaio) |
+| Cartão combustível e alertas de diesel | Consumo padrão no cadastro, abastecimentos dentro e fora do padrão, extrato do cartão importado, placa não reconhecida, lançamento no apontamento, conferência | Consumo de 100 L/h contra padrão de 15 L/h avisa na tela e notifica engenheiro, controller e administrador de equipamentos; importar o mesmo extrato de novo não duplica; transação anterior à entrada do equipamento na obra é recusada; conferência cartão × apontado (514,5 L × 296 L) e 3,06 km/L |
+| Checklists de entrada, diário e saída | Entrada com fotos e assinaturas, diário com item reprovado, saída com comparação | O diário não finaliza sem a foto do item reprovado e abre a ocorrência para a mecânica; a saída compara horímetro e tanque com a entrada, retira o equipamento da obra e abre ocorrência pela diferença de tanque |
+| Subempreiteiros e carreteiros | Contrato com dois itens e retenções, aprovação do diretor, medição do mês puxada das fichas, link e assinatura do terceiro sem login, aprovação do engenheiro e do diretor | Quantidade acima do saldo do contrato é recusada; 971,28 m³·km × R$ 0,90 + 120 m × R$ 45,00 = R$ 6.274,15; retenções de 10% R$ 627,42; a pagar R$ 5.646,73 no financeiro sem redigitar; custo em fretes e em subempreitada; saldo do contrato R$ 45.475,85 |
+| Projeção anual | Plano de 2027 pelo saldo, distribuição manual do saldo, percentual de custo diferente do de faturamento, recálculos, cópia do plano com produção e preço ajustados, duas projeções salvas | Soma acima de 100% é recusada; faturamento Jan R$ 576.360,00, Fev R$ 684.360,00, Mar R$ 480.480,00; custo conferido à mão; linha do tempo com a diferença para a anterior (−R$ 325.190,22 e −R$ 14.744,62); lista automática do que mudou, com observação em cada mudança, congelada junto com a projeção |
+| Usuários e acessos | Conta nova (criada direto no banco local, como o serviço de autenticação faz), liberação pelo diretor, retirada do acesso | Conta nova fica pendente, sem menu e sem ler nenhum dado; o diretor é avisado; a pessoa liberada vê só as telas do setor na obra liberada e não consegue se promover; o diretor não remove o próprio acesso total; tudo na auditoria |
+
+**Corrigido neste ensaio complementar** (migração 0136, em produção):
+
+- Caixa da obra: a reposição paga pelo financeiro não entrava no “dinheiro entregue”, e o saldo em mãos da obra ficava abaixo do real até alguém registrar a mesma entrega à mão; no financeiro, o “disponível no caixa” voltava ao fundo cheio assim que o título era gerado, antes do pagamento. Agora o pagamento (parcial ou final) entra sozinho, o estorno desfaz, a obra vê a lista das reposições pagas e o financeiro vê o que falta repor, o que aguarda pagamento e o saldo em mãos.
+- Planejamento: o plano criado pelo saldo do contrato nascia com o faturamento zerado; se ninguém usasse “Puxar faturamento do contrato”, era aprovado e congelado assim. Agora já nasce com o faturamento do saldo, e o envio avisa quando um serviço tem custo e não tem faturamento.
+- Planejamento: o faturamento do plano usava o índice de janeiro do ano do plano; feito em dezembro ou no começo de janeiro, com esse índice ainda não lançado, o preço saía sem reajuste nenhum. Agora vale o último índice lançado até janeiro.
+- Projeção: serviço do contrato sem faturamento no plano recebia o custo mensal cheio em todos os meses em aberto (no ensaio, R$ 18,5 milhões para um plano de R$ 1,2 milhão). Agora o custo acompanha o percentual do saldo distribuído em cada mês.
+- Projeção: a produção média real “dos últimos 3 meses”, ao lado da produção por dia, olhava só o ano da projeção e vinha vazia na projeção feita no começo do ano. Passa a incluir o ano anterior.
+- Terceiros: as retenções (ISS, INSS e caução) só podiam ser informadas ao criar o contrato. Agora podem ser corrigidas em “Editar dados” enquanto o contrato está em rascunho.
+- Equipamentos: títulos mostravam o mês como “2026-12”; passam a mostrar “Dez/2026”, como o resto do sistema.
+
+**Ainda não exercitado:** o cadastro pela tela “Criar conta” e a troca de senha por e-mail no site publicado, que dependem do serviço de
+autenticação e do serviço de e-mail da produção (não foi criada conta em produção para testar; na cópia local o cadastro foi simulado
+direto no banco); a leitura de documentos por IA, que depende da chave a ser informada pela empresa; a integração com bomba e balança,
+que depende das informações do fabricante.
 
 **Observações deixadas como estão, para decisão da DAS:** horas de manutenção digitadas no apontamento não abrem ocorrência mecânica
 sozinhas (a ocorrência nasce do checklist com item reprovado ou do lançamento manual); na aprovação da medição, o valor da NF em
@@ -92,7 +120,7 @@ unitário reajustado.
 - ✅ Quantidade total por recurso; geradores de diesel e lubrificante, salário com horas extras e leis sociais, locação com garantia, frete e mobilização.
 - ✅ Linha de equipamento com forma de locação, garantia e consumo; quadro de horas e litros previstos.
 - ✅ Quadro de pessoal por função e mês com horas extras previstas; indireto por setor e por centro de custo.
-- ✅ Faturamento pelo saldo a medir ou pela quantidade planejada; resultado por item do contrato; rentabilidade por serviço na comparação de versões.
+- ✅ Faturamento pelo saldo a medir ou pela quantidade planejada; resultado por item do contrato; rentabilidade por serviço na comparação de versões. O plano criado pelo saldo já nasce com o faturamento do saldo, pelo último índice de reajuste lançado até janeiro; o envio avisa quando há serviço com custo e sem faturamento.
 - ✅ Setor também no cadastro das equipes.
 - ⚙ Configurável: imposto do planejado (digitado ou pelo módulo de impostos); negociações de preço registradas por obra, com aprovação do diretor (se a regra exigir) e aplicação do preço a um recurso do planejamento ou da projeção em rascunho; cronograma dos serviços do plano por data de início; cubação por estaca como ficha (áreas de seção).
 
@@ -158,7 +186,7 @@ unitário reajustado.
 ## 7. Medições e terceiros (spec 577–599)
 
 - ✅ Medição do cliente com prévia, aprovação, NF e valor da nota; saldo por item; reajuste por índice.
-- ✅ Contratos e medições de subempreiteiros com aprovação, retenções e conta a pagar; quantidade sugerida pela produção e pelas viagens.
+- ✅ Contratos e medições de subempreiteiros com aprovação, retenções e conta a pagar; quantidade sugerida pela produção e pelas viagens. Retenções corrigíveis enquanto o contrato está em rascunho.
 
 ## 8. Fechamento mensal (spec 600–650, anexos 10 e 14)
 
@@ -173,8 +201,8 @@ unitário reajustado.
 ## 9. Projeção anual (spec 651–680, anexos 12 e 13)
 
 - ✅ Projeção por versões, meses realizados e projetados, saldo por item com distribuição, custo por centro de custo.
-- ✅ Cópia editável do planejamento (produção por dia com a média real, preços, recursos, serviços), custo do saldo por ela e registro do que mudou em relação ao plano.
-- ✅ Percentual de custo separado do de faturamento; indireto residual até dezembro; executado e não medido sem custo em dobro.
+- ✅ Cópia editável do planejamento (produção por dia com a média real dos últimos 3 meses, incluindo o ano anterior; preços, recursos, serviços), custo do saldo por ela e registro do que mudou em relação ao plano.
+- ✅ Percentual de custo separado do de faturamento; indireto residual até dezembro; executado e não medido sem custo em dobro. Serviço do contrato sem faturamento no plano tem o custo levado pelo percentual do saldo de cada mês.
 - ✅ Registro do que mudou em relação à projeção anterior, com observação; ganhos e perdas com valor; anexos; quadro com acumulados e comparação com o plano.
 - ✅ Comparação entre duas versões salvas da projeção: itens do saldo, lucratividade e, serviço a serviço e recurso a recurso, o que foi incluído, retirado ou alterado.
 - ⚙ Simulação de reequilíbrio: saldo a medir pelo fator de reajuste de uma data escolhida contra o fator de hoje, pelos índices cadastrados. Outra regra de reequilíbrio depende da DAS.

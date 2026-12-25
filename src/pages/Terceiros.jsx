@@ -51,8 +51,13 @@ export default function Terceiros() {
       { k: 'numero', label: 'Número do contrato', def: c.numero || '' }, { k: 'objeto', label: 'Objeto do contrato', req: true, def: c.objeto },
       { k: 'forma', label: 'Forma de pagamento', options: optForma, def: c.forma_pagamento || '', dica: 'Em branco: conforme a origem de cada item do contrato.' },
       { k: 'equip', label: 'Equipamento do contrato', options: optEq, def: c.equipamento_id || '' },
-      { k: 'inicio', label: 'Início', type: 'date', req: true, def: c.inicio }, { k: 'fim', label: 'Fim (em branco = sem prazo)', type: 'date', def: c.fim || '' }], { ok: 'Gravar' })
-    r && tentar(() => q(sb.from('terc_contratos').update({ numero: r.numero || null, objeto: r.objeto, forma_pagamento: r.forma || null, equipamento_id: r.equip || null, inicio: r.inicio, fim: r.fim || null }).eq('id', c.id)), recarregar)
+      { k: 'inicio', label: 'Início', type: 'date', req: true, def: c.inicio }, { k: 'fim', label: 'Fim (em branco = sem prazo)', type: 'date', def: c.fim || '' },
+      { k: 'iss', label: 'Retenção de ISS (%)', def: String(c.ret_iss_pct ?? 0).replace('.', ',') }, { k: 'inss', label: 'Retenção de INSS (%)', def: String(c.ret_inss_pct ?? 0).replace('.', ',') }, { k: 'caucao', label: 'Caução retida (%)', def: String(c.caucao_pct ?? 0).replace('.', ',') }],
+      { msg: 'Enquanto o contrato está em rascunho, dados e retenções podem ser corrigidos. Depois de aprovado pelo diretor, nada disso muda mais.', ok: 'Gravar' })
+    if (!r) return
+    const pc = (x) => Number(String(x || 0).replace(',', '.')); const ret = [pc(r.iss), pc(r.inss), pc(r.caucao)]
+    if (ret.some((x) => !Number.isFinite(x) || x < 0 || x > 100) || ret[0] + ret[1] + ret[2] > 100) return avisar('Retenções: informe percentuais entre 0 e 100, que somados não passem de 100%.', 'erro')
+    tentar(() => q(sb.from('terc_contratos').update({ numero: r.numero || null, objeto: r.objeto, forma_pagamento: r.forma || null, equipamento_id: r.equip || null, inicio: r.inicio, fim: r.fim || null, ret_iss_pct: ret[0], ret_inss_pct: ret[1], caucao_pct: ret[2] }).eq('id', c.id)), recarregar, 'Dados do contrato gravados.')
   }
   const acao = async (a) => (await confirmar(a === 'aprovar' ? 'Depois de aprovado, itens, preços e retenções não mudam mais. Para alterar será preciso encerrar e fazer um novo contrato.' : 'Contrato encerrado não aceita novas medições.',
     { titulo: a === 'aprovar' ? 'Aprovar contrato' : 'Encerrar contrato', ok: a === 'aprovar' ? 'Aprovar' : 'Encerrar', perigo: a !== 'aprovar' }))
