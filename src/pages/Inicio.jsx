@@ -37,7 +37,7 @@ export function QuemAlimenta({ contagem }) {
 
 // Sem nenhuma obra, as telas de obra não têm onde lançar. Em vez de mandar a pessoa procurar o cadastro,
 // a própria tela pede os dados mínimos da primeira obra e abre em seguida.
-export function PrimeiraObra({ tela }) {
+export function PrimeiraObra({ tela, onFechar }) {
   const { recarregarApp } = useApp()
   const [f, setF] = useState({ codigo: '', nome: '', cliente: '', contrato: '' }); const [err, setErr] = useState(null); const [ocupado, setOcupado] = useState(false)
   const quem = !tela?.perfis ? 'todos os setores' : ORDEM.filter((p) => tela.perfis.includes(p)).map((p) => SETORES[p].nome).join(', ')
@@ -49,16 +49,26 @@ export function PrimeiraObra({ tela }) {
   const campo = (k, rotulo, req, dica) => <label><span>{rotulo}{req && ' *'}</span><input value={f[k]} required={req} maxLength={k === 'codigo' ? 20 : 120} placeholder={dica} onChange={(e) => setF({ ...f, [k]: e.target.value })} /></label>
   return (
     <section className="bloco primeira-obra">
-      <div className="bloco-topo"><h3>Cadastre a primeira obra para abrir {tela?.id === 'painel' ? 'o sistema' : `“${tela?.nome}”`}</h3></div>
-      <p className="nota">{tela?.id === 'painel' ? 'Os lançamentos de produção, equipamentos, compras, pessoal e financeiro são feitos dentro de uma obra.' : <>Esta tela é alimentada por: <b>{quem}</b>. Os lançamentos são feitos dentro de uma obra.</>} Preencha o mínimo agora; rodovia, trecho, estacas e demais dados podem ser completados depois em Cadastros → Obras.</p>
+      <div className="bloco-topo"><h3>Cadastre a primeira obra para {tela?.id === 'painel' ? 'começar a lançar' : `lançar em “${tela?.nome}”`}</h3></div>
+      <p className="nota">{tela?.id === 'painel' ? 'As telas já estão abertas no menu, com as abas e as ferramentas de cada setor. Os lançamentos de produção, equipamentos, compras, pessoal e financeiro são feitos dentro de uma obra e passam a gravar assim que ela existir.' : <>Esta tela é alimentada por: <b>{quem}</b>. Os lançamentos são feitos dentro de uma obra.</>} Preencha o mínimo agora; rodovia, trecho, estacas e demais dados podem ser completados depois em Cadastros → Obras.</p>
       <form className="form" onSubmit={salvar}>
         {campo('codigo', 'Código da obra', true, 'Ex.: OB-001')}{campo('nome', 'Nome da obra', true, 'Ex.: Restauração da rodovia…')}
         {campo('cliente', 'Cliente', false, 'Órgão ou empresa contratante')}{campo('contrato', 'Nº do contrato', false, '')}
         <Erro msg={err} />
-        <div className="form-acoes">{tela?.id !== 'painel' && <a className="botao sec" href="#inicio">Ver todos os primeiros passos</a>}<button type="submit" disabled={ocupado}>{ocupado ? 'Cadastrando…' : 'Cadastrar obra e abrir'}</button></div>
+        <div className="form-acoes">{onFechar && <button type="button" className="sec" onClick={onFechar}>Agora não</button>}{tela?.id !== 'painel' && <a className="botao sec" href="#inicio">Ver todos os primeiros passos</a>}<button type="submit" disabled={ocupado}>{ocupado ? 'Cadastrando…' : 'Cadastrar obra e abrir'}</button></div>
       </form>
     </section>
   )
+}
+
+// Faixa no alto das telas de obra enquanto a pessoa não tem obra: a tela abre com as abas e as ferramentas, vazia,
+// e a faixa diz por que nada grava ainda. Quem tem acesso total cadastra a primeira obra ali mesmo.
+export function SemObra({ tela, total }) {
+  const [aberto, setAberto] = useState(false)
+  if (!total) return <div className="aviso sem-obra" role="status"><span><b>Nenhuma obra liberada para você ainda.</b> “{tela?.nome}” está aberta para você conhecer as abas e as ferramentas; os lançamentos ficam disponíveis quando quem tem acesso total (presidência ou diretoria) liberar a sua obra em “Usuários e acessos”.</span></div>
+  if (aberto) return <PrimeiraObra tela={tela} onFechar={() => setAberto(false)} />
+  return <div className="aviso sem-obra" role="status"><span><b>Nenhuma obra cadastrada ainda.</b> “{tela?.nome}” está aberta para você conhecer as abas e as ferramentas; os lançamentos passam a gravar quando a primeira obra existir.</span>
+    <button onClick={() => setAberto(true)}>Cadastrar a primeira obra</button></div>
 }
 
 export default function Inicio() {
@@ -71,7 +81,7 @@ export default function Inicio() {
     { t: 'Dados da empresa', quem: 'Presidência e diretoria ou Financeiro', onde: 'Cadastros → Empresa', tela: 'cadastros', aba: 'empresa', ok: !!s.empresa,
       d: 'Razão social e CNPJ que saem nos documentos e nos arquivos gerados.', st: s.empresa ? 'Preenchido' : 'Falta preencher' },
     { t: 'Primeira obra', quem: 'Presidência e diretoria', onde: 'Cadastros → Obras', tela: 'cadastros', aba: 'obras', ok: temObra,
-      d: 'Código, nome, cliente, contrato e datas. As demais telas só abrem depois que existe uma obra.', st: temObra ? `${s.obras} obra${s.obras > 1 ? 's' : ''}` : 'Nenhuma obra ainda' },
+      d: 'Código, nome, cliente, contrato e datas. As telas já abrem sem obra, para consulta; os lançamentos só gravam depois que ela existe.', st: temObra ? `${s.obras} obra${s.obras > 1 ? 's' : ''}` : 'Nenhuma obra ainda' },
     { t: 'Pessoas e setores', quem: 'Presidência e diretoria', onde: 'Usuários e acessos', tela: 'usuarios', ok: s.usuarios > 1 && !s.pendentes && !s.sem_obra,
       d: 'Cada pessoa cria a própria conta na tela de entrada. Aqui você define o setor de cada uma e as obras em que ela trabalha.',
       st: `${s.usuarios} com acesso` + (s.pendentes ? ` · ${s.pendentes} aguardando liberação` : '') + (s.sem_obra ? ` · ${s.sem_obra} sem obra liberada` : ''), alerta: s.pendentes > 0 || s.sem_obra > 0 },

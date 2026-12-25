@@ -12,6 +12,10 @@ const dts = (ini, fim) => { const r = []; for (let d = new Date(ini + 'T12:00');
 const dow = (d) => new Date(d + 'T12:00').getDay()
 const hm = (t) => (t ? String(t).slice(0, 5) : '')
 
+// os mesmos padrões com que a configuração de ponto de uma obra nasce no banco
+const CFG_PADRAO = { dia_inicio: 1, carga_util: 8, carga_sabado: 4, limite_he: 2, entrada_padrao: '07:00:00', saida_padrao: '16:00:00', intervalo_padrao: 60, noturno_ini: '22:00:00', noturno_fim: '05:00:00',
+  noturno_pct: 20, noturno_hora_reduzida: true, desconta_dsr: true, noturno_prorroga: 'integral', alim_tolerancia_pct: 5, he_pct_normal: 50, he_pct_folga: 100 }
+
 export default function Ponto() {
   const { obra, eh, regra } = useApp()
   const antecipado = regra('ponto_antecipado', false) === true   // regra da empresa: enviar antes do fim do período e lançar data futura
@@ -30,7 +34,7 @@ export default function Ponto() {
       q(sb.from('ponto_periodos').select('*').eq('obra_id', obra.id).eq('competencia', comp).maybeSingle()),
       q(sb.from('feriados').select('*').gte('data', p.ini).lte('data', p.fim)),
       q(sb.from('equipes').select('*').eq('obra_id', obra.id).order('nome')),
-      q(sb.from('ponto_config').select('*').eq('obra_id', obra.id).single()),
+      q(sb.from('ponto_config').select('*').eq('obra_id', obra.id).maybeSingle()).then((c) => c || CFG_PADRAO),   // obra em branco (sem obra cadastrada) não tem configuração: valem os padrões
       todos(() => sb.from('ponto_extras').select('*').eq('obra_id', obra.id).eq('competencia', comp).order('id')),
       // quem saiu por transferência continua na lista até a véspera; quem chegou só entra a partir da data da transferência
       q(sb.rpc('ponto_transferidos', { p_obra: obra.id, p_ini: p.ini, p_fim: p.fim })).catch(() => []),

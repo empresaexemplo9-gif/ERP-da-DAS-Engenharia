@@ -31,7 +31,7 @@ export default function ResumoDiario() {
     const [vivo, salvo, dest] = await Promise.all([q(sb.rpc('resumo_diario_dados', { p_obra: obra.id, p_data: dia })),
       sb.from('resumo_diario').select('dados').eq('obra_id', obra.id).eq('data', dia).maybeSingle().then((r) => r.data?.dados || null),
       sb.from('resumo_destinatarios').select('nome, email').eq('obra_id', obra.id).eq('ativo', true).order('nome').then((r) => r.data || [])])
-    return { vivo, salvo, dest } }, [obra.id, dia, n])
+    return { vivo: vivo || { data: dia, obra: null, folga: null, diario: null, servicos: [], validacao: null, ocorrencias: [], equipamentos: { n: 0, litros: 0, paradas: 0, disposicao: 0, horas_trab: 0, parada_mecanica: 0 }, sem_producao: true, efetivo_ponto: 0 }, salvo, dest } }, [obra.id, dia, n])   // sem obra liberada a função devolve vazio: a tela abre com o dia zerado
   const mes = dia.slice(0, 7)
   const { dados: per } = useDados(() => q(sb.rpc('resumo_periodo', { p_obra: obra.id, p_ini: mes + '-01', p_fim: fimDoMes(mes + '-01') > hojeISO() ? hojeISO() : fimDoMes(mes + '-01') })), [obra.id, mes, n])
   useEffect(() => { if (!dados) return; const d = dados.vivo?.diario

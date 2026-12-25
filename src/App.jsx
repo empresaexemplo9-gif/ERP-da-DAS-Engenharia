@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, createContext, useContext } from 'react'
-import { sb, q, configurado, modoTeste } from './lib/sb'
+import { sb, q, configurado, modoTeste, OBRA_VAZIA, definirSemObra } from './lib/sb'
 import { PERFIS, Erro, Avisos, Dialogos, Limite, Carregando, avisar, confirmar, senhaFraca } from './lib/util'
 import { tabelasParaExcel } from './lib/xlsx'
 import Painel from './pages/Painel'
@@ -36,7 +36,7 @@ import Usuarios from './pages/Usuarios'
 import Auditoria from './pages/Auditoria'
 import Campo from './pages/Campo'
 import Integracoes from './pages/Integracoes'
-import Inicio, { PrimeiraObra } from './pages/Inicio'
+import Inicio, { PrimeiraObra, SemObra } from './pages/Inicio'
 import { vigiarListasVazias } from './lib/listasVazias'
 import { usuarioGuardado, lerPacote, montarPacote, apagarPacote, sincronizar, pendentes, aoMudarFila, semRede, temCampo } from './lib/campo'
 
@@ -315,7 +315,13 @@ export default function App() {
   const telas = app.offline ? TELAS.filter((t) => t.id === 'campo') : p === 'apontador' ? TELAS.filter((t) => ['fichas', 'campo'].includes(t.id)) : TELAS.filter((t) => !t.perfis || t.perfis.includes(p) || veExtra.includes(t.id))
   // sem nenhuma obra, quem tem acesso total cai nos primeiros passos em vez do painel vazio
   const atual = telas.find((t) => t.id === tela) || telas[0]
-  const obra = app.obras.find((o) => o.id === obraId) || app.obras[0] || null
+  // sem obra (nenhuma cadastrada, ou nenhuma liberada para a pessoa) as telas abrem com uma obra em branco: mostram as abas e as
+  // ferramentas, e a guarda em lib/sb recusa qualquer gravação nela com a frase abaixo. As telas da empresa seguem normais
+  const obraReal = app.obras.find((o) => o.id === obraId) || app.obras[0] || null
+  const semObra = !obraReal && !app.offline; const telaDeObra = !['inicio', 'cadastros', 'usuarios', 'auditoria'].includes(atual.id)
+  const obra = obraReal || (semObra ? { id: OBRA_VAZIA, codigo: '(sem obra)', nome: 'nenhuma obra cadastrada', status: 'ativa', vazia: true } : null)
+  definirSemObra(!semObra ? null : p === 'diretor' ? 'Ainda não há obra cadastrada. Cadastre a primeira obra (no aviso no alto da tela, ou em Cadastros → Obras) para usar esta função: os lançamentos são feitos dentro de uma obra.'
+    : 'Você ainda não tem obra liberada. Peça a quem tem acesso total (presidência ou diretoria) para liberar a sua obra em “Usuários e acessos”; até lá esta função não grava.', telaDeObra)
   const escolherObra = (id) => { setObraId(id); localStorage.setItem('obra', id) }
   const ctx = { ...app, perfil: p, obra, telas: TELAS, eh: (...ps) => ps.includes(p), recarregarApp: carregar, regra: (chave, padrao) => regraDe(chave, padrao, obra?.id),
     offline: !!app.offline, pacote, atualizarPacote: () => montarPacote(app).then((x) => { setPacote(x); return x }) }
@@ -343,15 +349,15 @@ export default function App() {
           <header>
             <button className="so-movel sec" onClick={() => setMenu(!menu)} aria-label="Menu">☰</button>
             <div className="titulo"><span className="titulo-icone"><Icone id={atual.id} /></span>
-              <div><h2>{atual.nome}</h2>{obra && <small>{obra.codigo} · {obra.nome}{obra.cliente ? ' · ' + obra.cliente : ''}</small>}</div></div>
+              <div><h2>{atual.nome}</h2>{obraReal && <small>{obra.codigo} · {obra.nome}{obra.cliente ? ' · ' + obra.cliente : ''}</small>}</div></div>
             <button className="sec excel" title="Baixa em Excel as tabelas que estão na tela (ou na janela aberta), uma aba por tabela"
-              onClick={() => { const jan = [...document.querySelectorAll('.modal:not(.dialogo)')].pop(); const nome = `${atual.nome}${obra ? ' ' + obra.codigo : ''}`.replace(/[^\wÀ-ú]+/g, '_')
+              onClick={() => { const jan = [...document.querySelectorAll('.modal:not(.dialogo)')].pop(); const nome = `${atual.nome}${obraReal ? ' ' + obra.codigo : ''}`.replace(/[^\wÀ-ú]+/g, '_')
                 if (!tabelasParaExcel(jan || document.querySelector('.conteudo'), nome)) avisar('Não há tabela com dados nesta tela para exportar.', 'alerta') }}>Excel</button>
             {naFila > 0 && <a className="fila-selo" href="#campo" title="Lançamentos guardados neste aparelho, aguardando envio">{naFila} a enviar</a>}
             {!app.offline && <Sino eu={app.eu} />}
             <label className="obra-sel"><span>Obra</span>
-              <select value={obra?.id || ''} onChange={(e) => escolherObra(e.target.value)}>
-                {!app.obras.length && <option value="">Nenhuma obra liberada</option>}
+              <select value={obraReal?.id || ''} onChange={(e) => escolherObra(e.target.value)}>
+                {!app.obras.length && <option value="">{p === 'diretor' ? 'Nenhuma obra cadastrada' : 'Nenhuma obra liberada'}</option>}
                 {app.obras.map((o) => <option key={o.id} value={o.id}>{o.codigo} · {o.nome}</option>)}
               </select>
             </label>
@@ -360,10 +366,8 @@ export default function App() {
             : usaCampo ? <>Sem internet. Use <a href="#campo">Campo sem internet</a>: o que for lançado ali fica guardado neste aparelho e é enviado sozinho quando a conexão voltar. As outras telas precisam de internet.</>
               : 'Sem internet. As telas do seu perfil precisam de conexão: o que for digitado agora não será gravado.'}</div>}
           <div className="conteudo">
-            {!obra && !['inicio', 'cadastros', 'usuarios', 'auditoria'].includes(atual.id)
-              ? (p === 'diretor' ? <><PrimeiraObra tela={atual} key={atual.id} />{atual.id === 'painel' && <Inicio />}</>
-                : <div className="aviso">Nenhuma obra liberada para você. Peça a quem tem acesso total (presidência ou diretoria) para liberar o seu acesso em “Usuários e acessos”.</div>)
-              : <Limite chave={(obra?.id || '') + atual.id}><C key={(obra?.id || '') + atual.id} /></Limite>}
+            {semObra && telaDeObra && (p === 'diretor' && atual.id === 'painel' ? <><PrimeiraObra tela={atual} /><Inicio /></> : <SemObra tela={atual} total={p === 'diretor'} key={atual.id} />)}
+            <Limite chave={(obra?.id || '') + atual.id}><C key={(obra?.id || '') + atual.id} /></Limite>
           </div>
         </main>
         <Dialogos />

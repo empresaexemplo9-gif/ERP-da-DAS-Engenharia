@@ -6,8 +6,35 @@ const devJwt = import.meta.env.VITE_DEV_JWT // só em teste local, nunca em prod
 
 export const configurado = Boolean(url && key)
 export const modoTeste = Boolean(devJwt)
+
+// Enquanto a pessoa não tem obra (nenhuma cadastrada, ou nenhuma liberada para ela), as telas de obra abrem com uma obra
+// em branco, de identificador fixo, para mostrarem as abas e as ferramentas. Nada é gravado nessa obra: a guarda abaixo
+// recusa, antes de sair do navegador, todo pedido de gravação que a cite, e troca por uma frase clara o erro de uma
+// consulta que dependa dela. Pedido que não cita a obra (cadastro da empresa, banco, frota sem obra) segue normalmente.
+export const OBRA_VAZIA = '00000000-0000-0000-0000-000000000000'
+let semObra = null // { msg, arquivos }: frase a mostrar e se o envio de arquivos também fica recusado; null quando há obra
+export const definirSemObra = (msg, arquivos = true) => { semObra = msg ? { msg, arquivos } : null }
+let leituras = null // funções do banco que só consultam; as demais podem gravar e não são chamadas com a obra em branco
+const recusa = () => new Response(JSON.stringify({ code: 'EAR-SEM-OBRA', message: semObra?.msg || 'Sem obra.', error: 'sem_obra', statusCode: '400', details: null, hint: null }), { status: 400, headers: { 'Content-Type': 'application/json' } })
+async function comGuarda(input, init = {}) {
+  if (!semObra) return fetch(input, init)
+  const u = typeof input === 'string' ? input : input?.url || String(input); const metodo = (init.method || 'GET').toUpperCase()
+  if (metodo === 'GET' || metodo === 'HEAD' || u.includes('/auth/v1/')) return fetch(input, init)
+  const cita = u.includes(OBRA_VAZIA) || (typeof init.body === 'string' && init.body.includes(OBRA_VAZIA))
+  if (u.includes('/storage/v1/')) return cita || (semObra.arquivos && /\/object\/(?!sign|list|info)/.test(u) && !u.includes('/object/public/')) ? recusa() : fetch(input, init)
+  if (!cita) return fetch(input, init)
+  const rpc = (u.match(/\/rest\/v1\/rpc\/([A-Za-z0-9_]+)/) || [])[1]
+  if (!rpc) return recusa()
+  leituras = leituras || fetch(u.replace(/\/rpc\/.*$/, '/rpc/funcoes_de_leitura'), { method: 'POST', headers: init.headers, body: '{}' })
+    .then((r) => (r.ok ? r.json() : [])).then((l) => new Set(Array.isArray(l) ? l : [])).catch(() => new Set())
+  const l = await leituras; if (!l.size) leituras = null
+  if (!l.has(rpc)) return recusa()
+  const r = await fetch(input, init)
+  return r.ok || !semObra ? r : recusa()
+}
+
 export const sb = configurado
-  ? createClient(url, key, devJwt ? { accessToken: async () => devJwt } : {})
+  ? createClient(url, key, { global: { fetch: comGuarda }, ...(devJwt ? { accessToken: async () => devJwt } : {}) })
   : null
 
 // lança erro legível em português

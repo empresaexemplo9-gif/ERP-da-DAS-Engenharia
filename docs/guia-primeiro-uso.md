@@ -28,6 +28,7 @@ O sistema traz a obra fictícia `DEMO-001`, usada na apresentação. Ela não se
 
 - **Recomendado:** manter a `DEMO-001` para treinamento, marcada só para quem vai treinar.
 - Ao cadastrar a primeira obra real, não marque a `DEMO-001` para os usuários que não precisam dela.
+- Antes de existir obra, as telas já abrem (com as abas e as ferramentas, vazias) e uma faixa no alto traz o botão “Cadastrar a primeira obra”. Os lançamentos só gravam depois que a obra existe; cadastros da empresa, insumos, fornecedores, funções, bancos e usuários gravam desde o início.
 - Os relatórios consolidados ("todas as obras") somam a obra de demonstração para o diretor e o financeiro. Quando o uso real começar, mude a situação dela no cadastro de obras ou use os filtros por obra e por empresa.
 
 ## 4. Cadastros, na ordem

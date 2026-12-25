@@ -19,7 +19,7 @@ Legenda: ✅ atendido · ⚙ atendido como regra configurável (padrão igual ao
 Uma terceira auditoria, com cinco leitores independentes cobrindo as 1.084 linhas e os anexos, apontou mais 45 lacunas (nenhuma estava nesta lista). As 45 foram fechadas (lotes 23 a 25).
 Não há ponto em aberto sem dependência do cliente; 2 estão atendidos em parte (fotos na página do dono, à espera de um teste com foto real, e senha forte/2FA, checadas só na tela), e cerca de 25 definições dependem da DAS.
 
-**Como foi conferido.** Cada lote tem teste de aceite no banco (83 roteiros em `tests/`), e as funções em produção foram comparadas com as testadas.
+**Como foi conferido.** Cada lote tem teste de aceite no banco (84 roteiros em `tests/`), e as funções em produção foram comparadas com as testadas.
 Em 24/12/2026 os 12 módulos foram ensaiados pelas telas a partir do sistema vazio e, em seguida, os fluxos que tinham ficado de fora (férias, 13º, rescisão, caixa da obra, cartão combustível, checklists, subempreiteiros, projeção e usuários); o resultado está na seção seguinte.
 As telas foram abertas num navegador local com a obra fictícia DEMO-001; a função das fotos do checklist foi chamada já publicada; o site publicado não foi aberto nesta revisão, e parte das telas só foi conferida por compilação
 (os casos estão indicados em cada lote de `revisao-especificacao.md`).
@@ -95,6 +95,24 @@ resposta recusada. As sete funções do banco alteradas ou criadas em produção
 autenticação e do serviço de e-mail da produção (não foi criada conta em produção para testar; na cópia local o cadastro foi simulado
 direto no banco); a leitura de documentos por IA, que depende da chave a ser informada pela empresa; a integração com bomba e balança,
 que depende das informações do fabricante.
+
+### Telas abertas mesmo sem obra cadastrada (25/12/2026)
+
+No site publicado, com a plataforma vazia para o uso real (nenhuma obra cadastrada), 28 das 32 telas mostravam só o formulário
+“Cadastre a primeira obra”, e quem ainda não tinha obra liberada via só um aviso. Os registros do servidor não tinham nenhum pedido
+recusado nem gravação: o sistema estava de pé, mas as telas e as ferramentas não apareciam.
+
+Agora (migração 0137, em produção) as telas abrem sempre, com as abas, as tabelas e os botões de cada uma:
+
+- Sem obra, a tela abre vazia, com uma faixa no alto que explica o motivo. Quem tem acesso total cadastra a primeira obra ali
+  mesmo, sem sair da tela; os demais veem a quem pedir a liberação.
+- Nada é gravado sem obra: o pedido de gravação é recusado antes de sair do navegador, com a frase “Ainda não há obra cadastrada…”.
+  O que não depende de obra (empresa, insumos, fornecedores, funções, bancos, usuários) grava normalmente.
+- Ponto, alimentação e folha montavam a data “null-01” quando a obra não tinha configuração de ponto; sem configuração vale o
+  mês civil.
+
+Conferido na versão de produção (a mesma que é publicada), com o banco local vazio como o da produção e com os dados do ensaio:
+122 telas e 290 abas dos oito perfis nos dois estados, sem erro de página; 84 roteiros de aceite.
 
 **Observações deixadas como estão, para decisão da DAS:** horas de manutenção digitadas no apontamento não abrem ocorrência mecânica
 sozinhas (a ocorrência nasce do checklist com item reprovado ou do lançamento manual); na aprovação da medição, o valor da NF em
