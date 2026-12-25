@@ -16,7 +16,7 @@ select usuario_definir('00000000-0000-0000-0000-00000000000c','controller','Cont
 select usuario_definir('00000000-0000-0000-0000-000000000003','financeiro','Fin Teste', '{}');
 create temp table o as select id from obras where codigo = 'DEMO-001'; grant select on o to authenticated;
 insert into justificativas (obra_id, competencia, servico, cc, texto) select (select id from o), '2026-11-01', servico, cc, 'Desvio conferido' from rd_pendencias((select id from o), '2026-11-01');
-select fechar_mes((select id from o), '2026-11-01');
+insert into est_justificativas (obra_id, competencia, insumo_id, texto) select o.id, '2026-11-01', s.insumo_id, 'Estoque de segurança para o mês seguinte' from obras o, lateral est_sem_justificativa(o.id, '2026-11-01') s where o.codigo = 'DEMO-001'; select fechar_mes((select id from o), '2026-11-01');
 
 -- 1. diretor em mês fechado, com justificativa
 select pg_temp.deve_falhar('insert into producao (obra_id, data, servico, quantidade, unidade) select id, ''2026-11-20'', ''SER.PAV'', 3, ''un'' from o', 'diretor lançar direto em mês fechado, sem justificativa');

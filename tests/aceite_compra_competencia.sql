@@ -18,7 +18,7 @@ select pg_temp.como('d'); select usuario_definir('00000000-0000-0000-0000-000000
 select usuario_definir('00000000-0000-0000-0000-00000000000c','controller','Controller Teste', array(select id from obras));
 create temp table o as select id from obras where codigo = 'DEMO-001'; grant select on o to authenticated;
 insert into justificativas (obra_id, competencia, servico, cc, texto) select (select id from o), '2026-11-01', servico, cc, 'Desvio conferido' from rd_pendencias((select id from o), '2026-11-01');
-select fechar_mes((select id from o), '2026-11-01');
+insert into est_justificativas (obra_id, competencia, insumo_id, texto) select o.id, '2026-11-01', s.insumo_id, 'Estoque de segurança para o mês seguinte' from obras o, lateral est_sem_justificativa(o.id, '2026-11-01') s where o.codigo = 'DEMO-001'; select fechar_mes((select id from o), '2026-11-01');
 select pg_temp.como('c');
 select pg_temp.deve_falhar('select pg_temp.grava(''TARDIA-1'', ''2026-11-25'', null)', 'lançar nota de novembro com o mês já fechado, sem informar o mês de custo');
 create temp table cp as select pg_temp.grava('TARDIA-1', '2026-11-25', '2026-12-01') id; grant select on cp to authenticated;

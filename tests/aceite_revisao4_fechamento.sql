@@ -39,7 +39,7 @@ select pg_temp.deve_falhar($q$select fechar_mes((select id from o), (date_trunc(
 insert into t select 'p1', projecao_nova((select id from o), 2026);
 select pg_temp.confere((select not realizado and custo = 63100 from projecao_meses where projecao_id = (select id from t where k = 'p1') and mes = 11), 'rascunho criado com novembro em aberto (projetado)');
 insert into justificativas (obra_id, competencia, servico, cc, texto) values ((select id from o), '2026-11-01', 'SER.PAV', 'CC0045', 'Compra para estoque de segurança');
-select fechar_mes((select id from o), '2026-11-01');
+insert into est_justificativas (obra_id, competencia, insumo_id, texto) select o.id, '2026-11-01', s.insumo_id, 'Estoque de segurança para o mês seguinte' from obras o, lateral est_sem_justificativa(o.id, '2026-11-01') s where o.codigo = 'DEMO-001'; select fechar_mes((select id from o), '2026-11-01');
 select pg_temp.confere((select realizado and custo = 67000 and faturamento = 60000 from projecao_meses where projecao_id = (select id from t where k = 'p1') and mes = 11), 'ao fechar novembro, o rascunho passa a trazer o realizado: custo R$ 67.000 e faturamento R$ 60.000');
 select pg_temp.confere((select taxas->>'adm' = '3.5' and (taxas->>'imp')::numeric = 0 from fechamentos where competencia = '2026-11-01'), 'o fechamento guarda as taxas usadas');
 select projecao_itens_gerar((select id from t where k = 'p1'));

@@ -21,7 +21,7 @@ select pg_temp.confere(adm_central_pct((select id from o), '2026-11-15') = 5 and
   'taxa da obra prevalece na sua vigência (5%); depois vale a geral (4%); antes, a do planejamento (3,5%)');
 select pg_temp.confere((resultado_mes((select id from o), '2026-11-01')->>'adm_central')::numeric = 3000, 'o resultado de novembro passa a usar a taxa vigente (5% = R$ 3.000)');
 insert into justificativas (obra_id, competencia, servico, cc, texto) select (select id from o), '2026-11-01', servico, cc, 'Desvio conferido' from rd_pendencias((select id from o), '2026-11-01');
-select fechar_mes((select id from o), '2026-11-01');
+insert into est_justificativas (obra_id, competencia, insumo_id, texto) select o.id, '2026-11-01', s.insumo_id, 'Estoque de segurança para o mês seguinte' from obras o, lateral est_sem_justificativa(o.id, '2026-11-01') s where o.codigo = 'DEMO-001'; select fechar_mes((select id from o), '2026-11-01');
 select pg_temp.deve_falhar('update adm_central_taxas set pct = 9 where obra_id is not null', 'mudar a taxa de um mês já fechado');
 select pg_temp.deve_falhar('insert into adm_central_taxas (pct, vigencia_ini) values (9, ''2026-10-15'')', 'criar taxa com vigência que alcança mês fechado');
 insert into adm_central_taxas (obra_id, pct, vigencia_ini) values ((select id from o), 6, '2026-12-01');

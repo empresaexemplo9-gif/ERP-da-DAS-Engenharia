@@ -16,7 +16,8 @@ const ccDoTipo = (tipo) => { const t = String(tipo || '').toLowerCase(); if (!t.
   return /ve[ií]culo|caminhonete|pick-?up|carro|comboio|[oô]nibus|\bvan\b|moto|utilit/.test(t) ? 'CC0026' : 'CC0033' }
 
 export default function Equipamentos() {
-  const { obra, obras, eh, servicos, ccs } = useApp()
+  const { obra, obras, eh, servicos, ccs, regra } = useApp()
+  const pagaDisp = regra ? regra('equip_hora_paga_disposicao', true) !== false : true; const jornada = Number(regra ? regra('equip_jornada_h', 0) : 0) || 0
   const edita = eh('diretor', 'engenheiro', 'adm_equip')
   const [aba, setAba] = useState('chk'); const [mes, setMes] = useState(hojeISO().slice(0, 7)); const [n, setN] = useState(0)
   const comp = mes + '-01'
@@ -50,7 +51,9 @@ export default function Equipamentos() {
     const dia = (d) => Math.round(new Date(d + 'T12:00:00').getTime() / 864e5); const dPer = dia(dados.per.fim) - dia(dados.per.ini) + 1
     const dias = new Set(); for (const x of dados.aloc.filter((x) => x.equipamento_id === e.id && x.obra_id === obra.id && x.de <= dados.per.fim && (x.ate || dados.per.fim) >= dados.per.ini)) for (let d = dia(x.de > dados.per.ini ? x.de : dados.per.ini); d <= dia((x.ate || dados.per.fim) < dados.per.fim ? x.ate : dados.per.fim); d++) dias.add(d)   // dias distintos: o dia da troca de serviço não conta duas vezes
     const dAl = dias.size
-    const fat = e.valor_unidade === 'hora' ? Math.max(h, e.garantia_horas) : e.valor_unidade === 'km' ? soma(a, (x) => Number(x.km ?? (x.medidor_fim != null && x.medidor_ini != null ? x.medidor_fim - x.medidor_ini : 0))) : e.valor_unidade === 'dia' ? new Set(a.filter((x) => !(x.disposicao === 'proprietario' && !(x.horas_trab > 0))).map((x) => x.data)).size : (dAl > 0 && dAl < dPer ? Math.round(dAl / dPer * 1e4) / 1e4 : 1)
+    // por hora: trabalhadas + à disposição da obra, até a jornada (Regras), como na medição gerada; à disposição do proprietário não paga
+    const pagas = !pagaDisp ? h : Object.values(a.reduce((m, x) => { m[x.data] = m[x.data] || { t: 0, d: 0 }; m[x.data].t += Number(x.horas_trab || 0); if (x.disposicao !== 'proprietario') m[x.data].d += Number(x.horas_disposicao || 0); return m }, {})).reduce((t, x) => t + (jornada > 0 ? Math.max(x.t, Math.min(jornada, x.t + x.d)) : x.t + x.d), 0)
+    const fat = e.valor_unidade === 'hora' ? Math.max(pagas, e.garantia_horas) : e.valor_unidade === 'km' ? soma(a, (x) => Number(x.km ?? (x.medidor_fim != null && x.medidor_ini != null ? x.medidor_fim - x.medidor_ini : 0))) : e.valor_unidade === 'dia' ? new Set(a.filter((x) => !(x.disposicao === 'proprietario' && !(x.horas_trab > 0))).map((x) => x.data)).size : (dAl > 0 && dAl < dPer ? Math.round(dAl / dPer * 1e4) / 1e4 : 1)
     const fech = dados.fechados.filter((x) => String(x.descricao).startsWith(e.codigo + ' · ')); const fechado = fech.length ? soma(fech, (x) => x.valor) : null
     const km = soma(a, (x) => (x.medidor_fim != null && x.medidor_ini != null ? x.medidor_fim - x.medidor_ini : 0)); const odo = e.medidor === 'odometro'
     const c = dados.custos.find((x) => x.equipamento_id === e.id) || {}
@@ -84,7 +87,7 @@ export default function Equipamentos() {
           { k: 'frente', label: 'Frente', hide: true, lista: dados.frentes.map((f) => f.nome) }, { k: 'operador_id', label: 'Operador', type: 'select', hide: true, options: dados.ops.map((c) => ({ v: c.id, l: `${c.chapa || ''} ${c.nome}`.trim() })) },
           { k: 'medidor_ini', label: 'Horímetro/odômetro inicial', type: 'number', hide: true }, { k: 'medidor_fim', label: 'Horímetro/odômetro final', type: 'number', hide: true },
           { k: 'medidor_obs', label: 'Observação da leitura', hide: true, dica: 'Obrigatória quando a leitura é menor que a anterior ou o salto é fora do normal (ex.: medidor trocado).' },
-          { k: 'horas_trab', label: 'Horas trabalhadas', type: 'number', dica: 'Em branco: final − inicial (horímetro).' }, { k: 'horas_paradas', label: 'Horas paradas', type: 'number' }, { k: 'horas_disposicao', label: 'Horas à disposição', type: 'number', def: 0, hide: true },
+          { k: 'horas_trab', label: 'Horas trabalhadas', type: 'number', dica: 'Em branco: final − inicial (horímetro).' }, { k: 'horas_paradas', label: 'Horas paradas', type: 'number' }, { k: 'horas_disposicao', label: 'Horas à disposição', type: 'number', def: 0, hide: true, dica: 'Equipamento pago por hora: as horas à disposição da obra são pagas junto com as trabalhadas, até a jornada diária (Regras).' },
           { k: 'motivo_parada', label: 'Motivo da parada ou do dia sem trabalho', type: 'select', options: ['Chuva', 'Manutenção', 'Falta de frente', 'Falta de operador', 'Folga', 'Outros'].map((v) => ({ v, l: v })) },
           { k: 'disposicao', label: 'Sem trabalho: à disposição', type: 'select', options: [{ v: 'obra', l: 'Da obra (ex.: chuva, falta de frente): é pago' }, { v: 'proprietario', l: 'Do proprietário (ex.: quebra, retirada): não é pago' }], fmt: (v) => (v === 'obra' ? 'da obra' : v === 'proprietario' ? <Selo tom="alerta">do proprietário</Selo> : '—'), dica: 'Dia do proprietário sem hora trabalhada não conta diária, sai do mensal proporcional e reduz a garantia de horas.' },
           { k: 'horas_manutencao', label: 'Horas de manutenção mecânica', type: 'number', def: 0, hide: true, dica: 'Entram no desconto por parada mecânica da medição. Não repita em horas paradas.' }, { k: 'manut_descricao', label: 'Ocorrência (o que quebrou e o que foi feito)', hide: true },

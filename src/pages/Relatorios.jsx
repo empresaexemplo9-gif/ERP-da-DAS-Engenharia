@@ -106,6 +106,9 @@ export default function Relatorios() {
         <div className="kpi"><span>Utilização dos equipamentos</span><b>{F.utilizacao == null ? '—' : pct(F.utilizacao)}</b><small>{num(F.horas_trab, 1)} h trabalhadas · {F.equipamentos} equip.</small></div>
         <div className="kpi"><span>Combustível</span><b>{num(F.litros, 0)} L</b><small>abastecido nos equipamentos</small></div>
         <div className="kpi"><span>Na espessura de projeto</span><b>{painel.cargas.total ? pct(painel.cargas.ok / painel.cargas.total * 100) : '—'}</b><small>{painel.cargas.ok} de {painel.cargas.total} cargas e trechos</small></div>
+        {painel.cbuq && Number(painel.cbuq.t) > 0 && <><div className="kpi"><span>CBUQ por dia com asfalto</span><b>{num(painel.cbuq.t / painel.cbuq.dias, 1)} t</b><small>{num(painel.cbuq.t, 1)} t aplicadas em {painel.cbuq.dias} dia(s)</small></div>
+          <div className={'kpi' + (Number(painel.cbuq.prevista) > 0 && Math.abs(painel.cbuq.t_com_projeto / painel.cbuq.prevista - 1) > 0.05 ? ' destaque' : '')}><span>Variação de massa do CBUQ</span><b>{Number(painel.cbuq.prevista) > 0 ? pct((painel.cbuq.t_com_projeto / painel.cbuq.prevista - 1) * 100) : '—'}</b>
+            <small>{Number(painel.cbuq.prevista) > 0 ? `${num(painel.cbuq.t_com_projeto, 1)} t aplicadas para ${num(painel.cbuq.prevista, 1)} t previstas` : 'sem espessura de projeto nos trechos'}</small></div></>}
         <div className="kpi"><span>Ensaios aprovados</span><b>{painel.ensaios.total ? pct(painel.ensaios.ok / painel.ensaios.total * 100) : '—'}</b><small>{painel.ensaios.ok} de {painel.ensaios.total} ensaios</small></div>
         {painel.folga && <div className="kpi"><span>Próxima folga</span><b>{painel.folga.dias > 0 ? `${painel.folga.dias} dia(s)` : 'em curso'}</b><small>{dataBR(painel.folga.ini)} a {dataBR(painel.folga.fim)}</small></div>}
       </div>}
@@ -321,6 +324,7 @@ function textoRelatorio(obra, prod, painel, periodoTxt, filtrosTxt) {
   const L = [`Relatório de produção · ${obra.codigo}${obra.nome ? ' · ' + obra.nome : ''}`, `Período: ${periodoTxt}${filtrosTxt ? ' · ' + filtrosTxt : ''}`, '']
   if (painel) { const D = painel.dias, F = painel.frota
     L.push(`Dias trabalhados: ${D.trabalhados + D.parciais} de ${D.corridos} corridos · impraticáveis: ${D.impraticaveis}`)
+    if (painel.cbuq && Number(painel.cbuq.t) > 0) L.push(`CBUQ: ${num(painel.cbuq.t, 1)} t aplicadas · ${num(painel.cbuq.t / painel.cbuq.dias, 1)} t por dia com asfalto${Number(painel.cbuq.prevista) > 0 ? ` · variação de massa ${pct((painel.cbuq.t_com_projeto / painel.cbuq.prevista - 1) * 100)}` : ''}`)
     L.push(`Equipamentos: disponibilidade ${F.disponibilidade == null ? '—' : pct(F.disponibilidade)} · utilização ${F.utilizacao == null ? '—' : pct(F.utilizacao)} · diesel ${num(F.litros, 0)} L`, '') }
   for (const l of prod.linhas.filter((x) => Number(x.no_periodo) || Number(x.acumulado))) {
     L.push(`${l.servico} · ${l.nome}: ${num(l.no_periodo)} ${l.unidade} no período; acumulado ${num(l.acumulado)}${l.projeto != null ? ` de ${num(l.projeto)} (${pct(l.acumulado / l.projeto * 100)}), saldo ${num(l.saldo)}` : ''}; média por dia trabalhado ${l.media_trabalhado == null ? '—' : num(l.media_trabalhado)}${l.previsao ? `; previsão de término ${dataBR(l.previsao)}` : ''}.`) }

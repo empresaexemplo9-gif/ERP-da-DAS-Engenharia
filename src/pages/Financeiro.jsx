@@ -24,6 +24,7 @@ export default function Financeiro() {
   const { obra, obras, regra } = useApp()
   const [aba, setAba] = useState('pagar'); const [todas, setTodas] = useState(true); const [filtro, setFiltro] = useState('abertos'); const [sel, setSel] = useState({}); const [emp, setEmp] = useState('')   // empresa do grupo (CNPJ): '' = por obra ou todas
   const [gran, setGran] = useState('semana'); const [mesBanco, setMesBanco] = useState(hojeISO().slice(0, 7)); const [contaExt, setContaExt] = useState(''); const [comProj, setComProj] = useState(true); const [rem, setRem] = useState(null); const [ret, setRet] = useState(null); const [bx, setBx] = useState(null)   // bx: baixa em preenchimento
+  const [fx, setFx] = useState(null)   // títulos que formam uma célula do fluxo de caixa
   const [det, setDet] = useState(null); const [bol, setBol] = useState(null); const [cv, setCv] = useState(null)   // detalhe do título, boleto em registro e conciliação com vários títulos
   const { dados, erro, recarregar } = useDados(async () => {
     const pEmp = emp === 'principal' ? null : emp
@@ -207,6 +208,11 @@ export default function Financeiro() {
     const sai = soma(pagar.filter((t) => emAberto(t) && noBalde(b, dataPrev(t))), (t) => t.valor), pend = soma(pagar.filter((t) => t.situacao === 'pendente_aprovacao' && noBalde(b, dataPrev(t))), (t) => t.valor), cproj = soma(pagar.filter((t) => t.situacao === 'projetado' && noBalde(b, dataPrev(t))), (t) => t.valor)
     const p = comProj ? proj - cproj : 0; acum += ent + prev + p - sai; acumPend += ent + prev + p - sai - pend
     return { ...b, ent, prev, proj, cproj, sai, pend, acum, acumPend } })
+  // os títulos que formam cada célula do fluxo (mesmos filtros da soma)
+  const FX = { ent: ['A receber (NF emitidas)', (b) => receber.filter((t) => t.situacao === 'aberto' && noBalde(b, dataPrev(t)))], prev: ['Previsto (prévias)', (b) => receber.filter((t) => t.situacao === 'previsto' && noBalde(b, dataPrev(t)))],
+    proj: ['Faturamento projetado', (b) => receber.filter((t) => t.situacao === 'projetado' && noBalde(b, dataPrev(t)))], sai: ['A pagar (aprovado)', (b) => pagar.filter((t) => emAberto(t) && noBalde(b, dataPrev(t)))],
+    cproj: ['Custo projetado', (b) => pagar.filter((t) => t.situacao === 'projetado' && noBalde(b, dataPrev(t)))], pend: ['Compras pendentes de aprovação', (b) => pagar.filter((t) => t.situacao === 'pendente_aprovacao' && noBalde(b, dataPrev(t)))] }
+  const cel = (f, k) => (f[k] ? <button className="link" style={{ padding: 0, color: 'inherit' }} title="Abrir os títulos deste valor" aria-label={`${FX[k][0]} em ${rot(f)}: ${brl(f[k])}`} onClick={() => setFx({ tit: `${FX[k][0]} · ${rot(f)}`, itens: FX[k][1](f) })}>{brl(f[k])}</button> : '')
   const rot = (b) => (gran === 'dia' ? dataBR(b.ini).slice(0, 5) : gran === 'semana' ? dataBR(b.ini).slice(0, 5) + ' a ' + dataBR(b.fim).slice(0, 5) : b.ini.slice(5, 7) + '/' + b.ini.slice(0, 4))
   const mesAtual = hoje.slice(0, 7); const pagosMes = soma(pagar.filter((t) => t.situacao === 'pago' && t.pago_em?.startsWith(mesAtual)), (t) => t.valor_pago); const recMes = soma(receber.filter((t) => t.situacao === 'pago' && t.pago_em?.startsWith(mesAtual)), (t) => t.valor_pago)
 
@@ -294,8 +300,8 @@ export default function Financeiro() {
         </div>
         <div className="rolagem"><table>
           <thead><tr><th>Período</th><th className="dir">A receber (NF emitidas)</th><th className="dir">Previsto (prévias)</th><th className="dir">Faturamento projetado</th><th className="dir">A pagar (aprovado)</th><th className="dir">Custo projetado</th><th className="dir">Saldo projetado</th><th className="dir">Compras pendentes de aprovação</th><th className="dir">Saldo se forem aprovadas</th></tr></thead>
-          <tbody>{fluxo.map((f) => <tr key={f.ini}><td>{rot(f)}</td><td className="dir pos">{f.ent ? brl(f.ent) : ''}</td><td className="dir">{f.prev ? brl(f.prev) : ''}</td><td className="dir" style={comProj ? null : { opacity: .5 }}>{f.proj ? brl(f.proj) : ''}</td><td className="dir neg">{f.sai ? brl(f.sai) : ''}</td><td className="dir neg" style={comProj ? null : { opacity: .5 }}>{f.cproj ? brl(f.cproj) : ''}</td>
-            <td className={'dir ' + (f.acum < 0 ? 'neg' : '')}><b>{brl(f.acum)}</b></td><td className="dir">{f.pend ? brl(f.pend) : ''}</td><td className={'dir ' + (f.acumPend < 0 ? 'neg' : '')}>{brl(f.acumPend)}</td></tr>)}</tbody>
+          <tbody>{fluxo.map((f) => <tr key={f.ini}><td>{rot(f)}</td><td className="dir pos">{cel(f, 'ent')}</td><td className="dir">{cel(f, 'prev')}</td><td className="dir" style={comProj ? null : { opacity: .5 }}>{cel(f, 'proj')}</td><td className="dir neg">{cel(f, 'sai')}</td><td className="dir neg" style={comProj ? null : { opacity: .5 }}>{cel(f, 'cproj')}</td>
+            <td className={'dir ' + (f.acum < 0 ? 'neg' : '')}><b>{brl(f.acum)}</b></td><td className="dir">{cel(f, 'pend')}</td><td className={'dir ' + (f.acumPend < 0 ? 'neg' : '')}>{brl(f.acumPend)}</td></tr>)}</tbody>
         </table></div>
         <p className="nota">Parte do saldo atual das contas. O faturamento projetado é o dos meses que ainda não têm medição lançada, tirado da última projeção salva do ano ou, na falta dela, do planejamento aprovado; entra pelo valor bruto, sem retenções nem reajuste, na data em que a medição do mês seria recebida. O custo projetado é o custo previsto para o mês (mesma fonte) menos o que já foi lançado nele, porque o lançado já está no fluxo como título; sai no dia 15 do mês seguinte. Desmarque a opção para ver o saldo só com o que já está medido e lançado. Títulos vencidos e ainda em aberto entram no período atual. O saldo do banco é sempre o consolidado, mesmo filtrando uma obra.</p>
       </section>}
@@ -368,6 +374,13 @@ export default function Financeiro() {
               {fecha ? ' O valor é recalculado quando você informa ' + (rec ? 'a diferença.' : 'juros, multa ou desconto.') : ` O valor informado não fecha com essa conta. Para ${rec ? 'receber' : 'pagar'} só uma parte, use “Parcial”.`}</p>
             <div className="form-acoes"><button type="button" className="sec" onClick={() => setBx(null)}>Cancelar</button><button className="confirma" disabled={!fecha}>{rec ? 'Registrar recebimento' : 'Registrar pagamento'}</button></div>
           </form></Modal> })()}
+      {fx && <Modal titulo={fx.tit} onClose={() => setFx(null)} largo>
+        <p className="nota">Títulos que formam este valor do fluxo. Os vencidos em aberto entram no período atual.</p>
+        <div className="rolagem"><table><thead><tr><th>Data prevista</th><th>Descrição</th><th>Documento</th><th className="dir">Valor</th><th /></tr></thead>
+          <tbody>{fx.itens.map((t) => <tr key={chave(t) + (t.vencimento || '')}><td>{dataBR(t.programado_para || t.vencimento)}{(t.programado_para || t.vencimento) < hoje && <> <Selo tom="alerta">vencido</Selo></>}</td><td>{t.descricao}</td><td>{t.documento || '—'}</td><td className="dir">{brl(t.valor)}</td>
+            <td>{ehReal(t) && <button className="link" onClick={() => { setFx(null); setDet(chave(t)) }}>Detalhes</button>}</td></tr>)}</tbody>
+          <tfoot><tr><td colSpan={3}>{fx.itens.length} título(s)</td><td className="dir"><b>{brl(soma(fx.itens, (t) => t.valor))}</b></td><td /></tr></tfoot></table></div>
+      </Modal>}
       {tDet && <DetalheTitulo t={tDet} x={ctx(tDet)} ordensDe={ordensDe} titulosDe={titulosDe} aoMudar={recarregar} onClose={() => setDet(null)} aoBoleto={(b) => abrirBoleto(b, grupoDe(tDet))} aoProgramar={programarBoleto}
         rotulos={{ origem: rotOrigem, obra: (t) => cod(t.obra_id), situacao: (t) => (t.tipo === 'receber' && t.situacao === 'pago' ? 'Recebido' : SIT[t.situacao][0]) + (t.situacao === 'programado' ? ` para ${dataBR(t.programado_para)} · ${nomeConta(t.conta_id)}${t.forma ? ' · ' + t.forma : ''}` : t.situacao === 'pago' ? ` em ${dataBR(t.pago_em)}${t.conta_id ? ' · ' + nomeConta(t.conta_id) : ''}` : '') }} />}
       {bol && <BoletoForm {...bol} tolerancia={Math.max(Number(regra('boleto_tolerancia', 0)) || 0, 0)} ordensDe={ordensDe} aoSalvar={() => { setBol(null); setSel({}); recarregar() }} onClose={() => setBol(null)} />}

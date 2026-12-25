@@ -37,7 +37,7 @@ update obras set reajuste_inicio = null, desagio_pct = 10;
 select pg_temp.confere((select valor = 58503.60 and valor_pi = 54000 from v_faturamento), 'deságio do contrato aplicado sobre o valor reajustado');
 update obras set desagio_pct = 0;
 -- índice usado em mês fechado: só o diretor altera
-insert into justificativas (obra_id, competencia, servico, cc, texto) select (select id from o), '2026-11-01', servico, cc, 'Desvio conferido com a produção do mês' from rd_pendencias((select id from o), '2026-11-01'); select fechar_mes((select id from o), '2026-11-01');
+insert into justificativas (obra_id, competencia, servico, cc, texto) select (select id from o), '2026-11-01', servico, cc, 'Desvio conferido com a produção do mês' from rd_pendencias((select id from o), '2026-11-01'); insert into est_justificativas (obra_id, competencia, insumo_id, texto) select o.id, '2026-11-01', s.insumo_id, 'Estoque de segurança para o mês seguinte' from obras o, lateral est_sem_justificativa(o.id, '2026-11-01') s where o.codigo = 'DEMO-001'; select fechar_mes((select id from o), '2026-11-01');
 select pg_temp.como('3'); select pg_temp.deve_falhar('update indices set valor = 500 where mes = ''2026-11-01''', 'financeiro alterar índice de mês fechado');
 select pg_temp.deve_falhar('update indices set valor = 500 where mes = ''2025-11-01''', 'financeiro alterar o índice da data-base com mês fechado');
 insert into indices values ('pav', '2026-12-01', 449.1); select pg_temp.confere(true, 'financeiro cadastra o índice de mês ainda aberto');

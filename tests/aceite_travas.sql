@@ -35,7 +35,7 @@ select pg_temp.como('d');
 insert into imp_municipios (obra_id, municipio, iss_aliquota, vigencia_ini) select id, 'Município A', 5, '2026-01-01' from o;
 create temp table pc as select imposto_pct((select id from o), '2026-11-15') nov; grant select on pc to authenticated;
 insert into justificativas (obra_id, competencia, servico, cc, texto) select (select id from o), '2026-11-01', servico, cc, 'Desvio conferido' from rd_pendencias((select id from o), '2026-11-01');
-select fechar_mes((select id from o), '2026-11-01');
+insert into est_justificativas (obra_id, competencia, insumo_id, texto) select o.id, '2026-11-01', s.insumo_id, 'Estoque de segurança para o mês seguinte' from obras o, lateral est_sem_justificativa(o.id, '2026-11-01') s where o.codigo = 'DEMO-001'; select fechar_mes((select id from o), '2026-11-01');
 select pg_temp.deve_falhar('insert into imp_municipios (obra_id, municipio, iss_aliquota, vigencia_ini) select id, ''Município B'', 3, ''2026-11-01'' from o', 'nova alíquota com vigência em mês fechado');
 select pg_temp.deve_falhar('update imp_municipios set iss_aliquota = 2', 'alterar alíquota já usada em mês fechado');
 select pg_temp.deve_falhar('delete from imp_municipios', 'excluir alíquota já usada em mês fechado');

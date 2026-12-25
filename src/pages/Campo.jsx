@@ -31,7 +31,7 @@ export default function Campo() {
   const { dados: recebidos, recarregar } = useDados(async () => (online && !offline ? sb.from('sinc_envios').select('*').eq('obra_id', obra.id).order('recebido_em', { ascending: false }).limit(60).then((r) => r.data || []) : []), [obra.id, online, offline])
   const nEnviados = (fila || []).filter((x) => x.situacao === 'enviado').length
   useEffect(() => { if (nEnviados) recarregar() /* eslint-disable-next-line */ }, [nEnviados])
-  defEstaca(obra.estaca_m)
+  defEstaca(obra.estaca_m, obra.localiza_por)
   const cad = pacote?.porObra?.[obra.id] || null
   const tipos = ['ficha', 'requisicao', 'abastecimento'].filter((t) => podeCampo(perfil, t))
   const daObra = (fila || []).filter((x) => x.obra_id === obra.id); const outras = (fila || []).filter((x) => x.obra_id !== obra.id && x.situacao !== 'enviado').length

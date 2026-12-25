@@ -313,6 +313,29 @@ conferido no texto do documento e no sistema antes de virar mudança. O que foi 
   Divergências como "Estacas fora dos limites da obra", com o quanto passou (migração 0142, teste em `tests/aceite_secao12.sql`).
 - Importação de planilhas (cadastros, colaboradores e integrações por arquivo): aceita a planilha do Excel (.xlsx) direto, além do CSV.
 
+**Terceiro pacote da revisão (fichas de campo, fechamento, equipamentos, painel e fluxo de caixa)**
+- Ficha de controle de pesagem: ganha saída da usina, chegada no trecho, retorno e observação por linha, com o aplicado (líquido − retorno);
+  ao conferir, com fornecedor, material e depósito escolhidos, cada pesagem vira uma entrada no estoque por ticket (ticket repetido do
+  mesmo fornecedor é recusado; reabrir a conferência desfaz as entradas, a não ser que já estejam juntadas a uma nota).
+- Ficha de aplicação de CBUQ: com a estaca e o afastamento da usina no cabeçalho, cada carga mostra a distância e o momento de transporte;
+  o transporte da massa (carreteiros e relatório de viagens) passa a pagar a distância de cada ticket, e não uma distância única por ficha.
+- Ficha de TSD refeita como no papel (data por linha, frações de estaca, brita 1 e brita 0, três banhos de RR-2C, quantidades pesadas e medidas).
+  Imprimação aceita a taxa em kg/m² com a densidade do ligante; reparo e fresagem aceitam a espessura em cm ou em m e avisam valor fora do comum.
+- Obra localizada por quilômetro: as fichas e o lançamento de campo mostram "Km" no lugar de "Estaca" e gravam em estaca para os relatórios;
+  a liberação de frente da topografia também é convertida.
+- Fechamento do mês: material comprado diferente do aplicado sem justificativa passa a ser pendência do fechamento, com o código dos materiais
+  (a justificativa é lançada em Materiais e estoque → Comprado × aplicado; regra "Fechamento do mês cobra a justificativa da sobra de
+  material", ligada por padrão; continua possível fechar com ressalva).
+- Equipamento pago por hora: a medição de locação paga as horas trabalhadas mais as horas à disposição da obra, até a jornada diária dos
+  equipamentos, como na coluna "Horas pagas" da planilha-modelo; à disposição do proprietário não paga (regra "Equipamento por hora: pagar
+  as horas à disposição da obra", ligada por padrão).
+- Painel dos relatórios: CBUQ por dia com asfalto e variação de massa do CBUQ, (aplicada − prevista) ÷ prevista, pela espessura de projeto.
+- Fluxo de caixa: cada valor da tabela abre os títulos que o formam, com acesso ao detalhe do título.
+- Migrações 0143 a 0146; testes novos em `tests/aceite_fichas_pesagem_cbuq.sql`, `tests/aceite_fechamento_sobra_material.sql`,
+  `tests/aceite_equip_horas_pagas.sql` e `tests/aceite_painel_cbuq.sql`. Bateria de aceite do banco: 92 arquivos, todos passando. Nove
+  testes antigos que fecham o mês passaram a lançar a justificativa da sobra antes de fechar, como o engenheiro faz na tela.
+- Conferido pelas telas no ambiente de ensaio (fichas, fechamento, regras, painel e fluxo de caixa). Não conferido com login no site publicado.
+
 **Depende de definição ou de terceiros (segue na lista de definições pendentes)**
 - Nomes dos centros de custo de avarias e desgaste; eSocial oficial (certificado e homologação); arquivo bancário (homologação do banco);
   dois fatores obrigatório por perfil (hoje é regra que a empresa liga); divisor fixo da locação mensal (a planilha marca como hipótese);

@@ -94,7 +94,7 @@ export default function Fechamento() {
     if (pend.length) return avisar('Faltam justificativas para: ' + pend.map((l) => `${l.servico} / ${l.cc}`).join('; '))
     // o fechamento vem depois da folha e da medição do cliente: sem elas, só fecha com ressalva justificada
     const falta = await sb.rpc('fechar_pendencias', { p_obra: obra.id, p_comp: comp }).then((r) => r.data || [])
-    if (falta.length) { const r = await perguntar('Fechar ' + mesBR(comp) + ' com ressalva', [{ k: 'j', label: 'Por que fechar antes da folha ou da medição', type: 'textarea', req: true }], { msg: falta.join(' ') + ' Depois de fechado, a folha deste mês não fecha sem o diretor reabrir o RD.', ok: 'Fechar com ressalva', perigo: true })
+    if (falta.length) { const r = await perguntar('Fechar ' + mesBR(comp) + ' com ressalva', [{ k: 'j', label: 'Por que fechar com estas pendências', type: 'textarea', req: true }], { msg: falta.join(' ') + ' Depois de fechado, lançamentos com data neste mês só entram com o diretor reabrindo o RD.', ok: 'Fechar com ressalva', perigo: true })
       return r && tentar(() => q(sb.rpc('fechar_mes_ciente', { p_obra: obra.id, p_comp: comp, p_justificativa: r.j })), recarregar) }
     ;(await confirmar(`Depois de fechado, nenhum lançamento com data em ${mesBR(comp)} é aceito, exceto pelo diretor com justificativa.`, { titulo: 'Fechar ' + mesBR(comp), ok: 'Fechar o mês' })) &&
       tentar(() => q(sb.rpc('fechar_mes', { p_obra: obra.id, p_comp: comp })), recarregar)

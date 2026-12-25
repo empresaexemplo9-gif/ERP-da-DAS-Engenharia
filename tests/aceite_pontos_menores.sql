@@ -42,7 +42,7 @@ insert into compras (id, obra_id, fornecedor_id, numero, data_emissao, status, o
 select pg_temp.como('e');
 insert into justificativas (obra_id, competencia, servico, cc, texto) values ((select id from o), '2026-11-01', 'SER.PAV', 'CC0045', 'Compra para estoque de segurança');
 select pg_temp.como('d');
-select fechar_mes((select id from o), '2026-11-01');
+insert into est_justificativas (obra_id, competencia, insumo_id, texto) select o.id, '2026-11-01', s.insumo_id, 'Estoque de segurança para o mês seguinte' from obras o, lateral est_sem_justificativa(o.id, '2026-11-01') s where o.codigo = 'DEMO-001'; select fechar_mes((select id from o), '2026-11-01');
 select pg_temp.confere((select realizado from projecao_meses where projecao_id = (select id from t where k = 'p1') and mes = 11), 'novembro fechado entra como realizado no rascunho');
 select pg_temp.deve_falhar($q$insert into regras (chave, obra_id, valor) values ('custo_compra_desde_lancamento', (select id from o), 'true')$q$, 'ligar a regra na obra com rascunho em mês fechado');
 select pg_temp.deve_falhar($q$insert into regras (chave, obra_id, valor) values ('custo_compra_desde_lancamento', null, 'true')$q$, 'ligar a regra para a empresa com rascunho em mês fechado');
