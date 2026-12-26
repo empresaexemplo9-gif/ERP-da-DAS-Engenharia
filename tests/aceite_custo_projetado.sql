@@ -21,6 +21,9 @@ insert into fin_contas (id, nome, saldo_inicial, data_saldo) values ('44444444-4
 insert into fornecedores (id, razao) values ('55555555-5555-5555-5555-555555555555', 'Fornecedor de exemplo');
 -- o plano aprovado é congelado: o cenário (20% do custo de SER.PAV e 50% do indireto no mês atual) é montado sem as travas
 set session_replication_role = replica;
+-- o cenário de demonstração traz o plano aprovado de 2026: em outro ano, o plano é levado para o ano corrente (o teste vale em qualquer data)
+update planejamentos set ano = extract(year from current_date)::int where obra_id = (select id from o)
+  and not exists (select 1 from planejamentos p2 where p2.obra_id = (select id from o) and p2.status = 'aprovado' and p2.ano = extract(year from current_date)::int);
 delete from plan_dist where plan_servico_id in (select ps.id from v_plan_servicos ps where ps.status = 'aprovado' and ps.obra_id = (select id from o)) and mes = extract(month from current_date);
 insert into plan_dist (plan_servico_id, mes, pct_custo, pct_fat)
   select ps.id, extract(month from current_date)::int, case ps.servico when 'SER.PAV' then 20 else 50 end, 0 from v_plan_servicos ps

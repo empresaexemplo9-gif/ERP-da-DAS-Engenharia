@@ -66,7 +66,7 @@ export default function OutrosCustos() {
 // consulta dos custos da obra para o ADM: o que ele tem permissão de ver (compras e lançamentos, sem a folha), por serviço e centro de custo
 function CustosObra({ obra }) {
   const { ccs } = useApp()
-  const [mes, setMes] = useState(() => new Date().toISOString().slice(0, 7))
+  const [mes, setMes] = useState(() => hojeISO().slice(0, 7))
   const { dados } = useDados(() => todos(() => sb.from('v_custos').select('servico, cc, origem, valor, pendente').eq('obra_id', obra.id).eq('competencia', mes + '-01').order('origem').order('id')).catch(() => []), [obra.id, mes])
   if (!dados) return null
   const g = {}; for (const c of dados) { const k = c.servico + '|' + c.cc; g[k] = g[k] || { servico: c.servico, cc: c.cc, v: 0, p: 0 }; g[k].v += Number(c.valor); if (c.pendente) g[k].p += Number(c.valor) }

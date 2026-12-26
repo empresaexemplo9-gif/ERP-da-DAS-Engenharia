@@ -87,6 +87,9 @@ select ponto_acima_definir((select id from o), '2026-12-01', 'pagar', 'volta ao 
 
 -- 5, 6, 7 e 8. DGP
 select pg_temp.root(); delete from ponto_periodos where competencia = '2026-12-01'; delete from folha_itens where competencia = '2026-12-01';
+-- O DGP "na próxima folha" entra na competência em que o dia de hoje cai. O teste confere a folha de 12/2026: fixa o "hoje" dentro dela
+-- para não depender do dia em que roda (a partir do dia 26 a folha aberta já é a do mês seguinte). Desfeito no fim do bloco.
+create or replace function hoje_br() returns date language sql stable as $$ select date '2026-12-20' $$;
 select set_config('app.rpc', '1', true);
 delete from ponto_dias where colaborador_id = (select id from ids where chapa = 'EX-03') and data > '2026-11-20';
 update colaboradores set situacao = 'desligado', demissao = '2026-11-20' where chapa = 'EX-03';
@@ -122,6 +125,7 @@ select pg_temp.confere((select f.v_reembolso = 300 and f.v_gratificacao = 0 and 
 select pg_temp.confere((select f.v_desconto = 200 from folha_itens f join ids on ids.id = f.colaborador_id where chapa = 'EX-02' and competencia = '2026-12-01'), 'desconto do DGP descontado na folha');
 select folha_fechar((select id from o), '2026-12-01');
 select pg_temp.root();
+create or replace function hoje_br() returns date language sql stable as $$ select (now() at time zone 'America/Sao_Paulo')::date $$;
 select pg_temp.confere((select count(*) filter (where status = 'pago') = 2 and bool_or(status = 'programado' and id = 'a4333333-0000-0000-0000-000000000003') from dgp where id::text like 'a4333333-0000%'),
   'fechar a folha baixa só os DGP de quem está nela');
 select pg_temp.confere((select coalesce(sum(valor), 0) = 0 from lancamentos_custo where origem = 'folha' and cc = 'CC0023' and data = '2026-12-31')

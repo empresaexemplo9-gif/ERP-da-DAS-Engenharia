@@ -107,7 +107,7 @@ export default function ResumoDiario() {
             <td className="dir">{s.planejado != null ? num(s.planejado) : '—'}{s.origem && <><br /><small className="nota">{s.origem}</small></>}</td><td className="dir">{num(s.executado)} {s.unidade}</td>
             <td className="dir">{s.eficiencia == null ? '—' : <Selo tom={s.eficiencia >= 100 ? 'ok' : s.eficiencia >= 85 ? 'alerta' : 'ruim'}>{num(s.eficiencia, 0)}%</Selo>}</td><td className="dir">{num(s.acumulado_mes)}</td><td className="dir">{num(s.acumulado)}</td></tr>)}
             {R.servicos.length === 0 && <tr><td colSpan="7" className="vazio">Nenhuma produção lançada nem programada neste dia.</td></tr>}</tbody></table></div>
-        {R.sem_producao && <p className={D.motivo_parada || val.obs ? 'nota' : 'erro'}><b>Dia sem produção.</b> {D.motivo_parada ? 'Motivo: ' + D.motivo_parada + '.' : val.obs ? '' : 'Informe o motivo de parada no diário de obra ou nas observações.'}</p>}
+        {R.sem_producao && !obra.vazia && <p className={D.motivo_parada || val.obs ? 'nota' : 'erro'}><b>Dia sem produção.</b> {D.motivo_parada ? 'Motivo: ' + D.motivo_parada + '.' : val.obs ? '' : 'Informe o motivo de parada no diário de obra ou nas observações.'}</p>}
         <h4 style={{ margin: '14px 0 6px' }}>Ocorrências mecânicas e paradas</h4>
         {R.ocorrencias.length === 0 ? <p className="nota">Nenhuma parada ou manutenção apontada nos equipamentos neste dia.</p>
           : <div className="rolagem"><table><thead><tr><th>Equipamento</th><th>Tipo</th><th className="dir">Horas</th><th>Ocorrência</th></tr></thead>

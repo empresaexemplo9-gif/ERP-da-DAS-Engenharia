@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { sb, q, todos } from '../lib/sb'
 import { Crud } from '../lib/Crud'
-import { useDados, Erro, Carregando, Selo, brl, dataBR, dataHora, mesBR, fimDoMes, soma, tentar, confirmar, baixarCSV } from '../lib/util'
+import { useDados, Erro, Carregando, Selo, brl, dataBR, dataHora, mesBR, fimDoMes, mesAnteriorISO, soma, tentar, confirmar, baixarCSV } from '../lib/util'
 import { useApp } from '../App'
 import { OrigemContabil } from '../lib/Origem'
 
@@ -12,7 +12,7 @@ export default function Contabil() {
   const { obra, obras, ccs, regra } = useApp()
   const [origem, setOrigem] = useState(null)
   const [aba, setAba] = useState('bal'); const [todas, setTodas] = useState(true); const [conta, setConta] = useState(''); const [emp, setEmp] = useState('')   // empresa do grupo (CNPJ): '' = por obra ou consolidado
-  const [mes, setMes] = useState(() => { const d = new Date(); d.setDate(0); return d.toISOString().slice(0, 7) })
+  const [mes, setMes] = useState(mesAnteriorISO)
   const ini = mes + '-01'; const fim = fimDoMes(ini); const pObra = todas ? null : obra.id
   const { dados, erro, recarregar } = useDados(async () => {
     const pEmp = emp === 'principal' ? null : emp

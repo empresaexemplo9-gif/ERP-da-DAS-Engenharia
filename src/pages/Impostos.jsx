@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { sb, q } from '../lib/sb'
 import { Crud } from '../lib/Crud'
-import { useDados, Erro, Carregando, Selo, brl, num, dataBR, mesBR, hojeISO, soma, tentar, confirmar } from '../lib/util'
+import { useDados, Erro, Carregando, Selo, brl, num, dataBR, mesBR, hojeISO, mesAnteriorISO, soma, tentar, confirmar } from '../lib/util'
 import { TIPOS_CLIENTE } from './Cadastros'
 import { useApp } from '../App'
 
@@ -11,7 +11,7 @@ const pc = (v) => num(v, 4) + '%'
 export default function Impostos() {
   const { obra, regra } = useApp()
   const [aba, setAba] = useState('apur'); const [n, setN] = useState(0)
-  const [mes, setMes] = useState(() => { const d = new Date(); d.setDate(0); return d.toISOString().slice(0, 7) })
+  const [mes, setMes] = useState(mesAnteriorISO)
   const comp = mes + '-01'
   const { dados, erro, recarregar } = useDados(async () => {
     const [apur, pct, pctHoje, muns, guias] = await Promise.all([
@@ -70,7 +70,7 @@ export default function Impostos() {
       {aba === 'adm' && <><p className="nota">Taxa de administração central aplicada sobre o faturamento no resultado do mês. Sem nenhuma linha aqui, vale a taxa do planejamento aprovado do ano. Uma linha com obra vale só para ela e prevalece sobre a geral. Para mudar a taxa, crie uma linha nova a partir do primeiro mês em aberto: meses já fechados não podem ser alcançados.</p>
         <Crud table="adm_central_taxas" titulo="Taxa de administração central por vigência" order="vigencia_ini" asc={false} aoMudar={mudou} cols={[
           { k: 'obra_id', label: 'Abrangência', type: 'select', options: [{ v: obra.id, l: 'Só ' + obra.codigo }], fmt: (v) => (v ? (v === obra.id ? 'Só ' + obra.codigo : 'Outra obra') : 'Todas as obras'), dica: 'Em branco = todas as obras.' },
-          { k: 'pct', label: 'Taxa (%)', type: 'number', req: true }, { k: 'vigencia_ini', label: 'Vigência a partir de', type: 'date', req: true, def: () => new Date().toISOString().slice(0, 8) + '01' }, vig[1], { k: 'obs', label: 'Observação' }, { k: 'criado_por', label: 'Registrado por', ro: true }]} /></>}
+          { k: 'pct', label: 'Taxa (%)', type: 'number', req: true }, { k: 'vigencia_ini', label: 'Vigência a partir de', type: 'date', req: true, def: () => hojeISO().slice(0, 8) + '01' }, vig[1], { k: 'obs', label: 'Observação' }, { k: 'criado_por', label: 'Registrado por', ro: true }]} /></>}
       {aba === 'ret' && <><p className="nota">Alíquotas que o cliente retém na NF de serviço. Servem para sugerir os valores em Financeiro → Contas a receber → Retenções; o financeiro confere e pode alterar. Com o cliente e o tipo em branco, a regra vale para todos. Uma regra por tipo de cliente (o tipo é informado no cadastro da obra) tem prioridade sobre a geral, e uma regra com o nome do cliente tem prioridade sobre as duas.</p>
         <Crud table="imp_retencoes" titulo="Retenções na fonte" order="tributo" aoMudar={mudou} cols={[
           { k: 'cliente', label: 'Cliente', dica: `Exatamente como no cadastro da obra (ex.: ${obra.cliente || 'GOINFRA'}). Em branco = todos.`, fmt: (v) => v || 'Todos' },

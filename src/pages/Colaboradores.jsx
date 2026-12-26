@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { sb, q, todos } from '../lib/sb'
 import { Crud } from '../lib/Crud'
-import { useDados, Erro, Modal, Carregando, Selo, brl, dataBR, hojeISO, tentar, avisar, confirmar, perguntar, baixarCSV } from '../lib/util'
+import { useDados, Erro, Modal, Carregando, Selo, brl, dataBR, hojeISO, mesAnteriorISO, tentar, avisar, confirmar, perguntar, baixarCSV } from '../lib/util'
 import { useApp } from '../App'
 import { lerPlanilha, numBR, dataISO } from '../lib/importar'
 import { pedirMotivo, excluirMotivo } from '../lib/Crud'
@@ -278,7 +278,7 @@ export default function Colaboradores() {
 
 // mão de obra prevista no planejamento × paga na folha fechada, por serviço e tipo (sem valores individuais)
 function PrevistoPago({ obra }) {
-  const [mes, setMes] = useState(() => { const d = new Date(); d.setDate(0); return d.toISOString().slice(0, 7) })
+  const [mes, setMes] = useState(mesAnteriorISO)
   const { dados, erro } = useDados(() => q(sb.rpc('pessoal_previsto_pago', { p_obra: obra.id, p_comp: mes + '-01' })), [obra.id, mes])
   const tot = (k) => (dados || []).reduce((a, x) => a + Number(x[k] || 0), 0)
   return (<section className="bloco"><div className="bloco-topo"><h3>Mão de obra prevista × paga · {obra.codigo}</h3>

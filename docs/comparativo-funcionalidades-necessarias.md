@@ -393,3 +393,26 @@ Nenhum item do documento estava faltando. O que apareceu foram bloqueios de quem
 - Ensaio pelas telas com Playwright, nos oito perfis, do banco vazio até a conta a pagar baixada.
 - Não conferido: o acesso com as contas reais no site publicado (as senhas são dos usuários) e o envio real de e-mail, remessa bancária e leitura por IA, que dependem das chaves e homologações da empresa listadas em `docs/definicoes-pendentes-cliente.md`.
 
+
+## Verificação geral de funcionamento (26/12/2026)
+
+Conferência completa do que está publicado, sem carregar nenhum dado em produção.
+
+### O que foi conferido
+
+- Banco de produção: 145 tabelas (todas com regra de acesso por linha), 423 funções, 305 gatilhos, 293 políticas e 8 visões, idênticos ao que as migrações do repositório produzem. Rotinas agendadas (backup diário e resumo diário) sem falha nos últimos 7 dias; nenhuma resposta de erro nas últimas 24 horas.
+- Testes de aceite do banco: 95 arquivos, todos passando com o relógio de hoje e também com o relógio do banco adiantado para janeiro e para março de 2027 (virada do mês, do período do ponto e do ano).
+- Telas, com Playwright, nos oito perfis: 122 telas e 323 abas abertas com dados de demonstração e as mesmas telas com o sistema vazio, como está em produção, sem erro de página nem resposta recusada.
+
+### Defeitos encontrados e corrigidos
+
+1. **"Hoje" virava às 21h de Brasília.** O banco roda em UTC e 23 funções e 9 valores padrão de data usavam a data do servidor: baixa de título, programação de DGP, fechamento de ponto e de mês, movimento de estoque e outros lançados entre 21h e meia-noite caíam no dia seguinte (e, no dia 25 ou no último dia do mês, na competência seguinte). Todos passam a usar o dia de Brasília (migração 0149). O mesmo ajuste foi feito nas telas que calculavam o mês atual ou o anterior pela hora UTC (Contábil, Impostos, Colaboradores, Outros custos e o pacote do aplicativo de campo).
+2. **Divergências "foto × lançado" fora do mês.** O período filtrava pelo dia em que a foto foi lida, não pela data da ficha, do ticket, da nota ou do abastecimento: uma ficha de 30/12 fotografada em 02/01 saía de dezembro. Passa a valer a data do lançamento (migração 0150).
+3. **Permissão de visitante em 14 tabelas e visões.** Tabelas criadas depois da migração 0003 tinham herdado a permissão padrão do Supabase para quem não entrou. As regras de acesso por linha já impediam a leitura; a permissão em si foi retirada e as próximas tabelas já nascem sem ela (migração 0149).
+4. **Aviso vermelho "Dia sem produção" sem obra cadastrada.** O resumo do dia pedia o motivo de parada mesmo quando ainda não existe obra; o aviso só aparece quando há obra.
+5. **Seis testes de aceite presos a dezembro de 2026** foram refeitos para valer em qualquer data; a plataforma já respondia certo nesses casos.
+
+### Não conferido
+
+- Entrada com as contas reais no site publicado (as senhas são dos usuários) e o uso com dados reais, que são lançados pela própria empresa.
+- Envio real de e-mail, remessa e retorno bancário e leitura de foto por IA, que dependem das chaves e homologações da empresa listadas em `docs/definicoes-pendentes-cliente.md`.

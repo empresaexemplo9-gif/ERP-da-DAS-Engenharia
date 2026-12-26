@@ -23,6 +23,9 @@ set session_replication_role = replica;   -- o plano aprovado é congelado; o ce
 delete from medicoes where competencia >= (select m0 from c);
 insert into planejamentos (id, obra_id, ano, versao, status) select '99999999-9999-9999-9999-999999999999', (select id from o), extract(year from m1)::int, 9, 'aprovado' from c where extract(year from m1) <> extract(year from m0);
 insert into plan_servicos (id, plan_id, servico, faturamento) select '99999999-9999-9999-9999-99999999999a', '99999999-9999-9999-9999-999999999999', 'SER.PAV', 100000 from planejamentos where id = '99999999-9999-9999-9999-999999999999';
+-- o cenário de demonstração traz o plano aprovado de 2026: em outro ano, o plano é levado para o ano corrente (o teste vale em qualquer data)
+update planejamentos set ano = extract(year from current_date)::int where obra_id = (select id from o)
+  and not exists (select 1 from planejamentos p2 where p2.obra_id = (select id from o) and p2.status = 'aprovado' and p2.ano = extract(year from current_date)::int);
 create temp table ps as select ps.id, p.ano from plan_servicos ps join planejamentos p on p.id = ps.plan_id where p.status = 'aprovado' and ps.servico = 'SER.PAV' and p.obra_id = (select id from o);
 delete from plan_dist where plan_servico_id in (select id from ps);
 insert into plan_dist (plan_servico_id, mes, pct_custo, pct_fat) select ps.id, extract(month from m0)::int, 0, 40 from ps, c where ps.ano = extract(year from m0)

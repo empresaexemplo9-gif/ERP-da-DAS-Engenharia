@@ -134,6 +134,9 @@ select pg_temp.como('c');
 create temp table d as select * from divergencias(:'obra', '2026-12-01', '2026-12-31');
 grant select on d to authenticated;
 select pg_temp.confere(exists (select 1 from d where tipo = 'Ficha: foto × digitado' and campo like 'Linha 1 · Peso%' and lancado = '25,5' and comparado = '26,5' and comparado_com = 'foto · ajustado ao conferir a leitura'), 'ficha: valor ajustado na conferência da leitura aparece como divergência da foto');
+-- o período filtra pela data do lançamento (a ficha é de 21/12), não pelo dia em que a foto foi lida
+select pg_temp.confere(exists (select 1 from divergencias(:'obra', '2026-12-21', '2026-12-21') where tipo = 'Ficha: foto × digitado' and campo like 'Linha 1 · Peso%'), 'período só com o dia da ficha: a divergência da foto aparece');
+select pg_temp.confere(not exists (select 1 from divergencias(:'obra', '2026-12-22', greatest(date '2026-12-31', current_date)) where tipo = 'Ficha: foto × digitado' and data = '2026-12-21'), 'período que só contém o dia da leitura: a ficha de 21/12 não aparece');
 select pg_temp.confere(exists (select 1 from d where tipo = 'Ficha: foto × digitado' and campo like 'Linha 3 · Peso%' and comparado_com = 'foto · alterado depois da leitura'), 'ficha: linha lida que não está mais lançada aparece como alterada depois da leitura');
 select pg_temp.confere(not exists (select 1 from d where tipo = 'Ficha: foto × digitado' and (campo like 'Linha 2%' or campo like '%Placa%' or campo like '%placa%' or campo ilike '%esp%')), 'ficha: diferença só de formato (vírgula, hífen, maiúscula) não vira divergência');
 select pg_temp.confere(exists (select 1 from d where tipo = 'Abastecimento: foto × lançado' and campo = 'Litros' and lancado::numeric = 102 and comparado = '120'), 'abastecimento: litros da foto × litros lançados');

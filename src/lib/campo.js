@@ -41,7 +41,8 @@ const lista = (p) => p.then((r) => r.data || [], () => [])
 
 // copia para o aparelho o que os formulários de campo usam, obra a obra. Falha de uma lista não derruba as outras.
 export async function montarPacote(app) {
-  const p = app.eu.perfil; const hoje = new Date().toISOString().slice(0, 10); const ano = Number(hoje.slice(0, 4)); const porObra = {}
+  // "hoje" é o dia de quem digita (o ISO direto é UTC e viraria o dia às 21h de Brasília)
+  const p = app.eu.perfil; const agora = new Date(); const hoje = new Date(agora.getTime() - agora.getTimezoneOffset() * 60000).toISOString().slice(0, 10); const ano = Number(hoje.slice(0, 4)); const porObra = {}
   const comuns = {}
   if (podeCampo(p, 'ficha') && p !== 'apontador') {
     [comuns.insumos, comuns.veiculos, comuns.materiais] = await Promise.all([lista(sb.from('insumos').select('id, codigo, descricao, unidade, unidade_consumo').order('codigo')),
