@@ -61,7 +61,7 @@ select pg_temp.confere((select j->>'sequencial' is null and jsonb_array_length(j
   and (select count(*) = 1 from r2, jsonb_array_elements(j->'fora') x where x->>'motivo' = 'Já enviado no arquivo nº 1' and (x->>'reenviar')::boolean), 'gerar de novo: o que já foi no arquivo nº 1 fica fora, e nenhum arquivo é numerado');
 select pg_temp.confere((select (fin_remessa_gerar('44444444-4444-4444-4444-444444444444', '2026-12-21', true)->>'sequencial')::int = 2), 'com “reenviar”, o título entra de novo (arquivo nº 2)');
 select fin_retorno_aplicar('44444444-4444-4444-4444-444444444444', 'r.ret', jsonb_build_array(jsonb_build_object('chave', fin_remessa_chave('compra', (select id from p where numero = 'R4-C')), 'nome', 'Fornecedor com banco',
-  'situacao', 'rejeitado', 'data', current_date, 'valor', 1000, 'motivo', 'Conta ou dígito do favorecido inválido')));
+  'situacao', 'rejeitado', 'data', hoje_br(), 'valor', 1000, 'motivo', 'Conta ou dígito do favorecido inválido')));
 select pg_temp.confere((select (j->>'sequencial')::int = 3 and jsonb_array_length(j->'linhas') = 1 from (select fin_remessa_gerar('44444444-4444-4444-4444-444444444444', '2026-12-21') j) x), 'rejeitado pelo banco: volta a entrar no arquivo seguinte sem precisar de “reenviar”');
 select pg_temp.confere(not has_function_privilege('anon', 'fin_remessa_gerar(uuid, date, boolean)', 'execute') and (select count(*) = 1 from pg_proc where proname = 'fin_remessa_gerar'), 'uma só função de remessa, fechada para anônimo');
 

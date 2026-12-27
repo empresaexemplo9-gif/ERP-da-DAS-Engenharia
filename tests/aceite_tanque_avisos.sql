@@ -41,7 +41,7 @@ select pg_temp.como('a');
 insert into diesel_pedidos (obra_id, deposito_id, litros, obs) values ((select id from o), '99999999-9999-9999-9999-9999999999d1', 5000, 'Carga para a semana');
 select pg_temp.confere((select status = 'pedido' and pedido_por is not null from diesel_pedidos), 'pedido de carga registrado com quem pediu');
 select pg_temp.deve_falhar('insert into diesel_pedidos (obra_id, deposito_id, litros) values ((select id from o), ''99999999-9999-9999-9999-9999999999d1'', 0)', 'pedido de carga sem litros');
-update diesel_pedidos set status = 'atendido', atendido_em = current_date;
+update diesel_pedidos set status = 'atendido', atendido_em = hoje_br();
 select pg_temp.deve_falhar('insert into equip_apontamentos (obra_id, equipamento_id, data, servico, horas_trab, litros, deposito_id) values ((select id from o), (select id from e), ''2026-12-03'', ''SER.PAV'', 8, 50, ''99999999-9999-9999-9999-9999999999d2'')', 'abastecer de depósito sem combustível definido');
 select excluir_com_motivo('equip_apontamentos', 'aaaaaaaa-0000-0000-0000-0000000000a1', 'Abastecimento lançado por engano');
 select pg_temp.confere((select saldo = 5000 from v_estoque_saldo where deposito_id = '99999999-9999-9999-9999-9999999999d1'), 'excluir o apontamento devolve o diesel ao tanque');
@@ -49,9 +49,9 @@ select pg_temp.como('2'); select pg_temp.confere((select saldo = 5000 from v_est
 
 -- avisos da compra
 select pg_temp.como('c');
-create temp table cp as select compra_gravar(null, (select id from o), jsonb_build_object('fornecedor_id', (select id from fornecedores limit 1), 'tipo_doc', 'NF-e', 'numero', 'N-1', 'serie', '1', 'data_emissao', current_date, 'obs', 'Teste'),
+create temp table cp as select compra_gravar(null, (select id from o), jsonb_build_object('fornecedor_id', (select id from fornecedores limit 1), 'tipo_doc', 'NF-e', 'numero', 'N-1', 'serie', '1', 'data_emissao', hoje_br(), 'obs', 'Teste'),
   jsonb_build_array(jsonb_build_object('insumo_id', '', 'descricao', 'Item', 'quantidade', 1, 'unidade', 'un', 'valor_unit', 1234.5, 'servico', 'SER.PAV', 'cc', 'CC0045', 'deposito_id', '')),
-  jsonb_build_array(jsonb_build_object('vencimento', current_date + 30, 'valor', 1234.5))) id; grant select on cp to authenticated;
+  jsonb_build_array(jsonb_build_object('vencimento', hoje_br() + 30, 'valor', 1234.5))) id; grant select on cp to authenticated;
 update compras set anexo_path = 'x/y.pdf' where id = (select id from cp);
 select compra_transicao((select id from cp), 'enviar');
 select pg_temp.confere((select count(*) = 0 from notificacoes), 'o controller não vê aviso destinado ao engenheiro');

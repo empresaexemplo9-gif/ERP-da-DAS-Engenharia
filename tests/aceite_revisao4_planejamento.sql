@@ -19,7 +19,7 @@ create temp table o as select id from obras where codigo = 'DEMO-001'; grant sel
 
 -- contrato de teste: índice, deságio, três itens e uma revisão nova vigente
 update obras set data_base = '2025-01-01', desagio_pct = 7.5 where id = (select id from o);
-insert into indices (grupo, mes, valor) values ('pav','2025-01-01',100),('pav','2031-01-01',103.333),('pav', date_trunc('month', current_date)::date, 100) on conflict (grupo, mes) do update set valor = excluded.valor;
+insert into indices (grupo, mes, valor) values ('pav','2025-01-01',100),('pav','2031-01-01',103.333),('pav', date_trunc('month', hoje_br())::date, 100) on conflict (grupo, mes) do update set valor = excluded.valor;
 select pg_temp.como('e');
 insert into contrato_itens (id, obra_id, codigo, descricao, unidade, preco_unit, grupo_reajuste, servico) values
   ('bbbbbbbb-0000-0000-0000-000000000001', (select id from o), '9.1', 'Imprimação de teste', 'm²', 10, 'pav', 'SER.TSS'),

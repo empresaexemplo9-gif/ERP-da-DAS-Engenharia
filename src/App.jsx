@@ -341,7 +341,7 @@ export default function App() {
               {telas.filter((t) => t.grupo === g).map((t) => <a key={t.id} href={'#' + t.id} className={t.id === atual.id ? 'ativo' : ''} aria-current={t.id === atual.id ? 'page' : undefined} onClick={() => setMenu(false)}><Icone id={t.id} />{t.nome}</a>)}</div>)}
           </nav>
           <div className="quem"><span className="avatar">{(app.eu.nome || app.eu.email || '?').slice(0, 1).toUpperCase()}</span>
-            <div><b>{app.eu.nome || app.eu.email}</b><span>{app.eu.cargo || PERFIS[p]}</span></div>
+            <div><b>{app.eu.nome || app.eu.email}</b><span>{app.eu.super ? 'Superadministrador' : app.eu.cargo || PERFIS[p]}</span></div>
             {!modoTeste && <><button className="link" onClick={() => setSeg(true)} title="Verificação em duas etapas">Segurança</button><button className="link" onClick={sair}>Sair</button></>}</div>
           {seg && <DuasEtapas onClose={() => setSeg(false)} />}
         </aside>

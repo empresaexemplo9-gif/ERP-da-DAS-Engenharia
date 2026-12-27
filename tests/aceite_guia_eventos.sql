@@ -44,8 +44,8 @@ select pg_temp.confere((select count(*) = 1 from folha_guias() where tributo lik
 select pg_temp.como('d');
 insert into fin_contas (id, nome, saldo_inicial, data_saldo) values ('44444444-4444-4444-4444-444444444444', 'Conta movimento', 100000, '2026-12-01');
 create temp table gr as select origem_id, valor from fin_titulos() where origem = 'guia_folha' and origem_id like '%:GRRF EX-02%';
-select fin_baixar('guia_folha', (select origem_id from gr), current_date, '44444444-4444-4444-4444-444444444444', (select valor from gr), 0, 0, 0, 'PIX');
-select pg_temp.confere((select situacao = 'pago' from fin_titulos() where origem_id = (select origem_id from gr)) and (select historico like 'Guia de GRRF EX-02%' from ctb_lancamentos(current_date, current_date) where origem_id = 'guia_folha:' || (select origem_id from gr)),
+select fin_baixar('guia_folha', (select origem_id from gr), hoje_br(), '44444444-4444-4444-4444-444444444444', (select valor from gr), 0, 0, 0, 'PIX');
+select pg_temp.confere((select situacao = 'pago' from fin_titulos() where origem_id = (select origem_id from gr)) and (select historico like 'Guia de GRRF EX-02%' from ctb_lancamentos(hoje_br(), hoje_br()) where origem_id = 'guia_folha:' || (select origem_id from gr)),
   'guia rescisória é paga pelo financeiro e contabilizada');
 select pg_temp.confere((select count(*) from fin_titulos() where origem = 'guia_folha') = (select count(*) from folha_guias()) and (select count(*) = 1 from fin_titulos() where origem = 'guia_folha' and origem_id like '%:INSS13'), 'guia do 13º aparece em contas a pagar');
 \echo ACEITE GUIA PATRONAL DE FÉRIAS, 13º E RESCISÃO: TODOS OS TESTES PASSARAM

@@ -44,15 +44,15 @@ select pg_temp.confere((select count(*) >= 1 and bool_and(valor_unit > 0) from v
 
 -- ADM: lança caixa da obra, e só caixa
 select pg_temp.como('2');
-insert into lancamentos_custo (obra_id, data, servico, cc, origem, descricao, valor, anexo_path) values ((select id from o), current_date, 'C.INDIRETO', 'CC0019', 'caixa', 'Despesa miúda', 50, 'x/caixa/cupom.jpg');
-select pg_temp.deve_falhar('insert into lancamentos_custo (obra_id, data, servico, cc, origem, descricao, valor) values ((select id from o), current_date, ''C.INDIRETO'', ''CC0019'', ''ajuste'', ''x'', 50)', 'ADM lançar ajuste');
+insert into lancamentos_custo (obra_id, data, servico, cc, origem, descricao, valor, anexo_path) values ((select id from o), hoje_br(), 'C.INDIRETO', 'CC0019', 'caixa', 'Despesa miúda', 50, 'x/caixa/cupom.jpg');
+select pg_temp.deve_falhar('insert into lancamentos_custo (obra_id, data, servico, cc, origem, descricao, valor) values ((select id from o), hoje_br(), ''C.INDIRETO'', ''CC0019'', ''ajuste'', ''x'', 50)', 'ADM lançar ajuste');
 select pg_temp.confere((select count(*) = 1 from lancamentos_custo where origem = 'caixa' and descricao = 'Despesa miúda') and (select count(*) = 0 from lancamentos_custo where origem = 'folha'), 'ADM lança o caixa da obra e continua sem ver folha');
 
 -- ADM de equipamentos: compra de peças
 select pg_temp.como('a');
-create temp table cp as select compra_gravar(null, (select id from o), jsonb_build_object('fornecedor_id', (select id from fornecedores limit 1), 'tipo_doc', 'NF-e', 'numero', 'PECA-1', 'serie', '1', 'data_emissao', current_date, 'obs', 'Peça de reposição'),
+create temp table cp as select compra_gravar(null, (select id from o), jsonb_build_object('fornecedor_id', (select id from fornecedores limit 1), 'tipo_doc', 'NF-e', 'numero', 'PECA-1', 'serie', '1', 'data_emissao', hoje_br(), 'obs', 'Peça de reposição'),
   jsonb_build_array(jsonb_build_object('insumo_id', '', 'descricao', 'Filtro', 'quantidade', 1, 'unidade', 'un', 'valor_unit', 120, 'servico', 'SER.PAV', 'cc', 'CC0034', 'deposito_id', '')),
-  jsonb_build_array(jsonb_build_object('vencimento', current_date + 30, 'valor', 120))) id;
+  jsonb_build_array(jsonb_build_object('vencimento', hoje_br() + 30, 'valor', 120))) id;
 update compras set anexo_path = 'x/y.pdf' where id = (select id from cp);
 select pg_temp.confere(compra_transicao((select id from cp), 'enviar') = 'aguardando_engenheiro', 'ADM de equipamentos lança e envia compra de peças');
 select pg_temp.deve_falhar('select compra_transicao((select id from cp), ''aprovar'')', 'ADM de equipamentos aprovar a própria compra');

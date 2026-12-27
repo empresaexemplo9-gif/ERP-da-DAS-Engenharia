@@ -36,7 +36,7 @@ select pg_temp.confere((select count(*) = 2 from dp_painel('2026-12-01')), 'o DP
 select pg_temp.confere((select transf_pedidas = 1 and ativos >= 1 and ponto_status = 'aberto' from dp_painel('2026-12-15') where codigo = 'DEMO-001'), 'painel: 1 transferência pedida na DEMO-001, ponto em digitação');
 select pg_temp.como('2'); select pg_temp.confere((select count(*) = 0 from dp_painel('2026-12-01')), 'o ADM da obra não vê o painel de todas as obras');
 select pg_temp.como('1');
-delete from ponto_dias where colaborador_id = (select id from col) and data >= current_date;
+delete from ponto_dias where colaborador_id = (select id from col) and data >= hoje_br();
 select colaborador_transicao((select id from col), 'transferir', '{"obra_id":"0b0a0000-0000-0000-0000-000000000002"}');
 select pg_temp.confere((select transf_pedida_em is null and transf_pedida_obra is null and obra_id = '0b0a0000-0000-0000-0000-000000000002' from colaboradores where id = (select id from col)), 'feita a transferência, o pedido sai do cadastro');
 select pg_temp.confere((select transf_pedidas = 0 from dp_painel('2026-12-01') where codigo = 'DEMO-001'), 'painel: pedido atendido não aparece mais');

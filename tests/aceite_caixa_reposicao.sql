@@ -19,26 +19,26 @@ select usuario_definir('00000000-0000-0000-0000-000000000003','financeiro','Fin 
 update obras set caixa_fundo = 1000 where codigo = 'DEMO-001';
 reset role; select set_config('request.jwt.claim.sub','',false);
 create temp table o as select id from obras where codigo = 'DEMO-001'; grant select on o to authenticated;
-insert into fin_contas (id, nome, saldo_inicial, data_saldo) values ('44444444-4444-4444-4444-444444444444', 'Conta movimento', 100000, current_date - 60);
+insert into fin_contas (id, nome, saldo_inicial, data_saldo) values ('44444444-4444-4444-4444-444444444444', 'Conta movimento', 100000, hoje_br() - 60);
 
 -- fundo entregue pelo controller e despesa lançada pelo ADM, com comprovante
-select pg_temp.como('c'); insert into caixa_reposicoes (obra_id, data, valor, responsavel, documento) values ((select id from o), current_date - 5, 1000, 'ADM Teste', 'PIX do fundo');
+select pg_temp.como('c'); insert into caixa_reposicoes (obra_id, data, valor, responsavel, documento) values ((select id from o), hoje_br() - 5, 1000, 'ADM Teste', 'PIX do fundo');
 select pg_temp.como('e');
-insert into lancamentos_custo (obra_id, data, servico, cc, origem, descricao, valor, anexo_path, responsavel) values ((select id from o), current_date - 3, 'C.INDIRETO', 'CC0019', 'caixa', 'Material de limpeza', 275.50, 'x/caixa/cupom.jpg', 'ADM Teste');
+insert into lancamentos_custo (obra_id, data, servico, cc, origem, descricao, valor, anexo_path, responsavel) values ((select id from o), hoje_br() - 3, 'C.INDIRETO', 'CC0019', 'caixa', 'Material de limpeza', 275.50, 'x/caixa/cupom.jpg', 'ADM Teste');
 select pg_temp.confere((select entregue = 1000 and gasto = 275.50 and saldo = 724.50 and manual = 1000 and reposto = 0 and a_repor = 275.50 and aguardando = 0 from caixa_saldo((select id from o))),
   'antes da reposição: R$ 1.000 entregues, R$ 275,50 gastos, R$ 724,50 em mãos e R$ 275,50 a repor');
 
 -- o financeiro gera o título de reposição: sai de "a repor" e fica aguardando pagamento; o saldo em mãos ainda não muda
 select pg_temp.como('3');
-insert into fin_avulsos (id, obra_id, categoria, descricao, favorecido, vencimento, valor) values ('abababab-0000-0000-0000-000000000001', (select id from o), 'reposicao_caixa', 'Reposição do caixa da obra DEMO-001', 'Caixa da obra', current_date, 275.50);
+insert into fin_avulsos (id, obra_id, categoria, descricao, favorecido, vencimento, valor) values ('abababab-0000-0000-0000-000000000001', (select id from o), 'reposicao_caixa', 'Reposição do caixa da obra DEMO-001', 'Caixa da obra', hoje_br(), 275.50);
 select pg_temp.confere((select saldo = 724.50 and a_repor = 0 and aguardando = 275.50 and reposto = 0 from caixa_saldo((select id from o))) and caixa_a_repor((select id from o)) = 0,
   'título gerado: nada a repor, R$ 275,50 aguardando pagamento e o saldo em mãos continua R$ 724,50 até o pagamento');
 
 -- pagamento parcial e final: cada pagamento entra sozinho no dinheiro entregue
-select fin_parcial('avulso', 'abababab-0000-0000-0000-000000000001', current_date, '44444444-4444-4444-4444-444444444444', 100, 'PIX');
+select fin_parcial('avulso', 'abababab-0000-0000-0000-000000000001', hoje_br(), '44444444-4444-4444-4444-444444444444', 100, 'PIX');
 select pg_temp.confere((select entregue = 1100 and reposto = 100 and saldo = 824.50 and aguardando = 175.50 from caixa_saldo((select id from o))), 'baixa parcial de R$ 100: saldo em mãos R$ 824,50 e R$ 175,50 ainda aguardando');
-select fin_baixar('avulso', 'abababab-0000-0000-0000-000000000001', current_date, '44444444-4444-4444-4444-444444444444', 175.50, 0, 0, 0, 'PIX');
-select pg_temp.confere((select entregue = 1275.50 and reposto = 275.50 and saldo = 1000 and aguardando = 0 and a_repor = 0 and ultima_reposicao = current_date from caixa_saldo((select id from o))),
+select fin_baixar('avulso', 'abababab-0000-0000-0000-000000000001', hoje_br(), '44444444-4444-4444-4444-444444444444', 175.50, 0, 0, 0, 'PIX');
+select pg_temp.confere((select entregue = 1275.50 and reposto = 275.50 and saldo = 1000 and aguardando = 0 and a_repor = 0 and ultima_reposicao = hoje_br() from caixa_saldo((select id from o))),
   'reposição paga: R$ 1.275,50 entregues, saldo em mãos de volta ao fundo fixo de R$ 1.000, sem registrar a entrega de novo');
 select pg_temp.confere((select count(*) = 2 and sum(valor) = 275.50 and bool_and(conta = 'Conta movimento' and forma = 'PIX' and por = 'Fin Teste') from caixa_reposicoes_pagas((select id from o))),
   'a obra vê os dois pagamentos da reposição (parcial e final), com forma, conta e quem pagou');

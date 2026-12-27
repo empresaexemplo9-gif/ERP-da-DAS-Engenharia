@@ -54,6 +54,15 @@ libera nada: o que define as telas é o setor.
 A plataforma não deixa a empresa ficar sem ninguém com acesso total: o último usuário com esse perfil não pode
 ser rebaixado.
 
+### Superadministrador
+
+Existe uma única conta de **superadministrador**: a de quem implanta e responde pela plataforma. Ela tem acesso
+total, como a presidência e a diretoria, e nenhum outro usuário (nem quem tem acesso total) consegue rebaixar,
+bloquear ou editar essa conta; na lista de usuários ela aparece como "conta protegida".
+
+Esse nível não é dado pela tela nem por outro usuário. Ele é marcado na implantação, direto no banco
+(`update perfis set perfil = 'diretor', super = true where email = '…'`), e o banco não aceita uma segunda conta.
+
 ## Primeiros passos
 
 Sem nenhuma obra, quem tem acesso total cai na tela **Primeiros passos**, que acompanha a implantação e leva

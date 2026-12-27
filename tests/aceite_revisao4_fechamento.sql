@@ -35,7 +35,7 @@ select pg_temp.confere((select count(*) = 1 and min(cc) = 'CC0045' and min(difer
 select pg_temp.confere((select projetado1 = 36000 and projetado2 = 24000 and realizado = 27200 from rd_grupos((select id from o), '2026-11-01') where servico = 'SER.PAV' and grupo = 'Materiais'), 'RD por grupo com a mesma conta do RD do mês');
 
 -- fechar: mês futuro recusado; rascunho de projeção criado antes do fechamento recebe o mês como realizado
-select pg_temp.deve_falhar($q$select fechar_mes((select id from o), (date_trunc('month', current_date) + interval '1 month')::date)$q$, 'fechar mês que ainda não começou');
+select pg_temp.deve_falhar($q$select fechar_mes((select id from o), (date_trunc('month', hoje_br()) + interval '1 month')::date)$q$, 'fechar mês que ainda não começou');
 insert into t select 'p1', projecao_nova((select id from o), 2026);
 select pg_temp.confere((select not realizado and custo = 63100 from projecao_meses where projecao_id = (select id from t where k = 'p1') and mes = 11), 'rascunho criado com novembro em aberto (projetado)');
 insert into justificativas (obra_id, competencia, servico, cc, texto) values ((select id from o), '2026-11-01', 'SER.PAV', 'CC0045', 'Compra para estoque de segurança');
@@ -98,7 +98,7 @@ select pg_temp.confere((select qtd_prat is null from rd_precos((select id from o
 -- saldo da projeção pelo último índice de reajuste disponível
 select pg_temp.raiz(); set local session_replication_role = replica;
 update obras set data_base = '2025-06-01' where id = (select id from o);
-insert into indices (grupo, mes, valor) values ('pav', '2025-06-01', 100), ('pav', '2026-01-01', 104), ('pav', least(date_trunc('month', current_date)::date, date '2026-12-01'), 110) on conflict do nothing;   -- o índice mais recente dentro do ano da projeção (2026), em qualquer data
+insert into indices (grupo, mes, valor) values ('pav', '2025-06-01', 100), ('pav', '2026-01-01', 104), ('pav', least(date_trunc('month', hoje_br())::date, date '2026-12-01'), 110) on conflict do nothing;   -- o índice mais recente dentro do ano da projeção (2026), em qualquer data
 set local session_replication_role = origin;
 select pg_temp.como('e'); select projecao_itens_gerar((select id from t where k = 'p3'));
 select pg_temp.confere((select preco = 1100 from projecao_itens where projecao_id = (select id from t where k = 'p3')), 'saldo valorizado pelo índice mais recente (1,10), não pelo de janeiro (1,04)');

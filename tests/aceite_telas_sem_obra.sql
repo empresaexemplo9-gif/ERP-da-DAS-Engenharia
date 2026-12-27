@@ -33,7 +33,7 @@ select pg_temp.confere((select (c.dia_inicio = 1 and p.ini = '2026-12-01') or (c
 select pg_temp.confere((select count(*) = 0 from producao where obra_id = '00000000-0000-0000-0000-000000000000'), 'diretor: consulta de produção da obra em branco volta vazia');
 select pg_temp.confere((select gasto = 0 and saldo = 0 from caixa_saldo('00000000-0000-0000-0000-000000000000')) is not false, 'diretor: saldo do caixa da obra em branco não dá erro');
 -- e nada grava nela, mesmo se o pedido chegasse ao banco
-select pg_temp.deve_falhar($$insert into caixa_reposicoes (obra_id, data, valor) values ('00000000-0000-0000-0000-000000000000', current_date, 10)$$, 'gravar entrega de caixa na obra em branco');
+select pg_temp.deve_falhar($$insert into caixa_reposicoes (obra_id, data, valor) values ('00000000-0000-0000-0000-000000000000', hoje_br(), 10)$$, 'gravar entrega de caixa na obra em branco');
 select pg_temp.deve_falhar($$select plan_do_saldo('00000000-0000-0000-0000-000000000000', 2027)$$, 'criar planejamento na obra em branco');
 
 -- quem não tem obra liberada não enxerga nada de obra nenhuma

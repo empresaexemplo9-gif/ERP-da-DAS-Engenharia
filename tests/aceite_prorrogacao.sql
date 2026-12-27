@@ -34,7 +34,7 @@ reset role; select set_config('request.jwt.claim.sub','',false);
 update ponto_dias set tipo = 'T', entrada = '07:00', saida = '16:00', intervalo_min = 60 where colaborador_id = (select id from ids where chapa = 'EX-01') and data in ('2026-12-08','2026-12-09','2026-12-10','2026-12-11');
 insert into ponto_dias (obra_id, colaborador_id, data, tipo, entrada, saida)
   select c.obra_id, c.id, d::date, case when extract(dow from d) = 0 then 'D' else 'T' end, case when extract(dow from d) = 0 then null else '07:00'::time end, case when extract(dow from d) = 0 then null else '16:00'::time end
-  from ids c, generate_series('2026-12-13'::date, current_date, '1 day') d where not exists (select 1 from ponto_dias x where x.colaborador_id = c.id and x.data = d::date);
+  from ids c, generate_series('2026-12-13'::date, hoje_br(), '1 day') d where not exists (select 1 from ponto_dias x where x.colaborador_id = c.id and x.data = d::date);
 insert into ponto_periodos (obra_id, competencia, status) select id, '2026-12-01', 'aprovado' from o;
 select pg_temp.como('1'); select folha_calcular((select id from o), '2026-12-01');
 select pg_temp.confere((select noturno_h = 9 and v_noturno = round(9 * 60 / 52.5 * 10 * 0.20, 2) from folha_itens where colaborador_id = (select id from ids where chapa = 'EX-01')),

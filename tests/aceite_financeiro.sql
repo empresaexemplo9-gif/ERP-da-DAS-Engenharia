@@ -39,7 +39,7 @@ select pg_temp.como('3');
 select fin_programar(jsonb_build_array(jsonb_build_object('origem', 'compra', 'origem_id', (select origem_id from p1))), '2026-12-14', '44444444-4444-4444-4444-444444444444', 'PIX');
 select pg_temp.confere((select situacao = 'programado' and programado_para = '2026-12-14' from fin_titulos() where origem_id = (select origem_id from p1))
   and (select status = 'programada' from compras where numero = 'F-1'), 'parcela programada; a compra passa a “programada”');
-select pg_temp.deve_falhar('select fin_baixar(''compra'', (select origem_id from p1), current_date + 1, ''44444444-4444-4444-4444-444444444444'', 400)', 'baixa com data futura');
+select pg_temp.deve_falhar('select fin_baixar(''compra'', (select origem_id from p1), hoje_br() + 1, ''44444444-4444-4444-4444-444444444444'', 400)', 'baixa com data futura');
 select fin_baixar('compra', (select origem_id from p1), '2026-12-14', '44444444-4444-4444-4444-444444444444', 405, 5, 0, 0, 'PIX');
 select pg_temp.confere((select situacao = 'pago' and valor_pago = 405 and juros = 5 from fin_titulos() where origem_id = (select origem_id from p1))
   and (select status = 'programada' from compras where numero = 'F-1'), 'primeira parcela paga com juros; a compra só vira “paga” com todas as parcelas');

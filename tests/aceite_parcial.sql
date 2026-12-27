@@ -26,7 +26,7 @@ create temp table k (id text); insert into k values ('88888888-8888-8888-8888-88
 select pg_temp.como('c'); select pg_temp.deve_falhar('select fin_parcial(''compra'', (select id from k), ''2026-12-10'', ''44444444-4444-4444-4444-444444444444'', 300)', 'controller registrar baixa parcial');
 select pg_temp.como('3');
 select pg_temp.deve_falhar('select fin_parcial(''compra'', (select id from k), ''2026-12-10'', ''44444444-4444-4444-4444-444444444444'', 1000)', 'parcial igual ao saldo (use a baixa normal)');
-select pg_temp.deve_falhar('select fin_parcial(''compra'', (select id from k), current_date + 1, ''44444444-4444-4444-4444-444444444444'', 300)', 'parcial com data futura');
+select pg_temp.deve_falhar('select fin_parcial(''compra'', (select id from k), hoje_br() + 1, ''44444444-4444-4444-4444-444444444444'', 300)', 'parcial com data futura');
 select pg_temp.confere(fin_parcial('compra', (select id from k), '2026-12-10', '44444444-4444-4444-4444-444444444444', 300, 'PIX') = 700, '1ª parcial de R$ 300: saldo de R$ 700');
 select pg_temp.confere((select valor = 700 and situacao = 'aberto' and pago_em is null from fin_titulos() where origem = 'compra' and origem_id = (select id from k)), 'título continua aberto, pelo saldo');
 select pg_temp.confere((select valor = 300 and valor_pago = 300 and situacao = 'pago' and pago_em = '2026-12-10' and conta_id = '44444444-4444-4444-4444-444444444444' and descricao like '% · parcial 1'
@@ -41,11 +41,11 @@ select pg_temp.confere((select sum(valor) = 500 from ctb_lancamentos('2026-12-01
 select fin_estornar('compra', (select id from k) || '#2', 'Lançado em duplicidade');
 select pg_temp.confere((select valor = 700 from fin_titulos() where origem = 'compra' and origem_id = (select id from k)) and (select count(*) = 1 from fin_parciais), 'estorno de uma parcial devolve o valor ao saldo');
 select pg_temp.deve_falhar('select fin_estornar(''compra'', (select id from k) || ''#9'', ''x'')', 'estornar parcial que não existe');
-select fin_baixar('compra', (select id from k), current_date, '44444444-4444-4444-4444-444444444444', 700, 0, 0, 0, 'PIX');
+select fin_baixar('compra', (select id from k), hoje_br(), '44444444-4444-4444-4444-444444444444', 700, 0, 0, 0, 'PIX');
 select pg_temp.confere((select valor = 700 and valor_pago = 700 and situacao = 'pago' from fin_titulos() where origem = 'compra' and origem_id = (select id from k))
   and (select sum(valor_pago) = 1000 from fin_titulos() where origem = 'compra' and origem_id like (select id from k) || '%'), 'baixa normal quita o saldo: R$ 300 + R$ 700 = R$ 1.000');
 select pg_temp.confere((select status = 'paga' from compras where numero = 'P-1'), 'compra passa a paga só na quitação');
-select pg_temp.deve_falhar('select fin_parcial(''compra'', (select id from k), current_date, ''44444444-4444-4444-4444-444444444444'', 10)', 'parcial em título já quitado');
+select pg_temp.deve_falhar('select fin_parcial(''compra'', (select id from k), hoje_br(), ''44444444-4444-4444-4444-444444444444'', 10)', 'parcial em título já quitado');
 -- a receber: medição aprovada da obra de demonstração
 create temp table m as select origem_id, valor from fin_titulos() where origem = 'medicao' and situacao = 'aberto' limit 1; grant select on m to authenticated;
 select pg_temp.confere((select count(*) = 1 from m), 'há uma medição com NF em aberto para receber');

@@ -24,9 +24,9 @@ select pg_temp.como('3');
 select pg_temp.confere((select valor = 20000 and documento = 'executado e não medido' and situacao = 'projetado' from fin_titulos() where origem = 'projetado' and origem_id like '%:nm'),
   'o executado e não medido entra no fluxo de caixa como recebimento previsto');
 reset role; select set_config('request.jwt.claim.sub','',false);
-update producao set mes_previsto_medicao = (date_trunc('month', current_date) + interval '2 months')::date where item_id is not null;
+update producao set mes_previsto_medicao = (date_trunc('month', hoje_br()) + interval '2 months')::date where item_id is not null;
 select pg_temp.como('3');
-select pg_temp.confere((select origem_id like '%:' || (date_trunc('month', current_date) + interval '2 months')::date || ':nm' from fin_titulos() where origem = 'projetado' and origem_id like '%:nm'), 'com o mês previsto de medição informado, a previsão vai para esse mês');
+select pg_temp.confere((select origem_id like '%:' || (date_trunc('month', hoje_br()) + interval '2 months')::date || ':nm' from fin_titulos() where origem = 'projetado' and origem_id like '%:nm'), 'com o mês previsto de medição informado, a previsão vai para esse mês');
 
 -- rascunho a partir do plano aprovado
 select pg_temp.como('e');

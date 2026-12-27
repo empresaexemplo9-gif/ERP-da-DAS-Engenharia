@@ -32,7 +32,7 @@ select pg_temp.confere((select sum(h_noturnas) = 8 from ponto_dias), 'turno diur
 insert into ponto_dias (obra_id, colaborador_id, data, tipo, entrada, saida)
   select c.obra_id, c.id, d::date, case when extract(dow from d) = 0 then 'D' else 'T' end,
          case when extract(dow from d) = 0 then null else '07:00'::time end, case when extract(dow from d) = 0 then null else '16:00'::time end
-  from ids c, generate_series('2026-12-13'::date, current_date, '1 day') d
+  from ids c, generate_series('2026-12-13'::date, hoje_br(), '1 day') d
   where not exists (select 1 from ponto_dias x where x.colaborador_id = c.id and x.data = d::date);
 select ponto_transicao((select id from o), '2026-12-01', 'enviar');
 select pg_temp.como('d'); select ponto_transicao((select id from o), '2026-12-01', 'aprovar');
@@ -65,11 +65,11 @@ select pg_temp.como('d');
 select pg_temp.confere((select count(*) from fin_titulos() where origem = 'guia_folha') = (select count(*) from folha_guias()), 'guias aparecem em contas a pagar');
 insert into fin_contas (id, nome, banco, saldo_inicial, data_saldo) values ('44444444-4444-4444-4444-444444444444', 'Conta movimento', 'Banco de exemplo', 100000, '2026-12-01');
 create temp table g as select origem_id, valor from fin_titulos() where origem = 'guia_folha' and documento like 'Guia do FGTS Digital 12/2026';
-select fin_baixar('guia_folha', (select origem_id from g), current_date, '44444444-4444-4444-4444-444444444444', (select valor from g), 0, 0, 0, 'PIX');
+select fin_baixar('guia_folha', (select origem_id from g), hoje_br(), '44444444-4444-4444-4444-444444444444', (select valor from g), 0, 0, 0, 'PIX');
 select pg_temp.confere((select situacao = 'pago' from fin_titulos() where origem = 'guia_folha' and origem_id = (select origem_id from g)), 'guia baixada fica paga');
-select pg_temp.deve_falhar('select fin_baixar(''guia_folha'', (select origem_id from g), current_date, ''44444444-4444-4444-4444-444444444444'', 10)', 'pagar a mesma guia duas vezes');
+select pg_temp.deve_falhar('select fin_baixar(''guia_folha'', (select origem_id from g), hoje_br(), ''44444444-4444-4444-4444-444444444444'', 10)', 'pagar a mesma guia duas vezes');
 select pg_temp.confere((select historico = 'Guia de FGTS · folha 12/2026' and debito = '2.1.02' and valor = (select valor from g)
-  from ctb_lancamentos(current_date, current_date) where origem_id = 'guia_folha:' || (select origem_id from g)), 'pagamento da guia baixa "salários e encargos a pagar" na contabilidade');
+  from ctb_lancamentos(hoje_br(), hoje_br()) where origem_id = 'guia_folha:' || (select origem_id from g)), 'pagamento da guia baixa "salários e encargos a pagar" na contabilidade');
 
 -- ------------------------------------------------------------ alimentação por fornecedor
 reset role; select set_config('request.jwt.claim.sub','',false);

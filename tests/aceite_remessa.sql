@@ -32,7 +32,7 @@ update colaborador_privado set banco_codigo = '237', agencia = '0001', conta = '
 -- folha de dezembro fechada (3 colaboradores; EX-03 sem dados bancários)
 insert into ponto_dias (obra_id, colaborador_id, data, tipo, entrada, saida)
   select c.obra_id, c.id, d::date, case when extract(dow from d) = 0 then 'D' else 'T' end, case when extract(dow from d) = 0 then null else '07:00'::time end, case when extract(dow from d) = 0 then null else '16:00'::time end
-  from ids c, generate_series('2026-12-13'::date, current_date, '1 day') d where not exists (select 1 from ponto_dias x where x.colaborador_id = c.id and x.data = d::date);
+  from ids c, generate_series('2026-12-13'::date, hoje_br(), '1 day') d where not exists (select 1 from ponto_dias x where x.colaborador_id = c.id and x.data = d::date);
 insert into ponto_periodos (obra_id, competencia, status) select id, '2026-12-01', 'aprovado' from o;
 select pg_temp.como('d'); select folha_calcular((select id from o), '2026-12-01'); select folha_fechar((select id from o), '2026-12-01');
 begin; select pg_temp.como('1'); select fin_programar((select jsonb_agg(jsonb_build_object('origem', origem, 'origem_id', origem_id)) from fin_titulos() where origem = 'folha'), '2027-01-05', '44444444-4444-4444-4444-444444444444', 'ted');
@@ -56,7 +56,7 @@ select pg_temp.confere((select sequencial = 1 and qtd = 2 and total = (select su
 select pg_temp.confere((select (fin_remessa_gerar('44444444-4444-4444-4444-444444444444', '2026-12-21')->>'sequencial') is null and count(*) = 2 from fin_remessas rm, jsonb_array_elements(fin_remessa_gerar('44444444-4444-4444-4444-444444444444', '2026-12-21')->'fora') x where x->>'motivo' = 'Já enviado no arquivo nº 1'), 'gerar de novo sem “reenviar”: o que já foi no arquivo nº 1 fica fora e nada é numerado');
 select pg_temp.confere((select (fin_remessa_gerar('44444444-4444-4444-4444-444444444444', '2026-12-21', true)->>'sequencial')::int = 2), 'com “reenviar”, gera de novo e avança o número sequencial do arquivo');
 select pg_temp.confere((select fin_remessa_gerar('44444444-4444-4444-4444-444444444444', '2026-12-22')->>'sequencial' is null) and (select count(*) = 2 from fin_remessas), 'data sem pagamento programado: nada é gerado nem numerado');
-select pg_temp.deve_falhar('insert into fin_remessas (conta_id, data_pagamento, sequencial, qtd, total, itens) values (''44444444-4444-4444-4444-444444444444'', current_date, 99, 1, 1, ''[]'')', 'gravar remessa fora da função');
+select pg_temp.deve_falhar('insert into fin_remessas (conta_id, data_pagamento, sequencial, qtd, total, itens) values (''44444444-4444-4444-4444-444444444444'', hoje_br(), 99, 1, 1, ''[]'')', 'gravar remessa fora da função');
 select pg_temp.como('d');
 create temp table r2 as select fin_remessa_gerar('44444444-4444-4444-4444-444444444444', '2026-12-21', true) j; grant select on r2 to authenticated;
 select pg_temp.confere((select count(*) = 2 and sum((x->>'valor')::numeric) = (select sum(liquido) from folha_itens fi join ids on ids.id = fi.colaborador_id where chapa in ('EX-01','EX-02'))
@@ -86,7 +86,7 @@ select pg_temp.como('d');
 create temp table ch as select x->>'origem' origem, x->>'origem_id' origem_id, x->>'nome' nome, (x->>'valor')::numeric valor, fin_remessa_chave(x->>'origem', x->>'origem_id') chave from r2, jsonb_array_elements(j->'linhas') x;
 grant select on ch to authenticated;
 create function pg_temp.ret(p_filtro text, p_sit text, p_motivo text default 'Pagamento efetuado') returns jsonb language sql as $$
-  select jsonb_agg(jsonb_build_object('chave', chave, 'nome', nome, 'situacao', p_sit, 'data', current_date, 'valor', valor, 'motivo', p_motivo)) from ch where origem || ' ' || nome like p_filtro $$;
+  select jsonb_agg(jsonb_build_object('chave', chave, 'nome', nome, 'situacao', p_sit, 'data', hoje_br(), 'valor', valor, 'motivo', p_motivo)) from ch where origem || ' ' || nome like p_filtro $$;
 select pg_temp.como('c'); select pg_temp.deve_falhar('select fin_retorno_aplicar(''44444444-4444-4444-4444-444444444444'', ''r.ret'', pg_temp.ret(''compra%'', ''pago''))', 'controller ler retorno do banco');
 select pg_temp.como('3');
 select pg_temp.confere((select x->>'resultado' = 'rejeitado' and x->>'detalhe' = 'Conta ou dígito do favorecido inválido' from jsonb_array_elements(fin_retorno_aplicar('44444444-4444-4444-4444-444444444444', 'r1.ret', pg_temp.ret('compra%', 'rejeitado', 'Conta ou dígito do favorecido inválido'))) x)
@@ -95,7 +95,7 @@ select pg_temp.confere((select x->>'resultado' = 'agendado' from jsonb_array_ele
   and (select situacao = 'programado' from fin_titulos() where origem = 'compra' and origem_id = (select origem_id from ch where origem = 'compra')), 'pagamento só agendado não dá baixa');
 select pg_temp.confere((select bool_and(x->>'resultado' = 'baixado') and count(*) = 2 from jsonb_array_elements(fin_retorno_aplicar('44444444-4444-4444-4444-444444444444', 'r3.ret', pg_temp.ret('compra%', 'pago') || pg_temp.ret('evento%', 'pago'))) x),
   'pagos pelo banco: fornecedor e 13º baixados');
-select pg_temp.confere((select situacao = 'pago' and valor_pago = 1500.50 and pago_em = current_date and forma = 'Arquivo bancário' from fin_titulos() where origem = 'compra' and origem_id = (select origem_id from ch where origem = 'compra'))
+select pg_temp.confere((select situacao = 'pago' and valor_pago = 1500.50 and pago_em = hoje_br() and forma = 'Arquivo bancário' from fin_titulos() where origem = 'compra' and origem_id = (select origem_id from ch where origem = 'compra'))
   and (select status = 'paga' from compras where numero = 'R-1') and (select status = 'pago' from folha_eventos where id::text = (select origem_id from ch where origem = 'evento')), 'baixa com valor, data e conta; compra e recibo passam a pagos');
 select pg_temp.confere((select bool_and(x->>'resultado' = 'ja_pago') from jsonb_array_elements(fin_retorno_aplicar('44444444-4444-4444-4444-444444444444', 'r3.ret', pg_temp.ret('compra%', 'pago'))) x), 'ler o mesmo retorno de novo não paga duas vezes');
 select pg_temp.confere((select x->>'resultado' = 'nao_encontrado' from jsonb_array_elements(fin_retorno_aplicar('44444444-4444-4444-4444-444444444444', 'x.ret', '[{"chave":"OUTROSISTEMA123","nome":"X","situacao":"pago","data":"2026-12-14","valor":10,"motivo":"Pagamento efetuado"}]')) x),

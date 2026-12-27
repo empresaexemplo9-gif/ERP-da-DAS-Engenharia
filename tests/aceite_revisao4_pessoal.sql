@@ -47,23 +47,23 @@ insert into ponto_dias (obra_id, colaborador_id, data, tipo, entrada, saida) sel
 insert into ponto_extras (obra_id, colaborador_id, competencia, tipo, valor, memoria) select obra_id, id, '2026-11-01', 'gratificacao', 500, 'prêmio de novembro (r4)' from ids where chapa = 'EX-01';
 select set_config('app.rpc', '', true);
 select pg_temp.como('2');
-select pg_temp.deve_falhar($$update ponto_dias set data = current_date where data = '2026-11-20'$$, 'mover dia de período fechado para período aberto');
+select pg_temp.deve_falhar($$update ponto_dias set data = hoje_br() where data = '2026-11-20'$$, 'mover dia de período fechado para período aberto');
 select pg_temp.deve_falhar($$update ponto_extras set competencia = '2026-12-01' where memoria = 'prêmio de novembro (r4)'$$, 'mover lançamento complementar de período fechado para aberto');
-select pg_temp.deve_falhar($$insert into ponto_dias (obra_id, colaborador_id, data, tipo, entrada, saida) select obra_id, id, current_date + 30, 'T', '07:00', '16:00' from ids where chapa = 'EX-01'$$, 'ponto em data futura');
+select pg_temp.deve_falhar($$insert into ponto_dias (obra_id, colaborador_id, data, tipo, entrada, saida) select obra_id, id, hoje_br() + 30, 'T', '07:00', '16:00' from ids where chapa = 'EX-01'$$, 'ponto em data futura');
 insert into ponto_dias (obra_id, colaborador_id, data, tipo, entrada, saida)
   select i.obra_id, i.id, d::date, case when extract(dow from d) = 0 then 'D' else 'T' end, case when extract(dow from d) = 0 then null else '07:00'::time end, case when extract(dow from d) = 0 then null else '11:00'::time end
-  from ids i, generate_series('2026-11-26'::date, least(current_date, '2026-12-24'::date), '1 day') d where d::date <> '2026-12-25' on conflict do nothing;
+  from ids i, generate_series('2026-11-26'::date, least(hoje_br(), '2026-12-24'::date), '1 day') d where d::date <> '2026-12-25' on conflict do nothing;
 do $$ begin
-  if current_date < '2026-12-25' then
+  if hoje_br() < '2026-12-25' then
     perform pg_temp.deve_falhar($q$select ponto_transicao((select id from o), '2026-12-01', 'enviar')$q$, 'enviar o ponto antes do último dia do período');
   end if;
 end $$;
 select pg_temp.root();
 insert into regras (chave, valor) values ('ponto_antecipado', 'true') on conflict do nothing;
 select pg_temp.como('2');
-insert into ponto_dias (obra_id, colaborador_id, data, tipo, entrada, saida) select obra_id, id, current_date + 30, 'T', '07:00', '16:00' from ids where chapa = 'EX-02';
-select pg_temp.confere((select count(*) = 1 from ponto_dias where data = current_date + 30), 'com a regra "ponto_antecipado", o ponto em data futura é aceito');
-delete from ponto_dias where data = current_date + 30;
+insert into ponto_dias (obra_id, colaborador_id, data, tipo, entrada, saida) select obra_id, id, hoje_br() + 30, 'T', '07:00', '16:00' from ids where chapa = 'EX-02';
+select pg_temp.confere((select count(*) = 1 from ponto_dias where data = hoje_br() + 30), 'com a regra "ponto_antecipado", o ponto em data futura é aceito');
+delete from ponto_dias where data = hoje_br() + 30;
 
 -- 2. folha usa a configuração vigente no fim do período de ponto
 select pg_temp.root(); insert into ponto_periodos (obra_id, competencia, status) select id, '2026-12-01', 'aprovado' from o;
@@ -181,7 +181,7 @@ select pg_temp.como('1');
 select pg_temp.deve_falhar($$select colaborador_transicao((select id from ids where chapa = 'EX-01'), 'desligar', '{"demissao":"2026-12-10"}')$$, 'desligar sem o recibo do eSocial');
 select pg_temp.deve_falhar($$select colaborador_transicao((select id from ids where chapa = 'EX-01'), 'desligar', '{"demissao":"2020-01-01","recibo":"R-1"}')$$, 'demissão anterior à admissão');
 select pg_temp.deve_falhar($$select colaborador_transicao((select id from ids where chapa = 'EX-01'), 'desligar', '{"demissao":"2026-12-01","recibo":"R-1"}')$$, 'demissão com dia trabalhado lançado depois');
-select pg_temp.confere(colaborador_transicao((select id from ids where chapa = 'EX-01'), 'desligar', format('{"demissao":"%s","recibo":"R-1"}', current_date + 40)::jsonb) = 'desligado', 'desligamento com recibo e data válida');
+select pg_temp.confere(colaborador_transicao((select id from ids where chapa = 'EX-01'), 'desligar', format('{"demissao":"%s","recibo":"R-1"}', hoje_br() + 40)::jsonb) = 'desligado', 'desligamento com recibo e data válida');
 select pg_temp.root();
 rollback;
 select 'ACEITE REVISAO 4 PESSOAL: TODOS OS TESTES PASSARAM' as resultado;

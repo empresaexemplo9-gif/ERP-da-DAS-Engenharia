@@ -22,19 +22,19 @@ end $$;
 -- medição de terceiro vira título a pagar
 select pg_temp.como('e');
 insert into lancamentos_custo (id, obra_id, data, servico, cc, origem, descricao, valor, ref, fornecedor_id)
-  values ('88888888-8888-8888-8888-888888888881', (select id from o), current_date, 'SER.PAV', 'CC0047', 'terceiro', 'Medição de dezembro', 5000, 'MED-T 01', '55555555-5555-5555-5555-555555555555');
+  values ('88888888-8888-8888-8888-888888888881', (select id from o), hoje_br(), 'SER.PAV', 'CC0047', 'terceiro', 'Medição de dezembro', 5000, 'MED-T 01', '55555555-5555-5555-5555-555555555555');
 select pg_temp.como('3');
 select pg_temp.confere((select situacao = 'pendente_aprovacao' from fin_titulos() where origem = 'terceiro'), 'custo de terceiro lançado pelo engenheiro aguarda o diretor antes de ser liberado para pagamento');
-select pg_temp.deve_falhar('select fin_baixar(''terceiro'', ''88888888-8888-8888-8888-888888888881'', current_date, ''44444444-4444-4444-4444-444444444444'', 5000, 0, 0, 0, ''PIX'')', 'pagar custo de terceiro ainda não aprovado');
+select pg_temp.deve_falhar('select fin_baixar(''terceiro'', ''88888888-8888-8888-8888-888888888881'', hoje_br(), ''44444444-4444-4444-4444-444444444444'', 5000, 0, 0, 0, ''PIX'')', 'pagar custo de terceiro ainda não aprovado');
 select pg_temp.como('e'); select pg_temp.deve_falhar('select custo_terceiro_aprovar(''88888888-8888-8888-8888-888888888881'')', 'engenheiro aprovar o próprio nível do diretor');
 select pg_temp.deve_falhar('update lancamentos_custo set aprovacao = ''aprovada'' where id = ''88888888-8888-8888-8888-888888888881''', 'aprovar direto na tabela');
 select pg_temp.como('d'); select custo_terceiro_aprovar('88888888-8888-8888-8888-888888888881');
 select pg_temp.como('3');
-select pg_temp.confere((select valor = 5000 and favorecido = 'Subempreiteiro de exemplo' and vencimento = current_date + 20 and situacao = 'aberto' and documento = 'MED-T 01'
+select pg_temp.confere((select valor = 5000 and favorecido = 'Subempreiteiro de exemplo' and vencimento = hoje_br() + 20 and situacao = 'aberto' and documento = 'MED-T 01'
   from fin_titulos() where origem = 'terceiro'), 'medição de terceiro vira conta a pagar, com o prazo do fornecedor');
-select fin_baixar('terceiro', '88888888-8888-8888-8888-888888888881', current_date, '44444444-4444-4444-4444-444444444444', 5000, 0, 0, 0, 'PIX');
+select fin_baixar('terceiro', '88888888-8888-8888-8888-888888888881', hoje_br(), '44444444-4444-4444-4444-444444444444', 5000, 0, 0, 0, 'PIX');
 select pg_temp.confere((select situacao = 'pago' from fin_titulos() where origem = 'terceiro'), 'título do terceiro é pago pelo financeiro');
-select pg_temp.confere((select debito = '2.1.01' and historico = 'Terceiro · Medição de dezembro' and valor = 5000 from ctb_lancamentos(current_date, current_date) where origem = 'pagamento'), 'o pagamento quita Fornecedores na contabilidade');
+select pg_temp.confere((select debito = '2.1.01' and historico = 'Terceiro · Medição de dezembro' and valor = 5000 from ctb_lancamentos(hoje_br(), hoje_br()) where origem = 'pagamento'), 'o pagamento quita Fornecedores na contabilidade');
 
 -- locação: equipamento alugado gera um título por equipamento e mês; o próprio (aluguel interno) não gera
 reset role; select set_config('request.jwt.claim.sub','',false);

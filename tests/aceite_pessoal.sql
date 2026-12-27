@@ -50,7 +50,7 @@ select pg_temp.deve_falhar('select ponto_transicao((select id from obras), ''202
 insert into ponto_dias (obra_id, colaborador_id, data, tipo, entrada, saida)
   select c.obra_id, c.id, d::date, case when extract(dow from d) = 0 then 'D' else 'T' end,
          case when extract(dow from d) = 0 then null else '07:00'::time end, case when extract(dow from d) = 0 then null else '16:00'::time end
-  from colaboradores c, generate_series('2026-12-13'::date, current_date, '1 day') d
+  from colaboradores c, generate_series('2026-12-13'::date, hoje_br(), '1 day') d
   where c.situacao = 'ativo' and d::date >= c.admissao and not exists (select 1 from ponto_dias x where x.colaborador_id = c.id and x.data = d::date);
 insert into ponto_extras (obra_id, colaborador_id, competencia, tipo, valor, memoria) select obra_id, id, '2026-12-01', 'reembolso', 150, 'Passagem de visita familiar' from colaboradores where chapa = 'EX-03';
 select ponto_transicao((select id from obras), '2026-12-01', 'enviar');

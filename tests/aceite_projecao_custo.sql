@@ -56,7 +56,7 @@ select projecao_item_dist((select id from pj2), (select item_id from projecao_it
 select pg_temp.confere((select count(*) = 1 and bool_and(distribuicao_mudou and situacao = 'alterado' and qtd_antes = qtd_depois) from projecao_mudancas((select id from pj2))), 'mudança de distribuição aparece no registro de alterações');
 insert into projecao_mudanca_obs (projecao_id, item_id, obs) select (select id from pj2), item_id, 'Cliente adiou a frente de dezembro' from projecao_itens where projecao_id = (select id from pj2);
 select pg_temp.confere((select obs = 'Cliente adiou a frente de dezembro' from projecao_mudancas((select id from pj2))), 'cada mudança aceita observação');
-select pg_temp.confere(current_date > '2026-12-31' or (select custo = 5000 from projecao_custo_cc((select id from pj2)) where mes = 12 and cc = 'CC0001'), 'indireto continua correndo no mês atual mesmo sem faturamento projetado');
+select pg_temp.confere(hoje_br() > '2026-12-31' or (select custo = 5000 from projecao_custo_cc((select id from pj2)) where mes = 12 and cc = 'CC0001'), 'indireto continua correndo no mês atual mesmo sem faturamento projetado');
 update projecoes set ganhos = 'Reequilíbrio do CAP', ganhos_valor = 15000, perdas_valor = 4000 where id = (select id from pj2);
 insert into anexos_doc (obra_id, tipo, ref_id, descricao, path, fonte, versao) select (select id from o), 'projecao', (select id from pj2), 'Planilha de soluções', 'x/projecao/solucoes.xlsx', 'Topografia', 'rev. 2';
 select pg_temp.confere((select count(*) = 1 from anexos_doc where tipo = 'projecao' and fonte = 'Topografia'), 'projeção aceita anexo com fonte e versão');

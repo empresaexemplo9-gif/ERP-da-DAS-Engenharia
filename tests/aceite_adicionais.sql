@@ -24,7 +24,7 @@ create temp table o as select id from obras where codigo = 'DEMO-001'; grant sel
 insert into ponto_dias (obra_id, colaborador_id, data, tipo, entrada, saida)
   select c.obra_id, c.id, d::date, case when extract(dow from d) = 0 then 'D' else 'T' end,
          case when extract(dow from d) = 0 then null else '07:00'::time end, case when extract(dow from d) = 0 then null else '16:00'::time end
-  from ids c, generate_series('2026-12-13'::date, current_date, '1 day') d where not exists (select 1 from ponto_dias x where x.colaborador_id = c.id and x.data = d::date);
+  from ids c, generate_series('2026-12-13'::date, hoje_br(), '1 day') d where not exists (select 1 from ponto_dias x where x.colaborador_id = c.id and x.data = d::date);
 
 select pg_temp.como('1');
 select pg_temp.deve_falhar('update colaborador_privado set adicional = ''insalubridade'' where colaborador_id = (select id from ids where chapa = ''EX-01'')', 'insalubridade sem grau');

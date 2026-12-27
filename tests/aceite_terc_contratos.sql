@@ -45,8 +45,8 @@ select pg_temp.confere((select medido = 400 and saldo = 600 and contratado = 100
 select pg_temp.como('3');
 select pg_temp.confere((select count(*) = 1 and bool_and(valor = 6480 and favorecido = 'Subempreiteiro de exemplo' and vencimento = date '2026-12-31' + 20 and documento = 'BM 01') from fin_titulos() where origem = 'terc_med')
   and (select count(*) = 0 from fin_titulos() where origem = 'terceiro'), 'uma conta a pagar pelo líquido; o lançamento de custo não vira segundo título');
-select fin_baixar('terc_med', 'cccccccc-0000-0000-0000-0000000000b1', current_date, '44444444-4444-4444-4444-444444444444', 6480, 0, 0, 0, 'PIX');
-select pg_temp.confere((select debito = '2.1.01' and historico = 'Medição de terceiro · Subempreiteiro de exemplo' from ctb_lancamentos(current_date, current_date) where origem = 'pagamento'), 'pagamento quita Fornecedores');
+select fin_baixar('terc_med', 'cccccccc-0000-0000-0000-0000000000b1', hoje_br(), '44444444-4444-4444-4444-444444444444', 6480, 0, 0, 0, 'PIX');
+select pg_temp.confere((select debito = '2.1.01' and historico = 'Medição de terceiro · Subempreiteiro de exemplo' from ctb_lancamentos(hoje_br(), hoje_br()) where origem = 'pagamento'), 'pagamento quita Fornecedores');
 -- saldo do contrato trava a medição seguinte
 select pg_temp.como('c');
 insert into terc_medicoes (id, contrato_id, obra_id, competencia, anexo_path) values ('cccccccc-0000-0000-0000-0000000000b2', 'cccccccc-0000-0000-0000-000000000001', (select id from o), '2026-12-01', 'x/bm02.pdf');
@@ -58,8 +58,8 @@ select pg_temp.como('e'); select terc_medicao_transicao('cccccccc-0000-0000-0000
 select pg_temp.confere((select status = 'devolvida' and motivo = 'Falta a memória de cálculo' from terc_medicoes where id = 'cccccccc-0000-0000-0000-0000000000b2'), 'engenheiro devolve com motivo');
 -- 0133 · número de contrato repetido na mesma obra
 select pg_temp.como('c');
-insert into terc_contratos (obra_id, fornecedor_id, objeto, inicio, numero) values ((select id from o), '55555555-5555-5555-5555-555555555555', 'Terraplenagem do lote 2', current_date, 'TR-77/2026');
-select pg_temp.deve_falhar('insert into terc_contratos (obra_id, fornecedor_id, objeto, inicio, numero) values ((select id from o), ''55555555-5555-5555-5555-555555555555'', ''Terraplenagem do lote 2'', current_date, '' tr-77/2026 '')', 'segundo contrato em aberto com o mesmo número na obra');
-insert into terc_contratos (obra_id, fornecedor_id, objeto, inicio, numero) values ((select id from o), '55555555-5555-5555-5555-555555555555', 'Terraplenagem do lote 3', current_date, 'TR-78/2026');
+insert into terc_contratos (obra_id, fornecedor_id, objeto, inicio, numero) values ((select id from o), '55555555-5555-5555-5555-555555555555', 'Terraplenagem do lote 2', hoje_br(), 'TR-77/2026');
+select pg_temp.deve_falhar('insert into terc_contratos (obra_id, fornecedor_id, objeto, inicio, numero) values ((select id from o), ''55555555-5555-5555-5555-555555555555'', ''Terraplenagem do lote 2'', hoje_br(), '' tr-77/2026 '')', 'segundo contrato em aberto com o mesmo número na obra');
+insert into terc_contratos (obra_id, fornecedor_id, objeto, inicio, numero) values ((select id from o), '55555555-5555-5555-5555-555555555555', 'Terraplenagem do lote 3', hoje_br(), 'TR-78/2026');
 select pg_temp.confere((select count(*) = 2 from terc_contratos where numero in ('TR-77/2026', 'TR-78/2026')), 'número diferente é aceito; contrato sem número continua aceito');
 \echo ACEITE CONTRATOS E MEDIÇÕES DE TERCEIROS: TODOS OS TESTES PASSARAM
