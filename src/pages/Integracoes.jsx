@@ -43,7 +43,7 @@ curl -X POST "${URL_FUNCAO}" -H "Content-Type: application/json" -H "x-chave: ${
 const copiar = (t, msg) => navigator.clipboard.writeText(t).then(() => avisar(msg, 'ok'), () => avisar('Não foi possível copiar. Selecione o texto e copie.'))
 
 export default function Integracoes() {
-  const { obra, eh, servicos, regra } = useApp()
+  const { obra, eh, servicos, regra, consulta } = useApp()
   const gere = eh('diretor', 'engenheiro')
   const [aba, setAba] = useState('caixa'); const [sit, setSit] = useState('pendente'); const [conf, setConf] = useState(null); const [ocupado, setOcupado] = useState(false)
   const { dados, erro, recarregar } = useDados(async () => {
@@ -77,7 +77,7 @@ export default function Integracoes() {
     return <>{s.alerta && <><Selo tom="ruim">{s.alerta}</Selo> </>}{falta.length ? <Selo tom="alerta">Falta escolher: {falta.join(', ')}</Selo> : <Selo tom="ok">Casa com os cadastros</Selo>}{r.mensagem && <><br /><small className="neg">{r.mensagem}</small></>}</> }
 
   return (<>
-    <div className="abas">{[['caixa', 'Caixa de entrada'], ['importar', 'Importar arquivo'], ...(gere ? [['chaves', 'Chaves de integração']] : [])].map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{l}</button>)}</div>
+    <div className="abas">{[['caixa', 'Caixa de entrada'], ...(consulta ? [] : [['importar', 'Importar arquivo']]), ...(gere ? [['chaves', 'Chaves de integração']] : [])].map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{l}</button>)}</div>
 
     {aba === 'caixa' && <section className="bloco">
       <div className="bloco-topo"><h3>Recebidos dos sistemas de bomba e de balança</h3>
@@ -93,9 +93,9 @@ export default function Integracoes() {
           {!caixa.length && <tr><td colSpan="6" className="vazio">{sit === 'pendente' ? 'Nada aguardando conferência.' : 'Nenhum registro nesta situação.'}</td></tr>}</tbody></table></div>
     </section>}
 
-    {aba === 'importar' && <Importar obra={obra} podeAb={eh('diretor', 'engenheiro', 'adm_equip')} aoImportar={() => { setSit('pendente'); recarregar() }} />}
+    {aba === 'importar' && !consulta && <Importar obra={obra} podeAb={eh('diretor', 'engenheiro', 'adm_equip')} aoImportar={() => { setSit('pendente'); recarregar() }} />}
 
-    {aba === 'chaves' && gere && <Chaves obra={obra} chaves={chaves} deps={deps} forn={forn} ins={ins} servicos={servicos} recarregar={recarregar} />}
+    {aba === 'chaves' && gere && <Chaves consulta={consulta} obra={obra} chaves={chaves} deps={deps} forn={forn} ins={ins} servicos={servicos} recarregar={recarregar} />}
 
     {conf && <Conferir r={conf} eqs={eqs} deps={deps} forn={forn} ins={ins} servicos={servicos} onClose={() => setConf(null)} feito={() => { setConf(null); recarregar() }} />}
   </>)
@@ -173,7 +173,7 @@ function Importar({ obra, podeAb, aoImportar }) {
   </section>)
 }
 
-function Chaves({ obra, chaves, deps, forn, ins, servicos, recarregar }) {
+function Chaves({ obra, chaves, deps, forn, ins, servicos, recarregar, consulta }) {
   const [nova, setNova] = useState(null); const [guiaAberto, setGuiaAberto] = useState(false)
   const camposPadrao = (p = {}) => [
     { k: 'servico', label: 'Serviço padrão', def: p.servico || '', options: [{ v: '', l: '(escolher na conferência)' }, ...servicos.map((s) => ({ v: s.codigo, l: `${s.codigo} · ${s.nome}` }))] },
@@ -197,7 +197,7 @@ function Chaves({ obra, chaves, deps, forn, ins, servicos, recarregar }) {
       <tbody>{chaves.map((k) => <tr key={k.id}><td><b>{k.nome}</b><br /><small>criada por {k.criada_por} em {dataHora(k.criada_em)}</small></td><td>{k.tipos.map((t) => TIPO[t]).join(' e ')}</td><td><code>ear_…{k.final}</code></td>
         <td>{k.ativa ? <Selo tom="ok">Ativa</Selo> : <><Selo tom="ruim">Revogada</Selo><br /><small>{k.revogada_por} · {dataHora(k.revogada_em)}</small></>}</td><td>{k.ultimo_uso ? dataHora(k.ultimo_uso) : 'nunca usou'}</td><td className="dir">{k.recebidos}</td>
         <td className="acoes">{k.ativa && <><button data-grava className="link" onClick={() => padroes(k)}>Padrões</button><button data-grava className="link perigo" onClick={() => revogar(k)}>Revogar</button></>}</td></tr>)}
-        {!chaves.length && <tr><td colSpan="7" className="vazio">Nenhuma chave criada. Enquanto isso, os arquivos exportados podem ser enviados na aba Importar arquivo.</td></tr>}</tbody></table></div>
+        {!chaves.length && <tr><td colSpan="7" className="vazio">Nenhuma chave criada.{!consulta && ' Enquanto isso, os arquivos exportados podem ser enviados na aba Importar arquivo.'}</td></tr>}</tbody></table></div>
     {nova && <Modal titulo={`Chave criada · ${nova.nome}`} onClose={() => setNova(null)} largo>
       <p className="aviso"><b>Copie a chave agora.</b> Ela não será mostrada de novo: o sistema guarda só um resumo dela. Se perder, revogue e crie outra.</p>
       <div className="form"><label className="cheio"><span>Chave (cabeçalho x-chave)</span><input readOnly value={nova.chave} onFocus={(e) => e.target.select()} aria-label="Chave criada" /></label>

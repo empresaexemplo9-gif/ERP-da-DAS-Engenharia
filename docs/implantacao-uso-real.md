@@ -102,7 +102,8 @@ aparecem, e os campos de lançamento ficam travados, com o valor à vista. Isso 
 sozinhos (horários do ponto, quantidades da medição, parâmetros e regras) e para os formulários que ficam abertos
 na tela ou que abrem ao clicar num registro (lançamento do dia no ponto, diário de obra, ficha do apontador,
 checklist, ficha do colaborador). Continuam as abas, os filtros e a escolha de período, abrir e detalhar um
-registro, ver anexos e fotos, imprimir e exportar para Excel ou PDF.
+registro, ver anexos e fotos, imprimir e exportar para Excel ou PDF. A aba "Importar arquivo" das integrações,
+que só serve para enviar planilha, não aparece para esse nível.
 
 Para quem mantém o sistema: no código das telas, todo botão, ligação ou rótulo que grava leva a marca `data-grava`;
 todo campo de lançamento que fica fora de um formulário (`<form>`) leva `data-edita`; os campos de um formulário
