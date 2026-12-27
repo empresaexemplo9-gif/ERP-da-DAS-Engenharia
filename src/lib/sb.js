@@ -61,6 +61,7 @@ export function traduzir(error) {
     case '23514': return `Valor fora do permitido${tab(/constraint "([^"]+)"/) ? ' (regra ' + tab(/constraint "([^"]+)"/) + ')' : ''}. Confira os campos.`
     case '22P02': return 'Valor em formato inválido. Confira números e datas.'
     case '42501': return 'O seu perfil não tem permissão para esta operação.'
+    case '25006': return 'O seu acesso é somente de consulta: você vê as informações, mas não lança nem altera. Para mudar o nível, fale com a presidência ou a diretoria.'
     default: return m
   }
 }

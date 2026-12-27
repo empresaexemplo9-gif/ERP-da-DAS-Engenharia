@@ -46,10 +46,16 @@ libera nada: o que define as telas é o setor.
 
 ### Como o presidente (dono da empresa) entra
 
-1. Abre o endereço acima e cria a própria conta em "Criar conta".
-2. Quem já tem acesso total abre **Usuários e acessos**, clica em "Liberar acesso" na conta dele, escolhe o
-   setor **Presidência e diretoria · acesso total** e preenche o cargo "Presidente (CEO)".
-3. A partir daí ele vê e lança em todas as telas, de todas as obras, e pode liberar as demais pessoas.
+Pelo **link de criação de conta** (o caminho indicado):
+
+1. Quem já tem acesso total abre **Usuários e acessos**, clica em "Criar link de convite", informa o e-mail do
+   presidente, o cargo "Presidente (CEO)" e deixa o setor **Presidência e diretoria · acesso total**.
+2. A janela mostra o link uma única vez: copie e envie a ele (e-mail, WhatsApp).
+3. Ele abre o link, define a senha, confirma o e-mail e já entra com acesso total, sem esperar liberação.
+4. A partir daí ele vê e lança em todas as telas, de todas as obras, cria os acessos das demais pessoas
+   (por convite ou liberando contas) e define o nível de cada uma.
+
+Sem o link também funciona: ele cria a conta em "Criar conta" e quem tem acesso total libera em "Liberar acesso".
 
 A plataforma não deixa a empresa ficar sem ninguém com acesso total: o último usuário com esse perfil não pode
 ser rebaixado.
@@ -62,6 +68,37 @@ bloquear ou editar essa conta; na lista de usuários ela aparece como "conta pro
 
 Esse nível não é dado pela tela nem por outro usuário. Ele é marcado na implantação, direto no banco
 (`update perfis set perfil = 'diretor', super = true where email = '…'`), e o banco não aceita uma segunda conta.
+
+### Link de criação de conta (convite)
+
+Em **Usuários e acessos → Convites**, quem tem acesso total cria um link para cada pessoa, já com o setor, o
+cargo, as obras, o nível (edição ou somente consulta) e as telas visíveis.
+
+- O link vale para **um e-mail**, **uma única vez**, por **7 dias**. Conta criada com outro e-mail, ou com link
+  vencido, usado ou cancelado, nasce aguardando liberação, como qualquer conta sem convite.
+- O link aparece só na hora em que é criado. O banco guarda apenas um resumo do código, não o código; se o link
+  se perder, crie outro convite para o mesmo e-mail (o anterior deixa de valer).
+- A lista mostra cada convite como aguardando, conta criada, cancelado ou vencido, e permite cancelar.
+- Quem tem acesso total recebe o aviso "Convite aceito" quando a pessoa cria a conta. Tudo fica na auditoria.
+
+### Nível de acesso de cada colaborador
+
+Em "Definir acesso" (ou no próprio convite), quem tem acesso total escolhe, para cada pessoa:
+
+| O que define | Efeito |
+|---|---|
+| Setor | Quais telas e dados a pessoa enxerga e alimenta |
+| Obras | Em quais obras ela trabalha (presidência, diretoria e financeiro veem todas) |
+| Telas visíveis | Telas do setor que saem do menu dessa pessoa |
+| Nível | **Consulta e edição** ou **somente consulta** |
+
+Em **somente consulta** a pessoa vê as telas liberadas e não grava nada: o banco recusa lançamento, alteração,
+exclusão e envio de arquivo dela, venha da tela ou de chamada direta. A única exceção é marcar os próprios avisos
+como lidos. Ocultar uma tela tira a tela do menu e do endereço direto; a proteção dos dados continua sendo a do
+setor e das obras.
+
+Ninguém muda o próprio nível, quem está em somente consulta não gerencia usuários nem convites, e a conta de
+superadministrador não pode ser restringida.
 
 ## Primeiros passos
 

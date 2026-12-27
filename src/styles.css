@@ -497,3 +497,4 @@ label[data-vazia-req]::after { color: #8a4b00; background: #fff6df; border: 1px 
 /* sem obra: faixa no alto da tela, que abre com as abas e as ferramentas */
 .aviso.sem-obra { display: flex; gap: 14px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-bottom: 16px; }
 .aviso.sem-obra span { flex: 1 1 320px; } .aviso.sem-obra button { flex: none; }
+@media print { .nao-imprime { display: none; } }

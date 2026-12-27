@@ -36,11 +36,13 @@ import Usuarios from './pages/Usuarios'
 import Auditoria from './pages/Auditoria'
 import Campo from './pages/Campo'
 import Integracoes from './pages/Integracoes'
-import Inicio, { PrimeiraObra, SemObra } from './pages/Inicio'
+import Inicio, { PrimeiraObra, SemObra, SETORES } from './pages/Inicio'
 import { vigiarListasVazias } from './lib/listasVazias'
 import { usuarioGuardado, lerPacote, montarPacote, apagarPacote, sincronizar, pendentes, aoMudarFila, semRede, temCampo } from './lib/campo'
 
 // quem chega pelo link de redefinição de senha do e-mail (o endereço traz a marca antes de a sessão ser montada)
+// link de criação de conta enviado por quem tem acesso total: #convite=<código>
+const conviteDoLink = () => (typeof window !== 'undefined' && (window.location.hash.match(/^#convite=([0-9a-f]{64})$/) || [])[1]) || null
 const veioRedefinir = typeof window !== 'undefined' && /type=recovery/.test(window.location.hash + window.location.search)
 
 export const Ctx = createContext(null)
@@ -146,9 +148,14 @@ function Sino({ eu }) {
 }
 
 function Login() {
-  const [modo, setModo] = useState('entrar')
+  const [conv] = useState(conviteDoLink); const [convite, setConvite] = useState(null)
+  const [modo, setModo] = useState(conv ? 'criar' : 'entrar')
   const [email, setEmail] = useState(''); const [senha, setSenha] = useState(''); const [nome, setNome] = useState('')
   const [erro, setErro] = useState(null); const [aviso, setAviso] = useState(null); const [ocupado, setOcupado] = useState(false)
+  // o convite diz para qual e-mail e setor é o link; inválido (usado, cancelado ou vencido), a conta nasce como qualquer outra
+  useEffect(() => { if (!conv) return
+    sb.rpc('convite_ver', { p_token: conv }).then((r) => { const d = r.data?.valido ? r.data : { valido: false }; setConvite(d); if (d.valido) { setEmail(d.email); if (d.nome) setNome(d.nome) } }, () => setConvite({ valido: false })) }, [])
+  const comConvite = !!(conv && convite?.valido)
   const enviar = async (e) => {
     e.preventDefault(); setErro(null); setAviso(null); setOcupado(true)
     try {
@@ -162,9 +169,10 @@ function Login() {
           : error.message === 'Email not confirmed' ? 'Confirme o seu e-mail pelo link enviado antes de entrar.' : error.message)
       } else {
         const fraca = senhaFraca(senha); if (fraca) throw new Error(fraca)
-        const { data, error } = await sb.auth.signUp({ email, password: senha, options: { data: { nome }, emailRedirectTo: window.location.origin } })
+        const { data, error } = await sb.auth.signUp({ email, password: senha, options: { data: comConvite ? { nome, convite: conv } : { nome }, emailRedirectTo: window.location.origin } })
         if (error) throw new Error(error.message)
-        if (!data.session) { setAviso('Conta criada. Confirme pelo link enviado ao seu e-mail e depois entre.'); setModo('entrar') }
+        if (conv) window.history.replaceState(null, '', window.location.pathname)
+        if (!data.session) { setAviso('Conta criada. Confirme pelo link enviado ao seu e-mail e depois entre.' + (comConvite ? ' O seu acesso já está definido pelo convite.' : '')); setModo('entrar') }
       }
     } catch (x) { setErro(semRede(x) ? 'Sem internet. Para entrar neste aparelho pela primeira vez é preciso conexão; depois disso os lançamentos de campo funcionam sem internet.' : x.message) } finally { setOcupado(false) }
   }
@@ -175,8 +183,11 @@ function Login() {
         <div className="faixa" />
         <h1>{modo === 'entrar' ? 'Entrar' : modo === 'esqueci' ? 'Esqueci a senha' : 'Criar conta'}</h1>
         <p className="sub">Planejamento, campo, medição e fechamento num sistema só.</p>
+        {modo === 'criar' && conv && (!convite ? <p className="nota">Conferindo o convite…</p>
+          : convite.valido ? <div className="aviso">Convite para <b>{SETORES[convite.perfil]?.nome || PERFIS[convite.perfil]}</b>. Crie a sua senha para entrar: a conta precisa ser do e-mail <b>{convite.email}</b>.</div>
+            : <div className="erro">Este link de convite não vale mais (já foi usado, foi cancelado ou venceu). Peça um novo a quem enviou; se criar a conta assim mesmo, ela fica aguardando liberação.</div>)}
         {modo === 'criar' && <label><span>Nome</span><input value={nome} onChange={(e) => setNome(e.target.value)} required /></label>}
-        <label><span>E-mail</span><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="username" /></label>
+        <label><span>E-mail</span><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="username" readOnly={modo === 'criar' && comConvite} /></label>
         {modo !== 'esqueci' && <label><span>Senha</span><input type="password" value={senha} onChange={(e) => setSenha(e.target.value)} required minLength={modo === 'criar' ? 10 : 1}
           autoComplete={modo === 'entrar' ? 'current-password' : 'new-password'} /></label>}
         {modo === 'esqueci' && <p className="nota">Informe o e-mail da sua conta. Você recebe um link para criar uma nova senha.</p>}
@@ -186,7 +197,7 @@ function Login() {
         <button type="button" className="link" onClick={() => { setModo(modo === 'entrar' ? 'criar' : 'entrar'); setErro(null) }}>
           {modo === 'entrar' ? 'Primeiro acesso? Criar conta' : modo === 'esqueci' ? 'Voltar para a entrada' : 'Já tenho conta'}
         </button>
-        <small>Contas novas ficam aguardando até a presidência ou a diretoria liberar o setor e as obras.</small>
+        <small>{modo === 'criar' && comConvite ? 'Com o convite, a conta já entra com o setor e as obras definidos por quem enviou o link.' : 'Contas novas ficam aguardando até a presidência ou a diretoria liberar o setor e as obras.'}</small>
       </form>
     </div>
   )
@@ -199,7 +210,7 @@ export default function App() {
   useEffect(() => vigiarListasVazias(), [])
   const [app, setApp] = useState(null)
   const [erro, setErro] = useState(null)
-  const [tela, setTela] = useState(() => location.hash.slice(1) || 'painel')
+  const [tela, setTela] = useState(() => (conviteDoLink() ? 'painel' : location.hash.slice(1) || 'painel'))
   const [obraId, setObraId] = useState(() => localStorage.getItem('obra') || '')
   const [menu, setMenu] = useState(false); const [seg, setSeg] = useState(false)
   const online = useOnline(); const [passou2, setPassou2] = useState(false); const [redefinir, setRedefinir] = useState(veioRedefinir)
@@ -312,7 +323,11 @@ export default function App() {
     </div></div>
   )
   const veExtra = p === 'controller' && regraDe('controller_ve_pessoal', false, (app.obras.find((o) => o.id === obraId) || app.obras[0])?.id) === true ? ['colaboradores', 'ponto'] : []
-  const telas = app.offline ? TELAS.filter((t) => t.id === 'campo') : p === 'apontador' ? TELAS.filter((t) => ['fichas', 'campo'].includes(t.id)) : TELAS.filter((t) => !t.perfis || t.perfis.includes(p) || veExtra.includes(t.id))
+  const telasDoPerfil = app.offline ? TELAS.filter((t) => t.id === 'campo') : p === 'apontador' ? TELAS.filter((t) => ['fichas', 'campo'].includes(t.id)) : TELAS.filter((t) => !t.perfis || t.perfis.includes(p) || veExtra.includes(t.id))
+  // telas que quem tem acesso total ocultou desta pessoa (nunca todas: sobra ao menos a primeira do setor)
+  const ocultas = app.offline || app.eu.super ? [] : app.eu.telas_ocultas || []
+  const telas = telasDoPerfil.some((t) => !ocultas.includes(t.id)) ? telasDoPerfil.filter((t) => !ocultas.includes(t.id)) : telasDoPerfil.slice(0, 1)
+  const consulta = !!app.eu.somente_consulta && !app.eu.super
   // sem nenhuma obra, quem tem acesso total cai nos primeiros passos em vez do painel vazio
   const atual = telas.find((t) => t.id === tela) || telas[0]
   // sem obra (nenhuma cadastrada, ou nenhuma liberada para a pessoa) as telas abrem com uma obra em branco: mostram as abas e as
@@ -323,7 +338,7 @@ export default function App() {
   definirSemObra(!semObra ? null : p === 'diretor' ? 'Ainda não há obra cadastrada. Cadastre a primeira obra (no aviso no alto da tela, ou em Cadastros → Obras) para usar esta função: os lançamentos são feitos dentro de uma obra.'
     : 'Você ainda não tem obra liberada. Peça a quem tem acesso total (presidência ou diretoria) para liberar a sua obra em “Usuários e acessos”; até lá esta função não grava.', telaDeObra)
   const escolherObra = (id) => { setObraId(id); localStorage.setItem('obra', id) }
-  const ctx = { ...app, perfil: p, obra, telas: TELAS, eh: (...ps) => ps.includes(p), recarregarApp: carregar, regra: (chave, padrao) => regraDe(chave, padrao, obra?.id),
+  const ctx = { ...app, perfil: p, obra, telas: TELAS, consulta, eh: (...ps) => ps.includes(p), recarregarApp: carregar, regra: (chave, padrao) => regraDe(chave, padrao, obra?.id),
     offline: !!app.offline, pacote, atualizarPacote: () => montarPacote(app).then((x) => { setPacote(x); return x }) }
   const C = atual.C
 
@@ -341,7 +356,7 @@ export default function App() {
               {telas.filter((t) => t.grupo === g).map((t) => <a key={t.id} href={'#' + t.id} className={t.id === atual.id ? 'ativo' : ''} aria-current={t.id === atual.id ? 'page' : undefined} onClick={() => setMenu(false)}><Icone id={t.id} />{t.nome}</a>)}</div>)}
           </nav>
           <div className="quem"><span className="avatar">{(app.eu.nome || app.eu.email || '?').slice(0, 1).toUpperCase()}</span>
-            <div><b>{app.eu.nome || app.eu.email}</b><span>{app.eu.super ? 'Superadministrador' : app.eu.cargo || PERFIS[p]}</span></div>
+            <div><b>{app.eu.nome || app.eu.email}</b><span>{app.eu.super ? 'Superadministrador' : app.eu.cargo || PERFIS[p]}{consulta ? ' · somente consulta' : ''}</span></div>
             {!modoTeste && <><button className="link" onClick={() => setSeg(true)} title="Verificação em duas etapas">Segurança</button><button className="link" onClick={sair}>Sair</button></>}</div>
           {seg && <DuasEtapas onClose={() => setSeg(false)} />}
         </aside>
@@ -368,6 +383,7 @@ export default function App() {
               : 'Sem internet. As telas do seu perfil precisam de conexão: o que for digitado agora não será gravado.'}</div>}
           <div className="conteudo">
             <div className="so-impressao"><b>EAR · DAS Engenharia</b> · {atual.nome}{obraReal ? ` · ${obra.codigo} · ${obra.nome}` : ''} · emitido em {new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' })}</div>
+            {consulta && <div className="aviso nao-imprime" role="status"><b>Acesso somente de consulta.</b> Você vê as informações das telas liberadas, mas não lança nem altera. Quem define o nível é a presidência ou a diretoria, em “Usuários e acessos”.</div>}
             {semObra && telaDeObra && (p === 'diretor' && atual.id === 'painel' ? <><PrimeiraObra tela={atual} /><Inicio /></> : <SemObra tela={atual} total={p === 'diretor'} key={atual.id} />)}
             <Limite chave={(obra?.id || '') + atual.id}><C key={(obra?.id || '') + atual.id} /></Limite>
           </div>
