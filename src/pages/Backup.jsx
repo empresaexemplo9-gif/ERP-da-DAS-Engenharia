@@ -18,7 +18,7 @@ export default function Backup() {
     <section className="bloco">
       <div className="bloco-topo"><h3>Cópia de segurança</h3>
         <button className="sec" onClick={recarregar}>Atualizar</button>
-        <button onClick={pedir} disabled={andando || !dados.configurado}>Fazer backup agora</button></div>
+        <button data-grava onClick={pedir} disabled={andando || !dados.configurado}>Fazer backup agora</button></div>
       <p className="nota">Todo dia às 03h20 o sistema copia os dados de todas as tabelas, os usuários e os arquivos anexados (fotos, notas, documentos) para um armazenamento privado fora do banco de dados. Ficam guardadas as cópias dos últimos 30 dias e a do dia 1º de cada mês por pouco mais de um ano; os arquivos anexados são copiados uma vez e atualizados quando mudam.</p>
       {!dados.configurado && <p className="aviso">O backup externo ainda não está configurado neste ambiente (faltam as chaves no cofre do banco).</p>}
       {dados.configurado && (horas == null ? <p className="aviso">Ainda não há nenhum backup concluído.</p>
@@ -56,11 +56,11 @@ function NoComputador({ ultimo, aoTerminar }) {
       <p className="nota">Além da cópia externa, o diretor pode manter uma cópia numa pasta do próprio computador (ou de um disco externo ou pasta sincronizada). O navegador grava direto na pasta: os dados de todas as tabelas, a lista de usuários (sem senhas) e os anexos que ainda não estão lá. {ultimo ? <>Última cópia registrada: {dataHora(ultimo)}.</> : 'Ainda não há cópia registrada.'}</p>
       {temPasta() ? <>
         {pasta ? <p className="linha"><Selo tom="ok">pasta vinculada</Selo> <b>{pasta.name}/EAR-backup</b>
-          <button onClick={copiar} disabled={!!andamento}>Copiar agora</button><button className="sec" onClick={conferir} disabled={!!andamento}>Conferir a cópia</button>
-          <button className="link" onClick={escolher} disabled={!!andamento}>Trocar de pasta</button><button className="link perigo" onClick={soltar} disabled={!!andamento}>Desvincular</button></p>
-          : <p className="linha"><button onClick={escolher} disabled={!!andamento}>Vincular uma pasta deste computador</button><span className="nota">Escolha uma pasta só para isso. O sistema cria dentro dela a pasta “EAR-backup”.</span></p>}
+          <button data-grava onClick={copiar} disabled={!!andamento}>Copiar agora</button><button className="sec" onClick={conferir} disabled={!!andamento}>Conferir a cópia</button>
+          <button data-grava className="link" onClick={escolher} disabled={!!andamento}>Trocar de pasta</button><button data-grava className="link perigo" onClick={soltar} disabled={!!andamento}>Desvincular</button></p>
+          : <p className="linha"><button data-grava onClick={escolher} disabled={!!andamento}>Vincular uma pasta deste computador</button><span className="nota">Escolha uma pasta só para isso. O sistema cria dentro dela a pasta “EAR-backup”.</span></p>}
         {pasta && <label className="linha" style={{ gap: 6 }}><input type="checkbox" checked={auto} onChange={(e) => { definirAuto(e.target.checked); setAuto(e.target.checked) }} /> Copiar sozinho ao abrir o sistema neste computador, quando a última cópia tiver mais de 20 horas <span className="nota">(o navegador precisa manter a permissão da pasta; se pedir de novo, use “Copiar agora”).</span></label>}
-      </> : <p className="linha"><button onClick={zip} disabled={!!andamento}>Baixar os dados em um arquivo .zip</button><span className="nota">Este navegador não grava em pastas. No Chrome ou no Edge do computador dá para vincular uma pasta e copiar também os anexos.</span></p>}
+      </> : <p className="linha"><button data-grava onClick={zip} disabled={!!andamento}>Baixar os dados em um arquivo .zip</button><span className="nota">Este navegador não grava em pastas. No Chrome ou no Edge do computador dá para vincular uma pasta e copiar também os anexos.</span></p>}
       {andamento && <p className="aviso">{andamento} · não feche esta aba até terminar.</p>}
       <p className="nota">A cópia traz dados pessoais e financeiros da empresa: guarde a pasta num computador com senha e, de preferência, com disco criptografado.</p>
     </div>

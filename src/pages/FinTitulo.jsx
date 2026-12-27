@@ -71,7 +71,7 @@ export function DetalheTitulo({ t, x, rotulos, titulosDe, ordensDe, aoMudar, onC
           <L r="Valor"><b>{brl(t.valor)}</b>{t.situacao === 'pago' && Number(t.valor_pago) !== Number(t.valor) ? ` · pago ${brl(t.valor_pago)}` : ''}</L>
           <L r="Situação">{rotulos.situacao(t)}</L>
           <L r="Observação da origem">{info?.obs}</L>
-          {real && <tr><th scope="row">Observação do financeiro</th><td>{obs ? <>{obs.obs}<br /><small className="nota">{obs.por} · {dataHora(obs.em)}</small> </> : <span className="nota">Nenhuma. </span>}<button className="link" onClick={anotar}>{obs ? 'Alterar' : 'Anotar'}</button></td></tr>}
+          {real && <tr><th scope="row">Observação do financeiro</th><td>{obs ? <>{obs.obs}<br /><small className="nota">{obs.por} · {dataHora(obs.em)}</small> </> : <span className="nota">Nenhuma. </span>}<button data-grava className="link" onClick={anotar}>{obs ? 'Alterar' : 'Anotar'}</button></td></tr>}
         </tbody></table>
         {info?.itens?.length > 0 && <><h4>Itens</h4>
           <div className="rolagem"><table><thead><tr><th>Item</th><th className="dir">Quantidade</th><th>Serviço · CC</th><th className="dir">Valor</th></tr></thead>
@@ -84,7 +84,7 @@ export function DetalheTitulo({ t, x, rotulos, titulosDe, ordensDe, aoMudar, onC
       </div>
       <div>
         {t.tipo === 'pagar' && real && <section className="bloco fin-boleto"><div className="bloco-topo"><h4>Boleto</h4>
-          {!boleto ? <button className="sec" onClick={() => aoBoleto(null)}>Registrar boleto</button> : <button className="sec" onClick={() => aoBoleto(boleto)}>Corrigir</button>}</div>
+          {!boleto ? <button data-grava className="sec" onClick={() => aoBoleto(null)}>Registrar boleto</button> : <button data-grava className="sec" onClick={() => aoBoleto(boleto)}>Corrigir</button>}</div>
           {!boleto ? <p className="nota">Registre o valor do boleto para o sistema conferir com a soma das ordens de compra vinculadas antes do pagamento.</p> : <>
             <p><Selo tom={SIT_BOLETO[boleto.situacao][1]}>{SIT_BOLETO[boleto.situacao][0]}</Selo>{' '}<b>{brl(boleto.valor)}</b> · vence em {dataBR(boleto.vencimento)}{boleto.numero ? ' · nº ' + boleto.numero : ''}</p>
             <table><tbody>{vinc.map((v) => <tr key={raiz(v)}><td>{v.documento || v.descricao}<br /><small className="nota">{ordensDe(v) || v.descricao}</small></td><td className="dir">{brl(v.original)}</td></tr>)}
@@ -96,15 +96,15 @@ export function DetalheTitulo({ t, x, rotulos, titulosDe, ordensDe, aoMudar, onC
             {boleto.linha_digitavel && <p className="nota" style={{ wordBreak: 'break-all' }}>Linha digitável: {boleto.linha_digitavel} <button className="link" onClick={() => navigator.clipboard?.writeText(boleto.linha_digitavel).then(() => avisar('Linha digitável copiada.', 'ok'))}>Copiar</button></p>}
             {boleto.obs && <p className="nota">{boleto.obs}</p>}
             <div className="linha">{boleto.path && <button className="sec" onClick={() => abrirArquivo('anexos', boleto.path)}>Abrir boleto</button>}
-              {['maior', 'menor'].includes(boleto.situacao) && <button className="sec" onClick={aceitar}>Aceitar diferença</button>}
-              {abertos.length > 0 && <button className="sec" onClick={() => aoProgramar(boleto, abertos)}>Programar {abertos.length} título(s) para {dataBR(boleto.vencimento)}</button>}
-              <button className="link perigo" onClick={cancelar}>Cancelar registro</button></div>
+              {['maior', 'menor'].includes(boleto.situacao) && <button data-grava className="sec" onClick={aceitar}>Aceitar diferença</button>}
+              {abertos.length > 0 && <button data-grava className="sec" onClick={() => aoProgramar(boleto, abertos)}>Programar {abertos.length} título(s) para {dataBR(boleto.vencimento)}</button>}
+              <button data-grava className="link perigo" onClick={cancelar}>Cancelar registro</button></div>
             <small className="nota">Registrado por {boleto.criado_por} em {dataHora(boleto.criado_em)}.</small></>}
         </section>}
         <section className="bloco"><div className="bloco-topo"><h4>Nota, boleto e fotos</h4>
-          {real && <label className="botao sec">Anexar arquivo<input type="file" accept=".pdf,image/*" hidden onChange={(e) => { anexar(e.target.files[0]); e.target.value = '' }} aria-label="Anexar arquivo ao título" /></label>}</div>
+          {real && <label data-grava className="botao sec">Anexar arquivo<input type="file" accept=".pdf,image/*" hidden onChange={(e) => { anexar(e.target.files[0]); e.target.value = '' }} aria-label="Anexar arquivo ao título" /></label>}</div>
           <table><tbody>{docs.map((d, j) => <tr key={j}><td><Selo>{TIPO_ANEXO[d.tipo] || 'Documento'}</Selo></td><td>{d.rotulo}<br /><small className="nota">{{ origem: 'anexado na origem do lançamento', boleto: 'arquivo do boleto registrado', baixa: 'anexado na baixa', financeiro: `${d.por || 'financeiro'} · ${dataHora(d.em)}` }[d.de]}</small></td>
-            <td className="acoes"><button className="link" onClick={() => abrirArquivo(d.bucket, d.path)}>Abrir</button>{d.de === 'financeiro' && <button className="link perigo" onClick={() => remover(d)}>Remover</button>}</td></tr>)}
+            <td className="acoes"><button className="link" onClick={() => abrirArquivo(d.bucket, d.path)}>Abrir</button>{d.de === 'financeiro' && <button data-grava className="link perigo" onClick={() => remover(d)}>Remover</button>}</td></tr>)}
             {!docs.length && <tr><td className="vazio">Nenhum documento neste título.</td></tr>}</tbody></table>
         </section>
       </div>
@@ -142,7 +142,7 @@ export function BoletoForm({ boleto, marcados, candidatos, tolerancia, ordensDe,
         <label style={{ gridColumn: '1 / -1' }}><span>Observação</span><input value={f.obs} onChange={(e) => setF({ ...f, obs: e.target.value })} aria-label="Observação do boleto" /></label>
       </div>
       {v > 0 && sel.length > 0 && <p className={Math.abs(dif) <= tolerancia ? 'nota' : 'erro'} role="status">Boleto de {brl(v)} × ordens de {brl(total)}: {Math.abs(dif) <= tolerancia ? (dif === 0 ? 'confere.' : `diferença de ${brl(dif)}, dentro da tolerância de ${brl(tolerancia)}.`) : `o boleto está ${brl(Math.abs(dif))} ${dif > 0 ? 'acima' : 'abaixo'} da soma. Pode gravar assim: o título fica marcado como divergente até a diferença ser corrigida ou aceita.`}</p>}
-      <div className="form-acoes"><button type="button" className="sec" onClick={onClose}>Cancelar</button><button className="confirma" disabled={!sel.length || !(v > 0) || !f.venc}>{boleto ? 'Salvar boleto' : 'Registrar boleto'}</button></div>
+      <div className="form-acoes"><button type="button" className="sec" onClick={onClose}>Cancelar</button><button data-grava className="confirma" disabled={!sel.length || !(v > 0) || !f.venc}>{boleto ? 'Salvar boleto' : 'Registrar boleto'}</button></div>
     </form>
   </Modal>
 }
@@ -163,6 +163,6 @@ export function ConciliarVarios({ e, candidatos, sugeridos, aoSalvar, onClose })
         <td style={{ whiteSpace: 'nowrap' }}>{dataBR(t.pago_em)}</td><td>{t.favorecido || '—'}</td><td style={{ maxWidth: 420 }}>{t.documento || t.descricao}{String(t.origem_id).includes('#') ? <> <Selo>parcial</Selo></> : null}{t.documento && <><br /><small className="nota">{String(t.descricao).slice(0, 90)}</small></>}</td><td className="dir">{brl(t.valor_pago)}</td></tr>)}
         {!lista.length && <tr><td colSpan="5" className="vazio">Nenhuma baixa disponível nesta conta perto desta data. Dê a baixa dos títulos antes de conciliar.</td></tr>}</tbody></table></div>
     <p className={falta === 0 && sel.length ? 'nota' : 'erro'} role="status">{sel.length} título(s) marcado(s) somam {brl(Math.abs(total))}. {falta === 0 && sel.length ? 'Fecha com o lançamento do extrato.' : `Diferença de ${brl(Math.abs(falta))} para o lançamento do extrato.`}</p>
-    <div className="form-acoes"><button className="sec" onClick={onClose}>Cancelar</button><button disabled={falta !== 0 || !sel.length} onClick={salvar}>Conciliar {sel.length} título(s)</button></div>
+    <div className="form-acoes"><button className="sec" onClick={onClose}>Cancelar</button><button data-grava disabled={falta !== 0 || !sel.length} onClick={salvar}>Conciliar {sel.length} título(s)</button></div>
   </Modal>
 }

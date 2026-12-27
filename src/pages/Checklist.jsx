@@ -21,7 +21,7 @@ function Assinatura({ onPronto }) {
   const ini = (e) => { des.current = true; const g = ref.current.getContext('2d'); g.lineWidth = 2; g.lineCap = 'round'; g.beginPath(); g.moveTo(...pos(e)); ref.current.setPointerCapture(e.pointerId) }
   const mov = (e) => { if (!des.current) return; const g = ref.current.getContext('2d'); g.lineTo(...pos(e)); g.stroke(); onPronto(ref.current) }
   return <div className="assinatura"><canvas ref={ref} width={340} height={110} onPointerDown={ini} onPointerMove={mov} onPointerUp={() => (des.current = false)} aria-label="Assinatura na tela" />
-    <button type="button" className="link" onClick={() => { ref.current.getContext('2d').clearRect(0, 0, 340, 110); onPronto(null) }}>Limpar</button></div>
+    <button data-grava type="button" className="link" onClick={() => { ref.current.getContext('2d').clearRect(0, 0, 340, 110); onPronto(null) }}>Limpar</button></div>
 }
 
 function Ficha({ id, equips, onClose }) {
@@ -100,13 +100,13 @@ function Ficha({ id, equips, onClose }) {
     <Modal titulo={`${TIPO[c.tipo]} · ${eq.codigo} · ${eq.descricao}`} onClose={() => onClose(true)} largo>
       <div className="linha"><Selo tom={c.status === 'finalizado' ? 'ok' : 'alerta'}>{c.status === 'finalizado' ? 'Finalizado por ' + c.feito_por + ' em ' + dataHora(c.finalizado_em) : 'Rascunho'}</Selo>
         {sit && <Selo tom={VAL[sit][1]}>{VAL[sit][0]}</Selo>}<span className="nota">{c.tipo === 'entrada' ? 'Entrada em' : 'Aberto em'} {dataHora(c.data_hora)}</span>
-        {c.tipo === 'entrada' && c.status === 'rascunho' && eh('diretor', 'engenheiro') && <button className="link" onClick={dataReal}>O equipamento já estava na obra? Informar a data real de entrada</button>}</div>
+        {c.tipo === 'entrada' && c.status === 'rascunho' && eh('diretor', 'engenheiro') && <button data-grava className="link" onClick={dataReal}>O equipamento já estava na obra? Informar a data real de entrada</button>}</div>
       {pend.length > 0 && <div className="aviso"><b>{pend.length} pendência(s) em aberto neste equipamento</b> (item NÃO OK ou manutenção ainda não resolvida). Confira cada uma neste checklist; elas saem daqui quando a ocorrência for marcada como resolvida.
         <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>{pend.map((p) => <li key={p.id}>{p.descricao} <small className="nota">· desde {dataHora(p.parada_em)}</small></li>)}</ul></div>}
       {c.validacao_comentario && <p className={c.validacao === 'contestado' ? 'erro' : 'aviso'}>Dono do equipamento em {dataHora(c.respondido_em)}: {c.validacao_comentario}</p>}
       {c.status === 'finalizado' && c.tipo !== 'diario' && <div className="aviso"><b>Validação pelo dono do equipamento.</b> Envie este link a ele; a página abre sem senha e registra a leitura e a resposta{c.lido_em ? ` (lido em ${dataHora(c.lido_em)})` : ' (ainda não lido)'}.
         <div className="linha" style={{ marginTop: 6 }}><input readOnly value={link} style={{ flex: 1, minWidth: 220 }} aria-label="Link de validação" onFocus={(e) => e.target.select()} />
-          <button className="sec" onClick={() => { enviou(); navigator.clipboard?.writeText(link).then(() => avisar('Link copiado. O envio ficou registrado.', 'ok')) }}>Copiar link</button><a className="botao" href={mailto} onClick={enviou}>Abrir e-mail{destino ? ' para ' + destino : ''}</a><button className="sec" onClick={emailAuto} title="Envia pelo servidor, quando o serviço de e-mail da empresa estiver configurado">Enviar e-mail automático</button></div></div>}
+          <button data-grava className="sec" onClick={() => { enviou(); navigator.clipboard?.writeText(link).then(() => avisar('Link copiado. O envio ficou registrado.', 'ok')) }}>Copiar link</button><a data-grava className="botao" href={mailto} onClick={enviou}>Abrir e-mail{destino ? ' para ' + destino : ''}</a><button data-grava className="sec" onClick={emailAuto} title="Envia pelo servidor, quando o serviço de e-mail da empresa estiver configurado">Enviar e-mail automático</button></div></div>}
       {ent && <p className="aviso">Comparação com a entrada de {dataBR(ent.data_hora)}: horímetro {num(ent.medidor)} → {c.medidor ?? '?'}{c.medidor != null && c.medidor !== '' ? ` (${num(c.medidor - ent.medidor)} h ou km)` : ''} · tanque {ent.tanque} → {c.tanque || '?'}. Avarias novas viram ocorrência.</p>}
       <div className="form">
         <label><span>Horímetro / odômetro *</span><input type="number" step="any" disabled={!edita} value={c.medidor ?? ''} onChange={(e) => setC({ ...c, medidor: e.target.value })} /></label>
@@ -140,7 +140,7 @@ function Ficha({ id, equips, onClose }) {
       <div className="linha">{c.assinatura_path && <button className="link" onClick={() => abrirFoto(c.assinatura_path)}>Ver assinatura de quem fez</button>}
         {c.assinatura_operador_path && <button className="link" onClick={() => abrirFoto(c.assinatura_operador_path)}>Ver assinatura do operador</button>}</div>
       <Erro msg={err} />
-      {edita && <div className="form-acoes"><button className="link perigo" onClick={excluir}>Excluir rascunho</button><button className="sec" disabled={ocupado} onClick={() => acao(false)}>Salvar rascunho</button><button disabled={ocupado} onClick={() => acao(true)}>{ocupado ? 'Gravando…' : 'Finalizar checklist'}</button></div>}
+      {edita && <div className="form-acoes"><button data-grava className="link perigo" onClick={excluir}>Excluir rascunho</button><button data-grava className="sec" disabled={ocupado} onClick={() => acao(false)}>Salvar rascunho</button><button data-grava disabled={ocupado} onClick={() => acao(true)}>{ocupado ? 'Gravando…' : 'Finalizar checklist'}</button></div>}
     </Modal>
   )
 }
@@ -178,7 +178,7 @@ export function Checklists() {
       <section className="bloco">
         <div className="bloco-topo"><h3>Checklists de {obra.codigo}</h3>
           <select value={filtro} onChange={(e) => setFiltro(e.target.value)} aria-label="Tipo"><option value="">Todos os momentos</option>{Object.entries(TIPO).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
-          {pode && <button onClick={novo}>+ Novo checklist</button>}</div>
+          {pode && <button data-grava onClick={novo}>+ Novo checklist</button>}</div>
         <div className="cartoes">
           <div className="kpi"><span>Equipamentos na obra</span><b>{presentes.length}</b><small>com checklist de entrada</small></div>
           <div className={'kpi' + (semEntrada.length ? ' destaque' : '')}><span>Sem checklist de entrada</span><b>{semEntrada.length}</b><small>{semEntrada.map((e) => e.codigo).join(', ') || 'não recebem apontamento'}</small></div>
@@ -256,6 +256,6 @@ export function Modelos() {
   return (<><p className="nota">Um modelo por tipo de equipamento. Crie novos tipos (escavadeira, motoniveladora, usina) e novos itens sem programador. Mudanças valem para os próximos checklists; os já feitos não mudam.</p>
     <Crud table="chk_modelos" titulo="Tipos de equipamento" order="nome" podeEditar={pode} podeExcluir={false} aoMudar={() => setN(n + 1)} acoes={(r) => <button className="link" onClick={() => setSel(r.id)}>Itens</button>} cols={[
       { k: 'nome', label: 'Tipo de equipamento', req: true }, { k: 'acessorios', label: 'Acessórios', ro: true, fmt: (v) => (v || []).join(', ') || '—' }, { k: 'ativo', label: 'Ativo', type: 'bool', def: true }]} />
-    {m && <><div className="linha"><b>{m.nome}</b>{pode && <button className="sec" onClick={acess}>Editar acessórios</button>}<button className="sec" onClick={() => tentar(() => imprimirChecklist(m))}>Imprimir checklist diário em branco</button></div>
+    {m && <><div className="linha"><b>{m.nome}</b>{pode && <button data-grava className="sec" onClick={acess}>Editar acessórios</button>}<button className="sec" onClick={() => tentar(() => imprimirChecklist(m))}>Imprimir checklist diário em branco</button></div>
       <Crud key={m.id} table="chk_itens" titulo={'Itens de ' + m.nome} filter={{ modelo_id: m.id }} order="ordem" podeEditar={pode} cols={[{ k: 'grupo', label: 'Grupo', req: true }, { k: 'descricao', label: 'Item', req: true }, { k: 'ordem', label: 'Ordem', type: 'number', def: 999 }]} /></>}</>)
 }

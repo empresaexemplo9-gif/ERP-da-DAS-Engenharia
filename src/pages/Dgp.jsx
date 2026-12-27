@@ -46,7 +46,7 @@ export default function Dgp() {
   }
   return (
     <section className="bloco">
-      <div className="bloco-topo"><h3>DGP: ajustes depois da folha paga</h3>{eh('adm', 'diretor') && <button onClick={() => { setNovo({ colaborador_id: '', mes: '', tipo: 'he50', qtd: '', motivo: '' }); setErr(null) }}>+ Abrir DGP</button>}</div>
+      <div className="bloco-topo"><h3>DGP: ajustes depois da folha paga</h3>{eh('adm', 'diretor') && <button data-grava onClick={() => { setNovo({ colaborador_id: '', mes: '', tipo: 'he50', qtd: '', motivo: '' }); setErr(null) }}>+ Abrir DGP</button>}</div>
       <p className="nota">O custo do DGP entra no <b>mês em que ocorreu o erro</b> (mês de referência), mesmo que o RD já esteja fechado: nesse caso vira ajuste pós-fechamento, com a versão original preservada. O pagamento sai na data em que for pago. Horas e valores pagos levam junto os encargos e provisões do ano de referência.</p>
       <div className="rolagem"><table>
         <thead><tr><th>Aberto em</th><th>Colaborador</th><th>Referência</th><th>Tipo</th><th className="dir">Qtd / valor</th><th>Motivo</th><th className="dir">Valor calculado</th><th>Situação</th><th /></tr></thead>
@@ -55,7 +55,7 @@ export default function Dgp() {
           <td style={{ maxWidth: 280 }}>{d.motivo}{d.anexo_path && <><br /><button className="link" onClick={() => verAnexo(d)}>Abrir documento</button></>}{d.motivo_devolucao && <><br /><Selo tom="ruim">{d.motivo_devolucao}</Selo></>}</td>
           <td className="dir">{brl(d.valor_calculado)}{Number(d.encargos_calculado) > 0 && <><br /><small className="nota">+ {brl(d.encargos_calculado)} de encargos</small></>}{d.pago_em && <><br /><small className="nota">pago em {dataBR(d.pago_em)}</small></>}{d.forma === 'proxima_folha' && <><br /><small className="nota">{d.folha_competencia ? 'na folha de ' + mesBR(d.folha_competencia) : 'pagar na próxima folha'}</small></>}</td>
           <td><Selo tom={ST[d.status][1]}>{ST[d.status][0]}</Selo></td>
-          <td className="acoes">{botoes(d).map(([l, f]) => <button key={l} className="link" onClick={f}>{l}</button>)}</td></tr>)}
+          <td className="acoes">{botoes(d).map(([l, f]) => <button data-grava key={l} className="link" onClick={f}>{l}</button>)}</td></tr>)}
           {!dados.lista.length && <tr><td colSpan="9" className="vazio">Nenhum DGP aberto.</td></tr>}</tbody>
       </table></div>
       {novo && <Modal titulo={novo.id ? 'Corrigir DGP devolvido' : 'Abrir DGP'} onClose={() => setNovo(null)}>
@@ -71,7 +71,7 @@ export default function Dgp() {
           <label className="cheio"><span>Motivo *</span><textarea required value={novo.motivo} onChange={(e) => setNovo({ ...novo, motivo: e.target.value })} placeholder="Ex.: 2 h trabalhadas em 03/09 que não foram digitadas" /></label>
           <label className="cheio"><span>Documento que comprova o ajuste * (folha de ponto, recibo ou autorização)</span><input type="file" required={!novo.anexo_path} accept=".pdf,image/*" onChange={(e) => setNovo({ ...novo, arq: e.target.files[0] })} aria-label="Documento do DGP" />{novo.anexo_path && <small>Já há um documento anexado. Escolha outro arquivo só para substituir.</small>}</label>
           <Erro msg={err} />
-          <div className="form-acoes"><button type="button" className="sec" onClick={() => setNovo(null)}>Cancelar</button><button>{novo.id ? 'Salvar e reenviar' : 'Abrir DGP'}</button></div>
+          <div className="form-acoes"><button type="button" className="sec" onClick={() => setNovo(null)}>Cancelar</button><button data-grava>{novo.id ? 'Salvar e reenviar' : 'Abrir DGP'}</button></div>
         </form>
       </Modal>}
     </section>

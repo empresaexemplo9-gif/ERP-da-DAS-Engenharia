@@ -102,11 +102,11 @@ function Form({ compra, onClose, cad }) {
   return (
     <Modal titulo={c.id ? 'Editar compra' : 'Nova compra'} onClose={() => onClose(false)} largo>
       <form onSubmit={salvar} className="form">
-        {!c.id && <div className="cheio linha"><label className="botao sec" style={{ cursor: 'pointer' }}>Ler XML da NF-e<input type="file" accept=".xml,text/xml,application/xml" hidden onChange={lerXml} aria-label="XML da NF-e" /></label>
-          <button type="button" className="sec" onClick={() => setIa(true)}>Ler foto ou PDF da nota</button>
+        {!c.id && <div className="cheio linha"><label data-grava className="botao sec" style={{ cursor: 'pointer' }}>Ler XML da NF-e<input type="file" accept=".xml,text/xml,application/xml" hidden onChange={lerXml} aria-label="XML da NF-e" /></label>
+          <button data-grava type="button" className="sec" onClick={() => setIa(true)}>Ler foto ou PDF da nota</button>
           <small className="nota">{nfe ? `NF-e ${nfe.numero} de ${nfe.emitente.nome} · chave ${nfe.chave} · o XML fica anexado à compra.` : leitura ? 'Nota lida pela foto: confira os campos antes de salvar. O arquivo fica anexado à compra.' : 'Opcional: o XML preenche fornecedor, número, data, itens e vencimentos, e já fica como anexo. Sem XML, a foto ou o PDF da nota pode ser lido para você conferir.'}</small></div>}
         {ia && <LeituraIA tipo="nota" titulo="Leitura da nota por foto" campos={NOTA_CAB} linhas={NOTA_LIN} arquivo={arq && !nfe ? arq : null} onUsar={usarLeitura} onClose={() => setIa(false)} />}
-        <label><span>Fornecedor * <button type="button" className="link" onClick={novoFornecedor}>+ cadastrar</button></span><select required value={c.fornecedor_id} onChange={(e) => setC({ ...c, fornecedor_id: e.target.value })}><option value="">—</option>{forns.map((f) => <option key={f.id} value={f.id}>{f.razao}</option>)}</select></label>
+        <label><span>Fornecedor * <button data-grava type="button" className="link" onClick={novoFornecedor}>+ cadastrar</button></span><select required value={c.fornecedor_id} onChange={(e) => setC({ ...c, fornecedor_id: e.target.value })}><option value="">—</option>{forns.map((f) => <option key={f.id} value={f.id}>{f.razao}</option>)}</select></label>
         <label><span>Tipo de documento *</span><select value={c.tipo_doc} onChange={(e) => setC({ ...c, tipo_doc: e.target.value })}>{['NF-e', 'NFS-e', 'Recibo', 'RPA', 'Fatura de locação', 'Guia de imposto'].map((t) => <option key={t}>{t}</option>)}</select></label>
         <label><span>Número *</span><input required value={c.numero} onChange={(e) => setC({ ...c, numero: e.target.value })} /></label>
         <label><span>Série {['NF-e', 'NFS-e'].includes(c.tipo_doc) ? '*' : ''}</span><input required={['NF-e', 'NFS-e'].includes(c.tipo_doc)} value={c.serie || ''} onChange={(e) => setC({ ...c, serie: e.target.value })} /></label>
@@ -132,9 +132,9 @@ function Form({ compra, onClose, cad }) {
             <td><select value={i.equipamento_id || ''} onChange={(e) => setItem(k, 'equipamento_id', e.target.value)} aria-label="Equipamento de destino" style={{ maxWidth: 130 }} title="Peça, serviço ou diesel destinado a um equipamento"><option value="">—</option>{cad.equips.map((e) => <option key={e.id} value={e.id}>{e.codigo}</option>)}</select>
               {i.equipamento_id && (cad.ocs || []).some((o) => o.equipamento_id === i.equipamento_id) && <select value={i.ocorrencia_id || ''} onChange={(e) => setItem(k, 'ocorrencia_id', e.target.value)} aria-label="Ocorrência do equipamento" style={{ maxWidth: 130, marginTop: 4 }} title="Liga a peça ou o serviço à ocorrência mecânica"><option value="">(sem ocorrência)</option>{cad.ocs.filter((o) => o.equipamento_id === i.equipamento_id).map((o) => <option key={o.id} value={o.id}>{String(o.descricao).slice(0, 40)}</option>)}</select>}</td>
             <td><select value={i.frete_insumo_id || ''} onChange={(e) => setItem(k, 'frete_insumo_id', e.target.value)} aria-label="Frete do material" style={{ maxWidth: 130 }} title="Marque quando este item é o frete de um material: entra no custo do material posto na obra"><option value="">—</option>{cad.insumos.map((x) => <option key={x.id} value={x.id}>{x.descricao}</option>)}</select></td>
-            <td style={{ whiteSpace: 'nowrap' }}><button type="button" className="link" title="Ratear este item entre dois serviços" onClick={() => dividir(k)}>dividir</button>{itens.length > 1 && <button type="button" className="link perigo" onClick={() => setItens(itens.filter((_, j) => j !== k))}>✕</button>}</td>
+            <td style={{ whiteSpace: 'nowrap' }}><button data-grava type="button" className="link" title="Ratear este item entre dois serviços" onClick={() => dividir(k)}>dividir</button>{itens.length > 1 && <button data-grava type="button" className="link perigo" onClick={() => setItens(itens.filter((_, j) => j !== k))}>✕</button>}</td>
           </tr>)}
-            <tr className="total"><td colSpan="5"><button type="button" className="sec" onClick={() => setItens([...itens, itemVazio()])}>+ Item</button></td><td className="dir">{brl(total)}</td>
+            <tr className="total"><td colSpan="5"><button data-grava type="button" className="sec" onClick={() => setItens([...itens, itemVazio()])}>+ Item</button></td><td className="dir">{brl(total)}</td>
               <td><select value="" onChange={(e) => paraTodos('servico', e.target.value)} aria-label="Serviço para os itens em branco" title="Preenche o serviço dos itens que ainda estão em branco"><option value="">↑ em branco</option>{servicos.map((s) => <option key={s.codigo}>{s.codigo}</option>)}</select></td>
               <td><select value="" onChange={(e) => paraTodos('cc', e.target.value)} style={{ maxWidth: 190 }} aria-label="CC para os itens em branco" title="Preenche o centro de custo dos itens que ainda estão em branco"><option value="">↑ em branco</option>{ccs.map((x) => <option key={x.codigo} value={x.codigo}>{x.codigo} · {x.nome}</option>)}</select></td>
               <td colSpan="3" /></tr></tbody>
@@ -143,14 +143,14 @@ function Form({ compra, onClose, cad }) {
           {parc.map((p, k) => <div className="linha" key={k} style={{ marginTop: 6 }}>
             <span>{k + 1}ª</span><input type="date" required value={p.vencimento} onChange={(e) => setParc(parc.map((x, j) => (j === k ? { ...x, vencimento: e.target.value } : x)))} aria-label="Vencimento" />
             <input type="number" step="any" required placeholder="Valor" value={p.valor} onChange={(e) => setParc(parc.map((x, j) => (j === k ? { ...x, valor: e.target.value } : x)))} aria-label="Valor da parcela" />
-            {parc.length > 1 && <button type="button" className="link perigo" onClick={() => setParc(parc.filter((_, j) => j !== k))}>✕</button>}
+            {parc.length > 1 && <button data-grava type="button" className="link perigo" onClick={() => setParc(parc.filter((_, j) => j !== k))}>✕</button>}
           </div>)}
-          <div className="linha" style={{ marginTop: 6 }}><button type="button" className="sec" onClick={() => setParc([...parc, { vencimento: '', valor: '' }])}>+ Parcela</button>
-            <button type="button" className="link" onClick={() => setParc(parc.map((p) => ({ ...p, valor: (total / parc.length).toFixed(2) })))}>Dividir {brl(total)} igualmente</button>
+          <div className="linha" style={{ marginTop: 6 }}><button data-grava type="button" className="sec" onClick={() => setParc([...parc, { vencimento: '', valor: '' }])}>+ Parcela</button>
+            <button data-grava type="button" className="link" onClick={() => setParc(parc.map((p) => ({ ...p, valor: (total / parc.length).toFixed(2) })))}>Dividir {brl(total)} igualmente</button>
             <span className={Math.abs(soma(parc, (p) => p.valor) - total) > 0.005 ? 'neg' : 'pos'}>Soma das parcelas: {brl(soma(parc, (p) => p.valor))}</span></div>
         </div>
         <Erro msg={err} />
-        <div className="form-acoes"><button type="button" className="sec" onClick={() => onClose(false)}>Cancelar</button><button disabled={ocupado}>Salvar rascunho</button></div>
+        <div className="form-acoes"><button type="button" className="sec" onClick={() => onClose(false)}>Cancelar</button><button data-grava disabled={ocupado}>Salvar rascunho</button></div>
       </form>
     </Modal>
   )
@@ -201,7 +201,7 @@ export default function Compras() {
         <select value={filtro} onChange={(e) => setFiltro(e.target.value)} aria-label="Situação"><option value="">Todas as situações</option>{Object.entries(STATUS_COMPRA).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
         {eh('diretor', 'financeiro') && <label className="linha"><input type="checkbox" checked={todas} onChange={(e) => setTodas(e.target.checked)} /> Todas as obras</label>}
         {eh('engenheiro', 'diretor') && <button className="sec" onClick={() => { setFiltro(eh('diretor') ? 'aguardando_diretor' : 'aguardando_engenheiro'); if (eh('diretor')) setTodas(true) }}>Minhas aprovações</button>}
-        {lanca && <button onClick={() => setForm({})}>+ Nova compra</button>}
+        {lanca && <button data-grava onClick={() => setForm({})}>+ Nova compra</button>}
       </div>
       <p className="nota">O custo entra no mês da data de emissão assim que a compra é enviada, marcado como pendente até a aprovação do engenheiro e do diretor. O vencimento serve só ao financeiro.</p>
       {todas && <div className="linha">{porObra.map(([id, v]) => <Selo key={id} tom="azul">{obras.find((o) => o.id === id)?.codigo}: {brl(v)}</Selo>)}</div>}
@@ -228,7 +228,7 @@ export default function Compras() {
         <table><tbody>{ver.compra_eventos.sort((a, b) => a.id - b.id).map((e) => <tr key={e.id}><td>{dataHora(e.em)}</td><td>{e.usuario_nome}</td><td>{STATUS_COMPRA[e.de]} → {STATUS_COMPRA[e.para]}</td><td>{e.motivo || ''}</td></tr>)}
           {!ver.compra_eventos.length && <tr><td className="vazio">Sem movimentações.</td></tr>}</tbody></table>
         {['aprovada', 'programada'].includes(ver.status) && <p className="nota">Programação e pagamento das parcelas são feitos pelo financeiro, na tela “Financeiro”.</p>}
-        <div className="form-acoes">{botoes(ver).map(([l, f]) => <button key={l} className={/Devolver|Cancelar|Editar/.test(l) ? 'sec' : ''} onClick={f}>{l}</button>)}</div>
+        <div className="form-acoes">{botoes(ver).map(([l, f]) => <button data-grava key={l} className={/Devolver|Cancelar|Editar/.test(l) ? 'sec' : ''} onClick={f}>{l}</button>)}</div>
       </Modal>}
     </section>
   )

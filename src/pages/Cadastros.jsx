@@ -233,5 +233,5 @@ function NegAcoes({ obra, eh, n }) {
     <table><thead><tr><th>Data</th><th>Item</th><th className="dir">Preço negociado</th><th>Aplica em</th><th>Aprovação</th><th /></tr></thead>
       <tbody>{dados.map((x) => <tr key={x.id}><td>{dataBR(x.data)}</td><td>{x.descricao}</td><td className="dir">{brl(x.preco_negociado)}</td><td>{x.aplica === 'planejamento' ? 'Planejamento' : 'Projeção'}</td>
         <td>{x.aprovada_em ? `${x.aprovada_por} · ${dataBR(x.aprovada_em.slice(0, 10))}` : '—'}</td>
-        <td className="acoes">{!x.aprovada_em && eh('diretor') && <button className="link" onClick={() => aprovar(x)}>Aprovar</button>}{eh('diretor', 'engenheiro') && <button className="link" onClick={() => aplicar(x)}>Aplicar…</button>}</td></tr>)}</tbody></table></>)
+        <td className="acoes">{!x.aprovada_em && eh('diretor') && <button data-grava className="link" onClick={() => aprovar(x)}>Aprovar</button>}{eh('diretor', 'engenheiro') && <button data-grava className="link" onClick={() => aplicar(x)}>Aplicar…</button>}</td></tr>)}</tbody></table></>)
 }

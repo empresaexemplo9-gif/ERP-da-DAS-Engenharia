@@ -47,7 +47,7 @@ export default function Contrato() {
             {dados?.itens.map((i) => (
               <tr key={i.id}><td>{i.codigo} · {i.descricao}</td><td>{i.unidade}</td><td className="dir">{brl(i.preco_unit)}</td>
                 {dados.revs.map((r) => <td key={r.id} className="dir">
-                  {edita && !r.data_aprovacao ? <input type="number" step="any" defaultValue={qtd(r, i)} key={r.id + i.id + qtd(r, i)} aria-label={`Quantidade ${i.codigo} ${r.nome}`}
+                  {edita && !r.data_aprovacao ? <input data-edita type="number" step="any" defaultValue={qtd(r, i)} key={r.id + i.id + qtd(r, i)} aria-label={`Quantidade ${i.codigo} ${r.nome}`}
                     onBlur={(e) => String(e.target.value) !== String(qtd(r, i)) && gravar(r, i, e.target.value)} /> : num(qtd(r, i), 4)}
                 </td>)}
                 <td className="dir">{vigente ? brl((Number(qtd(vigente, i)) || 0) * i.preco_unit) : '—'}</td></tr>

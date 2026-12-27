@@ -66,10 +66,10 @@ export default function Eventos() {
       {exemplo && dp && <p className="erro"><b>Tabelas de exemplo.</b> INSS, IRRF e encargos deste ano ainda não foram conferidos pelo DP. Os cálculos servem para conferência, mas não podem ser aprovados. Ajuste em Folha de pagamento → Tabelas e encargos.</p>}
       <section className="bloco">
         <div className="bloco-topo"><h3>{ABAS.find((a) => a[0] === aba)[1]} de {obra.codigo}</h3>
-          {dp && aba === 'ferias' && <button onClick={() => { setErr(null); setForm({ tipo: 'ferias', colab: '', data: '', dias: 30, abono: 0, media: '' }) }}>+ Calcular férias</button>}
-          {dp && aba === 'decimo' && <><button onClick={() => gerar13(1)}>Gerar 1ª parcela</button><button onClick={() => gerar13(2)}>Gerar 2ª parcela</button>
-            {lista.some((e) => e.status === 'calculado') && <button className="sec" onClick={aprovarTodos}>Aprovar todos os calculados</button>}</>}
-          {dp && aba === 'rescisao' && <button onClick={() => { setErr(null); setForm({ tipo: 'rescisao', colab: '', data: hojeISO(), motivo: 'sem_justa_causa', avisoTrab: false, fgts: '', media: '' }) }}>+ Calcular rescisão</button>}</div>
+          {dp && aba === 'ferias' && <button data-grava onClick={() => { setErr(null); setForm({ tipo: 'ferias', colab: '', data: '', dias: 30, abono: 0, media: '' }) }}>+ Calcular férias</button>}
+          {dp && aba === 'decimo' && <><button data-grava onClick={() => gerar13(1)}>Gerar 1ª parcela</button><button data-grava onClick={() => gerar13(2)}>Gerar 2ª parcela</button>
+            {lista.some((e) => e.status === 'calculado') && <button data-grava className="sec" onClick={aprovarTodos}>Aprovar todos os calculados</button>}</>}
+          {dp && aba === 'rescisao' && <button data-grava onClick={() => { setErr(null); setForm({ tipo: 'rescisao', colab: '', data: hojeISO(), motivo: 'sem_justa_causa', avisoTrab: false, fgts: '', media: '' }) }}>+ Calcular rescisão</button>}</div>
         <p className="nota">{aba === 'ferias' ? 'Férias + 1/3 constitucional, com abono pecuniário opcional de até 10 dias. A folha mensal já provisiona as férias no custo da obra; no pagamento entram como custo só os encargos.'
           : aba === 'decimo' ? 'O 13º também já é provisionado mês a mês na folha; no pagamento entram como custo só os encargos. A 2ª parcela desconta a 1ª, o INSS e o IRRF.'
           : 'Verbas rescisórias: aviso prévio indenizado, 13º e férias proporcionais, férias vencidas e multa do FGTS. O saldo de salário e as horas do período saem pela folha mensal, proporcional até a data da demissão.'}</p>
@@ -101,9 +101,9 @@ export default function Eventos() {
               <label style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}><input type="checkbox" checked={form.avisoTrab} onChange={(e) => setForm({ ...form, avisoTrab: e.target.checked })} /> Aviso prévio trabalhado</label>
               <label><span>Saldo do FGTS para fins rescisórios (R$) *</span><input type="number" step="any" min="0.01" required value={form.fgts} onChange={(e) => setForm({ ...form, fgts: e.target.value })} /><small>Do extrato da conta vinculada; base da multa de {form.motivo === 'acordo' ? '20' : '40'}%.</small></label></>}
           </>}
-          <label><span>Média mensal de variáveis (R$)</span><input type="number" step="any" min="0" value={form.media} onChange={(e) => setForm({ ...form, media: e.target.value })} /><small>Horas extras e adicionais habituais; em branco = só o salário. {form.colab && form.data && <button type="button" className="link" onClick={() => tentar(async () => { const m = await q(sb.rpc('media_variaveis', { p_colab: form.colab, p_ate: form.data })); setForm((f) => ({ ...f, media: String(m ?? 0) })); avisar(Number(m) ? 'Média das folhas fechadas dos últimos 12 meses.' : 'Não há folha fechada com horas extras nos últimos 12 meses.', Number(m) ? 'ok' : 'alerta') })}>Calcular pelas folhas dos últimos 12 meses</button>}</small></label>
+          <label><span>Média mensal de variáveis (R$)</span><input type="number" step="any" min="0" value={form.media} onChange={(e) => setForm({ ...form, media: e.target.value })} /><small>Horas extras e adicionais habituais; em branco = só o salário. {form.colab && form.data && <button data-grava type="button" className="link" onClick={() => tentar(async () => { const m = await q(sb.rpc('media_variaveis', { p_colab: form.colab, p_ate: form.data })); setForm((f) => ({ ...f, media: String(m ?? 0) })); avisar(Number(m) ? 'Média das folhas fechadas dos últimos 12 meses.' : 'Não há folha fechada com horas extras nos últimos 12 meses.', Number(m) ? 'ok' : 'alerta') })}>Calcular pelas folhas dos últimos 12 meses</button>}</small></label>
           <Erro msg={err} />
-          <div className="form-acoes"><button type="button" className="sec" onClick={() => setForm(null)}>Cancelar</button><button disabled={ocupado}>{ocupado ? 'Calculando…' : 'Calcular'}</button></div>
+          <div className="form-acoes"><button type="button" className="sec" onClick={() => setForm(null)}>Cancelar</button><button data-grava disabled={ocupado}>{ocupado ? 'Calculando…' : 'Calcular'}</button></div>
         </form>
       </Modal>}
 
@@ -127,7 +127,7 @@ export default function Eventos() {
           {ver.tipo !== 'rescisao' ? ' (o principal já foi provisionado na folha mensal)' : ' (aviso prévio, multa do FGTS e encargos; 13º e férias já provisionados)'}</p>
         {ver.tipo === 'rescisao' && <p className="aviso">Confira com a contabilidade antes de pagar: o sistema trata aviso prévio indenizado e férias indenizadas como não tributáveis e não calcula média de variáveis sozinho. Saldo de salário e horas do período saem pela folha mensal.</p>}
         <div className="form-acoes"><button className="sec" onClick={() => window.print()}>Imprimir recibo</button>
-          {ver.status === 'calculado' && dp && <><button className="link perigo" onClick={() => acao(ver, 'cancelar')}>Cancelar cálculo</button><button className="sec" onClick={() => ajustar(ver)}>Ajuste manual</button><button onClick={() => acao(ver, 'aprovar')}>Aprovar</button></>}
+          {ver.status === 'calculado' && dp && <><button data-grava className="link perigo" onClick={() => acao(ver, 'cancelar')}>Cancelar cálculo</button><button data-grava className="sec" onClick={() => ajustar(ver)}>Ajuste manual</button><button data-grava onClick={() => acao(ver, 'aprovar')}>Aprovar</button></>}
 </div>
         {ver.status === 'aprovado' && <p className="nota">O pagamento é registrado pelo financeiro, na tela “Financeiro”.</p>}
       </Modal>}

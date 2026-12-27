@@ -21,12 +21,12 @@ export default function Indices() {
   const novoGrupo = async () => { const r = await perguntar('Novo grupo de reajuste', [{ k: 'g', label: 'Código do grupo (como aparece no item do contrato)', req: true }], { ok: 'Adicionar' }); r && setExtras([...extras, r.g.trim().toLowerCase()]) }
   return (
     <section className="bloco">
-      <div className="bloco-topo"><h3>Índices de reajuste</h3><label className="linha">Ano <input type="number" value={ano} onChange={(e) => setAno(Number(e.target.value))} style={{ width: 96 }} /></label>{edita && <button className="sec" onClick={novoGrupo}>+ Grupo</button>}</div>
+      <div className="bloco-topo"><h3>Índices de reajuste</h3><label className="linha">Ano <input type="number" value={ano} onChange={(e) => setAno(Number(e.target.value))} style={{ width: 96 }} /></label>{edita && <button data-grava className="sec" onClick={novoGrupo}>+ Grupo</button>}</div>
       <p className="nota">Valor do índice de cada grupo em cada mês, atualizado todo mês pelo diretor ou pelo financeiro. O fator de uma medição é o índice do mês dela dividido pelo índice do mês da data-base do contrato (Cadastros → Obras), com 4 casas. Índice já usado em mês fechado só o diretor altera.</p>
       <div className="rolagem"><table>
         <thead><tr><th>Mês</th>{grupos.map((g) => <th key={g} className="dir">{g}</th>)}</tr></thead>
         <tbody>{MESES.map((m, k) => <tr key={m}><td>{m}/{ano}</td>{grupos.map((g) => <td key={g} className="dir">{edita
-          ? <input type="number" step="any" min="0" style={{ minWidth: 86 }} defaultValue={val(g, k + 1)} key={g + ano + k + val(g, k + 1)} aria-label={`Índice ${g} ${m}/${ano}`} onBlur={(e) => String(e.target.value) !== String(val(g, k + 1)) && gravar(g, k + 1, e.target.value)} />
+          ? <input data-edita type="number" step="any" min="0" style={{ minWidth: 86 }} defaultValue={val(g, k + 1)} key={g + ano + k + val(g, k + 1)} aria-label={`Índice ${g} ${m}/${ano}`} onBlur={(e) => String(e.target.value) !== String(val(g, k + 1)) && gravar(g, k + 1, e.target.value)} />
           : (val(g, k + 1) === '' ? '' : num(val(g, k + 1), 4))}</td>)}</tr>)}</tbody>
       </table></div>
     </section>

@@ -81,7 +81,7 @@ export default function Alimentacao() {
             <tbody>{linhas.map((l) => <tr key={l.id || 'sem'}>
               <td>{l.nome || <Selo tom="alerta">Sem fornecedor definido</Selo>}</td>{ORD.map((r) => <td key={r} className="dir">{l.qtd[r] || ''}</td>)}
               <td className="dir">{l.id ? brl(l.esperado) : '—'}</td>
-              <td>{l.nfs.length ? l.nfs.map((n) => <div key={n.compra_id}>{n.documento} <small className="nota">({dataBR(n.ini).slice(0, 5)} a {dataBR(n.fim).slice(0, 5)})</small>{edita && <> <button className="link" onClick={() => desvincular(n)}>desfazer</button> <button className="link" title="Divide os itens da nota entre os serviços pelas refeições do período. Só enquanto a compra não seguiu para aprovação." onClick={() => tentar(async () => { const k = await q(sb.rpc('alim_ratear_nota', { p_compra: n.compra_id })); return k }, recarregar, 'Nota dividida entre os serviços pelas refeições do período.')}>ratear por serviço</button> <button className="link" onClick={() => justificar(n)}>{n.justificativa ? 'justificada' : 'justificar'}</button></>}{n.justificativa && <><br /><small className="nota">{n.justificativa}</small></>}</div>) : l.id ? <small className="nota">nenhuma nota vinculada</small> : ''}</td>
+              <td>{l.nfs.length ? l.nfs.map((n) => <div key={n.compra_id}>{n.documento} <small className="nota">({dataBR(n.ini).slice(0, 5)} a {dataBR(n.fim).slice(0, 5)})</small>{edita && <> <button data-grava className="link" onClick={() => desvincular(n)}>desfazer</button> <button data-grava className="link" title="Divide os itens da nota entre os serviços pelas refeições do período. Só enquanto a compra não seguiu para aprovação." onClick={() => tentar(async () => { const k = await q(sb.rpc('alim_ratear_nota', { p_compra: n.compra_id })); return k }, recarregar, 'Nota dividida entre os serviços pelas refeições do período.')}>ratear por serviço</button> <button data-grava className="link" onClick={() => justificar(n)}>{n.justificativa ? 'justificada' : 'justificar'}</button></>}{n.justificativa && <><br /><small className="nota">{n.justificativa}</small></>}</div>) : l.id ? <small className="nota">nenhuma nota vinculada</small> : ''}</td>
               <td className="dir">{l.nfs.length ? brl(l.nf) : '—'}</td>
               <td className="dir">{l.nfs.length ? (Math.abs(l.dif) < 0.005 ? <Selo tom="ok">confere</Selo> : <Selo tom={l.dif > 0 ? 'ruim' : 'alerta'}>{l.dif > 0 ? '+' : '−'}{brl(Math.abs(l.dif))}</Selo>) : '—'}</td>
               <td className="acoes"><button className="link" onClick={() => setDet(l)}>Dia a dia</button></td></tr>)}
@@ -90,12 +90,12 @@ export default function Alimentacao() {
           <p className="nota">Diferença positiva = o fornecedor cobrou mais do que o ponto registra. A quantidade vem das marcações de refeição do ponto diário; o preço e o fornecedor, da regra vigente na data para a equipe do colaborador.
             Nota vinculada que passe do apurado em mais de {num(dados.tol)}% só é aprovada em “Compras e NF” com justificativa registrada aqui.</p>
         </section>
-        <section className="bloco"><div className="bloco-topo"><h3>Taxas de entrega no período</h3>{edita && <button className="sec" onClick={novaTaxa}>+ Taxa de entrega</button>}</div>
+        <section className="bloco"><div className="bloco-topo"><h3>Taxas de entrega no período</h3>{edita && <button data-grava className="sec" onClick={novaTaxa}>+ Taxa de entrega</button>}</div>
           <table><thead><tr><th>Dia</th><th>Fornecedor</th><th>Motivo</th><th className="dir">Valor</th><th>Autorização</th><th /></tr></thead>
             <tbody>{dados.taxas.map((t) => <tr key={t.id}><td>{dataBR(t.data)}</td><td>{dados.forn.find((f) => f.id === t.fornecedor_id)?.razao || '—'}</td><td>{t.motivo}<br /><small className="nota">{t.criado_por}</small></td><td className="dir">{brl(t.valor)}</td>
               <td>{t.autorizado_em ? <Selo tom="ok">autorizada por {t.autorizado_por}</Selo> : <Selo tom="alerta">aguardando autorização</Selo>}</td>
-              <td className="acoes">{!t.autorizado_em && eh('adm', 'engenheiro', 'diretor') && <button className="link" onClick={() => tentar(() => q(sb.rpc('alim_taxa_autorizar', { p_id: t.id })), recarregar, 'Taxa autorizada.')}>Autorizar</button>}
-                {!t.autorizado_em && edita && <button className="link perigo" onClick={() => tentar(() => q(sb.rpc('excluir_com_motivo', { p_tabela: 'alim_taxas', p_id: t.id, p_motivo: 'Taxa de entrega lançada por engano (ainda não autorizada)' })), recarregar)}>Excluir</button>}</td></tr>)}
+              <td className="acoes">{!t.autorizado_em && eh('adm', 'engenheiro', 'diretor') && <button data-grava className="link" onClick={() => tentar(() => q(sb.rpc('alim_taxa_autorizar', { p_id: t.id })), recarregar, 'Taxa autorizada.')}>Autorizar</button>}
+                {!t.autorizado_em && edita && <button data-grava className="link perigo" onClick={() => tentar(() => q(sb.rpc('excluir_com_motivo', { p_tabela: 'alim_taxas', p_id: t.id, p_motivo: 'Taxa de entrega lançada por engano (ainda não autorizada)' })), recarregar)}>Excluir</button>}</td></tr>)}
               {!dados.taxas.length && <tr><td colSpan="6" className="vazio">Nenhuma taxa de entrega neste período.</td></tr>}</tbody></table>
           <p className="nota">A taxa autorizada soma ao “valor pelo ponto” do fornecedor e à conta da trava de aprovação da nota.</p>
         </section>
@@ -109,7 +109,7 @@ export default function Alimentacao() {
           <div className="rolagem"><table>
             <thead><tr><th>Documento</th><th>Fornecedor</th><th>Emissão</th><th className="dir">Valor de alimentação</th><th /></tr></thead>
             <tbody>{soltas.map((n) => <tr key={n.compra_id}><td>{n.documento}</td><td>{n.fornecedor}</td><td>{dataBR(n.data_emissao)}</td><td className="dir">{brl(n.valor)}</td>
-              <td className="acoes">{edita && <button className="link" onClick={() => vincular(n)}>Vincular ao período</button>}</td></tr>)}
+              <td className="acoes">{edita && <button data-grava className="link" onClick={() => vincular(n)}>Vincular ao período</button>}</td></tr>)}
               {!soltas.length && <tr><td colSpan="5" className="vazio">Todas as notas de alimentação lançadas em “Compras e NF” já estão vinculadas a um período.</td></tr>}</tbody>
           </table></div>
           <p className="nota">Entram aqui as notas com itens nos centros de custo de alimentação. A nota continua seguindo a aprovação normal de compras; o vínculo serve só para a conferência.</p>
@@ -205,7 +205,7 @@ function Marmitas({ obra, dia, edita }) {
   return (<><h4 style={{ margin: '16px 0 6px' }}>Marmitas entregues por equipe em {dataBR(dia)}</h4>
     <div className="rolagem"><table><thead><tr><th>Equipe</th>{ORD.map((r) => <th key={r} className="dir">{REF[r]}<br /><small>entregues / marcadas no ponto</small></th>)}</tr></thead>
       <tbody>{dados.eqs.map((e) => <tr key={e.id}><td>{e.nome}</td>{ORD.map((r) => { const q0 = reg(e)[r] || 0, m = marc(e, r); return <td key={r} className="dir">
-        {edita && !dados.fechado ? <input type="number" min="0" step="1" style={{ width: 70, textAlign: 'right' }} defaultValue={q0 || ''} key={e.id + r + q0} onBlur={(ev) => Number(ev.target.value || 0) !== q0 && gravar(e, r, ev.target.value)} aria-label={`${REF[r]} ${e.nome}`} /> : q0 || ''}
+        {edita && !dados.fechado ? <input data-edita type="number" min="0" step="1" style={{ width: 70, textAlign: 'right' }} defaultValue={q0 || ''} key={e.id + r + q0} onBlur={(ev) => Number(ev.target.value || 0) !== q0 && gravar(e, r, ev.target.value)} aria-label={`${REF[r]} ${e.nome}`} /> : q0 || ''}
         {' '}/ {m}{q0 !== m && (q0 > 0 || m > 0) && <> <Selo tom={q0 > m ? 'ruim' : 'alerta'}>{q0 > m ? '+' : '−'}{Math.abs(q0 - m)}</Selo></>}</td> })}</tr>)}</tbody></table></div>
     <p className="nota">{dados.fechado ? 'Mês fechado: as marmitas deste dia não podem mais ser alteradas. Para corrigir, o diretor reabre o mês na tela de fechamento.'
       : 'Lance o que o fornecedor entregou a cada equipe. A diferença para as refeições marcadas no ponto aparece ao lado e precisa ser explicada antes de pagar a nota.'}</p>

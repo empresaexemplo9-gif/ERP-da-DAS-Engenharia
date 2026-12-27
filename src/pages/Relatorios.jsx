@@ -315,7 +315,7 @@ function AbaDivergencias({ obra, ini, fim, periodoTxt, regra }) {
         <tbody>{vis.map((d) => <tr key={d.chave} className={d.revisada ? 'apagado' : ''}><td>{dataBR(d.data)}</td><td><b>{d.tipo}</b><br /><small>{d.referencia}</small></td><td>{d.campo}</td><td className="dir">{valor(d.lancado)}</td>
           <td className="dir">{valor(d.comparado)}<br /><small style={{ whiteSpace: 'nowrap' }}>{d.comparado_com}</small></td><td className="dir">{d.diferenca == null ? '—' : (d.diferenca > 0 ? '+' : '') + num(d.diferenca, 4).replace(/,?0+$/, '')}</td>
           <td><a href={'#' + d.tela}>{TELAS_DIV[d.tela] || d.tela}</a></td>
-          <td className="acoes" style={{ whiteSpace: 'normal', minWidth: 110, maxWidth: 240 }}>{d.revisada ? <><Selo tom="ok">revisada</Selo><br /><small>{d.revisao_por || '—'}: {d.revisao_nota}</small><br /><button className="link" onClick={() => reabrir(d)}>Reabrir</button></> : <button className="link" onClick={() => revisar(d)} aria-label={`Marcar como revisada: ${d.tipo}, ${d.campo}`}>Revisar</button>}</td></tr>)}
+          <td className="acoes" style={{ whiteSpace: 'normal', minWidth: 110, maxWidth: 240 }}>{d.revisada ? <><Selo tom="ok">revisada</Selo><br /><small>{d.revisao_por || '—'}: {d.revisao_nota}</small><br /><button data-grava className="link" onClick={() => reabrir(d)}>Reabrir</button></> : <button data-grava className="link" onClick={() => revisar(d)} aria-label={`Marcar como revisada: ${d.tipo}, ${d.campo}`}>Revisar</button>}</td></tr>)}
           {!vis.length && <tr><td colSpan="8" className="vazio">{dados.length ? 'Nenhuma divergência em aberto com estes filtros.' : 'Nenhuma divergência no período.'}</td></tr>}</tbody></table></div>
     </section></>)
 }

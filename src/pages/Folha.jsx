@@ -89,11 +89,11 @@ export default function Folha() {
         <section className="bloco">
           <div className="bloco-topo"><h3>Folha de {mesBR(comp)} · {obra.codigo} {st === 'folha_fechada' ? <Selo tom="ok">Fechada por {dados.periodo.fechado_por}</Selo> : st === 'aprovado' ? <Selo tom="azul">Ponto aprovado</Selo> : <Selo tom="alerta">Ponto ainda não aprovado</Selo>}</h3>
             <input type="month" value={mes} onChange={(e) => e.target.value && setMes(e.target.value)} aria-label="Mês da folha" />
-            {st === 'aprovado' && <button className={dados.itens.length ? 'sec' : ''} onClick={calcular}>{dados.itens.length ? 'Recalcular' : 'Calcular folha'}</button>}
-            {st === 'aprovado' && dados.itens.length > 0 && <button onClick={fechar}>Fechar folha → custo</button>}
+            {st === 'aprovado' && <button data-grava className={dados.itens.length ? 'sec' : ''} onClick={calcular}>{dados.itens.length ? 'Recalcular' : 'Calcular folha'}</button>}
+            {st === 'aprovado' && dados.itens.length > 0 && <button data-grava onClick={fechar}>Fechar folha → custo</button>}
             {dados.itens.length > 0 && <><button className="sec" onClick={porRubrica}>Folha por rubrica (Excel)</button><button className="sec" onClick={esocial}>Remuneração para o eSocial (rascunho)</button></>}
             <button className="sec" onClick={() => window.print()}>Imprimir</button></div>
-          {st === 'folha_fechada' && <p><button className="sec" onClick={programar}>Programar pagamento dos salários e guias</button></p>}
+          {st === 'folha_fechada' && <p><button data-grava className="sec" onClick={programar}>Programar pagamento dos salários e guias</button></p>}
           {st !== 'aprovado' && st !== 'folha_fechada' && <p className="aviso">A folha só é calculada depois que o ADM envia o ponto e o engenheiro aprova (tela “Ponto diário”).</p>}
           {exemplo && <p className="erro"><b>Tabelas de exemplo.</b> Os valores de INSS, IRRF e encargos deste ano ainda são de referência (2024) e não foram conferidos pelo DP. A folha pode ser calculada para conferência, mas não pode ser fechada nem usada para pagamento. Ajuste em “Tabelas e encargos” e desmarque “exemplo”.</p>}
           <div className="cartoes">

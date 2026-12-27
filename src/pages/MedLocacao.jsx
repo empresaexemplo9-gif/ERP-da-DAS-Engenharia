@@ -37,7 +37,7 @@ export default function MedLocacao({ comp, mes }) {
   const chk = (c) => (c ? <>{dataBR(c.data_hora)} · medidor {num(c.medidor)}<br /><small className="nota">{VAL[situacaoVal(c, obra.chk_prazo_dias)]}</small></> : <small className="nota">sem checklist</small>)
   return (
     <section className="bloco">
-      <div className="bloco-topo"><h3>Medições de locação de {mesBR(mes)}</h3>{edita && <button className="sec" onClick={gerar}>Gerar ou atualizar medições</button>}</div>
+      <div className="bloco-topo"><h3>Medições de locação de {mesBR(mes)}</h3>{edita && <button data-grava className="sec" onClick={gerar}>Gerar ou atualizar medições</button>}</div>
       <p className="nota">Uma medição por equipamento alugado, com o valor apurado nos apontamentos. Locação mensal paga só os dias em que o equipamento esteve na obra (checklists de entrada e saída e período de locação).
         Enquanto a medição não é aprovada pelo engenheiro e pelo diretor, a conta a pagar ao locador não aparece no financeiro.</p>
       <div className="rolagem"><table>
@@ -49,8 +49,8 @@ export default function MedLocacao({ comp, mes }) {
           <td className="dir">{Number(m.bruto) + Number(m.creditos || 0) - Number(m.valor_final) ? brl(Number(m.bruto) + Number(m.creditos || 0) - Number(m.valor_final)) : '—'}{Number(m.creditos) > 0 && <><br /><small className="nota">+ {brl(m.creditos)} de créditos</small></>}{m.obs && <><br /><small className="nota" style={{ whiteSpace: 'pre-line' }}>{m.obs}</small></>}</td><td className="dir"><b>{brl(m.valor_final)}</b></td>
           <td>{m.documento || '—'}{m.anexo_path && <><br /><button className="link" onClick={() => abrir(m)}>Abrir</button></>}</td>
           <td><Selo tom={ST[m.status][1]}>{ST[m.status][0]}</Selo>{m.motivo && aberta(m) && <><br /><small className="nota">{m.motivo}</small></>}{m.aprovado_por && <><br /><small className="nota">{m.aprovado_por} · {dataHora(m.aprovado_em)}</small></>}</td>
-          <td className="acoes">{edita && aberta(m) && <><button className="link" onClick={() => setAb(m)}>Preencher</button><button className="link" onClick={() => transicao(m, 'enviar')}>Enviar</button><button className="link perigo" onClick={() => transicao(m, 'cancelar')}>Cancelar</button></>}
-            {((m.status === 'aguardando_engenheiro' && eh('engenheiro', 'diretor')) || (m.status === 'aguardando_diretor' && eh('diretor'))) && <><button className="link" onClick={() => transicao(m, 'aprovar')}>Aprovar</button><button className="link" onClick={() => transicao(m, 'devolver')}>Devolver</button></>}</td></tr>)}
+          <td className="acoes">{edita && aberta(m) && <><button data-grava className="link" onClick={() => setAb(m)}>Preencher</button><button data-grava className="link" onClick={() => transicao(m, 'enviar')}>Enviar</button><button data-grava className="link perigo" onClick={() => transicao(m, 'cancelar')}>Cancelar</button></>}
+            {((m.status === 'aguardando_engenheiro' && eh('engenheiro', 'diretor')) || (m.status === 'aguardando_diretor' && eh('diretor'))) && <><button data-grava className="link" onClick={() => transicao(m, 'aprovar')}>Aprovar</button><button data-grava className="link" onClick={() => transicao(m, 'devolver')}>Devolver</button></>}</td></tr>)}
           {!dados.length && <tr><td colSpan="11" className="vazio">Nenhuma medição de locação neste mês. Primeiro use “Fechar medição do mês → custo”, no quadro “Medição de {mesBR(mes)}” mais abaixo nesta tela; depois, “Gerar ou atualizar medições”.</td></tr>}</tbody>
       </table></div>
       {ab && <Preencher m={ab} obra={obra} onClose={() => { setAb(null); recarregar() }} />}
@@ -78,7 +78,7 @@ function Preencher({ m, obra, onClose }) {
         <label><span>Número da fatura ou medição do locador</span><input value={f.documento} onChange={(e) => setF({ ...f, documento: e.target.value })} /></label>
         <label><span>Fatura do locador {f.anexo_path ? '· já anexada' : '· obrigatória para enviar'}</span><input type="file" accept=".pdf,image/*" onChange={(e) => anexar(e.target.files[0])} aria-label="Fatura do locador" /></label>
         <p className="nota cheio">Valor final a pagar ao locador: <b>{brl(final)}</b></p>
-        <div className="form-acoes"><button type="button" className="sec" onClick={onClose}>Fechar</button><button>Salvar</button></div>
+        <div className="form-acoes"><button type="button" className="sec" onClick={onClose}>Fechar</button><button data-grava>Salvar</button></div>
       </form>
     </Modal>
   )

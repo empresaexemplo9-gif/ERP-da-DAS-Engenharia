@@ -34,7 +34,7 @@ export default function Usuarios() {
         {dados?.map((u) => <tr key={u.user_id}><td>{u.nome || '—'}{u.cargo ? <><br /><small>{u.cargo}</small></> : null}</td><td>{u.email}</td>
           <td><Selo tom={u.perfil === 'pendente' ? 'alerta' : u.perfil === 'diretor' ? 'ok' : 'azul'}>{u.perfil === 'pendente' ? 'Aguardando liberação' : SETORES[u.perfil]?.nome || PERFIS[u.perfil]}</Selo>{u.super ? <><br /><Selo tom="ok">Superadministrador</Selo></> : null}{u.perfil === 'diretor' && !u.somente_consulta ? <><br /><small>acesso total</small></> : null}{u.somente_consulta ? <><br /><small>somente consulta</small></> : null}{u.telas_ocultas?.length ? <><br /><small>{u.telas_ocultas.length} tela(s) oculta(s)</small></> : null}</td>
           <td>{['diretor', 'financeiro'].includes(u.perfil) ? 'Todas' : u.obras.map((id) => obras.find((o) => o.id === id)?.codigo).filter(Boolean).join(', ') || '—'}</td>
-          <td>{dataHora(u.criado_em)}</td><td className="acoes">{u.super && !eu.super ? <small>conta protegida</small> : <button className="link" onClick={() => { setEd({ ...u }); setErr(null) }}>{u.perfil === 'pendente' ? 'Liberar acesso' : 'Definir acesso'}</button>}</td></tr>)}
+          <td>{dataHora(u.criado_em)}</td><td className="acoes">{u.super && !eu.super ? <small>conta protegida</small> : <button data-grava className="link" onClick={() => { setEd({ ...u }); setErr(null) }}>{u.perfil === 'pendente' ? 'Liberar acesso' : 'Definir acesso'}</button>}</td></tr>)}
       </tbody></table></div>
       {ed && <Modal titulo={'Acesso · ' + (ed.nome || ed.email)} onClose={() => setEd(null)}>
         <form className="form" onSubmit={salvar}>
@@ -65,7 +65,7 @@ export default function Usuarios() {
               {o.codigo} · {o.nome}</label>)}
           </fieldset>
           <Erro msg={err} />
-          <div className="form-acoes"><button type="button" className="sec" onClick={() => setEd(null)}>Cancelar</button><button>Salvar</button></div>
+          <div className="form-acoes"><button type="button" className="sec" onClick={() => setEd(null)}>Cancelar</button><button data-grava>Salvar</button></div>
         </form>
       </Modal>}
     </section>
@@ -94,7 +94,7 @@ function Convites({ obras, telas }) {
     : ['alerta', 'Aguardando · vale até ' + new Date(c.expira_em).toLocaleDateString('pt-BR')]
   return (
     <section className="bloco">
-      <div className="bloco-topo"><h3>Convites: link de criação de conta</h3><button onClick={() => { setNovo({ ...NOVO }); setErr(null) }}>Criar link de convite</button></div>
+      <div className="bloco-topo"><h3>Convites: link de criação de conta</h3><button data-grava onClick={() => { setNovo({ ...NOVO }); setErr(null) }}>Criar link de convite</button></div>
       <p className="nota">Envie o link para a pessoa criar a própria conta. Ela define a senha e já entra com o setor, as obras e o nível escolhidos aqui, sem esperar liberação. O link vale para o e-mail informado, uma única vez, por 7 dias.</p>
       <Erro msg={erro || (!novo && err)} />
       {dados?.length > 0 && <div className="rolagem"><table><thead><tr><th>E-mail</th><th>Setor</th><th>Criado por</th><th>Situação</th><th /></tr></thead><tbody>
@@ -102,7 +102,7 @@ function Convites({ obras, telas }) {
           return <tr key={c.id}><td>{c.email}{c.nome ? <><br /><small>{c.nome}{c.cargo ? ' · ' + c.cargo : ''}</small></> : null}</td>
             <td>{SETORES[c.perfil]?.nome || PERFIS[c.perfil]}{c.somente_consulta ? <><br /><small>somente consulta</small></> : null}</td>
             <td>{c.criado_por_nome || '—'}<br /><small>{dataHora(c.criado_em)}</small></td><td><Selo tom={tom}>{txt}</Selo></td>
-            <td className="acoes">{aberto && <button className="link" onClick={() => cancelar(c)}>Cancelar</button>}</td></tr> })}
+            <td className="acoes">{aberto && <button data-grava className="link" onClick={() => cancelar(c)}>Cancelar</button>}</td></tr> })}
       </tbody></table></div>}
       {novo && <Modal titulo="Novo link de convite" onClose={() => setNovo(null)}>
         <form className="form" onSubmit={criar}>
@@ -127,7 +127,7 @@ function Convites({ obras, telas }) {
               {o.codigo} · {o.nome}</label>)}
           </fieldset>
           <Erro msg={err} />
-          <div className="form-acoes"><button type="button" className="sec" onClick={() => setNovo(null)}>Cancelar</button><button>Criar link</button></div>
+          <div className="form-acoes"><button type="button" className="sec" onClick={() => setNovo(null)}>Cancelar</button><button data-grava>Criar link</button></div>
         </form>
       </Modal>}
       {link && <Modal titulo="Link de convite criado" onClose={() => setLink(null)}>

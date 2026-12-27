@@ -74,9 +74,9 @@ export default function Campo() {
           {podeInstalar && <button className="sec" onClick={async () => { const c = convite; convite = null; setPodeInstalar(false); c?.prompt() }}>Instalar o aplicativo neste aparelho</button>}</div></div>
       <p className="nota">O que você lançar aqui fica guardado neste aparelho e é enviado ao sistema sozinho assim que houver conexão. Reenviar não duplica: cada lançamento tem identificação própria. Depois de enviado, ele segue o caminho normal (conferência da ficha, aprovação da requisição, baixa do tanque).</p>
       <div className="campo-botoes">
-        {tipos.includes('ficha') && <button onClick={() => novo('ficha')} disabled={semCad('ficha')}>Ficha de campo</button>}
-        {tipos.includes('requisicao') && <button onClick={() => novo('requisicao')} disabled={semCad('requisicao')}>Requisição de compra</button>}
-        {tipos.includes('abastecimento') && <button onClick={() => novo('abastecimento')} disabled={semCad('abastecimento')}>Abastecimento</button>}
+        {tipos.includes('ficha') && <button data-grava onClick={() => novo('ficha')} disabled={semCad('ficha')}>Ficha de campo</button>}
+        {tipos.includes('requisicao') && <button data-grava onClick={() => novo('requisicao')} disabled={semCad('requisicao')}>Requisição de compra</button>}
+        {tipos.includes('abastecimento') && <button data-grava onClick={() => novo('abastecimento')} disabled={semCad('abastecimento')}>Abastecimento</button>}
         {!tipos.length && <span className="nota">O seu perfil não faz lançamentos de campo.</span>}
       </div>
       {tipos.length > 0 && <p className="nota">{cad ? <>Cadastros desta obra copiados para o aparelho em <b>{dataHora(pacote.em)}</b> (serviços, equipamentos, tanques, fornecedores e materiais usados nos formulários). </> : pacote ? 'Os cadastros desta obra ainda não estão neste aparelho. ' : online ? 'Copiando os cadastros para o aparelho… ' : 'Este aparelho ainda não tem os cadastros: abra esta tela uma vez com internet. '}
@@ -87,12 +87,12 @@ export default function Campo() {
 
     <section className="bloco">
       <div className="bloco-topo"><h3>Neste aparelho {aguardando.length ? `· ${aguardando.length} aguardando envio` : ''}</h3>
-        <button disabled={ocupado || !online || !aguardando.length} onClick={enviarAgora} title={online ? 'Envia o que está guardado, inclusive o que foi recusado antes' : 'Sem internet'}>{ocupado ? 'Enviando…' : 'Sincronizar agora'}</button></div>
+        <button data-grava disabled={ocupado || !online || !aguardando.length} onClick={enviarAgora} title={online ? 'Envia o que está guardado, inclusive o que foi recusado antes' : 'Sem internet'}>{ocupado ? 'Enviando…' : 'Sincronizar agora'}</button></div>
       {outras > 0 && <p className="aviso">Há {outras} lançamento(s) de outra obra guardado(s) neste aparelho. Troque a obra no alto da tela para vê-los; o envio é feito para todas.</p>}
       <div className="campo-fila">{daObra.slice().reverse().map((x) => <div key={x.id} className={'campo-item ' + x.situacao}>
         <div><Selo>{NOME[x.tipo]}</Selo> <b>{x.titulo}</b>{x.fotos?.length ? <small> · {x.fotos.length} foto(s)</small> : null}<br /><small>Digitado em {dataHora(x.digitado_em)}</small></div>
         <div>{x.situacao === 'enviado' ? <Selo tom="ok">Enviado em {dataHora(x.enviado_em)}</Selo> : x.situacao === 'erro' ? <><Selo tom="ruim">Não aceito pelo sistema</Selo><br /><small className="neg">{x.erro}</small></> : <Selo tom="alerta">Aguardando envio</Selo>}</div>
-        <div className="campo-acoes">{x.situacao !== 'enviado' && <button className="sec" onClick={() => abrir(x)}>{x.situacao === 'erro' ? 'Corrigir' : 'Abrir'}</button>}<button className="link perigo" onClick={() => descartar(x)}>{x.situacao === 'enviado' ? 'Tirar da lista' : 'Descartar'}</button></div></div>)}
+        <div className="campo-acoes">{x.situacao !== 'enviado' && <button data-grava className="sec" onClick={() => abrir(x)}>{x.situacao === 'erro' ? 'Corrigir' : 'Abrir'}</button>}<button className="link perigo" onClick={() => descartar(x)}>{x.situacao === 'enviado' ? 'Tirar da lista' : 'Descartar'}</button></div></div>)}
         {fila && !daObra.length && <p className="vazio">Nenhum lançamento guardado neste aparelho para esta obra.</p>}</div>
       <p className="nota">O que já foi enviado sai desta lista sozinho depois de 14 dias. Se o sistema não aceitar um lançamento (data em mês fechado, cadastro incompleto, tanque não informado), o motivo aparece aqui: corrija e sincronize de novo.</p>
     </section>

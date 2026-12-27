@@ -126,7 +126,7 @@ function Ficha({ col, cad, onClose }) {
         </>}
         <Erro msg={err} />
         {vePriv && !editavel && <p className="nota">Admissão já enviada ao DP: a obra altera só equipe, serviço de custo e alojamento. Salário, conta, PIX e documentos são alterados pelo DP.</p>}
-        {vePriv && <div className="form-acoes"><button disabled={ocupado}>{novo ? 'Abrir admissão' : editavel ? 'Salvar dados' : 'Salvar equipe, serviço e alojamento'}</button></div>}
+        {vePriv && <div className="form-acoes"><button data-grava disabled={ocupado}>{novo ? 'Abrir admissão' : editavel ? 'Salvar dados' : 'Salvar equipe, serviço e alojamento'}</button></div>}
       </form>
       {!novo && vePriv && <>
         <h4>Checklist de documentos admissionais {faltam ? <Selo tom="alerta">faltam {faltam}</Selo> : <Selo tom="ok">completo</Selo>}</h4>
@@ -136,20 +136,20 @@ function Ficha({ col, cad, onClose }) {
               <td>{d?.path ? <button className="link" onClick={() => abrir(d)}>Abrir anexo</button> : d?.nao_aplica ? <Selo>não se aplica</Selo> : <Selo tom="ruim">falta</Selo>}</td>
               <td className="acoes">{c.situacao !== 'desligado' && <>
                 <input type="file" accept=".pdf,image/*" aria-label={'Anexar ' + nome} style={{ maxWidth: 210 }} onChange={(e) => anexar(n, e.target.files[0])} />
-                {podeNA && <label className="linha" style={{ display: 'inline-flex', marginLeft: 8 }}><input type="checkbox" checked={!!d?.nao_aplica} onChange={(e) => naoAplica(n, e.target.checked)} /> não se aplica</label>}</>}</td></tr> })}
+                {podeNA && <label className="linha" style={{ display: 'inline-flex', marginLeft: 8 }}><input data-edita type="checkbox" checked={!!d?.nao_aplica} onChange={(e) => naoAplica(n, e.target.checked)} /> não se aplica</label>}</>}</td></tr> })}
         </tbody></table></div>
       </>}
       {!novo && <div className="form-acoes">
-        {['em_levantamento', 'devolvida'].includes(c.situacao) && vePriv && <><button className="link perigo" onClick={excluir}>Excluir admissão</button>
-          <button onClick={() => fluxo('enviar', {}, 'Admissão enviada ao DP.')}>Enviar ao DP</button></>}
-        {c.situacao === 'enviada_dp' && eh('dp', 'diretor') && <>{!c.dp_conferida_em && <button className="sec" onClick={() => fluxo('conferir', {}, 'Documentação conferida. A admissão fica em registro até a finalização.')}>Documentação conferida</button>}<button className="sec" onClick={devolver}>Devolver à obra</button><button onClick={finalizar}>Finalizar admissão</button></>}
-        {c.situacao === 'ativo' && eh('adm', 'engenheiro', 'diretor') && <button className="sec" onClick={pedirDemissao}>Pedir demissão ao DP</button>}
+        {['em_levantamento', 'devolvida'].includes(c.situacao) && vePriv && <><button data-grava className="link perigo" onClick={excluir}>Excluir admissão</button>
+          <button data-grava onClick={() => fluxo('enviar', {}, 'Admissão enviada ao DP.')}>Enviar ao DP</button></>}
+        {c.situacao === 'enviada_dp' && eh('dp', 'diretor') && <>{!c.dp_conferida_em && <button data-grava className="sec" onClick={() => fluxo('conferir', {}, 'Documentação conferida. A admissão fica em registro até a finalização.')}>Documentação conferida</button>}<button data-grava className="sec" onClick={devolver}>Devolver à obra</button><button data-grava onClick={finalizar}>Finalizar admissão</button></>}
+        {c.situacao === 'ativo' && eh('adm', 'engenheiro', 'diretor') && <button data-grava className="sec" onClick={pedirDemissao}>Pedir demissão ao DP</button>}
         {['ativo', 'desligado'].includes(c.situacao) && eh('dp', 'diretor') && <button className="sec" onClick={esocialAdm}>Admissão para o eSocial (rascunho)</button>}
         {c.situacao === 'desligado' && eh('dp', 'diretor') && <button className="sec" onClick={esocialDeslig}>Desligamento para o eSocial (rascunho)</button>}
-        {c.situacao === 'ativo' && eh('dp', 'diretor') && <button className="sec" onClick={adiantar}>Adiantamento salarial</button>}
-        {c.situacao === 'ativo' && eh('dp', 'diretor') && obras.length > 1 && <button className="sec" onClick={transferir}>Transferir de obra</button>}
-        {c.situacao === 'ativo' && eh('adm', 'engenheiro') && !c.transf_pedida_em && <button className="sec" onClick={pedirTransferencia}>Pedir transferência ao DP</button>}
-        {c.situacao === 'ativo' && eh('dp', 'diretor') && <button className="perigo" onClick={desligar}>Desligar</button>}
+        {c.situacao === 'ativo' && eh('dp', 'diretor') && <button data-grava className="sec" onClick={adiantar}>Adiantamento salarial</button>}
+        {c.situacao === 'ativo' && eh('dp', 'diretor') && obras.length > 1 && <button data-grava className="sec" onClick={transferir}>Transferir de obra</button>}
+        {c.situacao === 'ativo' && eh('adm', 'engenheiro') && !c.transf_pedida_em && <button data-grava className="sec" onClick={pedirTransferencia}>Pedir transferência ao DP</button>}
+        {c.situacao === 'ativo' && eh('dp', 'diretor') && <button data-grava className="perigo" onClick={desligar}>Desligar</button>}
       </div>}
     </Modal>
   )
@@ -193,7 +193,7 @@ export default function Colaboradores() {
   if (erro) return <Erro msg={erro} />
   if (!dados) return <Carregando />
   const lista = dados.cols.filter((c) => !filtro || c.situacao === filtro)
-  const cfgCampo = (k, l, t = 'number', dica) => <label key={k}><span>{l}</span><input type={t} step="any" disabled={!eh('diretor', 'dp')} defaultValue={dados.cfg?.[k] ?? ''} key={k + dados.cfg?.[k]}
+  const cfgCampo = (k, l, t = 'number', dica) => <label key={k}><span>{l}</span><input data-edita type={t} step="any" disabled={!eh('diretor', 'dp')} defaultValue={dados.cfg?.[k] ?? ''} key={k + dados.cfg?.[k]}
     onBlur={(e) => String(e.target.value) !== String(dados.cfg?.[k] ?? '') && tentar(() => q(sb.from('ponto_config').update({ [k]: e.target.value === '' ? null : t === 'number' ? Number(e.target.value) : e.target.value }).eq('obra_id', obra.id)), recarregar, 'Configuração salva.')} />{dica && <small>{dica}</small>}</label>
 
   return (
@@ -202,8 +202,8 @@ export default function Colaboradores() {
       {aba === 'col' && <section className="bloco">
         <div className="bloco-topo"><h3>Colaboradores de {obra.codigo}</h3>
           <select value={filtro} onChange={(e) => setFiltro(e.target.value)} aria-label="Situação"><option value="">Todas as situações</option>{Object.entries(SIT).map(([v, [l]]) => <option key={v} value={v}>{l}</option>)}</select>
-          {vePriv && <button onClick={() => setFicha({})}>+ Nova admissão</button>}
-          {eh('dp', 'diretor') && <><button className="link" onClick={() => baixarCSV('modelo_colaboradores.csv', IMP.map((c) => c[1]), [])}>Baixar modelo</button><label className="botao sec">Carga inicial por planilha<input type="file" accept=".xlsx,.csv,.txt" hidden onChange={(e) => { importarColab(e.target.files[0], obra, recarregar); e.target.value = '' }} aria-label="Importar colaboradores" /></label></>}</div>
+          {vePriv && <button data-grava onClick={() => setFicha({})}>+ Nova admissão</button>}
+          {eh('dp', 'diretor') && <><button data-grava className="link" onClick={() => baixarCSV('modelo_colaboradores.csv', IMP.map((c) => c[1]), [])}>Baixar modelo</button><label data-grava className="botao sec">Carga inicial por planilha<input type="file" accept=".xlsx,.csv,.txt" hidden onChange={(e) => { importarColab(e.target.files[0], obra, recarregar); e.target.value = '' }} aria-label="Importar colaboradores" /></label></>}</div>
         <p className="nota">A obra levanta os documentos e envia ao DP; o DP registra no eSocial, informa a matrícula e devolve o colaborador ativo. Só colaborador ativo recebe ponto.</p>
         <div className="rolagem"><table>
           <thead><tr><th>Chapa</th><th>Nome</th><th>Função</th><th>Equipe</th><th>Serviço</th><th>Admissão</th>{vePriv && <th className="dir">Salário</th>}<th>Documentos</th><th>Situação</th><th /></tr></thead>
@@ -234,12 +234,12 @@ export default function Colaboradores() {
           {cfgCampo('vigente_desde', 'As próximas mudanças valem a partir de', 'date', 'Em branco: valem para os períodos de ponto ainda abertos; os já enviados ou fechados seguem a regra antiga. Preencha antes de mudar os campos. O dia de início do período não tem vigência.')}
           {cfgCampo('dia_inicio', 'Dia de início do período', 'number', '26 = período de 26 a 25. Use 1 para mês civil.')}
           {cfgCampo('carga_util', 'Carga em dia útil (h)')}{cfgCampo('carga_sabado', 'Carga no sábado (h)')}
-          <label><span>Carga por dia da semana (h)</span><span className="linha">{['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'].map((d, i) => <input key={d + (dados.cfg?.carga_dias?.[i] ?? '')} type="number" step="any" min="0" style={{ width: 62 }} placeholder={d} title={d} aria-label={'Carga de ' + d} disabled={!eh('diretor', 'dp')}
+          <label><span>Carga por dia da semana (h)</span><span className="linha">{['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'].map((d, i) => <input data-edita key={d + (dados.cfg?.carga_dias?.[i] ?? '')} type="number" step="any" min="0" style={{ width: 62 }} placeholder={d} title={d} aria-label={'Carga de ' + d} disabled={!eh('diretor', 'dp')}
             defaultValue={dados.cfg?.carga_dias?.[i] ?? ''} onBlur={(e) => { const atual = dados.cfg?.carga_dias || [0, dados.cfg.carga_util, dados.cfg.carga_util, dados.cfg.carga_util, dados.cfg.carga_util, dados.cfg.carga_util, dados.cfg.carga_sabado]
               if (e.target.value === '' || Number(e.target.value) === Number(atual[i]) && dados.cfg?.carga_dias) return; const n = atual.map(Number); n[i] = Number(e.target.value)
               tentar(() => q(sb.from('ponto_config').update({ carga_dias: n }).eq('obra_id', obra.id)), recarregar, 'Carga por dia salva.') }} />)}</span>
             <small>Em branco = usa as cargas de dia útil e sábado acima. Ex.: 9 h de segunda a quinta e 8 h na sexta.</small></label>
-          <label><span>Banco de horas por dia da semana (h)</span><span className="linha">{['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'].map((d, i) => <input key={'b' + d + (dados.cfg?.banco_dias?.[i] ?? '')} type="number" step="any" min="0" style={{ width: 62 }} placeholder={d} title={d} aria-label={'Banco de horas de ' + d} disabled={!eh('diretor', 'dp')}
+          <label><span>Banco de horas por dia da semana (h)</span><span className="linha">{['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'].map((d, i) => <input data-edita key={'b' + d + (dados.cfg?.banco_dias?.[i] ?? '')} type="number" step="any" min="0" style={{ width: 62 }} placeholder={d} title={d} aria-label={'Banco de horas de ' + d} disabled={!eh('diretor', 'dp')}
             defaultValue={Number(dados.cfg?.banco_dias?.[i]) || ''} onBlur={(e) => { const atual = (dados.cfg?.banco_dias || [0, 0, 0, 0, 0, 0, 0]).map(Number); const v = Number(e.target.value) || 0; if (v === atual[i]) return; atual[i] = v
               tentar(() => q(sb.from('ponto_config').update({ banco_dias: atual.some((x) => x > 0) ? atual : null }).eq('obra_id', obra.id)), recarregar, 'Banco de horas por dia salvo.') }} />)}</span>
             <small>Em branco = não usa. Preenchido: as primeiras horas extras do dia (até este número) vão para o banco de horas em vez de serem pagas. Ex.: 3,5 no sábado. Vale para dia trabalhado normal, não para domingo, feriado ou folga trabalhada.</small></label>
@@ -253,14 +253,14 @@ export default function Colaboradores() {
           {cfgCampo('noturno_ini', 'Início do horário noturno', 'time', 'Padrão urbano: 22h (CLT, art. 73).')}{cfgCampo('noturno_fim', 'Fim do horário noturno', 'time', 'Padrão urbano: 5h.')}
           {cfgCampo('alim_tolerancia_pct', 'Tolerância da nota de alimentação (%)', 'number', 'Nota vinculada acima do apurado no ponto além desta margem exige justificativa para ser aprovada.')}
           {cfgCampo('noturno_pct', 'Adicional noturno (%)', 'number', 'Mínimo legal de 20%; confira a convenção coletiva.')}
-          <label><span>Hora noturna reduzida</span><select disabled={!eh('diretor', 'dp')} value={dados.cfg?.noturno_hora_reduzida ? 's' : 'n'} aria-label="Hora noturna reduzida"
+          <label><span>Hora noturna reduzida</span><select data-edita disabled={!eh('diretor', 'dp')} value={dados.cfg?.noturno_hora_reduzida ? 's' : 'n'} aria-label="Hora noturna reduzida"
             onChange={(e) => tentar(() => q(sb.from('ponto_config').update({ noturno_hora_reduzida: e.target.value === 's' }).eq('obra_id', obra.id)), recarregar, 'Configuração salva.')}>
             <option value="s">Sim · hora de 52min30s</option><option value="n">Não · hora de 60 min</option></select><small>Com a hora reduzida, cada hora de relógio no período noturno vale 1,1429 hora.</small></label>
-          <label><span>Prorrogação do horário noturno</span><select disabled={!eh('diretor', 'dp')} value={dados.cfg?.noturno_prorroga || 'integral'} aria-label="Prorrogação do horário noturno"
+          <label><span>Prorrogação do horário noturno</span><select data-edita disabled={!eh('diretor', 'dp')} value={dados.cfg?.noturno_prorroga || 'integral'} aria-label="Prorrogação do horário noturno"
             onChange={(e) => tentar(() => q(sb.from('ponto_config').update({ noturno_prorroga: e.target.value }).eq('obra_id', obra.id)), recarregar, 'Configuração salva. Vale para os dias gravados a partir de agora.')}>
             <option value="integral">Paga · para quem trabalhou a janela noturna inteira</option><option value="mista">Paga · para qualquer turno com hora noturna que passe do fim da janela</option><option value="nao">Não paga adicional sobre a prorrogação</option></select>
             <small>CLT, art. 73, § 5º e Súmula 60, II, do TST: quem vem do período noturno e continua depois das {String(dados.cfg?.noturno_fim || '05:00').slice(0, 5)} recebe o adicional também nessas horas.</small></label>
-          <label><span>Falta sem justificativa desconta o DSR</span><select disabled={!eh('diretor', 'dp')} value={dados.cfg?.desconta_dsr === false ? 'n' : 's'} aria-label="Desconto de DSR por falta"
+          <label><span>Falta sem justificativa desconta o DSR</span><select data-edita disabled={!eh('diretor', 'dp')} value={dados.cfg?.desconta_dsr === false ? 'n' : 's'} aria-label="Desconto de DSR por falta"
             onChange={(e) => tentar(() => q(sb.from('ponto_config').update({ desconta_dsr: e.target.value === 's' }).eq('obra_id', obra.id)), recarregar, 'Configuração salva.')}>
             <option value="s">Sim · perde o domingo e o feriado da semana</option><option value="n">Não · desconta só o dia da falta</option></select><small>Lei 605/49, art. 6º. Só a falta “F” conta; atestado, abono e afastamento não.</small></label>
         </div>
@@ -268,7 +268,7 @@ export default function Colaboradores() {
         <table style={{ width: 'auto' }}><thead><tr><th>Dia</th><th>Entrada</th><th>Saída</th><th>Intervalo (min)</th></tr></thead>
           <tbody>{['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'].map((nome, d) => { const h = dados.cfg?.horario_dias?.[d] || {}
             const grava = (k, v) => tentar(() => q(sb.from('ponto_config').update({ horario_dias: { ...(dados.cfg?.horario_dias || {}), [d]: { ...h, [k]: v } } }).eq('obra_id', obra.id)), recarregar)
-            return <tr key={d}><td>{nome}</td>{[['entrada', 'time'], ['saida', 'time'], ['intervalo', 'number']].map(([k, t]) => <td key={k}><input type={t} disabled={!eh('diretor', 'dp')} defaultValue={h[k] ?? ''} key={d + k + (h[k] ?? '')} aria-label={`${k} de ${nome}`} style={{ width: 110 }}
+            return <tr key={d}><td>{nome}</td>{[['entrada', 'time'], ['saida', 'time'], ['intervalo', 'number']].map(([k, t]) => <td key={k}><input data-edita type={t} disabled={!eh('diretor', 'dp')} defaultValue={h[k] ?? ''} key={d + k + (h[k] ?? '')} aria-label={`${k} de ${nome}`} style={{ width: 110 }}
               onBlur={(e) => String(e.target.value) !== String(h[k] ?? '') && grava(k, e.target.value)} /></td>)}</tr> })}</tbody></table>
         <p className="nota">Em branco, vale o horário padrão acima. O horário do dia é o que vem preenchido ao lançar o ponto; a carga do dia e os limites continuam nos campos de carga e de limite.</p></section>}
       {ficha && <Ficha col={ficha.id ? ficha : null} cad={dados} onClose={async (mudou, id) => { setFicha(null); if (mudou) { recarregar(); if (id && !ficha.id) { const c = await q(sb.from('colaboradores').select('*').eq('id', id).single()); const p = await q(sb.from('colaborador_privado').select('*').eq('colaborador_id', id).maybeSingle()); setFicha({ ...c, priv: p, docs: [] }) } } }} />}

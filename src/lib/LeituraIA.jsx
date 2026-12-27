@@ -93,12 +93,12 @@ export function LeituraIA({ tipo, subtipo, titulo, campos = [], linhas = null, a
                 <tbody>{ls.map((l, i) => <tr key={i}><td>{i + 1}</td>{linhas.map((c) => <td key={c.k} className={(l._duv || []).includes(c.k) ? 'duvida' : ''}>
                   {c.op ? <select value={l[c.k] ?? ''} aria-label={`${c.l} lida linha ${i + 1}`} onChange={(e) => setLs(ls.map((x, j) => (j === i ? { ...x, [c.k]: e.target.value } : x)))}><option value="">—</option>{[...new Set([...c.op, l[c.k]].filter(Boolean))].map((o) => <option key={o}>{o}</option>)}</select>
                     : <input type={tipoInput(c)} step="any" value={l[c.k] ?? ''} aria-label={`${c.l} lida linha ${i + 1}`} style={{ textAlign: c.t === 'n' ? 'right' : 'left' }} onChange={(e) => setLs(ls.map((x, j) => (j === i ? { ...x, [c.k]: e.target.value } : x)))} />}</td>)}
-                  <td><button type="button" className="link perigo" aria-label={'Remover linha lida ' + (i + 1)} onClick={() => setLs(ls.filter((_, j) => j !== i))}>✕</button></td></tr>)}
+                  <td><button data-grava type="button" className="link perigo" aria-label={'Remover linha lida ' + (i + 1)} onClick={() => setLs(ls.filter((_, j) => j !== i))}>✕</button></td></tr>)}
                   {!ls.length && <tr><td colSpan={linhas.length + 2} className="vazio">Nenhuma linha lida.</td></tr>}</tbody></table></div>
-                <div><button type="button" className="sec" onClick={() => setLs([...ls, {}])}>+ Linha</button></div></>}
+                <div><button data-grava type="button" className="sec" onClick={() => setLs([...ls, {}])}>+ Linha</button></div></>}
             </div>
           </div>
-          <div className="form-acoes"><button type="button" className="sec" onClick={fechar}>Descartar</button><button type="button" onClick={usar}>Usar estes dados</button></div></>}
+          <div className="form-acoes"><button type="button" className="sec" onClick={fechar}>Descartar</button><button data-grava type="button" onClick={usar}>Usar estes dados</button></div></>}
       </div>
     </div>, document.body)
 }

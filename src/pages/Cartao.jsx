@@ -59,7 +59,7 @@ export default function Cartao({ mes, eqs, edita }) {
     <>
       <section className="bloco">
         <div className="bloco-topo"><h3>Cartão combustível × diesel apontado · {mesBR(mes)}</h3>
-          {edita && <><input ref={arq} type="file" accept=".csv,.txt" hidden onChange={abrir} aria-label="Arquivo do cartão combustível" /><button onClick={() => arq.current.click()}>Importar extrato (CSV)</button><button className="sec" onClick={manual}>Lançar manualmente</button></>}</div>
+          {edita && <><input ref={arq} type="file" accept=".csv,.txt" hidden onChange={abrir} aria-label="Arquivo do cartão combustível" /><button data-grava onClick={() => arq.current.click()}>Importar extrato (CSV)</button><button data-grava className="sec" onClick={manual}>Lançar manualmente</button></>}</div>
         <div className="cartoes">
           <div className="kpi"><span>Litros no cartão</span><b>{num(soma(dados.conf, (c) => c.litros_cartao))} L</b></div>
           <div className="kpi"><span>Litros apontados</span><b>{num(soma(dados.conf, (c) => c.litros_apontados))} L</b></div>
@@ -80,11 +80,11 @@ export default function Cartao({ mes, eqs, edita }) {
         <div className="rolagem"><table>
           <thead><tr><th>Data</th><th>Hora</th><th>Placa / frota</th><th>Equipamento</th><th>Serviço</th><th className="dir">Litros</th><th className="dir">Valor</th><th className="dir">R$/L</th><th className="dir">Medidor</th><th>Posto</th><th>Produto</th><th>Motorista</th><th /></tr></thead>
           <tbody>{dados.trans.map((t) => <tr key={t.id}><td>{dataBR(t.data)}</td><td>{t.hora || ''}</td><td>{t.placa}</td>
-            <td>{edita && !t.apontamento_id ? <select value={t.equipamento_id || ''} onChange={(e) => atribuir(t, e.target.value)} aria-label={'Equipamento da transação ' + t.placa} style={{ maxWidth: 220 }}><option value="">— não reconhecida —</option>{eqs.map((e) => <option key={e.id} value={e.id}>{e.codigo} · {e.descricao}</option>)}</select>
+            <td>{edita && !t.apontamento_id ? <select data-edita value={t.equipamento_id || ''} onChange={(e) => atribuir(t, e.target.value)} aria-label={'Equipamento da transação ' + t.placa} style={{ maxWidth: 220 }}><option value="">— não reconhecida —</option>{eqs.map((e) => <option key={e.id} value={e.id}>{e.codigo} · {e.descricao}</option>)}</select>
               : eqs.find((e) => e.id === t.equipamento_id)?.codigo || <Selo tom="alerta">não reconhecida</Selo>}</td>
-            <td>{edita && !t.apontamento_id ? <select value={t.servico || ''} onChange={(e) => servicoDe(t, e.target.value)} aria-label={'Serviço da transação ' + t.placa} style={{ maxWidth: 130 }}><option value="">{eqs.find((e) => e.id === t.equipamento_id)?.servico ? 'do equipamento (' + eqs.find((e) => e.id === t.equipamento_id).servico + ')' : '— escolher —'}</option>{servicos.map((x) => <option key={x.codigo} value={x.codigo}>{x.codigo}</option>)}</select> : t.servico || eqs.find((e) => e.id === t.equipamento_id)?.servico || '—'}</td>
+            <td>{edita && !t.apontamento_id ? <select data-edita value={t.servico || ''} onChange={(e) => servicoDe(t, e.target.value)} aria-label={'Serviço da transação ' + t.placa} style={{ maxWidth: 130 }}><option value="">{eqs.find((e) => e.id === t.equipamento_id)?.servico ? 'do equipamento (' + eqs.find((e) => e.id === t.equipamento_id).servico + ')' : '— escolher —'}</option>{servicos.map((x) => <option key={x.codigo} value={x.codigo}>{x.codigo}</option>)}</select> : t.servico || eqs.find((e) => e.id === t.equipamento_id)?.servico || '—'}</td>
             <td className="dir">{num(t.litros)}</td><td className="dir">{brl(t.valor)}</td><td className="dir">{Number(t.litros) ? num(t.valor / t.litros, 3) : '—'}</td><td className="dir">{t.medidor == null ? '' : num(t.medidor)}</td><td>{t.posto || ''}</td><td>{t.produto || ''}</td><td>{t.motorista || ''}</td>
-            <td className="acoes">{t.apontamento_id ? <Selo tom="ok">no apontamento{t.servico ? ' · ' + t.servico : ''}</Selo> : edita && t.equipamento_id && <button className="link" onClick={() => lancar(t)} title="Use quando o abastecimento ainda não foi apontado no equipamento; se já foi, lançar de novo duplica os litros">Lançar no apontamento</button>}{edita && !t.apontamento_id && <button className="link perigo" onClick={() => excluir(t)}>Excluir</button>}</td></tr>)}
+            <td className="acoes">{t.apontamento_id ? <Selo tom="ok">no apontamento{t.servico ? ' · ' + t.servico : ''}</Selo> : edita && t.equipamento_id && <button data-grava className="link" onClick={() => lancar(t)} title="Use quando o abastecimento ainda não foi apontado no equipamento; se já foi, lançar de novo duplica os litros">Lançar no apontamento</button>}{edita && !t.apontamento_id && <button data-grava className="link perigo" onClick={() => excluir(t)}>Excluir</button>}</td></tr>)}
             {!dados.trans.length && <tr><td colSpan="11" className="vazio">Nenhuma transação importada neste mês.</td></tr>}</tbody>
         </table></div>
         <p className="nota">O equipamento é reconhecido pela placa ou pelo código de frota do cadastro. Importar o mesmo arquivo outra vez não duplica as transações.</p>
@@ -99,7 +99,7 @@ export default function Cartao({ mes, eqs, edita }) {
           <tbody>{previa.linhas.slice(0, 50).map((l, i) => <tr key={i}><td>{dataBR(l.data)} {l.hora}</td><td>{l.placa}</td><td className="dir">{num(l.litros)}</td><td className="dir">{brl(l.valor)}</td><td>{l.posto}</td><td>{l.produto}</td></tr>)}</tbody>
         </table></div>
         {previa.linhas.length > 50 && <p className="nota">Mostrando as 50 primeiras.</p>}
-        <div className="form-acoes"><button className="sec" onClick={() => setPrevia(null)}>Cancelar</button><button disabled={ocupado} onClick={importar}>{ocupado ? 'Importando…' : 'Importar transações'}</button></div>
+        <div className="form-acoes"><button className="sec" onClick={() => setPrevia(null)}>Cancelar</button><button data-grava disabled={ocupado} onClick={importar}>{ocupado ? 'Importando…' : 'Importar transações'}</button></div>
       </Modal>}
     </>
   )

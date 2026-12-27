@@ -103,7 +103,7 @@ export default function Equipamentos() {
       {aba === 'med' && eh('diretor', 'engenheiro', 'controller') && <EquipPlano key={'ep' + comp + n} obra={obra} comp={comp} mes={mes} />}
       {aba === 'med' && <EquipServico obra={obra} ano={Number(mes.slice(0, 4))} eqs={dados.eqs} podePreco={eh('diretor')} />}
       {aba === 'med' && <section className="bloco">
-        <div className="bloco-topo"><h3>Medição de {mesBR(mes)}: próprio e alugado geram custo</h3>{edita && <button onClick={fechar}>Fechar medição do mês → custo</button>}</div>
+        <div className="bloco-topo"><h3>Medição de {mesBR(mes)}: próprio e alugado geram custo</h3>{edita && <button data-grava onClick={fechar}>Fechar medição do mês → custo</button>}</div>
         <p className="nota">Período de medição: {dataBR(dados.per.ini)} a {dataBR(dados.per.fim)}. Depois de fechada a medição, a última coluna mostra o custo gerado; antes, uma prévia pela mesma regra (mensal proporcional aos dias na obra; diária por dia trabalhado, dividida entre os serviços do dia). Locação por hora paga o maior entre horas trabalhadas e garantia. Equipamento próprio é cobrado pelo aluguel interno. O custo vai para o CC do equipamento, no serviço apontado.</p>
         <table><thead><tr><th>Equipamento</th><th>Propriedade</th><th className="dir">Horas</th><th className="dir">Paradas</th><th className="dir">Disponib.</th><th className="dir">Diesel (L)</th><th className="dir">Consumo real</th><th className="dir">Padrão</th><th className="dir">Planejado</th><th className="dir">Diesel (R$)</th><th className="dir">Lubrif. (R$)</th><th className="dir">Manutenção (R$)</th><th className="dir">Valor unitário</th><th className="dir">Medição</th></tr></thead><tbody>
           {resumo.map((r) => { const { e, h, l, par, cons, valor, c, odo } = r; return <tr key={e.id}><td>{e.codigo} · {e.descricao}</td><td>{e.propriedade === 'proprio' ? 'Próprio' : 'Alugado'}</td>
@@ -123,7 +123,7 @@ export default function Equipamentos() {
       </section>}
       {aba === 'frota' && <SaidasPendentes obra={obra} n={n} />}
       {aba === 'frota' && <Crud table="equipamentos" importavel titulo="Frota" order="codigo" podeEditar={edita} podeExcluir={false} aoMudar={() => setN(n + 1)} defaults={{}}
-        acoes={(e) => edita && <button className="link" onClick={async () => { const r = await perguntar(`Movimentar ${e.codigo}`, [
+        acoes={(e) => edita && <button data-grava className="link" onClick={async () => { const r = await perguntar(`Movimentar ${e.codigo}`, [
           { k: 'obra', label: 'Destino', req: true, options: [{ v: 'patio', l: 'Sair da obra (pátio / devolução)' }, ...obras.filter((o) => o.id !== e.obra_id).map((o) => ({ v: o.id, l: `${o.codigo} · ${o.nome}` }))] },
           { k: 'data', label: 'Data da movimentação', type: 'date', req: true, def: hojeISO() }, { k: 'medidor', label: 'Horímetro ou odômetro na saída', type: 'number', req: true }, { k: 'obs', label: 'Observação' }],
           { msg: 'A obra, a data e o medidor ficam no histórico do equipamento.', ok: 'Movimentar' }); if (!r) return
@@ -149,7 +149,7 @@ export default function Equipamentos() {
         { k: 'servico', label: 'Serviço atual', type: 'select', options: optServ, hide: true },
         { k: 'cc', label: 'CC do custo', type: 'select', req: true, def: 'CC0033', hide: true, options: ccs.filter((c) => ['CC0033', 'CC0026'].includes(c.codigo)).map((c) => ({ v: c.codigo, l: `${c.codigo} · ${c.nome}` })),
           // a locação vai para o CC de máquinas (direto) ou de veículos e comboio (indireto), conforme o tipo do equipamento
-          dicaDe: (ed, setEd) => { const alvo = ccDoTipo(ed.tipo); return alvo && ccs.some((c) => c.codigo === alvo) && ed.cc !== alvo ? <small>Pelo tipo “{ed.tipo}”, o centro de custo indicado é {alvo} · {ccs.find((c) => c.codigo === alvo)?.nome}. <button type="button" className="link" onClick={() => setEd({ ...ed, cc: alvo })}>Usar {alvo}</button></small> : null } },
+          dicaDe: (ed, setEd) => { const alvo = ccDoTipo(ed.tipo); return alvo && ccs.some((c) => c.codigo === alvo) && ed.cc !== alvo ? <small>Pelo tipo “{ed.tipo}”, o centro de custo indicado é {alvo} · {ccs.find((c) => c.codigo === alvo)?.nome}. <button data-grava type="button" className="link" onClick={() => setEd({ ...ed, cc: alvo })}>Usar {alvo}</button></small> : null } },
         { k: 'cubagem_m3', label: 'Caminhão: volume da caçamba (m³)', type: 'number', hide: true, dica: 'A cubagem medida, com data, fica em Cadastros › Fornecedores › Cubagem dos caminhões.' },
         { k: 'ativo', label: 'Ativo', type: 'bool', def: true, dica: 'Desativado não aceita novos apontamentos nem produção.' },
       ]} />}
@@ -174,7 +174,7 @@ function EquipServico({ obra, ano, eqs, podePreco }) {
   const nome = (id) => { const e = eqs.find((x) => x.id === id); return e ? `${e.codigo} · ${e.descricao}` : '—' }
   const preco = async () => { const r = await perguntar('Preço do lubrificante', [{ k: 'p', label: 'Preço por litro (R$)', type: 'number', req: true, def: obra.lubrificante_preco ?? '' }], { msg: 'Usado para valorizar o lubrificante apontado nos equipamentos desta obra.', ok: 'Gravar' })
     r && tentar(() => q(sb.from('obras').update({ lubrificante_preco: Number(r.p) || null }).eq('id', obra.id)), () => recarregarApp && recarregarApp(), 'Preço gravado.') }
-  return (<section className="bloco"><div className="bloco-topo"><h3>Equipamentos por serviço e mês em {ano}</h3>{podePreco && <button className="sec" onClick={preco}>Preço do lubrificante{obra.lubrificante_preco ? `: ${brl(obra.lubrificante_preco)}/L` : ''}</button>}</div>
+  return (<section className="bloco"><div className="bloco-topo"><h3>Equipamentos por serviço e mês em {ano}</h3>{podePreco && <button data-grava className="sec" onClick={preco}>Preço do lubrificante{obra.lubrificante_preco ? `: ${brl(obra.lubrificante_preco)}/L` : ''}</button>}</div>
     <div className="rolagem" style={{ maxHeight: 420 }}><table><thead><tr><th>Equipamento</th><th>Mês</th><th>Serviço</th><th className="dir">Horas</th><th className="dir">Paradas</th><th>Motivos de parada</th><th className="dir">Diesel (L)</th><th className="dir">Diesel (R$)</th><th className="dir">Lubrif. (L)</th><th className="dir">Lubrif. (R$)</th><th className="dir">Manutenção (R$)</th></tr></thead>
       <tbody>{dados.map((r, i) => <tr key={i}><td>{nome(r.equipamento_id)}</td><td>{MESES[r.mes - 1]}</td><td>{r.servico}</td><td className="dir">{num(r.horas)}</td><td className="dir">{Number(r.paradas) ? num(r.paradas) : ''}</td><td>{r.motivos || ''}</td>
         <td className="dir">{Number(r.litros) ? num(r.litros) : ''}</td><td className="dir">{Number(r.custo_diesel) ? brl(r.custo_diesel) : ''}</td><td className="dir">{Number(r.lubrificante) ? num(r.lubrificante) : ''}</td><td className="dir">{Number(r.custo_lubrificante) ? brl(r.custo_lubrificante) : ''}</td><td className="dir">{Number(r.custo_manutencao) ? brl(r.custo_manutencao) : ''}</td></tr>)}

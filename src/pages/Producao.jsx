@@ -174,7 +174,7 @@ function FisicoAno({ obra, ano, mes }) {
         const js = dados.j.filter((j) => j.servico === sv)
         return [
           <tr key={k + 'p'} className="nivel1"><td rowSpan="5">{sv}<br /><small className="nota">{un}{ls[0]?.producao_dia_plano ? ` · plano ${num(ls[0].producao_dia_plano)}/dia` : ''}</small>
-            {eh('engenheiro', 'diretor') && <><br /><button className="link" onClick={() => justificar(sv)}>Justificar {MESES[mes - 1]}</button></>}
+            {eh('engenheiro', 'diretor') && <><br /><button data-grava className="link" onClick={() => justificar(sv)}>Justificar {MESES[mes - 1]}</button></>}
             {js.map((j) => <div key={j.id}><small className="nota">{mesBR(j.competencia)}: {j.texto} · {j.por}</small></div>)}</td>
             <td>Previsto</td>{MESES.map((_, i) => <td key={i} className="dir">{Number(de(i + 1).previsto) ? num(de(i + 1).previsto) : ''}</td>)}<td className="dir">{num(tp)}</td><td className="dir">{num(qp - tr)}</td></tr>,
           <tr key={k + 'r'}><td>Realizado</td>{MESES.map((_, i) => { const d = de(i + 1); const r = Number(d.realizado) || 0, p = Number(d.previsto) || 0; return <td key={i} className={'dir ' + (r && p && r < p * 0.9 ? 'neg' : r && p && r >= p ? 'pos' : '')}>{r ? num(r) : ''}</td> })}<td className="dir"><b>{num(tr)}</b></td><td /></tr>,

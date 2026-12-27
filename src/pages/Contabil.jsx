@@ -121,7 +121,7 @@ export default function Contabil() {
       {aba === 'dep' && <Depreciacao />}
       {aba === 'plano' && <>
         <section className="bloco"><div className="bloco-topo"><h3>Validação pelo contador {dados.cfg.validado ? <Selo tom="ok">validado por {dados.cfg.validado_por} em {dataHora(dados.cfg.validado_em)}</Selo> : <Selo tom="ruim">não validado</Selo>}</h3>
-          <button className={dados.cfg.validado ? 'sec' : ''} onClick={() => validar(!dados.cfg.validado)}>{dados.cfg.validado ? 'Desmarcar validação' : 'Marcar como validado'}</button></div>
+          <button data-grava className={dados.cfg.validado ? 'sec' : ''} onClick={() => validar(!dados.cfg.validado)}>{dados.cfg.validado ? 'Desmarcar validação' : 'Marcar como validado'}</button></div>
           <p className="nota">O plano abaixo é um ponto de partida. Substitua pelo plano fornecido pela contabilidade, aponte cada centro de custo para a conta certa e confira as contas dos lançamentos automáticos. As obrigações acessórias (SPED, ECD, ECF, EFD) continuam com a contabilidade.</p></section>
         <Crud table="ctb_contas" pk="codigo" titulo="Plano de contas" order="codigo" podeExcluir={false} aoMudar={recarregar} cols={[{ k: 'codigo', label: 'Código', req: true }, { k: 'nome', label: 'Nome', req: true },
           { k: 'tipo', label: 'Tipo', type: 'select', req: true, options: Object.entries(TIPO).map(([v, l]) => ({ v, l })) }, { k: 'ativo', label: 'Ativa', type: 'bool', def: true }]} />

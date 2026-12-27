@@ -82,14 +82,14 @@ export default function Integracoes() {
     {aba === 'caixa' && <section className="bloco">
       <div className="bloco-topo"><h3>Recebidos dos sistemas de bomba e de balança</h3>
         <div className="linha"><select value={sit} onChange={(e) => setSit(e.target.value)} aria-label="Situação"><option value="pendente">Aguardando conferência</option><option value="lancado">Lançados</option><option value="ignorado">Ignorados</option></select>
-          {prontos.length > 0 && <button disabled={ocupado} onClick={lancarProntos}>{ocupado ? 'Lançando…' : `Lançar os ${prontos.length} completos`}</button>}</div></div>
+          {prontos.length > 0 && <button data-grava disabled={ocupado} onClick={lancarProntos}>{ocupado ? 'Lançando…' : `Lançar os ${prontos.length} completos`}</button>}</div></div>
       <p className="nota">Cada registro que chega pela chave da integração ou por arquivo fica aqui até ser conferido. Abastecimento vira lançamento no equipamento (e baixa o tanque); pesagem de entrada vira entrada de material por ticket; pesagem de saída vira linha da ficha de usina do dia. {regra('integracao_lancar_sozinho', false) === true ? 'A regra “lançar sozinho o que chega completo” está ligada: só fica pendente o que não casou com os cadastros ou levantou alerta.' : 'Nada é lançado sem uma pessoa confirmar (a regra “lançar sozinho o que chega completo” está desligada).'}</p>
       <div className="rolagem"><table className="int-caixa"><colgroup><col style={{ width: 158 }} /><col style={{ width: 104 }} /><col /><col style={{ width: 104 }} /><col style={{ width: '27%' }} /><col style={{ width: 150 }} /></colgroup><thead><tr><th>Tipo</th><th>Data</th><th>Registro</th><th className="dir">Quantidade</th><th>{sit === 'pendente' ? 'Conferência' : sit === 'lancado' ? 'Lançado' : 'Motivo'}</th><th /></tr></thead>
         <tbody>{caixa.map((r) => <tr key={r.id}><td><Selo tom={r.tipo === 'pesagem' ? 'azul' : ''}>{TIPO[r.tipo]}{r.tipo === 'pesagem' ? (r.dados.sentido === 'saida' ? ' · saída' : ' · entrada') : ''}</Selo></td>
           <td>{dataBR(r.dados.data)}{r.dados.hora ? ' ' + r.dados.hora : ''}</td><td>{ident(r)}<br /><small>de {r.origem} · recebido em {dataHora(r.recebido_em)}</small></td><td className="dir">{r.tipo === 'abastecimento' ? `${num(r.dados.litros, 1)} L` : `${num(r.dados.liquido, 3)} t`}</td>
           <td>{sit === 'pendente' ? sugere(r) : sit === 'lancado' ? <>{r.automatico ? <Selo tom="azul">sozinho, pela regra</Selo> : <>por {r.tratado_por}</>} em {dataHora(r.tratado_em)}<br /><small>{destino(r)}</small></> : <>{r.mensagem}<br /><small>{r.tratado_por} · {dataHora(r.tratado_em)}</small></>}</td>
-          <td className="acoes int-acoes">{r.pode_lancar && sit === 'pendente' && <><button className="link" onClick={() => setConf(r)}>Conferir e lançar</button><button className="link perigo" onClick={() => ignorar(r)}>Ignorar</button></>}
-            {r.pode_lancar && sit !== 'pendente' && <button className="link" onClick={() => reabrir(r)} title={sit === 'lancado' ? 'Só reabre depois que o lançamento criado for excluído na tela de origem' : ''}>Reabrir</button>}</td></tr>)}
+          <td className="acoes int-acoes">{r.pode_lancar && sit === 'pendente' && <><button data-grava className="link" onClick={() => setConf(r)}>Conferir e lançar</button><button data-grava className="link perigo" onClick={() => ignorar(r)}>Ignorar</button></>}
+            {r.pode_lancar && sit !== 'pendente' && <button data-grava className="link" onClick={() => reabrir(r)} title={sit === 'lancado' ? 'Só reabre depois que o lançamento criado for excluído na tela de origem' : ''}>Reabrir</button>}</td></tr>)}
           {!caixa.length && <tr><td colSpan="6" className="vazio">{sit === 'pendente' ? 'Nada aguardando conferência.' : 'Nenhum registro nesta situação.'}</td></tr>}</tbody></table></div>
     </section>}
 
@@ -139,7 +139,7 @@ function Conferir({ r, eqs, deps, forn, ins, servicos, onClose, feito }) {
         <p className="nota cheio">O ticket entra como mais uma linha da ficha de usina deste dia e serviço (a ficha é criada se ainda não existir). A ficha continua aberta: quem confere e lança na produção é o controller, na tela Fichas do apontador.</p></>}
       <label><span>Serviço *</span><select required {...c('servico')} aria-label="Serviço"><option value="">Escolha…</option>{servicos.map((x) => <option key={x.codigo} value={x.codigo}>{x.codigo} · {x.nome}</option>)}</select></label>
       {!ab && <><label><span>Placa</span><input {...c('placa')} /></label><label><span>Motorista</span><input {...c('motorista')} /></label></>}
-      <div className="form-acoes cheio"><button type="button" className="sec" onClick={onClose}>Voltar</button><button>Lançar</button></div>
+      <div className="form-acoes cheio"><button type="button" className="sec" onClick={onClose}>Voltar</button><button data-grava>Lançar</button></div>
     </form></Modal>)
 }
 
@@ -163,10 +163,10 @@ function Importar({ obra, podeAb, aoImportar }) {
     <p className="nota">Para quando o sistema de bomba ou de balança não envia sozinho: exporte o relatório em CSV e envie aqui. As linhas caem na caixa de entrada, com a mesma conferência. Linha já importada antes não entra de novo. O extrato da operadora do cartão combustível continua na tela Equipamentos e diesel.</p>
     <div className="form">
       <label><span>Tipo do arquivo</span><select value={tipo} onChange={(e) => { setTipo(e.target.value); setRes(null) }} aria-label="Tipo do arquivo">{podeAb && <option value="abastecimento">Abastecimentos (bomba, comboio, controle de frota)</option>}<option value="pesagem">Pesagens (balança)</option></select></label>
-      <label><span>Planilha (.xlsx ou CSV)</span><input type="file" accept=".xlsx,.csv,.txt" disabled={ocupado} onChange={(e) => { ler(e.target.files[0]); e.target.value = '' }} aria-label="Arquivo CSV" /></label>
+      <label data-grava><span>Planilha (.xlsx ou CSV)</span><input type="file" accept=".xlsx,.csv,.txt" disabled={ocupado} onChange={(e) => { ler(e.target.files[0]); e.target.value = '' }} aria-label="Arquivo CSV" /></label>
     </div>
     <p className="nota">Colunas reconhecidas ({TIPO[tipo].toLowerCase()}): <b>{COLUNAS[tipo].join(', ')}</b>. Também valem nomes parecidos (prefixo, frota, placa, horímetro, odômetro, peso bruto, peso líquido, produto, emitente…). Datas em DD/MM/AAAA ou AAAA-MM-DD; números com vírgula ou ponto. {tipo === 'pesagem' ? 'Peso em kg ou t: informe a coluna “unidade” ou, sem ela, valor acima de 500 é lido como kg. ' : ''}
-      <button className="link" onClick={() => baixarCSV(`modelo_${tipo}.csv`, COLUNAS[tipo], [COLUNAS[tipo].map((k) => EXEMPLO[tipo].itens[0][k] ?? '')])}>Baixar o modelo</button></p>
+      <button data-grava className="link" onClick={() => baixarCSV(`modelo_${tipo}.csv`, COLUNAS[tipo], [COLUNAS[tipo].map((k) => EXEMPLO[tipo].itens[0][k] ?? '')])}>Baixar o modelo</button></p>
     {ocupado && <Carregando texto="Lendo o arquivo…" />}
     {res && <div className={res.recusados.length ? 'aviso' : 'nota'} role="status"><b>{res.linhas} linha(s) lida(s): {res.recebidos} na caixa de entrada{res.lancados_sozinhos ? ` (${res.lancados_sozinhos} lançada(s) sozinha(s) pela regra)` : ''}, {res.repetidos} repetida(s), {res.recusados.length} recusada(s).</b>
       {res.recusados.length > 0 && <ul style={{ margin: '6px 0 0 18px' }}>{res.recusados.slice(0, 30).map((x, i) => <li key={i}>Linha {x.linha + 1} do arquivo: {x.motivo}</li>)}{res.recusados.length > 30 && <li>… e mais {res.recusados.length - 30}.</li>}</ul>}</div>}
@@ -191,12 +191,12 @@ function Chaves({ obra, chaves, deps, forn, ins, servicos, recarregar }) {
     r && tentar(() => q(sb.rpc('integracao_chave_alterar', { p_id: k.id, p_padroes: limpa(r) })), recarregar, 'Padrões gravados.') }
   const revogar = async (k) => (await confirmar(`O sistema “${k.nome}” deixa de conseguir enviar registros na hora. O que já chegou continua na caixa de entrada. Chave revogada não volta: é preciso criar outra.`, { titulo: 'Revogar chave', ok: 'Revogar' })) && tentar(() => q(sb.rpc('integracao_chave_alterar', { p_id: k.id, p_padroes: null, p_ativa: false })), recarregar, 'Chave revogada.')
   return (<section className="bloco">
-    <div className="bloco-topo"><h3>Chaves de integração desta obra</h3><div className="linha"><button className="sec" onClick={() => setGuiaAberto(true)}>Instruções para o fornecedor do sistema</button><button onClick={criar}>Nova chave</button></div></div>
+    <div className="bloco-topo"><h3>Chaves de integração desta obra</h3><div className="linha"><button className="sec" onClick={() => setGuiaAberto(true)}>Instruções para o fornecedor do sistema</button><button data-grava onClick={criar}>Nova chave</button></div></div>
     <p className="nota">Uma chave para cada sistema externo (a bomba do tanque, o comboio, a balança da usina, a balança do fornecedor). Quem tem a chave só consegue entregar registros na caixa de entrada desta obra: não lê nem altera nada do sistema. Endereço de entrega: <code>{URL_FUNCAO}</code></p>
     <div className="rolagem"><table><thead><tr><th>Sistema</th><th>Envia</th><th>Chave</th><th>Situação</th><th>Último envio</th><th className="dir">Registros</th><th /></tr></thead>
       <tbody>{chaves.map((k) => <tr key={k.id}><td><b>{k.nome}</b><br /><small>criada por {k.criada_por} em {dataHora(k.criada_em)}</small></td><td>{k.tipos.map((t) => TIPO[t]).join(' e ')}</td><td><code>ear_…{k.final}</code></td>
         <td>{k.ativa ? <Selo tom="ok">Ativa</Selo> : <><Selo tom="ruim">Revogada</Selo><br /><small>{k.revogada_por} · {dataHora(k.revogada_em)}</small></>}</td><td>{k.ultimo_uso ? dataHora(k.ultimo_uso) : 'nunca usou'}</td><td className="dir">{k.recebidos}</td>
-        <td className="acoes">{k.ativa && <><button className="link" onClick={() => padroes(k)}>Padrões</button><button className="link perigo" onClick={() => revogar(k)}>Revogar</button></>}</td></tr>)}
+        <td className="acoes">{k.ativa && <><button data-grava className="link" onClick={() => padroes(k)}>Padrões</button><button data-grava className="link perigo" onClick={() => revogar(k)}>Revogar</button></>}</td></tr>)}
         {!chaves.length && <tr><td colSpan="7" className="vazio">Nenhuma chave criada. Enquanto isso, os arquivos exportados podem ser enviados na aba Importar arquivo.</td></tr>}</tbody></table></div>
     {nova && <Modal titulo={`Chave criada · ${nova.nome}`} onClose={() => setNova(null)} largo>
       <p className="aviso"><b>Copie a chave agora.</b> Ela não será mostrada de novo: o sistema guarda só um resumo dela. Se perder, revogue e crie outra.</p>

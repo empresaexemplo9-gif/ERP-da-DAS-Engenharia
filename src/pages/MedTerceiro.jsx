@@ -125,11 +125,11 @@ export function Reuniao({ medicaoId, aberta, v, aoMudar }) {
   if (!d) return <Carregando />
   const ind = d.indicadores, vazio = !d.apontamentos.length && !d.viagens.length && !d.tickets.length && !d.producao.length && !d.abastecimentos.length && !d.manutencoes.length && !d.requisicoes.length
   const acao = (origem, x) => (x.incluido ? <Selo tom="ok">descontado nesta medição</Selo> : x.outra ? <Selo>descontado em outra medição</Selo>
-    : aberta ? <button type="button" className="link" onClick={() => descontar(origem, x)}>Descontar</button> : <small className="nota">não descontado</small>)
+    : aberta ? <button data-grava type="button" className="link" onClick={() => descontar(origem, x)}>Descontar</button> : <small className="nota">não descontado</small>)
   return (
     <section className="bloco" style={{ marginTop: 12 }}>
       <div className="bloco-topo"><h3>Reunido no período de {periodoBR(d.cab.ini, d.cab.fim)}</h3>
-        <span className="linha">{aberta && <button type="button" className="sec" onClick={reunir}>Atualizar requisições e descontos</button>}<button type="button" className="sec" onClick={() => imprimirMedicao(d)}>Imprimir resumo e memória</button></span></div>
+        <span className="linha">{aberta && <button data-grava type="button" className="sec" onClick={reunir}>Atualizar requisições e descontos</button>}<button type="button" className="sec" onClick={() => imprimirMedicao(d)}>Imprimir resumo e memória</button></span></div>
       {d.sobrepostas.length > 0 && <p className="aviso">Há outra medição deste contrato com dias dentro deste período ({d.sobrepostas.map((s) => periodoBR(s.ini, s.fim)).join('; ')}). Confira para não pagar o mesmo dia duas vezes.</p>}
       {vazio && <p className="nota">Nada registrado para este terceiro no período: sem apontamentos do equipamento, viagens, tickets, produção, abastecimentos, manutenções ou requisições.</p>}
       {ind && d.apontamentos.length > 0 && <div className="cartoes" aria-label="Apontamentos do equipamento no período">
@@ -172,9 +172,9 @@ export function Assinatura({ medicaoId, aberta, escreve, antes, v, aoMudar }) {
       {sit === 'desatualizada' && <p className="aviso">A medição mudou depois que o link foi enviado{m.aceite_em ? ' e assinado' : ''}. Gere o link de novo para o terceiro conferir e assinar a versão atual.</p>}
       {link && <p className="nota" style={{ wordBreak: 'break-all' }}>{link}</p>}
       {escreve && aberta && <div className="linha">
-        <button type="button" className={sit === 'sem_link' || sit === 'desatualizada' || sit === 'contestada' ? '' : 'sec'} onClick={gerar}>{sit === 'sem_link' ? 'Salvar e gerar o link para o terceiro' : 'Salvar e gerar de novo'}</button>
+        <button data-grava type="button" className={sit === 'sem_link' || sit === 'desatualizada' || sit === 'contestada' ? '' : 'sec'} onClick={gerar}>{sit === 'sem_link' ? 'Salvar e gerar o link para o terceiro' : 'Salvar e gerar de novo'}</button>
         {link && <><button type="button" className="sec" onClick={copiar}>Copiar link</button><a className="botao sec" href={`https://wa.me/?text=${texto}`} target="_blank" rel="noopener noreferrer">Enviar por WhatsApp</a>
-          <button type="button" className="sec perigo" onClick={cancelar}>Cancelar o link</button></>}</div>}
+          <button data-grava type="button" className="sec perigo" onClick={cancelar}>Cancelar o link</button></>}</div>}
       {escreve && !aberta && link && <div className="linha"><button type="button" className="sec" onClick={copiar}>Copiar link</button></div>}
     </section>
   )
@@ -231,7 +231,7 @@ export function MedicoesPeriodo({ contratos, eqs, nomeF, escreve, v, abrir }) {
         <span className="linha"><label className="linha"><span>De</span><input type="date" value={ini} onChange={(e) => setIni(e.target.value)} aria-label="Início do período" /></label>
           <label className="linha"><span>até</span><input type="date" value={fim} onChange={(e) => setFim(e.target.value)} aria-label="Fim do período" /></label>
           <input className="busca" placeholder="Terceiro, contrato ou equipamento" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Filtrar medições" />
-          {escreve && <button onClick={nova}>+ Nova medição</button>}</span></div>
+          {escreve && <button data-grava onClick={nova}>+ Nova medição</button>}</span></div>
       <p className="nota">Todas as medições com dias dentro do período: contratos de terceiros (por contrato ou por equipamento) e locação de equipamentos. Aprovada pelo diretor, a medição vira conta a pagar pelo valor final, sem novo lançamento.</p>
       {!dados ? <Carregando /> : <>
         <div className="cartoes">
@@ -251,8 +251,8 @@ export function MedicoesPeriodo({ contratos, eqs, nomeF, escreve, v, abrir }) {
               <td><Selo tom={ST_MED[m.status][1]}>{ST_MED[m.status][0]}</Selo>{' '}{m.tipo === 'locacao' ? <small className="nota">fatura do locador</small> : <><Selo tom={SIT_ASSIN[m.assinatura][1]}>{SIT_ASSIN[m.assinatura][0]}</Selo>{m.aceite_nome && m.assinatura === 'aceita' && <><br /><small className="nota">{m.aceite_nome} · {dataHora(m.aceite_em)}</small></>}</>}{m.anexos > 0 && <><br /><small className="nota">{m.anexos} anexo(s)</small></>}</td>
               <td className="acoes" style={{ whiteSpace: 'normal' }}>{m.tipo === 'terceiro'
                 ? <><button className="link" onClick={() => abrir(m.contrato_id, ['rascunho', 'devolvida'].includes(m.status) && escreve ? m.id : null)}>Abrir</button><button className="link" onClick={() => doc(m.id)}>Documento</button>{m.token && <button className="link" onClick={() => copiar(m.token)}>Copiar link</button>}
-                  {pode(m, 'enviar') && <button className="link" onClick={() => transicao(m, 'enviar')}>Enviar para aprovação</button>}
-                  {pode(m, 'aprovar') && <><button className="link" onClick={() => transicao(m, 'aprovar')}>Aprovar</button><button className="link" onClick={() => transicao(m, 'devolver')}>Devolver</button></>}</>
+                  {pode(m, 'enviar') && <button data-grava className="link" onClick={() => transicao(m, 'enviar')}>Enviar para aprovação</button>}
+                  {pode(m, 'aprovar') && <><button data-grava className="link" onClick={() => transicao(m, 'aprovar')}>Aprovar</button><button data-grava className="link" onClick={() => transicao(m, 'devolver')}>Devolver</button></>}</>
                 : <small className="nota">em Equipamentos, medição de locação</small>}</td></tr>)}</tbody>
           {linhas.length > 0 && <tfoot><tr><td colSpan={3}>Total</td><td className="dir">{brl(soma(linhas, (m) => n0(m.bruto)))}</td><td className="dir">{brl(soma(linhas, (m) => n0(m.retencoes)))}</td><td className="dir">{brl(soma(linhas, (m) => n0(m.creditos)))}</td>
             <td className="dir">{brl(soma(linhas, (m) => n0(m.abatimentos)))}</td><td className="dir">{brl(soma(linhas, (m) => n0(m.liquido)))}</td><td colSpan={2} /></tr></tfoot>}</table></div></>}

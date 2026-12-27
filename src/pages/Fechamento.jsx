@@ -21,7 +21,7 @@ function AjusteJust({ obra, comp, pode }) {
   return (<div className={dados && !dados.length ? 'aviso' : 'nota'}>
     {(dados || []).map((j) => <div key={j.id}><b>Justificativa do ajuste:</b> {j.texto} <small>· {j.por} · {dataHora(j.em)}</small></div>)}
     {dados && !dados.length && <span>O ajuste pós-fechamento ainda não tem justificativa do engenheiro. </span>}
-    {pode && <button className="link" onClick={nova}>{dados && dados.length ? 'Acrescentar justificativa' : 'Justificar o ajuste'}</button>}</div>)
+    {pode && <button data-grava className="link" onClick={nova}>{dados && dados.length ? 'Acrescentar justificativa' : 'Justificar o ajuste'}</button>}</div>)
 }
 
 export default function Fechamento() {
@@ -136,8 +136,8 @@ export default function Fechamento() {
         <div className="bloco-topo">
           <h3>RD de {mesBR(comp)} {fechado ? <Selo tom={fech.ressalvas ? 'alerta' : 'ok'}>Fechado por {fech.fechado_por}{fech.ressalvas ? ' · com ressalva' : ''}</Selo> : fech ? <Selo tom="alerta">Reaberto por {fech.reaberto_por}</Selo> : <Selo>Aberto</Selo>}</h3>
           <input type="month" value={mes} onChange={(e) => e.target.value && setMes(e.target.value)} aria-label="Mês" />
-          {!fechado && eh('diretor', 'engenheiro') && <button onClick={fechar}>Fechar o mês</button>}
-          {fechado && eh('diretor') && <button className="sec" onClick={reabrir}>Reabrir (diretor)</button>}
+          {!fechado && eh('diretor', 'engenheiro') && <button data-grava onClick={fechar}>Fechar o mês</button>}
+          {fechado && eh('diretor') && <button data-grava className="sec" onClick={reabrir}>Reabrir (diretor)</button>}
           <button className="sec" onClick={() => window.print()}>Imprimir / PDF</button>
           <button className="sec" onClick={exportar}>Excel (CSV)</button>
         </div>
@@ -213,7 +213,7 @@ export default function Fechamento() {
             <td>{r.vinculo || <Selo tom="alerta">sem vínculo</Selo>}</td><td className="dir">{brl(r.preco_plan)}{r.unidade && <small className="nota"> /{r.unidade}</small>}</td>
             <td className="dir">{r.preco_prat != null ? brl(r.preco_prat) : r.vinculo ? <small className="nota">sem movimento no mês</small> : '—'}</td><td className="dir">{r.qtd_prat != null ? num(r.qtd_prat, 2) : '—'}</td>
             <td className={'dir ' + (r.diferenca > 0.005 ? 'neg' : r.diferenca < -0.005 ? 'pos' : '')}>{r.diferenca != null ? <b>{brl(r.diferenca)}</b> : '—'}</td>
-            <td className="acoes">{eh('diretor', 'engenheiro', 'controller') && <button className="link" onClick={() => vincular(r)}>{r.vinculo ? 'Trocar vínculo' : 'Vincular'}</button>}</td></tr>)}
+            <td className="acoes">{eh('diretor', 'engenheiro', 'controller') && <button data-grava className="link" onClick={() => vincular(r)}>{r.vinculo ? 'Trocar vínculo' : 'Vincular'}</button>}</td></tr>)}
             {!dados.precos.length && <tr><td colSpan="8" className="vazio">{plano ? 'O planejamento não tem recursos de material, equipamento, mão de obra ou terceiros para comparar.' : 'Sem planejamento aprovado neste ano.'}</td></tr>}
             {dados.precos.some((r) => r.diferenca != null) && <tr className="total"><td colSpan="6">Efeito de preço no mês (positivo = pagou mais caro que o plano)</td><td className="dir">{brl(efeitoPreco)}</td><td /></tr>}</tbody>
         </table></div>
@@ -248,8 +248,8 @@ export default function Fechamento() {
           <tbody>{lancs.map((c) => <tr key={c.id}><td>{dataBR(c.data)}</td><td>{c.origem}{c.pendente && <> <Selo tom="alerta">pendente</Selo></>}{String(c.documento || '').startsWith('DGP ') && <> <Selo tom="azul">DGP{fechado ? ' · pós-fechamento' : ''}</Selo></>}</td><td>{[c.fornecedor, c.documento].filter(Boolean).join(' · ') || '—'}</td>
             <td>{c.descricao}</td><td className="dir">{num(c.quantidade, 4)}</td><td className="dir">{brl(c.valor_unit)}</td><td className="dir">{brl(c.valor)}</td><td>{c.lancado_por || '—'}</td>
             <td className="acoes">{c.anexo_path && <button className="link" onClick={() => abrirAnexo(c)}>NF</button>}
-              {c.origem === 'compra' && eh('diretor', 'engenheiro', 'controller') && <button className="link" onClick={() => setRec({ id: c.id, servico: c.servico, cc: c.cc, motivo: '' })}>Reclassificar</button>}
-              {c.origem === 'compra' && eh('diretor', 'engenheiro', 'controller') && <button className="link" onClick={() => mudarMes(c)}>Mudar de mês</button>}</td></tr>)}
+              {c.origem === 'compra' && eh('diretor', 'engenheiro', 'controller') && <button data-grava className="link" onClick={() => setRec({ id: c.id, servico: c.servico, cc: c.cc, motivo: '' })}>Reclassificar</button>}
+              {c.origem === 'compra' && eh('diretor', 'engenheiro', 'controller') && <button data-grava className="link" onClick={() => mudarMes(c)}>Mudar de mês</button>}</td></tr>)}
             {!lancs.length && <tr><td colSpan="9" className="vazio">{det.auto ? 'Linha calculada automaticamente sobre o faturamento do mês: a taxa de administração central pelo planejamento e os impostos pelo módulo de impostos.' : 'Nenhum lançamento nesta linha.'}</td></tr>}</tbody>
         </table></div>
         {rec && <form className="form" onSubmit={reclassificar}>
@@ -257,13 +257,13 @@ export default function Fechamento() {
           <label><span>Serviço</span><select value={rec.servico} onChange={(e) => setRec({ ...rec, servico: e.target.value })}>{servicos.map((s) => <option key={s.codigo}>{s.codigo}</option>)}</select></label>
           <label><span>CC</span><select value={rec.cc} onChange={(e) => setRec({ ...rec, cc: e.target.value })}>{ccs.map((c) => <option key={c.codigo} value={c.codigo}>{c.codigo} · {c.nome}</option>)}</select></label>
           <label className="cheio"><span>Justificativa *</span><input required value={rec.motivo} onChange={(e) => setRec({ ...rec, motivo: e.target.value })} /></label>
-          <div className="form-acoes"><button type="button" className="sec" onClick={() => setRec(null)}>Cancelar</button><button>Reclassificar</button></div>
+          <div className="form-acoes"><button type="button" className="sec" onClick={() => setRec(null)}>Cancelar</button><button data-grava>Reclassificar</button></div>
         </form>}
         <h4>Justificativas do mês</h4>
         {justDe(det).map((j) => <p key={j.id}><b>{j.usuario_nome}</b> em {dataHora(j.em)}: {j.texto}</p>)}
         {!justDe(det).length && <p className="nota">Nenhuma justificativa registrada.{exige(det) ? ' Esta linha exige justificativa para fechar o mês.' : ''}</p>}
         {eh('diretor', 'engenheiro') && <div className="linha"><input style={{ flex: 1 }} placeholder="Ex.: compra acima do consumo para estoque de segurança" value={txt} onChange={(e) => setTxt(e.target.value)} aria-label="Nova justificativa" />
-          <button disabled={!txt.trim()} onClick={justificar}>Registrar justificativa</button></div>}
+          <button data-grava disabled={!txt.trim()} onClick={justificar}>Registrar justificativa</button></div>}
       </Modal>}
     </>
   )

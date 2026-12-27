@@ -56,28 +56,28 @@ export default function Medicoes() {
     <>
       <section className="bloco">
         <div className="bloco-topo"><h3>Medições do cliente</h3>
-          {edita && <><input type="month" value={mes} onChange={(e) => e.target.value && setMes(e.target.value)} aria-label="Mês da medição" /><button onClick={criar}>+ Prévia do mês</button></>}</div>
+          {edita && <><input type="month" value={mes} onChange={(e) => e.target.value && setMes(e.target.value)} aria-label="Mês da medição" /><button data-grava onClick={criar}>+ Prévia do mês</button></>}</div>
         <p className="nota">Dia 1º: prévia fechada com o fiscal (receita prevista do mês anterior). Até o dia 15: medição aprovada com a NF, que substitui a prévia e passa a contar como “medido”.</p>
         <table><thead><tr><th>Competência</th><th>Situação</th><th>NF</th><th className="dir">Valor (com reajuste e deságio)</th><th>Aprovação</th></tr></thead><tbody>
           {dados.meds.map((x) => <tr key={x.id} className="clicavel" onClick={() => setSel(x.id)}><td>{x.id === m?.id ? '▸ ' : ''}{mesBR(x.competencia)}</td>
             <td><Selo tom={x.status === 'aprovada' ? 'ok' : 'alerta'}>{x.status === 'aprovada' ? 'Aprovada' : 'Prévia'}</Selo>{x.status !== 'aprovada' && atrasada(x) && <> <Selo tom="ruim">NF em atraso (passou do dia 15)</Selo></>}</td>
-            <td>{x.nf_numero ? `${x.nf_numero} · ${dataBR(x.nf_data)}` : '—'}{x.status === 'aprovada' && eh('engenheiro', 'diretor') && <> <button className="link" onClick={(e) => { e.stopPropagation(); valorNF(x) }}>{x.nf_valor ? 'valor da NF informado' : 'informar valor da NF'}</button></>}</td><td className="dir">{brl(valor(x.id))}</td><td>{x.aprovado_por || '—'}</td></tr>)}
+            <td>{x.nf_numero ? `${x.nf_numero} · ${dataBR(x.nf_data)}` : '—'}{x.status === 'aprovada' && eh('engenheiro', 'diretor') && <> <button data-grava className="link" onClick={(e) => { e.stopPropagation(); valorNF(x) }}>{x.nf_valor ? 'valor da NF informado' : 'informar valor da NF'}</button></>}</td><td className="dir">{brl(valor(x.id))}</td><td>{x.aprovado_por || '—'}</td></tr>)}
           {!dados.meds.length && <tr><td colSpan="5" className="vazio">Nenhuma medição.</td></tr>}
         </tbody></table>
       </section>
       {m && <Anexos key={m.id} tipo="medicao" refId={m.id} obraId={obra.id} titulo={'Anexos da medição de ' + mesBR(m.competencia) + ' (NF, boletim, protocolo)'} podeAnexar={eh('diretor', 'engenheiro', 'controller', 'financeiro')} podeRemover={eh('diretor')} sugestao="NF de serviço" />}
       {m && <section className="bloco">
         <div className="bloco-topo"><h3>Medição de {mesBR(m.competencia)}</h3>
-          {m.status === 'previa' && edita && <button className="sec" onClick={sugerir}>Sugerir pela produção do mês</button>}
-          {m.status === 'previa' && aprova && <button onClick={aprovar}>Aprovar com a NF</button>}
-          {m.status === 'previa' && edita && <button className="link perigo" onClick={excluir}>Excluir prévia</button>}</div>
+          {m.status === 'previa' && edita && <button data-grava className="sec" onClick={sugerir}>Sugerir pela produção do mês</button>}
+          {m.status === 'previa' && aprova && <button data-grava onClick={aprovar}>Aprovar com a NF</button>}
+          {m.status === 'previa' && edita && <button data-grava className="link perigo" onClick={excluir}>Excluir prévia</button>}</div>
         <div className="rolagem"><table>
           <thead><tr><th>Item</th><th>Un</th><th className="dir">Executado</th><th className="dir">Já medido</th><th className="dir">Aguardando</th><th className="dir">Qtd desta medição</th><th className="dir">Valor a PI</th><th className="dir">Fator</th><th className="dir">Reajustamento</th><th className="dir">Total</th></tr></thead>
           <tbody>
             {dados.saldos.map((s) => <tr key={s.item_id}><td>{s.codigo} · {s.descricao}{acima(s) && <> <Selo tom="ruim">acima do saldo</Selo></>}</td><td>{s.unidade}</td><td className="dir">{num(s.executado)}</td>
               <td className="dir">{num(s.medido)}<br /><small className={acima(s) ? 'neg' : 'nota'}>RPFO {num(s.qtd_contrato)} · saldo {num(s.saldo_a_medir)}</small></td><td className="dir">{num(s.aguardando_medicao)}</td>
               <td className="dir">{m.status === 'previa' && edita
-                ? <input type="number" step="any" defaultValue={qtd(s.item_id)} key={m.id + s.item_id + qtd(s.item_id)} aria-label={'Quantidade ' + s.codigo} onBlur={(e) => String(e.target.value) !== String(qtd(s.item_id)) && gravar(s.item_id, e.target.value)} />
+                ? <input data-edita type="number" step="any" defaultValue={qtd(s.item_id)} key={m.id + s.item_id + qtd(s.item_id)} aria-label={'Quantidade ' + s.codigo} onBlur={(e) => String(e.target.value) !== String(qtd(s.item_id)) && gravar(s.item_id, e.target.value)} />
                 : num(qtd(s.item_id), 4)}</td>
               <td className="dir">{brl(vPI(s))}</td><td className="dir">{fator(s) !== 1 ? num(fator(s), 4) : '—'}<br /><small className="nota">{dados.grupos[s.item_id] || 'sem grupo'}</small></td><td className="dir">{brl(vRJ(s) - vPI(s))}</td><td className="dir"><b>{brl(vRJ(s))}</b></td></tr>)}
             <tr className="total"><td colSpan="6">Total da medição</td><td className="dir">{brl(fatM?.valor_pi)}</td><td /><td className="dir">{brl((fatM?.valor || 0) - (fatM?.valor_pi || 0))}</td><td className="dir">{brl(fatM?.valor)}</td></tr>

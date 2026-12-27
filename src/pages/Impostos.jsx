@@ -40,7 +40,7 @@ export default function Impostos() {
 
       {aba === 'apur' && <section className="bloco">
         <div className="bloco-topo"><h3>Apuração de {mesBR(comp)} · {obra.codigo}</h3><input type="month" value={mes} onChange={(e) => e.target.value && setMes(e.target.value)} aria-label="Mês" />
-          {aGerar.length > 0 && <button onClick={gerar}>Gerar {aGerar.length} guia(s) em contas a pagar</button>}</div>
+          {aGerar.length > 0 && <button data-grava onClick={gerar}>Gerar {aGerar.length} guia(s) em contas a pagar</button>}</div>
         <div className="cartoes">
           <div className="kpi"><span>Alíquota efetiva no mês</span><b>{pc(dados.pct)}</b><small>{pctFixo != null ? 'alíquota própria da obra (Regras da empresa)' : ativo ? 'ISS + federais, pelo módulo' : 'percentual do planejamento'}</small></div>
           <div className="kpi"><span>Imposto devido</span><b>{brl(soma(dados.apur, (a) => a.devido))}</b></div>

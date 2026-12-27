@@ -107,9 +107,9 @@ export default function Ponto() {
       <section className="bloco">
         <div className="bloco-topo"><h3>Ponto de {mesBR(comp)} <Selo tom={ST[status][1]}>{ST[status][0]}</Selo></h3>
           <label className="linha">Folha de <input type="month" value={mes} onChange={(e) => e.target.value && setMes(e.target.value)} /></label>
-          {aberto && lanca && <button onClick={() => fluxo('enviar')}>Enviar para aprovação</button>}
-          {status === 'enviado' && eh('engenheiro', 'diretor') && <><button onClick={() => fluxo('aprovar')}>Aprovar ponto</button><button className="sec" onClick={() => fluxo('devolver')}>Devolver</button></>}
-          {status === 'aprovado' && eh('dp', 'diretor') && <button className="sec" onClick={() => fluxo('devolver')}>Devolver à obra</button>}
+          {aberto && lanca && <button data-grava onClick={() => fluxo('enviar')}>Enviar para aprovação</button>}
+          {status === 'enviado' && eh('engenheiro', 'diretor') && <><button data-grava onClick={() => fluxo('aprovar')}>Aprovar ponto</button><button data-grava className="sec" onClick={() => fluxo('devolver')}>Devolver</button></>}
+          {status === 'aprovado' && eh('dp', 'diretor') && <button data-grava className="sec" onClick={() => fluxo('devolver')}>Devolver à obra</button>}
         </div>
         <div className="cartoes">
           <div className="kpi"><span>Período de apuração</span><b>{dataBR(dados.ini).slice(0, 5)} a {dataBR(dados.fim).slice(0, 5)}</b></div>
@@ -127,7 +127,7 @@ export default function Ponto() {
           <input type="date" value={dia} min={dados.ini} max={dados.fim} onChange={(e) => e.target.value && setDia(e.target.value)} aria-label="Dia" />
           <select value={equipe} onChange={(e) => setEquipe(e.target.value)} aria-label="Equipe"><option value="">Todas as equipes</option>{dados.equipes.map((x) => <option key={x.id} value={x.id}>{x.nome}</option>)}</select>
           <button className="sec" onClick={() => window.print()}>Imprimir folha</button><button className="sec" onClick={() => setBranco(true)}>Folha em branco</button>
-          {aberto && lanca && <button disabled={ocupado || !doDia.length} onClick={salvarDia}>{ocupado ? 'Gravando…' : 'Gravar o dia'}</button>}</div>
+          {aberto && lanca && <button data-grava disabled={ocupado || !doDia.length} onClick={salvarDia}>{ocupado ? 'Gravando…' : 'Gravar o dia'}</button>}</div>
         <p className="nota">Digite o que o apontador anotou. Com a saída e a volta do intervalo preenchidas, o intervalo é calculado; sem elas, vale o intervalo em minutos. Marque só a refeição que o colaborador recebeu (C café, A almoço, L lanche, J jantar). As horas extras, o que passa do limite e as horas noturnas (das {hm(dados.cfg.noturno_ini)} às {hm(dados.cfg.noturno_fim)}{dados.cfg.noturno_prorroga !== 'nao' ? ', mais a prorrogação depois desse horário' : ''}) são calculados ao gravar.</p>
         <div className="rolagem"><table>
           <thead><tr><th>Chapa</th><th>Colaborador</th><th>Tipo do dia</th><th>Entrada</th><th>Saída p/ intervalo</th><th>Volta</th><th>Saída</th><th>Intervalo (min)</th><th>C</th><th>A</th><th>L</th><th>J</th><th className="dir">Trabalhadas</th><th className="dir">Noturnas</th><th className="dir">Extras</th><th className="dir">Acima do limite</th></tr></thead>
@@ -220,7 +220,7 @@ function Acima({ obra, ini, fim, cfg, comp, define }) {
     <p className="nota">Limites da obra: {num(cfg.limite_he)} h por dia útil, {num(cfg.limite_he_sabado ?? cfg.limite_he)} h no sábado{cfg.limite_he_folga != null ? ` e ${num(cfg.limite_he_folga)} h em domingo e feriado` : ''}{cfg.limite_he_dt != null ? `; ${num(cfg.limite_he_dt)} h em folga trabalhada` : ''}.
       As horas acima do limite continuam registradas e pagas; o painel mostra onde está o excesso para a obra agir. “Reincidente” = excesso em duas ou mais semanas do período.</p>
     <p className={trat?.tratamento === 'banco' ? 'aviso' : 'nota'}>Na folha de {mesBR(comp)}: <b>{trat?.tratamento === 'banco' ? 'horas acima do limite vão para o banco de horas (não são pagas neste mês)' : ['premiacao', 'gratificacao'].includes(trat?.tratamento) ? `horas acima do limite são pagas como ${trat.tratamento === 'premiacao' ? 'premiação' : 'gratificação'}, pelo mesmo valor, fora das horas extras (sem DSR); valide a classificação com o jurídico e a contabilidade` : 'horas acima do limite são pagas como hora extra'}</b>{trat ? ` · ${trat.motivo} · ${trat.por}` : ' (padrão)'}.
-      {define && <> <button className="link" onClick={definir}>Mudar o tratamento</button></>}</p>
+      {define && <> <button data-grava className="link" onClick={definir}>Mudar o tratamento</button></>}</p>
     <Erro msg={erro} />{!dados && !erro && <Carregando />}
     {dados && <div className="rolagem"><table><thead><tr><th>Chapa</th><th>Colaborador</th><th>Equipe</th><th className="dir">Dias acima</th><th className="dir">Horas acima</th><th className="dir">Maior excesso num dia</th><th className="dir">Semanas</th><th>Alerta</th></tr></thead>
       <tbody>{dados.map((r) => <tr key={r.colaborador_id} className={r.reincidente ? 'acima' : ''}><td>{r.chapa}</td><td>{r.nome}</td><td>{r.equipe || '—'}</td><td className="dir">{r.dias}</td><td className="dir"><b>{num(r.horas)} h</b></td>
@@ -272,8 +272,8 @@ function EquipeDia({ obra, dia, equipes, edita }) {
     <Erro msg={erro} />
     <table><thead><tr><th>Equipe</th><th>Início do trabalho produtivo</th><th>Fim</th><th>Motivo de não produzir (usina parada, chuva, domingo…)</th></tr></thead>
       <tbody>{equipes.map((e) => { const r = reg(e); return <tr key={e.id}><td>{e.nome}</td>
-        {['prod_ini', 'prod_fim'].map((k) => <td key={k}>{edita ? <input type="time" defaultValue={(r[k] || '').slice(0, 5)} key={e.id + k + (r[k] || '')} onBlur={(ev) => ev.target.value !== (r[k] || '').slice(0, 5) && gravar(e, k, ev.target.value)} aria-label={`${k === 'prod_ini' ? 'Início' : 'Fim'} ${e.nome}`} /> : (r[k] || '—').slice(0, 5)}</td>)}
-        <td>{edita ? <input style={{ width: '100%' }} defaultValue={r.motivo_sem_producao || ''} key={e.id + 'm' + (r.motivo_sem_producao || '')} onBlur={(ev) => ev.target.value !== (r.motivo_sem_producao || '') && gravar(e, 'motivo_sem_producao', ev.target.value)} aria-label={'Motivo ' + e.nome} /> : r.motivo_sem_producao || '—'}</td></tr> })}</tbody></table>
+        {['prod_ini', 'prod_fim'].map((k) => <td key={k}>{edita ? <input data-edita type="time" defaultValue={(r[k] || '').slice(0, 5)} key={e.id + k + (r[k] || '')} onBlur={(ev) => ev.target.value !== (r[k] || '').slice(0, 5) && gravar(e, k, ev.target.value)} aria-label={`${k === 'prod_ini' ? 'Início' : 'Fim'} ${e.nome}`} /> : (r[k] || '—').slice(0, 5)}</td>)}
+        <td>{edita ? <input data-edita style={{ width: '100%' }} defaultValue={r.motivo_sem_producao || ''} key={e.id + 'm' + (r.motivo_sem_producao || '')} onBlur={(ev) => ev.target.value !== (r.motivo_sem_producao || '') && gravar(e, 'motivo_sem_producao', ev.target.value)} aria-label={'Motivo ' + e.nome} /> : r.motivo_sem_producao || '—'}</td></tr> })}</tbody></table>
     <p className="nota">Como vem na folha de ponto preenchida pelo apontador. Aparece no relatório de produção × horas extras, ao lado da produção do dia.</p></section>)
 }
 
@@ -286,12 +286,12 @@ function FolhasPapel({ obra, dia, equipe, equipes, envia, confere }) {
   const conferir = async (f) => { const r = await perguntar('Conferir a folha em papel', [{ k: 'div', label: 'Divergência encontrada (em branco = confere com o digitado)', type: 'textarea' }], { msg: 'Compare a foto com o que foi digitado no dia. Havendo divergência, a obra é avisada.', ok: 'Registrar conferência' })
     if (r) tentar(() => q(sb.rpc('ponto_folha_conferir', { p_id: f.id, p_divergencia: r.div || null })), recarregar, 'Conferência registrada.') }
   return (<section className="bloco"><div className="bloco-topo"><h3>Folha em papel de {dataBR(dia)}</h3>
-    {envia && <label className="botao sec">Anexar foto da folha<input type="file" accept=".pdf,image/*" hidden onChange={(e) => { subir(e.target.files[0]); e.target.value = '' }} aria-label="Foto da folha de ponto" /></label>}</div>
+    {envia && <label data-grava className="botao sec">Anexar foto da folha<input type="file" accept=".pdf,image/*" hidden onChange={(e) => { subir(e.target.files[0]); e.target.value = '' }} aria-label="Foto da folha de ponto" /></label>}</div>
     <Erro msg={erro} />
     <table><thead><tr><th>Equipe</th><th>Enviada por</th><th>Conferência</th><th /></tr></thead>
       <tbody>{(dados || []).map((f) => <tr key={f.id}><td>{equipes.find((e) => e.id === f.equipe_id)?.nome || 'Todas'}</td><td>{f.enviado_por}</td>
         <td>{f.conferido_em ? <>{f.divergencia ? <Selo tom="ruim">divergência</Selo> : <Selo tom="ok">confere</Selo>} <small className="nota">{f.conferido_por}</small>{f.divergencia && <><br /><small className="nota">{f.divergencia}</small></>}</> : <Selo tom="alerta">aguardando conferência</Selo>}</td>
-        <td className="acoes"><button className="link" onClick={() => abrir(f)}>Abrir</button>{confere && <button className="link" onClick={() => conferir(f)}>{f.conferido_em ? 'Conferir de novo' : 'Conferir'}</button>}</td></tr>)}
+        <td className="acoes"><button className="link" onClick={() => abrir(f)}>Abrir</button>{confere && <button data-grava className="link" onClick={() => conferir(f)}>{f.conferido_em ? 'Conferir de novo' : 'Conferir'}</button>}</td></tr>)}
         {dados && !dados.length && <tr><td colSpan="4" className="vazio">Nenhuma folha em papel anexada neste dia.</td></tr>}</tbody></table>
   </section>)
 }

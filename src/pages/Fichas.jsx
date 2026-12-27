@@ -387,14 +387,14 @@ export function Editor({ id, itens, insumos, depositos, veiculos, equipamentos, 
             : <input type={tipoInput(c)} step="any" disabled={!edita} value={l[c.k] ?? ''} onChange={(e) => setL(i, c.k, e.target.value)} aria-label={`${rotulo(c.l)} linha ${i + 1}`} style={{ textAlign: c.t === 'n' ? 'right' : 'left' }}
               onKeyDown={(e) => { if (e.key === 'Enter' && i === ls.length - 1 && j === T.lin.length - 1) { e.preventDefault(); setLs([...ls, {}]) } }} />}</td>)}
           {lcs.map(([lb, fn, al, _se, casas]) => <td key={lb} className={'dir' + (al && al(l, i, ls, f.cabecalho || {}) ? ' neg' : '')} title={al && al(l, i, ls, f.cabecalho || {}) ? 'Fora da tolerância do projeto' : undefined}>{num(fn(l, i, ls, f.cabecalho || {}, ctx), casas ?? 3)}</td>)}
-          <td>{edita && ls.length > 1 && <button className="link perigo" aria-label={'Remover linha ' + (i + 1)} onClick={() => { setLs(ls.filter((_, j) => j !== i)); setSujo(true) }}>✕</button>}</td></tr>)}</tbody>
+          <td>{edita && ls.length > 1 && <button data-grava className="link perigo" aria-label={'Remover linha ' + (i + 1)} onClick={() => { setLs(ls.filter((_, j) => j !== i)); setSujo(true) }}>✕</button>}</td></tr>)}</tbody>
       </table></div>
       <div className="form"><label className="cheio"><span>Observações do apontador (chuva, parada, retrabalho, motivo de baixa produção)</span><textarea disabled={!edita} value={f.obs || ''} onChange={(e) => { setF({ ...f, obs: e.target.value }); setSujo(true) }} /></label>
         <label><span>Foto ou PDF da ficha em papel {f.anexo_path ? '· já anexada' : ''}{local && foto ? `· ${foto.nome || foto.name} guardada no aparelho` : ''}</span><input type="file" accept=".pdf,image/*" onChange={(e) => anexar(e.target.files[0])} aria-label="Foto da ficha" /></label>
         {f.anexo_path && <div className="linha" style={{ alignSelf: 'end' }}><button type="button" className="sec" onClick={verAnexo}>Abrir a ficha anexada</button>
-          {edita && <button type="button" className="sec" onClick={() => setIa(true)} title="Lê a foto anexada e preenche a ficha para você conferir">Ler a foto e preencher</button>}</div>}</div>
+          {edita && <button data-grava type="button" className="sec" onClick={() => setIa(true)} title="Lê a foto anexada e preenche a ficha para você conferir">Ler a foto e preencher</button>}</div>}</div>
       {ia && <LeituraIA tipo="ficha" subtipo={T.nome} titulo={`Leitura da foto · ${T.nome}`} campos={T.cab.map(({ k, l, t, op }) => ({ k, l: rotulo(l), t, op }))} linhas={T.lin.map(({ k, l, t, op }) => ({ k, l: rotulo(l), t, op }))} caminho={f.anexo_path} onUsar={usarLeitura} onClose={() => setIa(false)} />}
-      {edita && <div><button className="sec" onClick={() => setLs([...ls, {}])}>+ Linha</button> <small className="nota">Enter no último campo abre a próxima linha.</small></div>}
+      {edita && <div><button data-grava className="sec" onClick={() => setLs([...ls, {}])}>+ Linha</button> <small className="nota">Enter no último campo abre a próxima linha.</small></div>}
       <div className="cartoes">{r.res.map(([l, v, u]) => <div className="kpi" key={l}><span>{l}</span><b>{num(v, 3)}</b><small>{u}</small></div>)}</div>
       {pv && <p className="nota"><b>Valor das viagens: {valorViagens == null ? 'pago por ' + pv.unidade : brl(valorViagens)}</b>{valorViagens != null && (pv.modalidade === 'viagem' ? ` = ${validas.length} viagem(ns) × ${brl(pv.preco)}` : ` = ${num(r.momento || 0, 2)} m³·km × ${brl(pv.preco)} por ${pv.unidade}`)}{valorViagens == null && ` (${brl(pv.preco)} por ${pv.unidade}); o valor entra pela medição do terceiro`}. Preço: {pv.origem}.</p>}
       {r.alerta && <p className="erro">{r.alerta}</p>}
@@ -418,10 +418,10 @@ export function Editor({ id, itens, insumos, depositos, veiculos, equipamentos, 
           <label><span>Depósito de destino</span><select disabled={!edita} value={tk.deposito_id || ''} onChange={(e) => setCab('_tk', { ...tk, deposito_id: e.target.value })} aria-label="Depósito dos tickets"><option value="">—</option>{depositos.filter((d) => d.ativo !== false).map((d) => <option key={d.id} value={d.id}>{d.nome}</option>)}</select></label></div></section>}
       <Erro msg={err} />
       <div className="form-acoes">
-        {local ? <><button className="link perigo" onClick={excluir}>Descartar</button><button disabled={ocupado} onClick={() => acao(false)}>Guardar no aparelho e enviar</button></>
-          : edita ? <><button className="link perigo" onClick={excluir}>Excluir ficha</button><button className="sec" disabled={ocupado} onClick={() => acao(false)}>{sujo ? 'Salvar' : 'Salvo'}</button>
-          {!apont && <button disabled={ocupado || !validas.length} onClick={() => acao(true)}>{r.qtd == null ? 'Marcar como conferida' : 'Conferir e lançar na produção'}</button>}</>
-          : !apont && <button className="sec" onClick={reabrir}>Reabrir conferência</button>}</div>
+        {local ? <><button data-grava className="link perigo" onClick={excluir}>Descartar</button><button data-grava disabled={ocupado} onClick={() => acao(false)}>Guardar no aparelho e enviar</button></>
+          : edita ? <><button data-grava className="link perigo" onClick={excluir}>Excluir ficha</button><button data-grava className="sec" disabled={ocupado} onClick={() => acao(false)}>{sujo ? 'Salvar' : 'Salvo'}</button>
+          {!apont && <button data-grava disabled={ocupado || !validas.length} onClick={() => acao(true)}>{r.qtd == null ? 'Marcar como conferida' : 'Conferir e lançar na produção'}</button>}</>
+          : !apont && <button data-grava className="sec" onClick={reabrir}>Reabrir conferência</button>}</div>
     </Modal>
   )
 }
@@ -474,7 +474,7 @@ export default function Fichas() {
     {aba === 'fichas' && <section className="bloco">
       <div className="bloco-topo"><h3>Fichas do apontador de {obra.codigo}</h3>
         <select value={filtro} onChange={(e) => setFiltro(e.target.value)} aria-label="Tipo de ficha"><option value="">Todas as fichas</option>{Object.entries(TIPOS).map(([v, t]) => <option key={v} value={v}>{t.nome}</option>)}</select>
-        <button className="sec" onClick={() => nova(true)}>Imprimir ficha em branco</button><button onClick={() => nova(false)}>+ Nova ficha</button></div>
+        <button className="sec" onClick={() => nova(true)}>Imprimir ficha em branco</button><button data-grava onClick={() => nova(false)}>+ Nova ficha</button></div>
       <p className="nota">{apont ? 'Digite a ficha do dia na mesma ordem do papel, ou anexe a foto e use “Ler a foto e preencher”. O controller confere e lança na produção; depois de conferida, a ficha não pode mais ser alterada por aqui. ' : 'O apontador preenche em papel no campo e entrega no fim do dia; o controller digita aqui no mesmo dia (ou o próprio apontador digita, com o perfil Apontador). '}Cada ficha calcula o seu resumo (volume, momento de transporte, toneladas, espessura, taxa) e, ao ser conferida, lança na produção diária a quantidade e o trecho de cada linha (estacas, lado, largura).</p>
       <div className="rolagem"><table>
         <thead><tr><th>Data</th><th>Ficha</th><th>Serviço</th><th>Frente</th><th className="dir">Linhas</th><th>Resumo</th><th>Situação</th><th>Digitada por</th><th /></tr></thead>

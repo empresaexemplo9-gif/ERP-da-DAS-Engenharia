@@ -79,11 +79,11 @@ export function EntradasTicket({ obra, deps, ins, aoMudar }) {
       if (r.error) avisar('Ticket gravado, mas a foto não foi anexada. Anexe em “Arquivos do ticket”.', 'alerta') } }
   return (<>
     <div className="linha"><label className="linha">Mês <input type="month" value={mes} onChange={(e) => e.target.value && setMes(e.target.value)} aria-label="Mês das entradas" /></label>
-      {pode && <button className="sec" onClick={() => setIa(true)}>Ler ticket por foto</button>}</div>
+      {pode && <button data-grava className="sec" onClick={() => setIa(true)}>Ler ticket por foto</button>}</div>
     {ia && <LeituraIA tipo="ticket" titulo="Leitura do ticket por foto" campos={TICKET_CAB} onUsar={usarLeitura} onClose={() => setIa(false)} />}
     <Crud table="entradas_material" importavel={false} titulo={'Entradas por ticket de ' + obra.codigo} filter={{ obra_id: obra.id }} defaults={{ obra_id: obra.id }} consulta={(c) => c.gte('data', ini).lte('data', fim)} chave={mes + '·' + n}
       order="data" asc={false} podeEditar={pode} podeCriar={pode} podeExcluir={pode} aoMudar={mudou} vazio="Nenhuma entrada por ticket neste mês." novoCom={pre} aposInserir={aposInserir}
-      acoes={(r) => pode && r.compra_id && <button className="link" onClick={() => soltarUm(r)}>Soltar da nota</button>}
+      acoes={(r) => pode && r.compra_id && <button data-grava className="link" onClick={() => soltarUm(r)}>Soltar da nota</button>}
       cols={[{ k: 'data', label: 'Data', type: 'date', req: true, def: hojeISO() }, { k: 'ticket', label: 'Ticket', req: true },
         { k: 'fornecedor_id', label: 'Fornecedor', type: 'select', req: true, options: dados.forn.map((f) => ({ v: f.id, l: f.razao })), fmt: nomeF },
         { k: 'insumo_id', label: 'Material', type: 'select', req: true, options: optIns, fmt: (v) => insumo(v).descricao || '—',
@@ -106,14 +106,14 @@ export function EntradasTicket({ obra, deps, ins, aoMudar }) {
     <section className="bloco"><div className="bloco-topo"><h3>Tickets sem nota</h3></div>
       <table><thead><tr><th>Fornecedor</th><th>Material</th><th className="dir">Tickets</th><th className="dir">Quantidade</th><th>Período</th><th></th></tr></thead><tbody>
         {grupos.map((g) => <tr key={g.fornecedor_id + g.insumo_id}><td>{nomeF(g.fornecedor_id)}</td><td>{insumo(g.insumo_id).descricao || '—'}</td><td className="dir">{g.n}</td><td className="dir">{num(g.qtd, 4)} {un(g.insumo_id)}</td>
-          <td>{dataBR(g.de)}{g.ate !== g.de ? ' a ' + dataBR(g.ate) : ''}</td><td className="acoes">{pode && <button className="link" onClick={() => juntar(g)}>Juntar à nota</button>}</td></tr>)}
+          <td>{dataBR(g.de)}{g.ate !== g.de ? ' a ' + dataBR(g.ate) : ''}</td><td className="acoes">{pode && <button data-grava className="link" onClick={() => juntar(g)}>Juntar à nota</button>}</td></tr>)}
         {!grupos.length && <tr><td colSpan="6" className="vazio">Todos os tickets já estão juntados a uma nota.</td></tr>}</tbody></table></section>
 
     {dados.conf.length > 0 && <section className="bloco"><div className="bloco-topo"><h3>Notas com tickets juntados</h3></div>
       <table><thead><tr><th>Nota</th><th>Emissão</th><th>Fornecedor</th><th>Material</th><th className="dir">Quantidade da nota</th><th className="dir">Soma dos tickets</th><th className="dir">Diferença</th><th></th></tr></thead><tbody>
         {dados.conf.map((c) => { const dif = Number(c.qtd_nota || 0) - Number(c.qtd_tickets); const fora = Math.abs(dif) > Math.max(Number(c.qtd_nota || 0) * 0.005, 0.0005)
           return <tr key={c.compra_id + c.insumo_id}><td>{c.documento}</td><td>{dataBR(c.data_emissao)}</td><td>{c.fornecedor}</td><td>{c.insumo}</td><td className="dir">{num(c.qtd_nota, 4)} {c.unidade}</td><td className="dir">{num(c.qtd_tickets, 4)} ({c.tickets})</td>
-            <td className={'dir ' + (fora ? 'neg' : '')}>{fora ? <b>{num(dif, 4)}</b> : 'confere'}</td><td className="acoes">{pode && <button className="link" onClick={() => soltar(c)}>Soltar tickets</button>}</td></tr> })}</tbody></table>
+            <td className={'dir ' + (fora ? 'neg' : '')}>{fora ? <b>{num(dif, 4)}</b> : 'confere'}</td><td className="acoes">{pode && <button data-grava className="link" onClick={() => soltar(c)}>Soltar tickets</button>}</td></tr> })}</tbody></table>
       <p className="nota">Diferença = quantidade da nota − soma dos tickets. Acima de 0,5% fica em vermelho: falta ticket lançado ou a nota cobra quantidade diferente da entregue.</p></section>}
 
     {veValor && <section className="bloco"><div className="bloco-topo"><h3>Frete das entradas contratado pela obra no mês</h3></div>

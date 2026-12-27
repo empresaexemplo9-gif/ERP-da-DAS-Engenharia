@@ -155,7 +155,7 @@ export default function Planejamento() {
         <div className="bloco-topo">
           <h3>Planejamentos de {obra.codigo}</h3>
           <label className="linha">Ano <input type="number" value={ano} onChange={(e) => { setAno(Number(e.target.value)); setSel(null) }} style={{ width: 90 }} /></label>
-          {eh('diretor', 'engenheiro') && <><button className="sec" onClick={doSaldo}>Criar pelo saldo do contrato</button><button onClick={novo}>+ Nova versão em branco</button></>}
+          {eh('diretor', 'engenheiro') && <><button data-grava className="sec" onClick={doSaldo}>Criar pelo saldo do contrato</button><button data-grava onClick={novo}>+ Nova versão em branco</button></>}
         </div>
         <table><thead><tr><th>Versão</th><th>Nome</th><th>Situação</th><th>Aprovação</th><th /></tr></thead><tbody>
           {dados.planos.map((p) => <tr key={p.id} className="clicavel" onClick={() => { setSel(p.id); setServSel(null) }}>
@@ -169,13 +169,13 @@ export default function Planejamento() {
         <section className="bloco">
           <div className="bloco-topo">
             <h3>v{pl.versao} · {pl.nome} <Selo tom={TOM[pl.status]}>{ROT[pl.status]}</Selo></h3>
-            {eh('diretor', 'engenheiro') && pl.status === 'rascunho' && <button onClick={enviar}>Enviar para aprovação</button>}
+            {eh('diretor', 'engenheiro') && pl.status === 'rascunho' && <button data-grava onClick={enviar}>Enviar para aprovação</button>}
             {eh('diretor') && pl.status === 'enviado' && <>
-              <button onClick={() => acao('aprovar', 'Aprovar este planejamento? Depois de aprovado ele fica congelado e nunca mais pode ser alterado.')}>Aprovar e congelar</button>
-              <button className="sec" onClick={() => acao('devolver')}>Devolver</button></>}
-            {eh('diretor', 'engenheiro') && <button className="sec" onClick={duplicar}>Duplicar versão</button>}
-            {edita && <button className="sec" onClick={distribuir}>Distribuir pelos meses</button>}
-            {edita && <button className="link perigo" onClick={excluir}>Excluir rascunho</button>}
+              <button data-grava onClick={() => acao('aprovar', 'Aprovar este planejamento? Depois de aprovado ele fica congelado e nunca mais pode ser alterado.')}>Aprovar e congelar</button>
+              <button data-grava className="sec" onClick={() => acao('devolver')}>Devolver</button></>}
+            {eh('diretor', 'engenheiro') && <button data-grava className="sec" onClick={duplicar}>Duplicar versão</button>}
+            {edita && <button data-grava className="sec" onClick={distribuir}>Distribuir pelos meses</button>}
+            {edita && <button data-grava className="link perigo" onClick={excluir}>Excluir rascunho</button>}
           </div>
           {pl.status === 'aprovado' && <p className="aviso">Este é o “Planejado” de {pl.ano}: o mínimo esperado pela empresa. Está congelado; as análises mensais comparam contra ele.</p>}
           <div className="abas passos-plano" role="navigation" aria-label="Passos do planejamento" style={{ marginBottom: 12, flexWrap: 'wrap' }}>{PASSOS.map(([n, l, tipo]) => <button key={n} type="button" onClick={() => irPasso(n, tipo)}>{n} · {l}</button>)}</div>
@@ -183,11 +183,11 @@ export default function Planejamento() {
           <div className="form">
             {[['nome', 'Nome da versão', 'text'], ['fator_dias', 'Fator de dias corridos (chuva e folgas)', 'number'], ['adm_central_pct', 'Taxa de adm. central (% do faturamento)', 'number'], ['imposto_pct', 'Impostos sobre o faturamento (%)', 'number'],
               ['mes_inicio', 'Mês de início do plano (1 a 12)', 'number'], ['lubrificante_pct', 'Lubrificante (% do diesel)', 'number'], ['leis_sociais_pct', 'Leis sociais (% sobre salário e HE)', 'number']].map(([k, l, t]) => (
-              <label key={k}><span>{l}</span><input type={t} step="any" disabled={!edita} defaultValue={pl[k]} key={pl.id + k + pl[k]} onBlur={(e) => String(e.target.value) !== String(pl[k]) && param(k, e.target.value)} /></label>))}
+              <label key={k}><span>{l}</span><input data-edita type={t} step="any" disabled={!edita} defaultValue={pl[k]} key={pl.id + k + pl[k]} onBlur={(e) => String(e.target.value) !== String(pl[k]) && param(k, e.target.value)} /></label>))}
           </div>
           <h4 style={{ margin: '14px 0 6px' }}>Parâmetros técnicos e preços do plano</h4>
           <div className="form">
-            {PARAMS.map(([k, l, d]) => (<label key={k}><span>{l}</span><input type="number" step="any" disabled={!edita} defaultValue={pl.parametros?.[k] ?? ''} placeholder={String(d)} key={pl.id + k + (pl.parametros?.[k] ?? '')}
+            {PARAMS.map(([k, l, d]) => (<label key={k}><span>{l}</span><input data-edita type="number" step="any" disabled={!edita} defaultValue={pl.parametros?.[k] ?? ''} placeholder={String(d)} key={pl.id + k + (pl.parametros?.[k] ?? '')}
               onBlur={(e) => { const v = e.target.value; String(v) !== String(pl.parametros?.[k] ?? '') && tentar(async () => { await q(sb.from('planejamentos').update({ parametros: { ...(pl.parametros || {}), [k]: v === '' ? undefined : Number(v) } }).eq('id', pl.id)); if (k === 'preco_diesel') { const n = await sincDiesel(); if (n) avisar(`${n} linha(s) de diesel e lubrificante recalculada(s) pelo novo preço.`, 'ok') } }, recarregar) }} /></label>))}
           </div>
           <p className="nota">Valem como padrão nas fichas do apontador da obra (densidade, espessura, teor e tolerâncias) enquanto este for o planejamento aprovado do ano. Em branco, a ficha usa o valor mostrado em cinza. O teor por faixa vale sobre o teor geral quando a ficha da usina informa a faixa B ou C.
@@ -199,7 +199,7 @@ export default function Planejamento() {
         </section>
 
         <section className="bloco" id="passo-2">
-          <div className="bloco-topo"><h3>Passo 2 · Plano de ataque e serviços</h3>{edita && <><button className="sec" onClick={puxarImposto}>Puxar alíquota de impostos</button><button className="sec" onClick={puxarFat}>Puxar faturamento do contrato</button></>}</div>
+          <div className="bloco-topo"><h3>Passo 2 · Plano de ataque e serviços</h3>{edita && <><button data-grava className="sec" onClick={puxarImposto}>Puxar alíquota de impostos</button><button data-grava className="sec" onClick={puxarFat}>Puxar faturamento do contrato</button></>}</div>
           {edita && <Crud table="plan_servicos" filter={{ plan_id: pl.id }} order="servico" podeEditar={edita} aoMudar={recarregar} key={pl.id + pl.status}
             acoes={(r) => <button className="link" onClick={() => setServSel(r.id)}>Recursos</button>} cols={[
               { k: 'servico', label: 'Serviço', type: 'select', req: true, options: servicos.map((s) => ({ v: s.codigo, l: `${s.codigo} · ${s.nome}` })), fmt: (v) => v },
@@ -217,7 +217,7 @@ export default function Planejamento() {
 
         {serv && <section className="bloco" id="passo-recursos">
           <div className="bloco-topo"><h3>Passos 3 a 8 · Recursos de {serv.servico}</h3><label className="linha">Serviço <select value={serv.id} onChange={(e) => setServSel(e.target.value)}>{servs.map((s) => <option key={s.id} value={s.id}>{s.servico}</option>)}</select></label></div>
-          {edita && <div className="linha"><b>Gerar linhas com a regra de cálculo:</b><button className="sec" onClick={() => gerar('diesel')}>Diesel e lubrificante</button><button className="sec" onClick={() => gerar('he')}>Salário, horas extras e leis sociais</button><button className="sec" onClick={() => gerar('loc')}>Locação com garantia de horas</button><button className="sec" onClick={() => gerar('frete')}>Frete de material</button><button className="sec" onClick={() => gerar('mob')}>Mobilização e desmobilização</button></div>}
+          {edita && <div className="linha"><b>Gerar linhas com a regra de cálculo:</b><button data-grava className="sec" onClick={() => gerar('diesel')}>Diesel e lubrificante</button><button data-grava className="sec" onClick={() => gerar('he')}>Salário, horas extras e leis sociais</button><button data-grava className="sec" onClick={() => gerar('loc')}>Locação com garantia de horas</button><button data-grava className="sec" onClick={() => gerar('frete')}>Frete de material</button><button data-grava className="sec" onClick={() => gerar('mob')}>Mobilização e desmobilização</button></div>}
           <p className="nota">Cada recurso guarda o custo de <b>um dia</b> de serviço, de <b>uma unidade</b> produzida ou de <b>um mês</b> (indiretos). Custo-base = quantidade × coeficiente × preço.
             É esse detalhe que permite calcular o Projetado I e II no fechamento.</p>
           {(() => { const TR = { equipamento: ['3 · Equipamentos', 'dia', 'Nº de equipamentos', 'Horas por dia', 'Valor da hora (R$)', 'CC0033'], mao_de_obra: ['4 · Equipe', 'dia', 'Nº de pessoas', 'Dias pagos por dia trabalhado (1 = diária)', 'Custo por pessoa (R$)', servDireto ? 'CC0031' : 'CC0001'],
@@ -302,7 +302,7 @@ export default function Planejamento() {
         </section>
 
         <section className="bloco" id="passo-11">
-          <div className="bloco-topo"><h3>Passo 11 · Distribuição mensal (% do custo e % do faturamento)</h3>{edita && <button className="sec" onClick={distribuir}>Distribuir pelos meses</button>}</div>
+          <div className="bloco-topo"><h3>Passo 11 · Distribuição mensal (% do custo e % do faturamento)</h3>{edita && <button data-grava className="sec" onClick={distribuir}>Distribuir pelos meses</button>}</div>
           <div className="rolagem"><table>
             <thead><tr><th>Serviço</th><th />{MESES.map((m) => <th key={m} className="dir">{m}</th>)}<th className="dir">Soma</th></tr></thead>
             <tbody>
@@ -310,7 +310,7 @@ export default function Planejamento() {
                 const tot = MESES.reduce((a, _m, i) => a + Number(distDe(s.id, i + 1)[campo]), 0)
                 return <tr key={s.id + campo}><td>{campo === 'pct_custo' ? s.servico : ''}</td><td>{campo === 'pct_custo' ? 'custo' : 'fat.'}</td>
                   {MESES.map((m, i) => <td key={m} className="dir">{edita
-                    ? <input type="number" step="any" style={{ minWidth: 52 }} defaultValue={distDe(s.id, i + 1)[campo] || ''} key={s.id + campo + i + distDe(s.id, i + 1)[campo]} aria-label={`${s.servico} ${campo} ${m}`}
+                    ? <input data-edita type="number" step="any" style={{ minWidth: 52 }} defaultValue={distDe(s.id, i + 1)[campo] || ''} key={s.id + campo + i + distDe(s.id, i + 1)[campo]} aria-label={`${s.servico} ${campo} ${m}`}
                       onBlur={(e) => Number(e.target.value || 0) !== Number(distDe(s.id, i + 1)[campo]) && gravarDist(s.id, i + 1, campo, e.target.value)} />
                     : (distDe(s.id, i + 1)[campo] ? num(distDe(s.id, i + 1)[campo]) : '')}</td>)}
                   <td className={'dir ' + (tot > 100.001 || (tot <= 0 && Number(campo === 'pct_custo' ? s.custo_total : s.faturamento) > 0) ? 'neg' : '')} title={tot <= 0 && Number(campo === 'pct_custo' ? s.custo_total : s.faturamento) > 0 ? 'Sem nenhum mês: este valor fica fora do fluxo mensal e da projeção' : undefined}>{num(tot)}%</td></tr>

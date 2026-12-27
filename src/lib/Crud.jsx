@@ -133,8 +133,8 @@ export function Crud({ table, cols, filter = {}, defaults = {}, order = 'id', as
       <div className="bloco-topo">
         {titulo ? <h3>{titulo}</h3> : <span style={{ flex: 1 }} />}
         {dados && (dados.length > 8 || srv || busca) && <input type="search" className="busca" placeholder="Buscar…" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label={'Buscar em ' + (titulo || table)} />}
-        {importavel && podeEditar && podeCriar && <><button className="link" onClick={modelo}>Baixar modelo</button><label className="botao sec" title="Aceita a planilha do Excel (.xlsx) ou CSV, com os títulos das colunas na primeira linha">Importar planilha<input type="file" accept=".xlsx,.csv,.txt" hidden disabled={ocupado} onChange={(e) => { importarArq(e.target.files[0]); e.target.value = '' }} aria-label={'Importar planilha em ' + (titulo || table)} /></label></>}
-        {podeEditar && podeCriar && <button onClick={novo}>+ Novo</button>}
+        {importavel && podeEditar && podeCriar && <><button data-grava className="link" onClick={modelo}>Baixar modelo</button><label data-grava className="botao sec" title="Aceita a planilha do Excel (.xlsx) ou CSV, com os títulos das colunas na primeira linha">Importar planilha<input type="file" accept=".xlsx,.csv,.txt" hidden disabled={ocupado} onChange={(e) => { importarArq(e.target.files[0]); e.target.value = '' }} aria-label={'Importar planilha em ' + (titulo || table)} /></label></>}
+        {podeEditar && podeCriar && <button data-grava onClick={novo}>+ Novo</button>}
       </div>
       <Erro msg={erro} />
       <div className="rolagem">
@@ -147,8 +147,8 @@ export function Crud({ table, cols, filter = {}, defaults = {}, order = 'id', as
                 <td className="acoes">
                   {acoes && acoes(r, recarregar)}
                   {podeEditar && travada && travada(r) ? <small className="nota" title={travada(r)}>protegido</small> : <>
-                    {podeEditar && <button className="link" onClick={() => abrirEdicao(r)}>Editar</button>}
-                    {podeEditar && podeExcluir && <button className="link perigo" onClick={() => excluir(r)}>Excluir</button>}</>}
+                    {podeEditar && <button data-grava className="link" onClick={() => abrirEdicao(r)}>Editar</button>}
+                    {podeEditar && podeExcluir && <button data-grava className="link perigo" onClick={() => excluir(r)}>Excluir</button>}</>}
                 </td>
               </tr>
             ))}
@@ -193,7 +193,7 @@ export function Crud({ table, cols, filter = {}, defaults = {}, order = 'id', as
               </label>
             ))}
             <Erro msg={err} />
-            <div className="form-acoes"><button type="button" className="sec" onClick={() => setEdit(null)}>Cancelar</button><button type="submit" disabled={ocupado}>{ocupado ? 'Salvando…' : 'Salvar'}</button></div>
+            <div className="form-acoes"><button type="button" className="sec" onClick={() => setEdit(null)}>Cancelar</button><button data-grava type="submit" disabled={ocupado}>{ocupado ? 'Salvando…' : 'Salvar'}</button></div>
           </form>
         </Modal>
       )}

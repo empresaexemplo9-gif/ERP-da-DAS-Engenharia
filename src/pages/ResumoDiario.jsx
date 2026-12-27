@@ -76,7 +76,7 @@ export default function ResumoDiario() {
         {val.status === 'enviado' && <span className="nota">· enviado por {val.enviado_por} em {dataHora(val.enviado_em)}</span>}
       </div>
 
-      <section className="bloco"><div className="bloco-topo"><h3>Diário de obra · {dataBR(dia)}</h3>{escreve && !fechado && <button onClick={salvarDiario} disabled={!sujo && !!V.diario}>{V.diario ? 'Salvar diário' : 'Lançar diário'}</button>}</div>
+      <section className="bloco"><div className="bloco-topo"><h3>Diário de obra · {dataBR(dia)}</h3>{escreve && !fechado && <button data-grava onClick={salvarDiario} disabled={!sujo && !!V.diario}>{V.diario ? 'Salvar diário' : 'Lançar diário'}</button>}</div>
         {V.folga && <p className="aviso">Dia dentro da folga de pagamento cadastrada: {V.folga}.</p>}
         <div className="form">
           <label><span>Condição de trabalho</span><select disabled={!escreve || fechado} value={di.condicao} onChange={(e) => campo('condicao', e.target.value)} aria-label="Condição de trabalho">{Object.entries(COND).map(([k, [l]]) => <option key={k} value={k}>{l}</option>)}</select></label>
@@ -115,14 +115,14 @@ export default function ResumoDiario() {
         {fechado && val.obs && <p style={{ marginTop: 12 }}><b>Observações do controller:</b> {val.obs}</p>}</section>
 
       <section className="bloco"><div className="bloco-topo"><h3>Observações e validação</h3>
-        <div className="linha">{escreve && !fechado && <button onClick={validar}>Validar resumo</button>}{escreve && fechado && <button className="sec" onClick={reabrir}>Reabrir</button>}</div></div>
+        <div className="linha">{escreve && !fechado && <button data-grava onClick={validar}>Validar resumo</button>}{escreve && fechado && <button data-grava className="sec" onClick={reabrir}>Reabrir</button>}</div></div>
         <label className="campo-largo"><span className="nota">Observações do controller: justifique os desvios do dia (serviço abaixo do planejado, dia sem produção, ocorrência relevante).</span>
           <textarea rows="3" disabled={!escreve || fechado} value={obs} onChange={(e) => setObs(e.target.value)} aria-label="Observações do controller" style={{ width: '100%', marginTop: 6 }} /></label>
         <p className="nota">A validação exige o diário do dia, o motivo quando o dia programado ficou sem produção e a justificativa quando algum serviço ficou abaixo do mínimo da regra “Eficiência mínima sem justificativa” (Regras da empresa).</p></section>
 
       <section className="bloco"><div className="bloco-topo"><h3>Envio por e-mail</h3>
-        {escreve && fechado && <div className="linha"><button onClick={enviarAuto} disabled={!emails.length}>Enviar por e-mail</button>
-          <a className={'botao sec' + (emails.length ? '' : ' desativado')} href={emails.length ? mailto : undefined} onClick={() => emails.length && marcarEnvio()}>Abrir no programa de e-mail</a></div>}</div>
+        {escreve && fechado && <div className="linha"><button data-grava onClick={enviarAuto} disabled={!emails.length}>Enviar por e-mail</button>
+          <a data-grava className={'botao sec' + (emails.length ? '' : ' desativado')} href={emails.length ? mailto : undefined} onClick={() => emails.length && marcarEnvio()}>Abrir no programa de e-mail</a></div>}</div>
         {!fechado && <p className="nota">O envio é liberado depois da validação.</p>}
         {val.status === 'enviado' && <p className="nota">Enviado para: {val.enviado_para}.</p>}
         {fechado && !emails.length && <p className="aviso">Cadastre ao menos um destinatário ativo para enviar o resumo.</p>}

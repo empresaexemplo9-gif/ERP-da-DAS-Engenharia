@@ -55,7 +55,7 @@ export function PrimeiraObra({ tela, onFechar }) {
         {campo('codigo', 'Código da obra', true, 'Ex.: OB-001')}{campo('nome', 'Nome da obra', true, 'Ex.: Restauração da rodovia…')}
         {campo('cliente', 'Cliente', false, 'Órgão ou empresa contratante')}{campo('contrato', 'Nº do contrato', false, '')}
         <Erro msg={err} />
-        <div className="form-acoes">{onFechar && <button type="button" className="sec" onClick={onFechar}>Agora não</button>}{tela?.id !== 'painel' && <a className="botao sec" href="#inicio">Ver todos os primeiros passos</a>}<button type="submit" disabled={ocupado}>{ocupado ? 'Cadastrando…' : 'Cadastrar obra e abrir'}</button></div>
+        <div className="form-acoes">{onFechar && <button type="button" className="sec" onClick={onFechar}>Agora não</button>}{tela?.id !== 'painel' && <a className="botao sec" href="#inicio">Ver todos os primeiros passos</a>}<button data-grava type="submit" disabled={ocupado}>{ocupado ? 'Cadastrando…' : 'Cadastrar obra e abrir'}</button></div>
       </form>
     </section>
   )
@@ -68,7 +68,7 @@ export function SemObra({ tela, total }) {
   if (!total) return <div className="aviso sem-obra" role="status"><span><b>Nenhuma obra liberada para você ainda.</b> “{tela?.nome}” está aberta para você conhecer as abas e as ferramentas; os lançamentos ficam disponíveis quando quem tem acesso total (presidência ou diretoria) liberar a sua obra em “Usuários e acessos”.</span></div>
   if (aberto) return <PrimeiraObra tela={tela} onFechar={() => setAberto(false)} />
   return <div className="aviso sem-obra" role="status"><span><b>Nenhuma obra cadastrada ainda.</b> “{tela?.nome}” está aberta para você conhecer as abas e as ferramentas; os lançamentos passam a gravar quando a primeira obra existir.</span>
-    <button onClick={() => setAberto(true)}>Cadastrar a primeira obra</button></div>
+    <button data-grava onClick={() => setAberto(true)}>Cadastrar a primeira obra</button></div>
 }
 
 export default function Inicio() {

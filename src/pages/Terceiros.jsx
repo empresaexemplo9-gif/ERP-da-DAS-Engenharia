@@ -73,7 +73,7 @@ export default function Terceiros() {
       {aba === 'periodo' && <MedicoesPeriodo contratos={contratos} eqs={eqs} nomeF={nomeF} escreve={escreve} v={v} abrir={abrir} />}
       {aba === 'contratos' && <>
       <p className="nota">Contrato de subempreiteiro ou carreteiro com itens, preços e retenções. A medição é gerada por contrato ou por equipamento, no período de fechamento que a obra escolher, já com as quantidades reunidas dos apontamentos; o terceiro confere e assina pelo link, o engenheiro e o diretor aprovam e a conta a pagar nasce pelo valor líquido, sem novo lançamento. O saldo do contrato trava medições acima do contratado.</p>
-      <section className="bloco"><div className="bloco-topo"><h3>Contratos de terceiros</h3>{escreve && <button onClick={novo}>+ Novo contrato</button>}</div>
+      <section className="bloco"><div className="bloco-topo"><h3>Contratos de terceiros</h3>{escreve && <button data-grava onClick={novo}>+ Novo contrato</button>}</div>
       <div className="rolagem"><table><thead><tr><th>Nº</th><th>Terceiro</th><th>Objeto</th><th>Pagamento</th><th>Vigência</th><th className="dir">Retenções</th><th>Situação</th><th /></tr></thead>
         <tbody>{contratos.length === 0 && <tr><td colSpan={8} className="vazio">Nenhum contrato de terceiro nesta obra.</td></tr>}
           {contratos.map((x) => <tr key={x.id}>
@@ -83,10 +83,10 @@ export default function Terceiros() {
             <td className="acoes"><button className="link" onClick={() => setSel(x.id === sel ? null : x.id)}>{x.id === sel ? 'Fechar' : 'Abrir'}</button></td></tr>)}</tbody></table></div></section>
       {c && <>
         <section className="bloco"><div className="bloco-topo"><h3>{nomeF(c.fornecedor_id)} · {c.objeto}</h3>
-          <span className="linha">{c.status === 'rascunho' && eh('diretor') && <button onClick={() => acao('aprovar')}>Aprovar contrato</button>}
-            {c.status === 'rascunho' && escreve && <button className="sec" onClick={editar}>Editar dados</button>}
-            {c.status === 'rascunho' && escreve && <button className="sec perigo" onClick={excluir}>Excluir rascunho</button>}
-            {c.status === 'aprovado' && eh('diretor') && <button className="sec" onClick={() => acao('encerrar')}>Encerrar contrato</button>}</span></div>
+          <span className="linha">{c.status === 'rascunho' && eh('diretor') && <button data-grava onClick={() => acao('aprovar')}>Aprovar contrato</button>}
+            {c.status === 'rascunho' && escreve && <button data-grava className="sec" onClick={editar}>Editar dados</button>}
+            {c.status === 'rascunho' && escreve && <button data-grava className="sec perigo" onClick={excluir}>Excluir rascunho</button>}
+            {c.status === 'aprovado' && eh('diretor') && <button data-grava className="sec" onClick={() => acao('encerrar')}>Encerrar contrato</button>}</span></div>
         <p className="nota">{c.numero ? 'Contrato nº ' + c.numero + ' · ' : ''}pagamento: {(FORMAS[c.forma_pagamento] || 'conforme os itens').toLowerCase()}{c.equipamento_id && nomeEq(c.equipamento_id) ? ' · equipamento ' + nomeEq(c.equipamento_id) : ''} · ISS {num(c.ret_iss_pct)}% · INSS {num(c.ret_inss_pct)}% · caução {num(c.caucao_pct)}%{c.status === 'rascunho' && ' · aguardando aprovação do diretor: inclua os itens abaixo'}</p></section>
         {c.status === 'rascunho'
           ? <Crud table="terc_itens" titulo="Itens do contrato" filter={{ contrato_id: c.id }} order="descricao" podeEditar={escreve} aoMudar={() => setV((n) => n + 1)} cols={[
@@ -145,7 +145,7 @@ function MedicoesTerc({ contrato, escreve, aoMudar, v, contratos, eqs, nomeF, ab
     : a === 'cancelar' ? escreve && ['rascunho', 'devolvida'].includes(m.status)
       : (m.status === 'aguardando_engenheiro' && eh('engenheiro', 'diretor')) || (m.status === 'aguardando_diretor' && eh('diretor')))
   return (<section className="bloco">
-    <div className="bloco-topo"><h3>Medições do terceiro</h3>{escreve && contrato.status === 'aprovado' && <button onClick={nova}>+ Nova medição</button>}</div>
+    <div className="bloco-topo"><h3>Medições do terceiro</h3>{escreve && contrato.status === 'aprovado' && <button data-grava onClick={nova}>+ Nova medição</button>}</div>
     <div className="rolagem"><table><thead><tr><th>Período</th><th>Documento</th><th className="dir">Apurado</th><th className="dir">Retenções</th><th className="dir">Créditos</th><th className="dir" title="Adiantamentos e descontos">Abatimentos</th><th className="dir">A pagar</th><th>Situação e assinatura</th><th /></tr></thead>
       <tbody>{dados.length === 0 && <tr><td colSpan={9} className="vazio">Nenhuma medição neste contrato.</td></tr>}
         {dados.map((m) => { const L = m.status === 'cancelada' ? null : assin[m.id]   // valores do servidor, com o mesmo arredondamento do documento e do título
@@ -156,10 +156,10 @@ function MedicoesTerc({ contrato, escreve, aoMudar, v, contratos, eqs, nomeF, ab
           return <tr key={m.id}><td style={{ whiteSpace: 'nowrap' }}>{periodoBR(m.ini, m.fim)}<br /><small className="nota">competência {mesBR(m.competencia)}{assin[m.id]?.sobreposta ? ' · período sobreposto a outra medição' : ''}</small></td><td>{m.documento || '—'}{m.anexo_path && <><br /><button className="link" onClick={() => abrirAnexo(m)}>Abrir documento</button></>}</td>
             <td className="dir">{brl(bruto)}</td><td className="dir">{brl(ret)}</td><td className="dir">{cred ? brl(cred) : '—'}</td><td className="dir">{menos ? brl(menos) : '—'}</td><td className="dir"><b>{brl(bruto - ret + cred - menos)}</b></td>
             <td><Selo tom={ST_M[m.status][1]}>{ST_M[m.status][0]}</Selo>{sa && <>{' '}<Selo tom={SIT_ASSIN[sa][1]}>{SIT_ASSIN[sa][0]}</Selo>{sa === 'aceita' && m.aceite_nome && <><br /><small className="nota">{m.aceite_nome}</small></>}</>}{m.motivo && <><br /><small className="nota">{m.motivo}</small></>}{m.aprovado_por && <><br /><small className="nota">{m.aprovado_por}</small></>}</td>
-            <td className="acoes" style={{ whiteSpace: 'normal' }}>{m.status !== 'cancelada' && <button className="link" onClick={() => documento(m)}>Documento</button>}{escreve && ['rascunho', 'devolvida'].includes(m.status) && <button className="link" onClick={() => setAb(m)}>Preencher</button>}
-              {pode(m, 'enviar') && <button className="link" onClick={() => transicao(m, 'enviar')}>Enviar</button>}
-              {pode(m, 'aprovar') && <><button className="link" onClick={() => transicao(m, 'aprovar')}>Aprovar</button><button className="link" onClick={() => transicao(m, 'devolver')}>Devolver</button></>}
-              {pode(m, 'cancelar') && <button className="link perigo" onClick={() => transicao(m, 'cancelar')}>Cancelar</button>}</td></tr> })}</tbody></table></div>
+            <td className="acoes" style={{ whiteSpace: 'normal' }}>{m.status !== 'cancelada' && <button className="link" onClick={() => documento(m)}>Documento</button>}{escreve && ['rascunho', 'devolvida'].includes(m.status) && <button data-grava className="link" onClick={() => setAb(m)}>Preencher</button>}
+              {pode(m, 'enviar') && <button data-grava className="link" onClick={() => transicao(m, 'enviar')}>Enviar</button>}
+              {pode(m, 'aprovar') && <><button data-grava className="link" onClick={() => transicao(m, 'aprovar')}>Aprovar</button><button data-grava className="link" onClick={() => transicao(m, 'devolver')}>Devolver</button></>}
+              {pode(m, 'cancelar') && <button data-grava className="link perigo" onClick={() => transicao(m, 'cancelar')}>Cancelar</button>}</td></tr> })}</tbody></table></div>
     {ab && <Preencher m={ab} itens={itens || []} obra={obra} contrato={contrato} onClose={() => { setAb(null); mudou() }} />}
     <p className="nota">Valor a pagar = apurado − retenções + créditos − adiantamentos e descontos. É este valor que vai para o contas a pagar quando o diretor aprova. Para enviar à aprovação, a medição precisa da assinatura do terceiro pelo link ou do documento dele anexado.</p>
   </section>)
@@ -197,18 +197,18 @@ function Preencher({ m, itens, obra, contrato, onClose }) {
     await q(sb.from('terc_medicoes').update({ anexo_path: caminho }).eq('id', m.id)); setAnexo(caminho) }, null, 'Documento anexado.')
   return (
     <Modal titulo={'Medição de ' + periodoBR(m.ini, m.fim)} onClose={onClose} largo>
-      <p className="nota">Período de {periodoBR(m.ini, m.fim)} · competência {mesBR(m.competencia)} (mês em que o custo entra). <button type="button" className="link" onClick={periodo}>Alterar período</button></p>
+      <p className="nota">Período de {periodoBR(m.ini, m.fim)} · competência {mesBR(m.competencia)} (mês em que o custo entra). <button data-grava type="button" className="link" onClick={periodo}>Alterar período</button></p>
       <div className="rolagem"><table><thead><tr><th>Item</th><th>Un.</th><th className="dir">Preço</th><th className="dir">Saldo disponível</th><th className="dir">Quantidade do mês</th><th className="dir">Valor</th></tr></thead>
         <tbody>{itens.map((s) => <tr key={s.item_id}><td>{s.descricao}</td><td>{s.unidade}</td><td className="dir">{brl(s.preco)}</td><td className="dir">{num(Number(s.saldo) - Number(s.em_aprovacao))}</td>
           <td className="dir"><input style={{ width: 110, textAlign: 'right' }} inputMode="decimal" value={qt[s.item_id] || ''} onChange={(e) => setQt({ ...qt, [s.item_id]: e.target.value })} aria-label={'Quantidade de ' + s.descricao} /></td>
           <td className="dir">{brl(n(qt[s.item_id]) * s.preco)}</td></tr>)}</tbody>
         <tfoot><tr><td colSpan={5}>Valor apurado</td><td className="dir">{brl(bruto)}</td></tr></tfoot></table></div>
       <section className="bloco" style={{ marginTop: 12 }}><div className="bloco-topo"><h3>Créditos, adiantamentos e descontos</h3><small className="nota">As requisições aprovadas deste terceiro entram aqui sozinhas; diesel e manutenção fornecidos pela obra são descontados no quadro “Reunido no período”.</small>
-        <div className="linha"><button type="button" className="sec" onClick={() => novoAj('credito')}>+ Crédito</button><button type="button" className="sec" onClick={() => novoAj('adiantamento')}>+ Adiantamento</button><button type="button" className="sec" onClick={() => novoAj('desconto')}>+ Desconto</button></div></div>
+        <div className="linha"><button data-grava type="button" className="sec" onClick={() => novoAj('credito')}>+ Crédito</button><button data-grava type="button" className="sec" onClick={() => novoAj('adiantamento')}>+ Adiantamento</button><button data-grava type="button" className="sec" onClick={() => novoAj('desconto')}>+ Desconto</button></div></div>
         <div className="rolagem"><table><thead><tr><th>Tipo</th><th>Descrição</th><th>Data</th><th className="dir">Valor</th><th /></tr></thead>
           <tbody>{(aj || []).length === 0 && <tr><td colSpan={5} className="vazio">Nenhum crédito, adiantamento ou desconto nesta medição.</td></tr>}
             {(aj || []).map((a) => <tr key={a.id}><td><Selo tom={a.tipo === 'credito' ? 'ok' : 'alerta'}>{AJ[a.tipo][0]}</Selo><br /><small className="nota">{AJ[a.tipo][1]}</small></td><td>{a.descricao}{(a.por || a.origem === 'requisicao') && <><br /><small className="nota">{[a.origem === 'requisicao' ? 'veio da requisição aprovada' : null, a.por].filter(Boolean).join(' · ')}</small></>}</td><td>{a.data ? dataBR(a.data) : '—'}</td>
-              <td className="dir">{a.tipo === 'credito' ? '+ ' : '− '}{brl(a.valor)}</td><td className="acoes"><button type="button" className="link perigo" onClick={() => tirarAj(a)}>{a.origem === 'requisicao' ? 'Deixar para a próxima' : 'Remover'}</button></td></tr>)}</tbody></table></div>
+              <td className="dir">{a.tipo === 'credito' ? '+ ' : '− '}{brl(a.valor)}</td><td className="acoes"><button data-grava type="button" className="link perigo" onClick={() => tirarAj(a)}>{a.origem === 'requisicao' ? 'Deixar para a próxima' : 'Remover'}</button></td></tr>)}</tbody></table></div>
         <div className="cartoes" aria-label="Memória do valor a pagar">
           <div className="kpi"><span>Valor apurado</span><b>{brl(bruto)}</b><small>quantidade × preço do contrato</small></div>
           <div className="kpi"><span>− Retenções</span><b>{brl(ret)}</b><small>ISS, INSS e caução do contrato</small></div>
@@ -222,7 +222,7 @@ function Preencher({ m, itens, obra, contrato, onClose }) {
       <Anexos tipo="terc_medicao" refId={m.id} obraId={obra.id} titulo="Notas, boletins e fotos da medição" podeAnexar podeRemover={eh('diretor', 'engenheiro')} sugestao="Nota fiscal do terceiro" />
       <div className="form" style={{ marginTop: 12 }}><label><span>Medição assinada, NF ou recibo do terceiro {anexo ? '· já anexado' : '· obrigatório para enviar quando não há assinatura pelo link'}</span>
         <input type="file" accept=".pdf,image/*" onChange={(e) => anexar(e.target.files[0])} aria-label="Documento do terceiro" /></label></div>
-      <div className="form-acoes"><button type="button" className="sec" onClick={onClose}>Fechar</button><button type="button" className="sec" onClick={sugerir}>Sugerir pelos apontamentos, viagens, tickets e produção</button><button type="button" onClick={salvar}>Salvar quantidades</button></div>
+      <div className="form-acoes"><button type="button" className="sec" onClick={onClose}>Fechar</button><button data-grava type="button" className="sec" onClick={sugerir}>Sugerir pelos apontamentos, viagens, tickets e produção</button><button data-grava type="button" onClick={salvar}>Salvar quantidades</button></div>
     </Modal>
   )
 }

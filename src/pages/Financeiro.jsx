@@ -175,7 +175,7 @@ export default function Financeiro() {
   const Linhas = ({ lista, rec }) => (<div className="rolagem"><table className="fin-titulos">
     <thead><tr>{!rec && <th />}<th>Vencimento</th><th>Obra</th><th>{rec ? 'Cliente' : 'Favorecido'}</th><th>Descrição e documentos</th><th>Origem · mês ref. · CC</th><th className="dir">Valor</th><th>Situação</th><th /></tr></thead>
     <tbody>{lista.map((t) => { const atraso = emAberto(t) && t.vencimento < hoje; const real = ehReal(t); const X = real ? ctx(t) : {}; const docs = real ? docsDe(t, X) : []; const obsTxt = [X.info?.obs, X.obs?.obs].filter(Boolean).join(' · ')
-      return <tr key={chave(t)}>{!rec && <td>{emAberto(t) && <input type="checkbox" checked={!!sel[chave(t)]} onChange={(e) => setSel({ ...sel, [chave(t)]: e.target.checked })} aria-label={'Selecionar ' + (t.documento || t.descricao)} />}</td>}
+      return <tr key={chave(t)}>{!rec && <td>{emAberto(t) && <input data-grava type="checkbox" checked={!!sel[chave(t)]} onChange={(e) => setSel({ ...sel, [chave(t)]: e.target.checked })} aria-label={'Selecionar ' + (t.documento || t.descricao)} />}</td>}
         <td style={{ whiteSpace: 'nowrap' }}>{dataBR(t.vencimento)}{atraso && <><br /><Selo tom="ruim">{dias(hoje, t.vencimento)} dia(s) de atraso</Selo></>}</td><td>{cod(t.obra_id)}</td><td className="fav">{t.favorecido || '—'}{!rec && X.info?.banco && <><br /><small className="nota">{X.info.banco}</small></>}</td>
         <td className="desc"><span className="corta2" title={t.descricao}>{t.descricao}</span><small className="nota">{t.documento}</small>{obsTxt && <small className="nota corta2" title={obsTxt}>Obs.: {obsTxt}</small>}{docs.length > 0 && <span className="docs"><ChipsDocs docs={docs} aoVerTodos={() => setDet(chave(t))} /></span>}</td>
         <td>{rotOrigem(t)}{X.info?.referencia && <><br /><small className="nota">{mesBR(X.info.referencia)}{X.info.cc || X.info.servico ? ' · ' + (X.info.cc || X.info.servico) : ''}</small></>}</td>
@@ -184,15 +184,15 @@ export default function Financeiro() {
           {t.situacao === 'programado' && <><br /><small className="nota">{dataBR(t.programado_para)} · {nomeConta(t.conta_id)}{t.forma ? ' · ' + t.forma : ''}</small></>}
           {t.situacao === 'pago' && <><br /><small className="nota">{dataBR(t.pago_em)}{t.conta_id ? ' · ' + nomeConta(t.conta_id) : ''}</small></>}
           {X.boleto && <><br /><button className="link" style={{ padding: 0 }} onClick={() => setDet(chave(t))} title={`Boleto de ${brl(X.boleto.valor)} × ordens de ${brl(X.boleto.soma)}`}><Selo tom={SIT_BOLETO[X.boleto.situacao][1]}>{{ confere: 'Boleto confere', aceito: 'Boleto aceito', maior: 'Boleto diverge', menor: 'Boleto diverge' }[X.boleto.situacao] || 'Boleto'}</Selo></button></>}</td>
-        <td className="acoes">{emAberto(t) && <button className="link" onClick={() => baixar(t)}>{rec ? 'Receber' : 'Pagar'}</button>}
+        <td className="acoes">{emAberto(t) && <button data-grava className="link" onClick={() => baixar(t)}>{rec ? 'Receber' : 'Pagar'}</button>}
           {real && <button className="link" onClick={() => setDet(chave(t))}>Detalhes</button>}
           {t.situacao === 'pago' && !t.origem_id.includes('#') && t.obra_id && (compDe(t) ? null
-            : <label className="link" style={{ cursor: 'pointer' }}>Anexar comprovante<input type="file" accept=".pdf,image/*" hidden onChange={(e) => { anexarComp(t, e.target.files[0]); e.target.value = '' }} aria-label={'Comprovante de ' + (t.documento || t.descricao)} /></label>)}
+            : <label data-grava className="link" style={{ cursor: 'pointer' }}>Anexar comprovante<input type="file" accept=".pdf,image/*" hidden onChange={(e) => { anexarComp(t, e.target.files[0]); e.target.value = '' }} aria-label={'Comprovante de ' + (t.documento || t.descricao)} /></label>)}
           {t.origem === 'locacao' && !(X.info?.docs || []).length && <button className="link" onClick={() => abrirFatura(t)}>Fatura do locador</button>}
-          {emAberto(t) && <button className="link" onClick={() => parcial(t)}>Parcial</button>}
-          {rec && t.origem === 'medicao' && t.situacao === 'aberto' && <button className="link" onClick={() => retencoes(t)}>Retenções</button>}
-          {t.situacao === 'pago' && <button className="link perigo" onClick={() => estornar(t)}>Estornar</button>}
-          {t.origem === 'avulso' && emAberto(t) && <button className="link perigo" onClick={() => cancelarAvulso(t)}>Cancelar</button>}</td></tr> })}
+          {emAberto(t) && <button data-grava className="link" onClick={() => parcial(t)}>Parcial</button>}
+          {rec && t.origem === 'medicao' && t.situacao === 'aberto' && <button data-grava className="link" onClick={() => retencoes(t)}>Retenções</button>}
+          {t.situacao === 'pago' && <button data-grava className="link perigo" onClick={() => estornar(t)}>Estornar</button>}
+          {t.origem === 'avulso' && emAberto(t) && <button data-grava className="link perigo" onClick={() => cancelarAvulso(t)}>Cancelar</button>}</td></tr> })}
       {!lista.length && <tr><td colSpan="9" className="vazio">Nenhum título.</td></tr>}</tbody></table></div>)
   const filtrar = (l) => l.filter((t) => (filtro === 'abertos' ? emAberto(t) : filtro === 'todos' ? true : filtro === 'boleto_div' ? divergente(t) : t.situacao === filtro)).sort(ord)
 
@@ -259,7 +259,7 @@ export default function Financeiro() {
       {aba === 'pagar' && <section className="bloco">
         <div className="bloco-topo"><h3>Contas a pagar {emp ? '· ' + nomeEmp : todas ? '· todas as obras' : '· ' + obra.codigo}</h3>
           <SelFiltro opcoes={[['abertos', 'Em aberto e programados'], ['programado', 'Só programados'], ['pendente_aprovacao', 'Pendentes de aprovação'], ['boleto_div', 'Boleto divergente'], ['projetado', 'Custo projetado'], ['pago', 'Pagos'], ['todos', 'Todos']]} />
-          <button className="sec" onClick={novoAvulso}>+ Guia / título avulso</button><button className="sec" onClick={remessa}>Arquivo para o banco</button><label className="botao sec" style={{ cursor: 'pointer' }}>Ler retorno do banco<input type="file" accept=".ret,.rem,.txt" hidden onChange={abrirRetorno} aria-label="Arquivo de retorno do banco" /></label><button className="sec" disabled={!selecionados.length} onClick={boletoSelecionados} title="Marque os títulos que o boleto paga">Registrar boleto</button><button disabled={!selecionados.length} onClick={programar}>Programar {selecionados.length || ''} selecionado(s)</button></div>
+          <button data-grava className="sec" onClick={novoAvulso}>+ Guia / título avulso</button><button data-grava className="sec" onClick={remessa}>Arquivo para o banco</button><label data-grava className="botao sec" style={{ cursor: 'pointer' }}>Ler retorno do banco<input type="file" accept=".ret,.rem,.txt" hidden onChange={abrirRetorno} aria-label="Arquivo de retorno do banco" /></label><button data-grava className="sec" disabled={!selecionados.length} onClick={boletoSelecionados} title="Marque os títulos que o boleto paga">Registrar boleto</button><button data-grava disabled={!selecionados.length} onClick={programar}>Programar {selecionados.length || ''} selecionado(s)</button></div>
         <div className="cartoes">
           <div className={'kpi' + (pagar.some((t) => emAberto(t) && t.vencimento < hoje) ? ' destaque' : '')}><span>Vencidos</span><b>{brl(soma(pagar.filter((t) => emAberto(t) && t.vencimento < hoje), (t) => t.valor))}</b></div>
           <div className="kpi"><span>Vencem em 7 dias</span><b>{brl(soma(pagar.filter((t) => emAberto(t) && t.vencimento >= hoje && t.vencimento <= mais(hoje, 7)), (t) => t.valor))}</b></div>
@@ -328,14 +328,14 @@ export default function Financeiro() {
         <section className="bloco">
           <div className="bloco-topo"><h3>Conciliação com o extrato</h3>
             <select value={contaExt} onChange={(e) => setContaExt(e.target.value)} aria-label="Conta do extrato"><option value="">Escolha a conta…</option>{optContas.map((c) => <option key={c.v} value={c.v}>{c.l}</option>)}</select>
-            {contaExt && <label className="linha">Importar extrato OFX <input type="file" accept=".ofx,.qfx,.txt" onChange={(e) => { importar(e.target.files[0]); e.target.value = '' }} aria-label="Arquivo OFX" /></label>}</div>
+            {contaExt && <label data-grava className="linha">Importar extrato OFX <input type="file" accept=".ofx,.qfx,.txt" onChange={(e) => { importar(e.target.files[0]); e.target.value = '' }} aria-label="Arquivo OFX" /></label>}</div>
           <p className="nota">O sistema sugere o pagamento ou recebimento de mesmo valor, na mesma conta, com até 3 dias de diferença. Quando um só débito do banco paga vários títulos (um boleto com várias ordens de compra, um lote de pagamentos), use “Vários títulos”: a soma das baixas marcadas tem de fechar com o valor do extrato. O que não é de obra (tarifa, transferência) pode virar movimento da conta.</p>
           {contaExt && <div className="rolagem"><table>
             <thead><tr><th>Data</th><th>Histórico do banco</th><th className="dir">Valor</th><th>Correspondência no sistema</th><th /></tr></thead>
             <tbody>{linhasExt.map((e) => { const s = !e.conciliado && sugestao(e)
               return <tr key={e.id}><td>{dataBR(e.data)}</td><td>{e.memo}</td><td className={'dir ' + (e.valor < 0 ? 'neg' : 'pos')}>{brl(e.valor)}</td>
                 <td>{e.conciliado ? <><Selo tom="ok">conciliado</Selo>{refTxt(e) && <><br /><small className="nota">{refTxt(e)}</small></>}</> : s ? s.txt : <Selo tom="alerta">sem correspondência</Selo>}</td>
-                <td className="acoes">{e.conciliado ? <button className="link" onClick={() => desfazer(e)}>Desfazer</button> : <>{s && <button className="link" onClick={() => conciliar(e, s)}>Conciliar</button>}<button className="link" onClick={() => setCv({ e, sug: s?.tipo === 'titulos' ? s.ids : s?.tipo === 'titulo' ? [s.id] : [] })}>Vários títulos</button><button className="link" onClick={() => virarMovimento(e)}>Lançar como movimento</button></>}</td></tr> })}
+                <td className="acoes">{e.conciliado ? <button data-grava className="link" onClick={() => desfazer(e)}>Desfazer</button> : <>{s && <button data-grava className="link" onClick={() => conciliar(e, s)}>Conciliar</button>}<button data-grava className="link" onClick={() => setCv({ e, sug: s?.tipo === 'titulos' ? s.ids : s?.tipo === 'titulo' ? [s.id] : [] })}>Vários títulos</button><button data-grava className="link" onClick={() => virarMovimento(e)}>Lançar como movimento</button></>}</td></tr> })}
               {!linhasExt.length && <tr><td colSpan="5" className="vazio">Nenhum lançamento importado para esta conta.</td></tr>}</tbody></table></div>}
         </section>
         <Crud table="fin_movimentos" titulo="Movimentos que não são de obra (tarifas, transferências, aportes)" order="data" asc={false} podeEditar podeExcluir aoMudar={recarregar} cols={[
@@ -345,7 +345,7 @@ export default function Financeiro() {
       </>}
 
       {aba === 'caixa' && <section className="bloco">
-        <div className="bloco-topo"><h3>Caixa da obra {obra.codigo}</h3>{dados.repor > 0.005 && <button onClick={gerarReposicao}>Gerar reposição de {brl(dados.repor)}</button>}</div>
+        <div className="bloco-topo"><h3>Caixa da obra {obra.codigo}</h3>{dados.repor > 0.005 && <button data-grava onClick={gerarReposicao}>Gerar reposição de {brl(dados.repor)}</button>}</div>
         <div className="cartoes">
           <div className="kpi"><span>Fundo fixo</span><b>{brl(obra.caixa_fundo)}</b><small>definido em Cadastros → Obras</small></div>
           <div className={'kpi' + (dados.repor > 0.005 ? ' destaque' : '')}><span>Despesas a repor</span><b>{brl(dados.repor)}</b><small>gastas e ainda sem título de reposição</small></div>
@@ -372,7 +372,7 @@ export default function Financeiro() {
             </div>
             <p className={fecha ? 'nota' : 'erro'}>{rec ? `Título de ${brl(bx.t.valor)} − diferença = ${brl(esp)}.` : `Título de ${brl(bx.t.valor)} + juros e multa − desconto = ${brl(esp)}.`}
               {fecha ? ' O valor é recalculado quando você informa ' + (rec ? 'a diferença.' : 'juros, multa ou desconto.') : ` O valor informado não fecha com essa conta. Para ${rec ? 'receber' : 'pagar'} só uma parte, use “Parcial”.`}</p>
-            <div className="form-acoes"><button type="button" className="sec" onClick={() => setBx(null)}>Cancelar</button><button className="confirma" disabled={!fecha}>{rec ? 'Registrar recebimento' : 'Registrar pagamento'}</button></div>
+            <div className="form-acoes"><button type="button" className="sec" onClick={() => setBx(null)}>Cancelar</button><button data-grava className="confirma" disabled={!fecha}>{rec ? 'Registrar recebimento' : 'Registrar pagamento'}</button></div>
           </form></Modal> })()}
       {fx && <Modal titulo={fx.tit} onClose={() => setFx(null)} largo>
         <p className="nota">Títulos que formam este valor do fluxo. Os vencidos em aberto entram no período atual.</p>
@@ -395,7 +395,7 @@ export default function Financeiro() {
           <table><thead><tr><th>Título</th><th className="dir">Valor</th><th>Motivo</th></tr></thead>
             <tbody>{rem.fora.map((f, i) => <tr key={i}><td>{f.descricao}</td><td className="dir">{brl(f.valor)}</td><td>{f.motivo}</td></tr>)}</tbody></table>
           {rem.fora.some((f) => f.reenviar) && <p className="aviso">Há pagamento que já foi em um arquivo anterior e o banco não rejeitou. Reenvie só se o arquivo anterior não chegou a ser transmitido ao banco, para não pagar duas vezes.{' '}
-            <button className="link" onClick={async () => (await confirmar(`Gerar um novo arquivo incluindo de novo ${rem.fora.filter((f) => f.reenviar).length} pagamento(s) já enviado(s)? Se o arquivo anterior foi transmitido, o banco pode pagar em dobro.`, { titulo: 'Reenviar pagamentos', ok: 'Reenviar', perigo: true })) && gerarRemessa(rem.contaId, rem.data, true)}>Reenviar os já enviados</button></p>}</>}
+            <button data-grava className="link" onClick={async () => (await confirmar(`Gerar um novo arquivo incluindo de novo ${rem.fora.filter((f) => f.reenviar).length} pagamento(s) já enviado(s)? Se o arquivo anterior foi transmitido, o banco pode pagar em dobro.`, { titulo: 'Reenviar pagamentos', ok: 'Reenviar', perigo: true })) && gerarRemessa(rem.contaId, rem.data, true)}>Reenviar os já enviados</button></p>}</>}
         <div className="form-acoes"><button onClick={() => setRem(null)}>Fechar</button></div>
       </Modal>}
       {ret && <Modal titulo={'Retorno do banco · ' + ret.nome} onClose={() => setRet(null)} largo>
@@ -411,7 +411,7 @@ export default function Financeiro() {
         </table></div>
         {!ret.res ? <p className="nota">Ao aplicar, só os pagamentos que o banco confirmou como pagos e que saíram de um arquivo gerado por esta conta são baixados, pela data e pelo valor informados. Rejeitados e agendados continuam programados. A folha só é baixada quando todos os salários do arquivo foram pagos.</p>
           : ret.res.some((x) => x.resultado === 'rejeitado') && <p className="aviso">Há pagamento rejeitado pelo banco: corrija o cadastro do favorecido e inclua o título em um novo arquivo.</p>}
-        <div className="form-acoes"><button className="sec" onClick={() => setRet(null)}>Fechar</button>{!ret.res && <button disabled={!ret.conta} onClick={aplicarRetorno}>Aplicar baixas</button>}</div>
+        <div className="form-acoes"><button className="sec" onClick={() => setRet(null)}>Fechar</button>{!ret.res && <button data-grava disabled={!ret.conta} onClick={aplicarRetorno}>Aplicar baixas</button>}</div>
       </Modal>}
     </>
   )

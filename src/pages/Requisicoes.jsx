@@ -72,7 +72,7 @@ export default function Requisicoes() {
         <div className="linha"><input className="busca" placeholder="Buscar número, fornecedor, equipamento…" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label="Buscar requisição" />
           <select value={fTipo} onChange={(e) => setFTipo(e.target.value)} aria-label="Filtrar por tipo"><option value="">Todos os tipos</option>{Object.entries(TIPOS).map(([k, v]) => <option key={k} value={k}>{v[0]}</option>)}</select>
           <select value={fSt} onChange={(e) => setFSt(e.target.value)} aria-label="Filtrar por situação"><option value="">Todas as situações</option>{Object.entries(ST).map(([k, v]) => <option key={k} value={k}>{v[0]}</option>)}</select>
-          {pede && <button onClick={() => setForm({})}>+ Nova requisição</button>}</div></div>
+          {pede && <button data-grava onClick={() => setForm({})}>+ Nova requisição</button>}</div></div>
         <div className="rolagem"><table><thead><tr><th>Nº e data</th><th>Tipo</th><th>Fornecedor</th><th>Equipamento e terceiro</th><th>Descrição</th><th className="dir">Valor</th><th>Efeito na medição</th><th>Situação</th><th /></tr></thead>
           <tbody>{vis.length === 0 && <tr><td colSpan={9} className="vazio">{lista.length ? 'Nenhuma requisição com esse filtro.' : 'Nenhuma requisição neste mês. Use “+ Nova requisição” para pedir uma compra.'}</td></tr>}
             {vis.map((r) => <tr key={r.id} style={r.status === 'cancelada' || r.status === 'recusada' ? { opacity: 0.6 } : null}>
@@ -85,12 +85,12 @@ export default function Requisicoes() {
               <td style={{ minWidth: 140 }}>{efeitoCelula(r, regra)}</td>
               <td><Selo tom={ST[r.status][1]}>{ST[r.status][0]}</Selo>{r.aprovado_por && r.status !== 'solicitada' && <><br /><small className="nota">{r.status === 'recusada' ? 'por ' : ''}{r.aprovado_por}</small></>}{r.fechamento_id && <><br /><small className="nota">fechada em {mesBR(r.fechamento_comp)}</small></>}</td>
               <td className="acoes" style={{ whiteSpace: 'normal', minWidth: 96 }}>
-                {podeAprovar(r) && <button className="link" onClick={() => agir(r, 'aprovar')}>Aprovar</button>}
-                {aprova && r.status === 'solicitada' && (!soDiretor || eh('diretor')) && <button className="link perigo" onClick={() => agir(r, 'recusar')}>Recusar</button>}
-                {r.status === 'solicitada' && pede && (r.minha || fecha) && <button className="link" onClick={() => setForm(r)}>Editar</button>}
+                {podeAprovar(r) && <button data-grava className="link" onClick={() => agir(r, 'aprovar')}>Aprovar</button>}
+                {aprova && r.status === 'solicitada' && (!soDiretor || eh('diretor')) && <button data-grava className="link perigo" onClick={() => agir(r, 'recusar')}>Recusar</button>}
+                {r.status === 'solicitada' && pede && (r.minha || fecha) && <button data-grava className="link" onClick={() => setForm(r)}>Editar</button>}
                 {['aprovada', 'atendida'].includes(r.status) && r.tipo !== 'credito' && <button className="link" onClick={() => autorizacao(r, obra)}>Autorização</button>}
-                {r.status === 'aprovada' && r.tipo !== 'credito' && pede && <button className="link" onClick={() => agir(r, 'atender')}>Atendida</button>}
-                {((r.status === 'solicitada' && pede && (r.minha || fecha)) || (['aprovada', 'atendida'].includes(r.status) && aprova && !r.fechamento_id)) && <button className="link perigo" onClick={() => agir(r, 'cancelar')}>Cancelar</button>}
+                {r.status === 'aprovada' && r.tipo !== 'credito' && pede && <button data-grava className="link" onClick={() => agir(r, 'atender')}>Atendida</button>}
+                {((r.status === 'solicitada' && pede && (r.minha || fecha)) || (['aprovada', 'atendida'].includes(r.status) && aprova && !r.fechamento_id)) && <button data-grava className="link perigo" onClick={() => agir(r, 'cancelar')}>Cancelar</button>}
               </td></tr>)}</tbody>
           {vis.length > 0 && <tfoot><tr><td colSpan={5}>{vis.length} requisição(ões) na lista</td><td className="dir">{brl(soma(vis.filter((r) => !['recusada', 'cancelada'].includes(r.status)), (r) => Number(r.valor)))}</td><td colSpan={3} /></tr></tfoot>}</table></div>
         <p className="nota">Adiantamento abate e crédito soma na medição do terceiro, sem digitar de novo. Fornecimento sem desconto e manutenção preventiva são custo da obra{regra('req_manutencao_efeito', 'nada') === 'desconta' ? ' (pela regra da empresa, a manutenção em equipamento de terceiro é descontada dele)' : ''}.
@@ -181,7 +181,7 @@ export function Formulario({ r, obra, forn, eqs, contratos, servicos, ccs, regra
         : !custoObra ? `Efeito: ${v > 0 ? brl(v) : 'o valor'} é pago ao fornecedor no fechamento do mês e abatido na medição ${nomeF(terceiro) ? 'de ' + nomeF(terceiro) : 'do terceiro'}. Não é custo da obra.`
           : `Efeito: não altera a medição de terceiros. ${v > 0 ? brl(v) : 'O valor'} entra como custo da obra no fechamento do mês do fornecedor.`}</p>
       {erro && <p className="erro cheio">{erro}</p>}
-      <div className="form-acoes cheio"><button type="button" className="sec" onClick={onClose}>Voltar</button><button>{gravar ? 'Guardar no aparelho e enviar' : r.id ? 'Salvar' : 'Enviar para aprovação'}</button></div>
+      <div className="form-acoes cheio"><button type="button" className="sec" onClick={onClose}>Voltar</button><button data-grava>{gravar ? 'Guardar no aparelho e enviar' : r.id ? 'Salvar' : 'Enviar para aprovação'}</button></div>
     </form></Modal>)
 }
 
@@ -195,7 +195,7 @@ function Detalhe({ r, obra, pede, aprova, fecha, agir, onClose }) {
     <p><b>{r.descricao}</b></p>
     <p className="nota">Solicitada por {r.solicitado_por || '—'} em {dataHora(r.solicitado_em)}.{r.aprovado_por ? ` ${r.status === 'recusada' ? 'Recusada' : 'Aprovada'} por ${r.aprovado_por} em ${dataHora(r.aprovado_em)}.` : ''}
       {r.atendida_em ? ` Atendida em ${dataBR(r.atendida_em)}${r.doc_fornecedor ? ' · ' + r.doc_fornecedor : ''}.` : ''}{r.motivo ? ` Motivo: ${r.motivo}.` : ''}{r.servico ? ` Custo em ${r.servico} · ${r.cc}.` : ''}{r.validade && r.status === 'aprovada' ? ` Autorização válida até ${dataBR(r.validade)}.` : ''}</p>
-    {r.medir_apos && !r.medicao_id && ['aprovada', 'atendida'].includes(r.status) && <p className="aviso">Foi retirada da medição de {mesBR(r.medir_apos)} e ficou para a seguinte.{fecha && <> <button className="link" onClick={() => agir('reincluir')}>Voltar para a medição em aberto</button></>}</p>}
+    {r.medir_apos && !r.medicao_id && ['aprovada', 'atendida'].includes(r.status) && <p className="aviso">Foi retirada da medição de {mesBR(r.medir_apos)} e ficou para a seguinte.{fecha && <> <button data-grava className="link" onClick={() => agir('reincluir')}>Voltar para a medição em aberto</button></>}</p>}
     {r.status !== 'solicitada' && r.tipo !== 'credito' && <Anexos tipo="requisicao" refId={r.id} obraId={obra.id} titulo="Nota, cupom ou foto da entrega" podeAnexar={pede && !['recusada', 'cancelada'].includes(r.status)} podeRemover={aprova} sugestao={`Comprovante da ${numero(r)}`} />}
     <div className="form-acoes">{['aprovada', 'atendida'].includes(r.status) && r.tipo !== 'credito' && <><a className="botao sec" href={`https://wa.me/?text=${encodeURIComponent(textoAutorizacao(r, obra))}`} target="_blank" rel="noopener noreferrer">Enviar por WhatsApp</a>
       <a className="botao sec" href={`mailto:?subject=${encodeURIComponent('Autorização de compra ' + numero(r))}&body=${encodeURIComponent(textoAutorizacao(r, obra))}`}>Enviar por e-mail</a>
@@ -229,7 +229,7 @@ function Fechamento({ lista, fech, comp, fecha, aprova, obra, abrir, mudou }) {
         <tbody>{grupos.length === 0 && <tr><td colSpan={7} className="vazio">Nenhuma requisição aprovada em aberto até {dataBR(fim)}.</td></tr>}
           {grupos.map((g) => <tr key={g.id}><td><b>{g.nome}</b>{g.cnpj && <><br /><small className="nota">{g.cnpj}</small></>}</td><td className="dir">{g.itens.length}</td><td className="dir">{g.itens.filter((r) => r.status === 'aprovada').length || '—'}</td>
             <td className="dir">{brl(soma(g.itens.filter((r) => r.efeito === 'nenhum'), (r) => Number(r.valor)))}</td><td className="dir">{brl(soma(g.itens.filter((r) => r.efeito === 'desconta'), (r) => Number(r.valor)))}</td>
-            <td className="dir"><b>{brl(soma(g.itens, (r) => Number(r.valor)))}</b></td><td className="acoes">{fecha ? <button className="link" onClick={() => abrir(g)} aria-label={'Conferir e fechar ' + g.nome}>Conferir e fechar</button> : <small className="nota">fecha o controller</small>}</td></tr>)}</tbody></table></div>
+            <td className="dir"><b>{brl(soma(g.itens, (r) => Number(r.valor)))}</b></td><td className="acoes">{fecha ? <button data-grava className="link" onClick={() => abrir(g)} aria-label={'Conferir e fechar ' + g.nome}>Conferir e fechar</button> : <small className="nota">fecha o controller</small>}</td></tr>)}</tbody></table></div>
       <p className="nota">O fechamento junta as requisições do fornecedor em um pagamento só. O que é custo da obra entra em “Terceiros, caixa e ajustes” já aprovado; o que foi por conta de terceiros vira título de adiantamento, sem custo. Os dois aparecem no Financeiro.</p>
     </section>
     <section className="bloco"><div className="bloco-topo"><h3>Fechamentos de {mesBR(comp)}</h3></div>
@@ -238,7 +238,7 @@ function Fechamento({ lista, fech, comp, fecha, aprova, obra, abrir, mudou }) {
           {fech.map((f) => <tr key={f.id} style={f.cancelado ? { opacity: 0.6 } : null}><td><b>{f.fornecedor}</b>{f.cancelado && <><br /><Selo tom="ruim">Cancelado</Selo> <small className="nota">{f.cancelado_motivo}</small></>}</td><td>{f.documento || '—'}</td><td>{dataBR(f.vencimento)}</td>
             <td>{f.n}{f.requisicoes && <><br /><small className="nota">{f.requisicoes}</small></>}</td><td className="dir">{brl(f.custo)}</td><td className="dir">{brl(f.adiantamentos)}</td><td className="dir"><b>{brl(f.total)}</b></td>
             <td>{f.fechado_por || '—'}<br /><small className="nota">{dataHora(f.fechado_em)}</small></td>
-            <td className="acoes">{!f.cancelado && <button className="link" onClick={() => extrato(f)}>Imprimir</button>}{!f.cancelado && aprova && <button className="link perigo" onClick={() => cancelar(f)}>Cancelar</button>}</td></tr>)}</tbody></table></div>
+            <td className="acoes">{!f.cancelado && <button className="link" onClick={() => extrato(f)}>Imprimir</button>}{!f.cancelado && aprova && <button data-grava className="link perigo" onClick={() => cancelar(f)}>Cancelar</button>}</td></tr>)}</tbody></table></div>
     </section>
   </>)
 }
@@ -263,7 +263,7 @@ function Fechar({ g, comp, obra, onClose, salvo }) {
         <label><span>Nota, boleto ou fatura do fornecedor</span><input value={f.documento} onChange={(e) => setF({ ...f, documento: e.target.value })} placeholder="Ex.: NF 1234" aria-label="Documento do fornecedor" /></label>
         <label><span>Vencimento *</span><input type="date" required value={f.vencimento} onChange={(e) => setF({ ...f, vencimento: e.target.value })} aria-label="Vencimento" /></label>
         <label className="cheio"><span>Observação</span><input value={f.obs} onChange={(e) => setF({ ...f, obs: e.target.value })} /></label>
-        <div className="form-acoes cheio"><button type="button" className="sec" onClick={onClose}>Voltar</button><button>Fechar e gerar contas a pagar</button></div>
+        <div className="form-acoes cheio"><button type="button" className="sec" onClick={onClose}>Voltar</button><button data-grava>Fechar e gerar contas a pagar</button></div>
       </div>
     </form></Modal>)
 }

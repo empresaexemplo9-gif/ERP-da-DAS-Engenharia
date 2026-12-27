@@ -97,6 +97,16 @@ exclusão e envio de arquivo dela, venha da tela ou de chamada direta. A única 
 como lidos. Ocultar uma tela tira a tela do menu e do endereço direto; a proteção dos dados continua sendo a do
 setor e das obras.
 
+Para essa pessoa as telas também mudam: os botões de lançar, editar, excluir, aprovar, importar e anexar não
+aparecem, e os campos que gravam sozinhos (horários do ponto, quantidades da medição, parâmetros e regras) ficam
+desativados, com o valor à vista. Continuam as abas, os filtros, abrir e detalhar um registro, ver anexos e fotos,
+imprimir e exportar para Excel ou PDF. Formulários que já ficam abertos na tela seguem visíveis, mas sem o botão de
+gravar.
+
+Para quem mantém o sistema: no código das telas, todo botão, ligação ou rótulo que grava leva a marca `data-grava`
+e todo campo que grava sem botão leva `data-edita`. Um controle novo sem a marca continua aparecendo para quem só
+consulta, e o banco recusa a gravação do mesmo jeito.
+
 Ninguém muda o próprio nível, quem está em somente consulta não gerencia usuários nem convites, e a conta de
 superadministrador não pode ser restringida.
 
