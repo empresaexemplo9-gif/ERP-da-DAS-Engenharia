@@ -98,14 +98,16 @@ como lidos. Ocultar uma tela tira a tela do menu e do endereço direto; a prote�
 setor e das obras.
 
 Para essa pessoa as telas também mudam: os botões de lançar, editar, excluir, aprovar, importar e anexar não
-aparecem, e os campos que gravam sozinhos (horários do ponto, quantidades da medição, parâmetros e regras) ficam
-desativados, com o valor à vista. Continuam as abas, os filtros, abrir e detalhar um registro, ver anexos e fotos,
-imprimir e exportar para Excel ou PDF. Formulários que já ficam abertos na tela seguem visíveis, mas sem o botão de
-gravar.
+aparecem, e os campos de lançamento ficam travados, com o valor à vista. Isso vale para os campos que gravam
+sozinhos (horários do ponto, quantidades da medição, parâmetros e regras) e para os formulários que ficam abertos
+na tela ou que abrem ao clicar num registro (lançamento do dia no ponto, diário de obra, ficha do apontador,
+checklist, ficha do colaborador). Continuam as abas, os filtros e a escolha de período, abrir e detalhar um
+registro, ver anexos e fotos, imprimir e exportar para Excel ou PDF.
 
-Para quem mantém o sistema: no código das telas, todo botão, ligação ou rótulo que grava leva a marca `data-grava`
-e todo campo que grava sem botão leva `data-edita`. Um controle novo sem a marca continua aparecendo para quem só
-consulta, e o banco recusa a gravação do mesmo jeito.
+Para quem mantém o sistema: no código das telas, todo botão, ligação ou rótulo que grava leva a marca `data-grava`;
+todo campo de lançamento que fica fora de um formulário (`<form>`) leva `data-edita`; os campos de um formulário
+que tenha botão de gravar são travados sozinhos. Filtros não levam marca. Um controle novo sem a marca continua
+ativo para quem só consulta, e o banco recusa a gravação do mesmo jeito.
 
 Ninguém muda o próprio nível, quem está em somente consulta não gerencia usuários nem convites, e a conta de
 superadministrador não pode ser restringida.

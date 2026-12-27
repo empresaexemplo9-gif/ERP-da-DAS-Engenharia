@@ -499,6 +499,7 @@ label[data-vazia-req]::after { color: #8a4b00; background: #fff6df; border: 1px 
 .aviso.sem-obra span { flex: 1 1 320px; } .aviso.sem-obra button { flex: none; }
 @media print { .nao-imprime { display: none; } }
 /* Somente consulta: o que lança, altera, exclui ou envia arquivo (marcado com data-grava) sai da tela. Abas, filtros,
-   abrir, imprimir e exportar continuam. Os campos que gravam sem botão (data-edita) ficam desativados pelo App.
+   abrir, imprimir e exportar continuam. Os campos de lançamento (data-edita e os de formulário com botão de gravar)
+   ficam desativados pelo App.
    É só apresentação: quem recusa a gravação é o banco. */
 .so-consulta [data-grava], .so-consulta input[type="file"] { display: none !important; }

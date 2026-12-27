@@ -200,7 +200,7 @@ function Preencher({ m, itens, obra, contrato, onClose }) {
       <p className="nota">Período de {periodoBR(m.ini, m.fim)} · competência {mesBR(m.competencia)} (mês em que o custo entra). <button data-grava type="button" className="link" onClick={periodo}>Alterar período</button></p>
       <div className="rolagem"><table><thead><tr><th>Item</th><th>Un.</th><th className="dir">Preço</th><th className="dir">Saldo disponível</th><th className="dir">Quantidade do mês</th><th className="dir">Valor</th></tr></thead>
         <tbody>{itens.map((s) => <tr key={s.item_id}><td>{s.descricao}</td><td>{s.unidade}</td><td className="dir">{brl(s.preco)}</td><td className="dir">{num(Number(s.saldo) - Number(s.em_aprovacao))}</td>
-          <td className="dir"><input style={{ width: 110, textAlign: 'right' }} inputMode="decimal" value={qt[s.item_id] || ''} onChange={(e) => setQt({ ...qt, [s.item_id]: e.target.value })} aria-label={'Quantidade de ' + s.descricao} /></td>
+          <td className="dir"><input data-edita style={{ width: 110, textAlign: 'right' }} inputMode="decimal" value={qt[s.item_id] || ''} onChange={(e) => setQt({ ...qt, [s.item_id]: e.target.value })} aria-label={'Quantidade de ' + s.descricao} /></td>
           <td className="dir">{brl(n(qt[s.item_id]) * s.preco)}</td></tr>)}</tbody>
         <tfoot><tr><td colSpan={5}>Valor apurado</td><td className="dir">{brl(bruto)}</td></tr></tfoot></table></div>
       <section className="bloco" style={{ marginTop: 12 }}><div className="bloco-topo"><h3>Créditos, adiantamentos e descontos</h3><small className="nota">As requisições aprovadas deste terceiro entram aqui sozinhas; diesel e manutenção fornecidos pela obra são descontados no quadro “Reunido no período”.</small>

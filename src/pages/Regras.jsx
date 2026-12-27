@@ -87,10 +87,10 @@ export default function Regras() {
           <td>{tem ? <Selo tom="azul">com regra</Selo> : <small className="nota">todas</small>}</td></tr> })}</tbody></table>
     if (R.t === 'layout') { const L = { ...R.padrao, ...(ef || {}) }; const up = (k, x) => gravar(R, o, { ...L, [k]: x })
       return <span className="linha" style={{ flexWrap: 'wrap', gap: 10 }}>
-        <label className="linha">Separador <select disabled={dis} value={L.sep} onChange={(e) => up('sep', e.target.value)}><option value=";">ponto e vírgula</option><option value=",">vírgula</option><option value="\t">tabulação</option><option value="|">barra vertical</option></select></label>
-        <label className="linha">Decimal <select disabled={dis} value={L.decimal} onChange={(e) => up('decimal', e.target.value)}><option value=",">vírgula</option><option value=".">ponto</option></select></label>
-        <label className="linha">Data <select disabled={dis} value={L.data} onChange={(e) => up('data', e.target.value)}><option>dd/mm/aaaa</option><option>aaaa-mm-dd</option><option>ddmmaaaa</option></select></label>
-        <label className="linha"><input type="checkbox" disabled={dis} checked={!!L.cabecalho} onChange={(e) => up('cabecalho', e.target.checked)} /> linha de cabeçalho</label></span> }
+        <label className="linha">Separador <select data-edita disabled={dis} value={L.sep} onChange={(e) => up('sep', e.target.value)}><option value=";">ponto e vírgula</option><option value=",">vírgula</option><option value="\t">tabulação</option><option value="|">barra vertical</option></select></label>
+        <label className="linha">Decimal <select data-edita disabled={dis} value={L.decimal} onChange={(e) => up('decimal', e.target.value)}><option value=",">vírgula</option><option value=".">ponto</option></select></label>
+        <label className="linha">Data <select data-edita disabled={dis} value={L.data} onChange={(e) => up('data', e.target.value)}><option>dd/mm/aaaa</option><option>aaaa-mm-dd</option><option>ddmmaaaa</option></select></label>
+        <label className="linha"><input data-edita type="checkbox" disabled={dis} checked={!!L.cabecalho} onChange={(e) => up('cabecalho', e.target.checked)} /> linha de cabeçalho</label></span> }
     return null }
   const grupos = [...new Set(REGRAS.map((r) => r.g))]
   return (<>

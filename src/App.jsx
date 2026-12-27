@@ -229,12 +229,15 @@ export default function App() {
   useEffect(() => { const f = () => setTela(location.hash.slice(1) || 'painel'); window.addEventListener('hashchange', f); return () => window.removeEventListener('hashchange', f) }, [])
   // somente consulta: a página inteira (inclusive as janelas abertas fora da área das telas) esconde o que lança, altera,
   // exclui ou envia arquivo — tudo o que leva a marca data-grava; ver styles.css. Quem recusa a gravação é o banco.
-  // Ao criar um botão, ligação ou rótulo que grava, ponha data-grava; em campo que grava sem botão, data-edita.
+  // Ao criar um botão, ligação ou rótulo que grava, ponha data-grava; em campo de lançamento fora de <form>, data-edita.
   const soConsulta = !!app?.eu?.somente_consulta && !app?.eu?.super
   useEffect(() => { const raiz = document.documentElement; raiz.classList.toggle('so-consulta', soConsulta); if (!soConsulta) return
-    // os campos que gravam sozinhos ao mudar ou ao sair (data-edita) e os envios de arquivo ficam desativados: o valor continua
-    // à vista, só não se altera. Vale também para o que entrar na tela depois e para o que a própria tela reativar.
-    const travar = () => document.querySelectorAll('[data-edita]:not(:disabled), input[type="file"]:not(:disabled)').forEach((c) => { c.disabled = true })
+    // ficam desativados, com o valor à vista: os campos marcados com data-edita (os que gravam sozinhos e os dos formulários
+    // abertos na tela), os envios de arquivo e todos os campos de um <form> que tenha botão de gravar (data-grava).
+    // Vale também para o que entrar na tela depois e para o que a própria tela reativar. Filtros e períodos não levam marca.
+    const desativa = (c) => { c.disabled = true }
+    const travar = () => { document.querySelectorAll('[data-edita]:not(:disabled), input[type="file"]:not(:disabled)').forEach(desativa)
+      document.querySelectorAll('form').forEach((f) => f.querySelector('[data-grava]') && f.querySelectorAll('input:not(:disabled), select:not(:disabled), textarea:not(:disabled)').forEach(desativa)) }
     const olho = new MutationObserver(travar); travar(); olho.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled'] })
     return () => { olho.disconnect(); raiz.classList.remove('so-consulta') } }, [soConsulta])
 
@@ -393,7 +396,7 @@ export default function App() {
               : 'Sem internet. As telas do seu perfil precisam de conexão: o que for digitado agora não será gravado.'}</div>}
           <div className="conteudo">
             <div className="so-impressao"><b>EAR · DAS Engenharia</b> · {atual.nome}{obraReal ? ` · ${obra.codigo} · ${obra.nome}` : ''} · emitido em {new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' })}</div>
-            {consulta && <div className="aviso nao-imprime" role="status"><b>Acesso somente de consulta.</b> Você vê as informações das telas liberadas, mas não lança nem altera; por isso os botões de lançar, editar e excluir não aparecem. Quem define o nível é a presidência ou a diretoria, em “Usuários e acessos”.</div>}
+            {consulta && <div className="aviso nao-imprime" role="status"><b>Acesso somente de consulta.</b> Você vê as informações das telas liberadas, mas não lança nem altera; por isso os botões de lançar, editar e excluir não aparecem e os campos de lançamento ficam travados. Quem define o nível é a presidência ou a diretoria, em “Usuários e acessos”.</div>}
             {semObra && telaDeObra && (p === 'diretor' && atual.id === 'painel' ? <><PrimeiraObra tela={atual} /><Inicio /></> : <SemObra tela={atual} total={p === 'diretor'} key={atual.id} />)}
             <Limite chave={(obra?.id || '') + atual.id}><C key={(obra?.id || '') + atual.id} /></Limite>
           </div>

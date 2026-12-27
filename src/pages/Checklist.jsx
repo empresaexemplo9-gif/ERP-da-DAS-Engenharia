@@ -109,13 +109,13 @@ function Ficha({ id, equips, onClose }) {
           <button data-grava className="sec" onClick={() => { enviou(); navigator.clipboard?.writeText(link).then(() => avisar('Link copiado. O envio ficou registrado.', 'ok')) }}>Copiar link</button><a data-grava className="botao" href={mailto} onClick={enviou}>Abrir e-mail{destino ? ' para ' + destino : ''}</a><button data-grava className="sec" onClick={emailAuto} title="Envia pelo servidor, quando o serviço de e-mail da empresa estiver configurado">Enviar e-mail automático</button></div></div>}
       {ent && <p className="aviso">Comparação com a entrada de {dataBR(ent.data_hora)}: horímetro {num(ent.medidor)} → {c.medidor ?? '?'}{c.medidor != null && c.medidor !== '' ? ` (${num(c.medidor - ent.medidor)} h ou km)` : ''} · tanque {ent.tanque} → {c.tanque || '?'}. Avarias novas viram ocorrência.</p>}
       <div className="form">
-        <label><span>Horímetro / odômetro *</span><input type="number" step="any" disabled={!edita} value={c.medidor ?? ''} onChange={(e) => setC({ ...c, medidor: e.target.value })} /></label>
-        <label><span>Leitura final (quando o checklist cobre um deslocamento ou teste)</span><input type="number" step="any" disabled={!edita} value={c.medidor_fim ?? ''} onChange={(e) => setC({ ...c, medidor_fim: e.target.value })} /></label>
-        <label><span>Tanque {c.tipo !== 'diario' && '*'}</span><select disabled={!edita} value={c.tanque || ''} onChange={(e) => setC({ ...c, tanque: e.target.value })}><option value="">—</option>{TANQUE.map((t) => <option key={t}>{t}</option>)}</select></label>
-        {c.tipo !== 'diario' && <label><span>{c.tipo === 'entrada' ? 'De onde veio *' : 'Para onde vai *'}</span><input disabled={!edita} value={c.origem_destino || ''} onChange={(e) => setC({ ...c, origem_destino: e.target.value })} /></label>}
-        <label><span>Operador</span><input disabled={!edita} value={c.operador || ''} onChange={(e) => setC({ ...c, operador: e.target.value })} /></label>
+        <label><span>Horímetro / odômetro *</span><input data-edita type="number" step="any" disabled={!edita} value={c.medidor ?? ''} onChange={(e) => setC({ ...c, medidor: e.target.value })} /></label>
+        <label><span>Leitura final (quando o checklist cobre um deslocamento ou teste)</span><input data-edita type="number" step="any" disabled={!edita} value={c.medidor_fim ?? ''} onChange={(e) => setC({ ...c, medidor_fim: e.target.value })} /></label>
+        <label><span>Tanque {c.tipo !== 'diario' && '*'}</span><select data-edita disabled={!edita} value={c.tanque || ''} onChange={(e) => setC({ ...c, tanque: e.target.value })}><option value="">—</option>{TANQUE.map((t) => <option key={t}>{t}</option>)}</select></label>
+        {c.tipo !== 'diario' && <label><span>{c.tipo === 'entrada' ? 'De onde veio *' : 'Para onde vai *'}</span><input data-edita disabled={!edita} value={c.origem_destino || ''} onChange={(e) => setC({ ...c, origem_destino: e.target.value })} /></label>}
+        <label><span>Operador</span><input data-edita disabled={!edita} value={c.operador || ''} onChange={(e) => setC({ ...c, operador: e.target.value })} /></label>
         {Object.keys(c.acessorios || {}).length > 0 && <fieldset className="cheio"><legend>Acessórios que {c.tipo === 'saida' ? 'saíram' : 'vieram'} com o equipamento</legend><div className="linha">
-          {Object.keys(c.acessorios).map((a) => <label key={a} style={{ flexDirection: 'row', gap: 6 }}><input type="checkbox" disabled={!edita} checked={!!c.acessorios[a]} onChange={(e) => setC({ ...c, acessorios: { ...c.acessorios, [a]: e.target.checked } })} />{a}</label>)}</div></fieldset>}
+          {Object.keys(c.acessorios).map((a) => <label key={a} style={{ flexDirection: 'row', gap: 6 }}><input data-edita type="checkbox" disabled={!edita} checked={!!c.acessorios[a]} onChange={(e) => setC({ ...c, acessorios: { ...c.acessorios, [a]: e.target.checked } })} />{a}</label>)}</div></fieldset>}
       </div>
       {c.tipo !== 'diario' && <><h4>Fotos {edita && faltaFoto.length > 0 ? <Selo tom="alerta">faltam {faltaFoto.length} obrigatórias</Selo> : <Selo tom="ok">{fotos.length} foto(s)</Selo>}</h4>
         <div className="fotos">{FOTOS.map(([t, l]) => { const fs = fotos.filter((f) => f.tipo === t)
@@ -126,13 +126,13 @@ function Ficha({ id, equips, onClose }) {
       <div className="rolagem"><table><tbody>
         {grupos.flatMap((g) => [<tr key={g} className="nivel1"><td colSpan="4">{g}</td></tr>, ...resp.filter((r) => r.grupo === g).map((r) => <tr key={r.item_id} className={r.resposta === 'nao_ok' ? 'chk-ruim' : ''}>
           <td>{r.descricao}</td>
-          <td style={{ whiteSpace: 'nowrap' }}>{[['ok', 'OK'], ['nao_ok', 'NÃO OK'], ['na', 'NÃO APLICA']].map(([v, l]) => <label key={v} className={'opcao ' + v + (r.resposta === v ? ' sel' : '')}><input type="radio" name={'r' + r.item_id} disabled={!edita} checked={r.resposta === v} onChange={() => setR(r.item_id, 'resposta', v)} aria-label={`${l}: ${r.descricao}`} />{l}</label>)}</td>
-          <td><input type="text" style={{ textAlign: 'left', minWidth: 150 }} placeholder="Observação" disabled={!edita} value={r.obs || ''} onChange={(e) => setR(r.item_id, 'obs', e.target.value)} aria-label={'Observação: ' + r.descricao} /></td>
+          <td style={{ whiteSpace: 'nowrap' }}>{[['ok', 'OK'], ['nao_ok', 'NÃO OK'], ['na', 'NÃO APLICA']].map(([v, l]) => <label key={v} className={'opcao ' + v + (r.resposta === v ? ' sel' : '')}><input data-edita type="radio" name={'r' + r.item_id} disabled={!edita} checked={r.resposta === v} onChange={() => setR(r.item_id, 'resposta', v)} aria-label={`${l}: ${r.descricao}`} />{l}</label>)}</td>
+          <td><input data-edita type="text" style={{ textAlign: 'left', minWidth: 150 }} placeholder="Observação" disabled={!edita} value={r.obs || ''} onChange={(e) => setR(r.item_id, 'obs', e.target.value)} aria-label={'Observação: ' + r.descricao} /></td>
           <td className="acoes">{r.foto_path && <button className="link" onClick={() => abrirFoto(r.foto_path)}>ver foto</button>}
             {edita && r.resposta === 'nao_ok' && <input type="file" accept="image/*" capture="environment" style={{ maxWidth: 190 }} aria-label={'Foto do item: ' + r.descricao} onChange={(e) => { subir(e.target.files[0], 'item', r.item_id); e.target.value = '' }} />}
             {r.resposta === 'nao_ok' && !r.foto_path && <Selo tom="ruim">exige foto</Selo>}</td></tr>)])}
       </tbody></table></div>
-      <label className="form"><span className="nota">Outras observações</span><textarea className="cheio" disabled={!edita} value={c.obs || ''} onChange={(e) => setC({ ...c, obs: e.target.value })} /></label>
+      <label className="form"><span className="nota">Outras observações</span><textarea data-edita className="cheio" disabled={!edita} value={c.obs || ''} onChange={(e) => setC({ ...c, obs: e.target.value })} /></label>
       {edita && <div className="linha" style={{ alignItems: 'flex-start', gap: 24 }}>
         <div><h4>Assinatura de quem fez o checklist{c.tipo !== 'diario' ? ' *' : ''}</h4><Assinatura onPronto={(cv) => (assin.current = cv)} /></div>
         <div><h4>Assinatura do operador ou motorista{c.tipo !== 'diario' ? ' *' : ''}</h4><Assinatura onPronto={(cv) => (assinOp.current = cv)} /></div></div>}

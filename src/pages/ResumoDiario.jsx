@@ -79,16 +79,16 @@ export default function ResumoDiario() {
       <section className="bloco"><div className="bloco-topo"><h3>Diário de obra · {dataBR(dia)}</h3>{escreve && !fechado && <button data-grava onClick={salvarDiario} disabled={!sujo && !!V.diario}>{V.diario ? 'Salvar diário' : 'Lançar diário'}</button>}</div>
         {V.folga && <p className="aviso">Dia dentro da folga de pagamento cadastrada: {V.folga}.</p>}
         <div className="form">
-          <label><span>Condição de trabalho</span><select disabled={!escreve || fechado} value={di.condicao} onChange={(e) => campo('condicao', e.target.value)} aria-label="Condição de trabalho">{Object.entries(COND).map(([k, [l]]) => <option key={k} value={k}>{l}</option>)}</select></label>
-          <label><span>Dia programado</span><select disabled={!escreve || fechado || di.condicao === 'folga'} value={di.condicao === 'folga' ? 'nao' : di.programado ? 'sim' : 'nao'} onChange={(e) => campo('programado', e.target.value === 'sim')} aria-label="Dia programado"><option value="sim">Sim</option><option value="nao">Não</option></select>
+          <label><span>Condição de trabalho</span><select data-edita disabled={!escreve || fechado} value={di.condicao} onChange={(e) => campo('condicao', e.target.value)} aria-label="Condição de trabalho">{Object.entries(COND).map(([k, [l]]) => <option key={k} value={k}>{l}</option>)}</select></label>
+          <label><span>Dia programado</span><select data-edita disabled={!escreve || fechado || di.condicao === 'folga'} value={di.condicao === 'folga' ? 'nao' : di.programado ? 'sim' : 'nao'} onChange={(e) => campo('programado', e.target.value === 'sim')} aria-label="Dia programado"><option value="sim">Sim</option><option value="nao">Não</option></select>
             <small>Base dos dias trabalhados e da média por dia trabalhado.</small></label>
-          <label><span>Clima</span><select disabled={!escreve || fechado} value={di.clima} onChange={(e) => campo('clima', e.target.value)} aria-label="Clima"><option value="">—</option>{Object.entries(CLIMA).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
-          <label><span>Chuva (mm)</span><input type="number" step="any" min="0" disabled={!escreve || fechado} value={di.chuva_mm} onChange={(e) => campo('chuva_mm', e.target.value)} aria-label="Chuva em milímetros" /></label>
-          <label><span>Efetivo presente</span><input type="number" min="0" disabled={!escreve || fechado} value={di.efetivo} placeholder={V.efetivo_ponto ? V.efetivo_ponto + ' no ponto' : ''} onChange={(e) => campo('efetivo', e.target.value)} aria-label="Efetivo presente" />
+          <label><span>Clima</span><select data-edita disabled={!escreve || fechado} value={di.clima} onChange={(e) => campo('clima', e.target.value)} aria-label="Clima"><option value="">—</option>{Object.entries(CLIMA).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
+          <label><span>Chuva (mm)</span><input data-edita type="number" step="any" min="0" disabled={!escreve || fechado} value={di.chuva_mm} onChange={(e) => campo('chuva_mm', e.target.value)} aria-label="Chuva em milímetros" /></label>
+          <label><span>Efetivo presente</span><input data-edita type="number" min="0" disabled={!escreve || fechado} value={di.efetivo} placeholder={V.efetivo_ponto ? V.efetivo_ponto + ' no ponto' : ''} onChange={(e) => campo('efetivo', e.target.value)} aria-label="Efetivo presente" />
             <small>Em branco, o resumo usa os colaboradores com horas no ponto do dia ({num(V.efetivo_ponto, 0)}).</small></label>
-          <label><span>Motivo de parada{['parcial', 'impraticavel'].includes(di.condicao) && ' *'}</span><input disabled={!escreve || fechado} value={di.motivo_parada} onChange={(e) => campo('motivo_parada', e.target.value)} aria-label="Motivo de parada" />
+          <label><span>Motivo de parada{['parcial', 'impraticavel'].includes(di.condicao) && ' *'}</span><input data-edita disabled={!escreve || fechado} value={di.motivo_parada} onChange={(e) => campo('motivo_parada', e.target.value)} aria-label="Motivo de parada" />
             <small>Obrigatório em dia parcial ou impraticável e em dia programado sem produção.</small></label>
-          <label style={{ gridColumn: '1 / -1' }}><span>Observações do dia</span><input disabled={!escreve || fechado} value={di.obs} onChange={(e) => campo('obs', e.target.value)} aria-label="Observações do dia" /></label>
+          <label style={{ gridColumn: '1 / -1' }}><span>Observações do dia</span><input data-edita disabled={!escreve || fechado} value={di.obs} onChange={(e) => campo('obs', e.target.value)} aria-label="Observações do dia" /></label>
         </div>
         {!V.diario && <p className="nota">O diário deste dia ainda não foi lançado.</p>}</section>
 
@@ -117,7 +117,7 @@ export default function ResumoDiario() {
       <section className="bloco"><div className="bloco-topo"><h3>Observações e validação</h3>
         <div className="linha">{escreve && !fechado && <button data-grava onClick={validar}>Validar resumo</button>}{escreve && fechado && <button data-grava className="sec" onClick={reabrir}>Reabrir</button>}</div></div>
         <label className="campo-largo"><span className="nota">Observações do controller: justifique os desvios do dia (serviço abaixo do planejado, dia sem produção, ocorrência relevante).</span>
-          <textarea rows="3" disabled={!escreve || fechado} value={obs} onChange={(e) => setObs(e.target.value)} aria-label="Observações do controller" style={{ width: '100%', marginTop: 6 }} /></label>
+          <textarea data-edita rows="3" disabled={!escreve || fechado} value={obs} onChange={(e) => setObs(e.target.value)} aria-label="Observações do controller" style={{ width: '100%', marginTop: 6 }} /></label>
         <p className="nota">A validação exige o diário do dia, o motivo quando o dia programado ficou sem produção e a justificativa quando algum serviço ficou abaixo do mínimo da regra “Eficiência mínima sem justificativa” (Regras da empresa).</p></section>
 
       <section className="bloco"><div className="bloco-topo"><h3>Envio por e-mail</h3>

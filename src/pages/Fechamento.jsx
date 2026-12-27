@@ -262,7 +262,7 @@ export default function Fechamento() {
         <h4>Justificativas do mês</h4>
         {justDe(det).map((j) => <p key={j.id}><b>{j.usuario_nome}</b> em {dataHora(j.em)}: {j.texto}</p>)}
         {!justDe(det).length && <p className="nota">Nenhuma justificativa registrada.{exige(det) ? ' Esta linha exige justificativa para fechar o mês.' : ''}</p>}
-        {eh('diretor', 'engenheiro') && <div className="linha"><input style={{ flex: 1 }} placeholder="Ex.: compra acima do consumo para estoque de segurança" value={txt} onChange={(e) => setTxt(e.target.value)} aria-label="Nova justificativa" />
+        {eh('diretor', 'engenheiro') && <div className="linha"><input data-edita style={{ flex: 1 }} placeholder="Ex.: compra acima do consumo para estoque de segurança" value={txt} onChange={(e) => setTxt(e.target.value)} aria-label="Nova justificativa" />
           <button data-grava disabled={!txt.trim()} onClick={justificar}>Registrar justificativa</button></div>}
       </Modal>}
     </>
