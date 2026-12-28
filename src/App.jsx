@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, createContext, useContext } from 'react'
-import { sb, q, configurado, modoTeste, OBRA_VAZIA, definirSemObra } from './lib/sb'
+import { sb, q, configurado, modoTeste, idTeste, OBRA_VAZIA, definirSemObra } from './lib/sb'
 import { PERFIS, Erro, Avisos, Dialogos, Limite, Carregando, avisar, confirmar, senhaFraca } from './lib/util'
 import { tabelasParaExcel } from './lib/xlsx'
 import Painel from './pages/Painel'
@@ -245,7 +245,7 @@ export default function App() {
     try {
       const perfis = await q(sb.from('perfis').select('*'))
       let eu
-      if (modoTeste) { const p = await q(sb.rpc('meu_perfil')); eu = perfis.find((x) => x.perfil === p) || { perfil: p, nome: 'Teste' } }
+      if (modoTeste) { const p = await q(sb.rpc('meu_perfil')); eu = perfis.find((x) => x.user_id === idTeste) || perfis.find((x) => x.perfil === p) || { perfil: p, nome: 'Teste' } }
       else eu = perfis.find((p) => p.user_id === sessao.user.id) || { perfil: 'pendente', nome: '' }
       // o apontador recebe só o que a ficha de campo precisa (sem valores de contrato, preços ou dados de fornecedor)
       const campo = eu.perfil === 'apontador' ? await q(sb.rpc('campo_contexto')) : null

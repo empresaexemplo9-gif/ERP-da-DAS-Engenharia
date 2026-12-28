@@ -62,12 +62,28 @@ ser rebaixado.
 
 ### Superadministrador
 
-Existe uma única conta de **superadministrador**: a de quem implanta e responde pela plataforma. Ela tem acesso
-total, como a presidência e a diretoria, e nenhum outro usuário (nem quem tem acesso total) consegue rebaixar,
-bloquear ou editar essa conta; na lista de usuários ela aparece como "conta protegida".
+O **superadministrador** é o nível de quem implanta e responde pela plataforma; pode haver mais de uma conta
+nesse nível. Elas têm acesso total, como a presidência e a diretoria, e nenhum outro usuário (nem quem tem acesso
+total) consegue rebaixar, bloquear, restringir ou editar essas contas; para os demais, na lista de usuários, elas
+aparecem como "conta protegida". Entre si, um superadministrador edita os dados do outro (nome, cargo, vínculo),
+mas ninguém tira o acesso total nem põe uma conta desse nível em somente consulta.
 
-Esse nível não é dado pela tela nem por outro usuário. Ele é marcado na implantação, direto no banco
-(`update perfis set perfil = 'diretor', super = true where email = '…'`), e o banco não aceita uma segunda conta.
+Esse nível não é dado pela tela nem por outro usuário. Ele é marcado na implantação, direto no banco:
+
+- **A conta já existe:**
+  `update perfis set perfil = 'diretor', super = true, somente_consulta = false, telas_ocultas = '{}' where email = '…'`
+- **A pessoa ainda não criou a conta:** a implantação reserva o e-mail com
+  `insert into super_reservas (email_hash) values (encode(sha256(convert_to(lower('…'), 'UTF8')), 'hex'))`.
+  Fica guardado só o resumo do endereço, por 30 dias. A pessoa cria a conta na tela de entrada ("Primeiro acesso?
+  Criar conta") com esse e-mail e, ao confirmar o endereço pelo link que recebe, entra como superadministrador.
+  Antes de confirmar, é uma conta comum aguardando liberação. Quem tem acesso total recebe um aviso quando ela
+  entra, e os superadministradores veem em "Usuários e acessos" quantas reservas ainda estão abertas.
+
+A reserva só vale pela confirmação de e-mail do serviço de contas: é o clique no link recebido que prova quem é o
+dono do endereço. Por isso a conta que nasce já confirmada (criada pelo painel do serviço de contas, ou com a
+confirmação de e-mail desligada) não recebe a reserva; nesse caso, marque a conta direto, como no primeiro item.
+Oriente a pessoa a confirmar somente a conta que ela mesma criou: se chegar um e-mail de confirmação sem que ela
+tenha se cadastrado, ela não deve clicar no link, porque a senha dessa conta foi definida por outra pessoa.
 
 ### Link de criação de conta (convite)
 

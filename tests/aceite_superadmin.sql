@@ -1,5 +1,5 @@
--- Teste de aceite: superadministrador. Conta única, com acesso total, que os demais usuários com acesso total não alteram;
--- ninguém recebe esse nível pela tela, só na implantação (direto no banco).
+-- Teste de aceite: superadministrador. Conta de quem implanta e responde pela plataforma (pode haver mais de uma), com acesso
+-- total, que os demais usuários com acesso total não alteram; ninguém recebe esse nível pela tela, só na implantação (direto no banco).
 \set ON_ERROR_STOP 1
 \set QUIET 1
 \o /dev/null
@@ -46,7 +46,7 @@ select pg_temp.confere(not sou_super(), 'outro setor não é superadministrador'
 set role anon;
 select pg_temp.deve_falhar('select sou_super()', 'visitante sem login consultar');
 
--- superadministrador: edita os próprios dados, continua com acesso total e é o único
+-- superadministrador: edita os próprios dados e continua com acesso total
 select pg_temp.como(:'s');
 select pg_temp.confere(sou_super() and meu_perfil() = 'diretor', 'superadministrador tem acesso total');
 select usuario_definir(:'s', 'diretor', 'Super Renomeado', '{}', 'Responsável pela plataforma');
@@ -56,9 +56,27 @@ select usuario_definir(:'d', 'financeiro', 'Diretor Comum', '{}');
 select pg_temp.confere((select perfil = 'financeiro' from perfis where user_id = :'d'), 'superadministrador define o acesso de qualquer outra conta, inclusive de quem tinha acesso total');
 select usuario_definir(:'d', 'diretor', 'Diretor Comum', '{}', 'Presidente (CEO)');
 select pg_temp.confere(to_regprocedure('usuario_super(uuid, boolean)') is null, 'não existe caminho pela tela para marcar outro superadministrador');
+
+-- mais de um superadministrador: a implantação marca outra conta, sempre direto no banco e só em quem tem acesso total
 reset role;
-select pg_temp.deve_falhar(format('update perfis set super = true where user_id = %L', :'d'), 'segunda conta de superadministrador, mesmo direto no banco');
-select pg_temp.confere((select count(*) = 1 from perfis where super), 'há uma única conta de superadministrador');
+select pg_temp.deve_falhar(format('update perfis set super = true where user_id = %L', :'e'), 'marcar superadministrador em conta sem acesso total');
+update perfis set super = true where user_id = :'d';
+select pg_temp.confere((select count(*) = 2 from perfis where super), 'a implantação marca uma segunda conta de superadministrador');
+select pg_temp.como(:'d');
+select pg_temp.confere(sou_super() and meu_perfil() = 'diretor', 'a segunda conta também é superadministrador, com acesso total');
+select usuario_definir(:'s', 'diretor', 'Super Editado', '{}', 'Responsável');
+select pg_temp.confere((select super and perfil = 'diretor' and nome = 'Super Editado' from perfis where user_id = :'s'), 'um superadministrador edita os dados de outro, que continua marcado');
+select pg_temp.deve_falhar(format('select usuario_definir(%L, ''engenheiro'', ''Super Editado'', ''{}'')', :'s'), 'um superadministrador tirar o acesso total de outro');
+select pg_temp.deve_falhar(format('select usuario_nivel(%L, true, ''{}'')', :'s'), 'um superadministrador pôr outro em somente consulta');
+select pg_temp.deve_falhar(format('select usuario_nivel(%L, false, array[''painel''])', :'s'), 'um superadministrador ocultar telas de outro');
+select usuario_definir(:'e', 'diretor', 'Diretor Novo', '{}');
+select pg_temp.como(:'e');
+select pg_temp.confere(not sou_super() and meu_perfil() = 'diretor', 'quem recebe acesso total pela tela não vira superadministrador');
+select pg_temp.deve_falhar(format('select usuario_definir(%L, ''diretor'', ''Outro nome'', ''{}'')', :'s'), 'diretor comum editar a primeira conta de superadministrador');
+select pg_temp.deve_falhar(format('select usuario_definir(%L, ''financeiro'', ''Diretor Comum'', ''{}'')', :'d'), 'diretor comum rebaixar a segunda conta de superadministrador');
+select pg_temp.deve_falhar(format('select usuario_nivel(%L, true, ''{}'')', :'d'), 'diretor comum restringir a segunda conta de superadministrador');
+reset role;
+select pg_temp.confere((select count(*) = 2 from perfis where super), 'continuam duas contas de superadministrador');
 reset role;
 \o
 \echo 'ACEITE SUPERADMIN: TODOS OS TESTES PASSARAM'

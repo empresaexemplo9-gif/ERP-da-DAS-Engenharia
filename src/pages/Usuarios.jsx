@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { sb, q, todos } from '../lib/sb'
-import { useDados, Erro, Modal, PERFIS, Selo, dataHora } from '../lib/util'
+import { useDados, Erro, Modal, PERFIS, Selo, dataHora, dataBR } from '../lib/util'
 import { useApp } from '../App'
 import Backup from './Backup'
 import { SETORES, QuemAlimenta, telasDoSetor } from './Inicio'
@@ -8,9 +8,10 @@ import { SETORES, QuemAlimenta, telasDoSetor } from './Inicio'
 export default function Usuarios() {
   const { obras, eu, recarregarApp, telas } = useApp()
   const { dados, erro, recarregar } = useDados(async () => {
-    const [perfis, uo, cols] = await Promise.all([q(sb.from('perfis').select('*').order('criado_em')), q(sb.from('usuario_obras').select('*')), todos(() => sb.from('colaboradores').select('id, chapa, nome, situacao').order('nome').order('id')).catch(() => [])])
+    const [perfis, uo, cols, reservas] = await Promise.all([q(sb.from('perfis').select('*').order('criado_em')), q(sb.from('usuario_obras').select('*')), todos(() => sb.from('colaboradores').select('id, chapa, nome, situacao').order('nome').order('id')).catch(() => []),
+      eu.super ? q(sb.rpc('super_reservas_abertas')).catch(() => null) : null])
     // quem aguarda liberação aparece primeiro
-    return Object.assign(perfis.map((p) => ({ ...p, obras: uo.filter((x) => x.user_id === p.user_id).map((x) => x.obra_id) })).sort((a, b) => (b.perfil === 'pendente') - (a.perfil === 'pendente')), { cols })
+    return Object.assign(perfis.map((p) => ({ ...p, obras: uo.filter((x) => x.user_id === p.user_id).map((x) => x.obra_id) })).sort((a, b) => (b.perfil === 'pendente') - (a.perfil === 'pendente')), { cols, reservas })
   }, [])
   const [ed, setEd] = useState(null); const [err, setErr] = useState(null)
   const pend = (dados || []).filter((u) => u.perfil === 'pendente').length
@@ -28,7 +29,8 @@ export default function Usuarios() {
   return (<>
     <section className="bloco">
       <div className="bloco-topo"><h3>Usuários</h3>{pend > 0 && <Selo tom="alerta">{pend} aguardando liberação</Selo>}</div>
-      <p className="nota">Cada pessoa cria a própria conta na tela de entrada (“Criar conta”) e fica aguardando até alguém com acesso total definir o setor e as obras. Presidência, diretoria e financeiro veem todas as obras; os demais, só as obras marcadas. Para cada pessoa, quem tem acesso total define o setor, as obras, as telas que ela vê e se ela edita ou só consulta. A conta de superadministrador é única, tem acesso total e nenhum outro usuário altera o acesso dela.</p>
+      <p className="nota">Cada pessoa cria a própria conta na tela de entrada (“Criar conta”) e fica aguardando até alguém com acesso total definir o setor e as obras. Presidência, diretoria e financeiro veem todas as obras; os demais, só as obras marcadas. Para cada pessoa, quem tem acesso total define o setor, as obras, as telas que ela vê e se ela edita ou só consulta. As contas de superadministrador têm acesso total e só outro superadministrador altera os dados delas; esse nível é dado na implantação, não pela tela.</p>
+      {dados?.reservas?.abertas > 0 && <p className="aviso" role="status"><b>{dados.reservas.abertas} conta(s) de superadministrador reservada(s)</b>, aguardando a criação da conta. O nível entra sozinho quando a pessoa cria a conta com o e-mail reservado, em “Primeiro acesso? Criar conta”, e confirma o endereço pelo e-mail que recebe. A reserva vale até {dataBR(String(dados.reservas.expira_em).slice(0, 10))}.</p>}
       <Erro msg={erro} />
       <div className="rolagem"><table><thead><tr><th>Nome</th><th>E-mail</th><th>Setor</th><th>Obras</th><th>Criado em</th><th /></tr></thead><tbody>
         {dados?.map((u) => <tr key={u.user_id}><td>{u.nome || '—'}{u.cargo ? <><br /><small>{u.cargo}</small></> : null}</td><td>{u.email}</td>
@@ -44,7 +46,7 @@ export default function Usuarios() {
           <label className="cheio"><span>Setor (define as telas que a pessoa enxerga e alimenta)</span><select value={ed.super ? 'diretor' : ed.perfil} disabled={!!ed.super} onChange={(e) => setEd({ ...ed, perfil: e.target.value })}>
             <option value="pendente">Sem acesso (aguardando liberação)</option>
             {Object.keys(SETORES).map((v) => <option key={v} value={v}>{SETORES[v].nome}{v === 'diretor' ? ' · acesso total' : ''}</option>)}</select>
-            <small>{ed.super ? 'A conta de superadministrador tem sempre acesso total.' : ed.perfil === 'pendente' ? 'A pessoa entra, mas não vê nenhuma tela.' : SETORES[ed.perfil]?.o_que}</small></label>
+            <small>{ed.super ? 'Uma conta de superadministrador tem sempre acesso total.' : ed.perfil === 'pendente' ? 'A pessoa entra, mas não vê nenhuma tela.' : SETORES[ed.perfil]?.o_que}</small></label>
           <label className="cheio"><span>Funcionário (cadastro de pessoal)</span><select value={ed.colaborador_id || ''} onChange={(e) => setEd({ ...ed, colaborador_id: e.target.value || null })}><option value="">— sem vínculo —</option>{(dados.cols || []).map((c) => <option key={c.id} value={c.id}>{c.chapa ? c.chapa + ' · ' : ''}{c.nome}{c.situacao === 'desligado' ? ' (desligado)' : ''}</option>)}</select>
             <small>Liga o usuário à pessoa do cadastro. Com a regra “tirar o acesso quando o funcionário é desligado”, o desligamento bloqueia este usuário.</small></label>
           {!ed.super && ed.user_id !== eu.user_id && ed.perfil !== 'pendente' && <>

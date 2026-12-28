@@ -6,6 +6,8 @@ const devJwt = import.meta.env.VITE_DEV_JWT // só em teste local, nunca em prod
 
 export const configurado = Boolean(url && key)
 export const modoTeste = Boolean(devJwt)
+// em teste local, a conta é a do token: com mais de uma conta de acesso total, o setor sozinho não diz quem está usando
+export const idTeste = (() => { try { return JSON.parse(atob(devJwt.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).sub || null } catch { return null } })()
 
 // Enquanto a pessoa não tem obra (nenhuma cadastrada, ou nenhuma liberada para ela), as telas de obra abrem com uma obra
 // em branco, de identificador fixo, para mostrarem as abas e as ferramentas. Nada é gravado nessa obra: a guarda abaixo
