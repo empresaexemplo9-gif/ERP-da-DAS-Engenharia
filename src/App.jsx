@@ -3,42 +3,67 @@ import { sb, q, configurado, modoTeste, idTeste, OBRA_VAZIA, definirSemObra } fr
 import { PERFIS, Erro, Avisos, Dialogos, Limite, Carregando, avisar, confirmar, senhaFraca } from './lib/util'
 import { tabelasParaExcel } from './lib/xlsx'
 import Painel from './pages/Painel'
-import Cadastros from './pages/Cadastros'
-import Contrato from './pages/Contrato'
-import Planejamento from './pages/Planejamento'
-import Producao from './pages/Producao'
-import ResumoDiario from './pages/ResumoDiario'
 import Requisicoes from './pages/Requisicoes'
-import Equipamentos from './pages/Equipamentos'
-import Compras from './pages/Compras'
-import Medicoes from './pages/Medicoes'
-import OutrosCustos from './pages/OutrosCustos'
 import { PortaDuasEtapas, DuasEtapas, NovaSenha } from './lib/DuasEtapas'
-import Regras from './pages/Regras'
-import Terceiros from './pages/Terceiros'
-import Fechamento from './pages/Fechamento'
-import Projecao from './pages/Projecao'
-import Colaboradores from './pages/Colaboradores'
-import Ponto from './pages/Ponto'
-import Folha from './pages/Folha'
-import Alimentacao from './pages/Alimentacao'
-import Dgp from './pages/Dgp'
-import Eventos from './pages/Eventos'
 import Fichas from './pages/Fichas'
-import Estoque from './pages/Estoque'
-import Financeiro from './pages/Financeiro'
-import Relatorios from './pages/Relatorios'
-import Contabil from './pages/Contabil'
-import Impostos from './pages/Impostos'
-import Validar from './pages/Validar'
-import AssinarMedicao from './pages/AssinarMedicao'
-import Usuarios from './pages/Usuarios'
-import Auditoria from './pages/Auditoria'
 import Campo from './pages/Campo'
-import Integracoes from './pages/Integracoes'
 import Inicio, { PrimeiraObra, SemObra, SETORES } from './pages/Inicio'
 import { vigiarListasVazias } from './lib/listasVazias'
 import { usuarioGuardado, lerPacote, montarPacote, apagarPacote, sincronizar, pendentes, aoMudarFila, semRede, temCampo } from './lib/campo'
+
+// Cada tela é baixada quando é aberta pela primeira vez, para a entrada do sistema ficar leve (pesa no celular e no sinal fraco).
+// Ficam no pacote inicial o painel, os primeiros passos e o que o modo sem internet usa (campo, fichas e requisições).
+// Se o arquivo não vier: com uma versão nova publicada e a página antiga aberta, o arquivo antigo já saiu do ar, então a
+// página é recarregada uma vez; sem internet, aparece o aviso com "Tentar de novo".
+const guarda = { get: () => { try { return sessionStorage.getItem('ear-recarga') } catch { return '1' } }, set: (v) => { try { v ? sessionStorage.setItem('ear-recarga', '1') : sessionStorage.removeItem('ear-recarga') } catch { /* sem armazenamento */ } } }
+function sobDemanda(carrega) {
+  let C = null
+  return function TelaSobDemanda(props) {
+    const [estado, setEstado] = useState(C ? 'ok' : 'carregando')
+    useEffect(() => {
+      if (estado !== 'carregando') return
+      let vivo = true
+      carrega().then((m) => { C = m.default; guarda.set(false); vivo && setEstado('ok') }, () => {
+        if (navigator.onLine && !guarda.get()) { guarda.set(true); location.reload(); return }
+        vivo && setEstado('erro') })
+      return () => { vivo = false }
+    }, [estado])
+    if (C) return <C {...props} />
+    if (estado === 'erro') return <div className="bloco"><h3>Não foi possível abrir esta tela</h3>
+      <p className="nota">O sistema não conseguiu baixar esta tela. Confira a internet e tente de novo; nada do que já foi gravado se perde.</p>
+      <div className="linha"><button onClick={() => setEstado('carregando')}>Tentar de novo</button><button className="sec" onClick={() => location.reload()}>Recarregar a página</button></div></div>
+    return <Carregando />
+  }
+}
+const Cadastros = sobDemanda(() => import('./pages/Cadastros'))
+const Contrato = sobDemanda(() => import('./pages/Contrato'))
+const Planejamento = sobDemanda(() => import('./pages/Planejamento'))
+const Producao = sobDemanda(() => import('./pages/Producao'))
+const ResumoDiario = sobDemanda(() => import('./pages/ResumoDiario'))
+const Equipamentos = sobDemanda(() => import('./pages/Equipamentos'))
+const Compras = sobDemanda(() => import('./pages/Compras'))
+const Medicoes = sobDemanda(() => import('./pages/Medicoes'))
+const OutrosCustos = sobDemanda(() => import('./pages/OutrosCustos'))
+const Regras = sobDemanda(() => import('./pages/Regras'))
+const Terceiros = sobDemanda(() => import('./pages/Terceiros'))
+const Fechamento = sobDemanda(() => import('./pages/Fechamento'))
+const Projecao = sobDemanda(() => import('./pages/Projecao'))
+const Colaboradores = sobDemanda(() => import('./pages/Colaboradores'))
+const Ponto = sobDemanda(() => import('./pages/Ponto'))
+const Folha = sobDemanda(() => import('./pages/Folha'))
+const Alimentacao = sobDemanda(() => import('./pages/Alimentacao'))
+const Dgp = sobDemanda(() => import('./pages/Dgp'))
+const Eventos = sobDemanda(() => import('./pages/Eventos'))
+const Estoque = sobDemanda(() => import('./pages/Estoque'))
+const Financeiro = sobDemanda(() => import('./pages/Financeiro'))
+const Relatorios = sobDemanda(() => import('./pages/Relatorios'))
+const Contabil = sobDemanda(() => import('./pages/Contabil'))
+const Impostos = sobDemanda(() => import('./pages/Impostos'))
+const Validar = sobDemanda(() => import('./pages/Validar'))
+const AssinarMedicao = sobDemanda(() => import('./pages/AssinarMedicao'))
+const Usuarios = sobDemanda(() => import('./pages/Usuarios'))
+const Auditoria = sobDemanda(() => import('./pages/Auditoria'))
+const Integracoes = sobDemanda(() => import('./pages/Integracoes'))
 
 // quem chega pelo link de redefinição de senha do e-mail (o endereço traz a marca antes de a sessão ser montada)
 // link de criação de conta enviado por quem tem acesso total: #convite=<código>

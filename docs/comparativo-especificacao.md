@@ -24,6 +24,8 @@ Em 24/12/2026 os 12 módulos foram ensaiados pelas telas a partir do sistema vaz
 As telas foram abertas num navegador local com a obra fictícia DEMO-001; a função das fotos do checklist foi chamada já publicada; o site publicado não foi aberto nesta revisão, e parte das telas só foi conferida por compilação
 (os casos estão indicados em cada lote de `revisao-especificacao.md`).
 
+Em 31/12/2026 foi feito um diagnóstico geral do que está publicado, com nova comparação contra os dois documentos; a posição acima não mudou (nenhum ponto em aberto sem dependência do cliente). O diagnóstico, as melhorias aplicadas (telas baixadas sob demanda e migração 0155) e as recomendações estão na seção "Diagnóstico e melhorias (31/12/2026)" de `comparativo-funcionalidades-necessarias.md`.
+
 ## Ensaio pelas telas a partir do sistema vazio (24/12/2026)
 
 Os 12 módulos foram percorridos pelas telas, na ordem do roteiro da especificação, numa cópia local do sistema com o mesmo código e as

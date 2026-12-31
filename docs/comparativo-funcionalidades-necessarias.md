@@ -416,3 +416,52 @@ Conferência completa do que está publicado, sem carregar nenhum dado em produ�
 
 - Entrada com as contas reais no site publicado (as senhas são dos usuários) e o uso com dados reais, que são lançados pela própria empresa.
 - Envio real de e-mail, remessa e retorno bancário e leitura de foto por IA, que dependem das chaves e homologações da empresa listadas em `docs/definicoes-pendentes-cliente.md`.
+
+## Diagnóstico e melhorias (31/12/2026)
+
+Análise do que está publicado (banco, registros de erro, avisos do verificador do serviço de banco, cópias de segurança, site e código), nova comparação com os dois documentos do cliente e aplicação das melhorias que não dependem da empresa. Nenhum dado foi carregado em produção.
+
+### Diagnóstico
+
+| Frente | O que foi encontrado | Situação |
+|---|---|---|
+| Funcionamento | Nenhuma resposta de erro da API, do banco ou da entrada nas últimas 72 horas. Backup diário e resumo diário: 14 execuções em 7 dias, nenhuma falha. No uso real de 30/12, feito de um celular, 192 chamadas responderam em 103 ms na média e 640 ms no pior caso. | Sem defeito |
+| Banco | 147 tabelas, todas com regra de acesso por linha; 432 funções; 322 gatilhos ativos; 25,9 MB. O verificador do serviço apontava 15 funções sem caminho de busca fixo, 19 chaves estrangeiras sem índice e funções de gatilho com permissão de execução para visitante (19) e para usuário (54). | Corrigido (migração 0155) |
+| Acesso | Das cerca de 270 funções privilegiadas que um usuário pode chamar, 53 não trazem a conferência de setor no próprio corpo. Foram classificadas uma a uma pelo que devolvem e pelas tabelas que tocam: 6 são das páginas públicas (checklist do dono, convite, assinatura da medição, recebimento das integrações); 15 de relatório e as 4 que gravam conferem o setor por função interna (o corpo destas foi lido); as demais devolvem um único valor de cálculo (percentual de imposto, cubagem, período do ponto, regra) a partir do identificador interno do registro e não listam nada. Risco baixo; nada foi alterado. Uma conta que aguarda liberação foi testada nas 155 tabelas e visões: enxerga só a própria linha de perfil e o próprio vínculo. | Sem defeito |
+| Site | A entrada baixava um arquivo único de 1,6 MB (449 KB transferidos) com as 32 telas, mesmo para quem usa uma só. | Corrigido (telas sob demanda) |
+| Celular | 34 telas, 96 abas e 61 janelas de lançamento conferidas em 390 px de largura, nos perfis diretor e apontador: nenhum corte lateral. | Sem defeito |
+| Alimentação | 3 contas (2 superadministradores) e 2 reservas de superadministrador abertas; nenhuma obra, colaborador ou fornecedor cadastrado. A plataforma ainda não começou a ser alimentada pela empresa. | Depende da empresa |
+
+### Melhorias aplicadas
+
+1. **Telas baixadas quando são abertas.** A entrada passa a baixar 658 KB (cerca de 190 KB transferidos, 58% a menos) com o painel, os primeiros passos e o que o uso sem internet precisa (campo, fichas e requisições); as outras 29 telas ficam em arquivos próprios de 2 a 105 KB, baixados na primeira vez em que a tela é aberta. O aplicativo instalado continua guardando todos os arquivos da versão, então qualquer tela abre sem internet depois da primeira visita. Quando uma versão nova é publicada com a página antiga aberta, a página recarrega sozinha uma única vez; sem internet, aparece o aviso com "Tentar de novo".
+2. **Higiene do banco (migração 0155).** Índice nas 19 chaves estrangeiras que não tinham; caminho de busca fixo nas 15 funções que faltavam; retirada da permissão de execução das 88 funções de gatilho para visitante, usuário e público (o gatilho dispara do mesmo jeito, quem o dispara é o banco). No verificador do serviço: funções sem caminho fixo de 15 para 0; chaves sem índice de 19 para 0; funções privilegiadas executáveis por visitante de 24 para 7 (as 7 públicas de propósito); por usuário de 322 para 270.
+3. **Teste de aceite permanente** (`tests/aceite_higiene_banco.sql`): toda tabela tem regra de acesso por linha, toda chave estrangeira tem índice, toda função tem caminho de busca fixo e nenhuma função de gatilho é executável pela API. Uma migração futura que fuja disso é barrada no teste.
+
+### Comparativo com os documentos do cliente
+
+| Documento | Posição | O que falta |
+|---|---|---|
+| Funcionalidades necessárias (14 seções) | Os 13 lotes foram entregues e as 13 seções funcionais atendem pelas telas (verificação de 24/12/2026, mantida). | Envio do resumo diário pelo servidor (serviço de e-mail da empresa); leitura de foto por IA (chave da empresa); bomba, frota e balança (a empresa informar os sistemas); orçamento, previsto × gasto e projeção da seção 13.3 (regras a detalhar em reunião, como o próprio documento diz). |
+| Especificação funcional (12 módulos, 29 anexos) | 81 pontos atendidos, 11 atendidos como regra configurável, 2 em parte, nenhum em aberto, 4 dependem do cliente. | Em parte: e-mail automático ao dono do equipamento (serviço de e-mail) e senha forte conferida só na tela (política de senha do serviço). Do cliente: fichas em branco definitivas, validação do Projetado I e II com um mês real, plano de contas do contador e as definições de `docs/definicoes-pendentes-cliente.md`. |
+
+Nenhuma exigência dos dois documentos ficou sem atendimento por falta de desenvolvimento; o que falta depende de definição, chave, contratação ou homologação da empresa.
+
+### Recomendações que não foram aplicadas
+
+- **Dependem do painel dos serviços (a empresa ou a DRAP, com acesso ao painel):** cabeçalhos de segurança do site (proibição de moldura, política de referência, de permissões e de conteúdo; hoje o serviço envia só HSTS e nosniff) e tamanho mínimo e composição da senha no serviço de entrada. A proteção contra senha vazada é recurso do plano pago e não será ativada.
+- **Dependem da empresa:** serviço de e-mail próprio. O serviço padrão tem limite baixo de envios por hora; quando os acessos dos colaboradores forem criados em série, parte das confirmações pode atrasar.
+- **Para fazer com janela de teste:** troca da ferramenta de montagem do site (Vite 5 para a versão atual). Os avisos de segurança dessa ferramenta atingem só o servidor de desenvolvimento, não o site publicado.
+- **Sem ganho agora:** juntar os 102 pares de políticas de leitura e escrita e rever os índices sem uso só faz sentido com volume de dados; com o banco vazio não há o que medir.
+- **Opcional:** o esquema `arquivo_demo` (dados de demonstração guardados, 1,1 MB, fora do alcance da API) pode ser apagado quando a empresa confirmar que não precisa mais deles.
+
+### Como foi conferido
+
+- Testes de aceite do banco: 99 arquivos, todos passando sobre a cópia local com a migração 0155.
+- Telas, com Playwright: 122 telas e 323 abas nos oito perfis, sem erro de página nem resposta recusada; pacote publicado local com as 32 telas do menu abrindo, cada uma baixando o próprio arquivo, uso sem internet de uma tela ainda não aberta, arquivo ausente (uma recarga e, se continuar ausente, aviso com nova tentativa) e as duas páginas públicas.
+- Produção, depois da migração: nenhuma função de gatilho executável pela API, nenhuma função sem caminho fixo, nenhuma chave sem índice, nenhum índice inválido, 322 gatilhos ativos como antes.
+
+### Não conferido
+
+- Entrada com as contas reais no site publicado (as senhas são dos usuários) e o tempo de carregamento em celular real com sinal fraco; a redução foi medida pelo tamanho transferido.
+- Criação de conta em produção depois da migração: o disparo dos gatilhos sem a permissão de execução foi provado na cópia local, com um papel que só alcança o esquema das contas.
