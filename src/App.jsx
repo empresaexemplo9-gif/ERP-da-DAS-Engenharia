@@ -108,9 +108,16 @@ const TELAS = [
   { id: 'auditoria', grupo: 'Sistema', nome: 'Auditoria', C: Auditoria, perfis: ['diretor', 'engenheiro'] },
 ]
 
-// Ambiente visual: cada grupo do menu tem a sua foto de obra no alto da tela (as de máquina usam a própria), com uma frase do que a tela faz
-const AMBIENTE = { Obra: 'obra', Campo: 'campo', Pessoal: 'pessoal', 'Gestão': 'gestao', Sistema: 'sistema' }
-const AMBIENTE_DA_TELA = { equipamentos: 'equipamentos', integracoes: 'equipamentos' }
+// Ambiente visual: cada tela tem a sua foto de obra no alto, com uma frase do que a tela faz. Telas vizinhas no menu não repetem a imagem;
+// o ambiente do grupo vale para uma tela nova que ainda não tenha foto. As fotos ficam em src/assets/ambientes e as regras no fim do styles.css
+const AMBIENTE = { Obra: 'obra', Campo: 'producao', Pessoal: 'operarios', 'Gestão': 'dia', Sistema: 'asfalto' }
+const AMBIENTE_DA_TELA = {
+  painel: 'obra', contrato: 'estrutura', planejamento: 'horizonte',
+  producao: 'producao', resumo: 'dia', fichas: 'acabadora', campo: 'equipe', equipamentos: 'equipamentos', requisicoes: 'rolo-dia', integracoes: 'carga', compras: 'rolo', estoque: 'pista', terceiros: 'andaime', outros: 'dia',
+  colaboradores: 'operarios', ponto: 'ponto', alimentacao: 'andaime', folha: 'grua', eventos: 'guindaste', dgp: 'equipe',
+  medicoes: 'engenheiros', fechamento: 'dia', relatorios: 'guindaste', projecao: 'horizonte', financeiro: 'cidade', impostos: 'estrutura', contabil: 'grua',
+  inicio: 'asfalto', cadastros: 'estrutura', usuarios: 'engenheiros', regras: 'cidade', auditoria: 'guindaste',
+}
 const FRASES = {
   painel: 'Resultado, pendências e situação da obra num só lugar', contrato: 'Itens do contrato, revisões e saldo a executar', planejamento: 'Metas e custos previstos do ano, serviço a serviço',
   producao: 'O que foi executado na pista, dia a dia', resumo: 'O dia da obra: condição, horas, produção e ocorrências', fichas: 'As fichas de campo do apontador, conferidas antes de valer',

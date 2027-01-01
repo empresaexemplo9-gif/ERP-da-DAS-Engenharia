@@ -504,13 +504,51 @@ label[data-vazia-req]::after { color: #8a4b00; background: #fff6df; border: 1px 
    É só apresentação: quem recusa a gravação é o banco. */
 .so-consulta [data-grava], .so-consulta input[type="file"] { display: none !important; }
 
-/* ---------- ambientes: a foto de obra de cada grupo de telas (alto da tela, menu e entrada) */
+/* ---------- ambientes: a foto de obra de cada tela (alto da tela), do menu e da entrada.
+   Cada chave é um recorte 3:1; a segunda medida de --amb-pos escolhe a fatia que aparece no computador. O mapa tela → chave está em AMBIENTE_DA_TELA, no App.jsx */
 .app[data-amb="obra"] { --amb: url('./assets/ambientes/obra.webp'); --amb-pos: 100% 62%; }
-.app[data-amb="campo"] { --amb: url('./assets/ambientes/campo.webp'); --amb-pos: 100% 46%; }
+.app[data-amb="estrutura"] { --amb: url('./assets/ambientes/estrutura.webp'); --amb-pos: 100% 41%; }
+.app[data-amb="horizonte"] { --amb: url('./assets/ambientes/horizonte.webp'); --amb-pos: 100% 75%; }
+.app[data-amb="producao"] { --amb: url('./assets/ambientes/producao.webp'); --amb-pos: 100% 46%; }
+.app[data-amb="dia"] { --amb: url('./assets/ambientes/dia.webp'); --amb-pos: 100% 66%; }
+.app[data-amb="acabadora"] { --amb: url('./assets/ambientes/acabadora.webp'); --amb-pos: 100% 28%; }
+.app[data-amb="equipe"] { --amb: url('./assets/ambientes/equipe.webp'); --amb-pos: 100% 67%; }
 .app[data-amb="equipamentos"] { --amb: url('./assets/ambientes/equipamentos.webp'); --amb-pos: 100% 42%; }
-.app[data-amb="pessoal"] { --amb: url('./assets/ambientes/pessoal.webp'); --amb-pos: 100% 58%; }
-.app[data-amb="gestao"] { --amb: url('./assets/ambientes/gestao.webp'); --amb-pos: 100% 66%; }
-.app[data-amb="sistema"] { --amb: url('./assets/ambientes/sistema.webp'); --amb-pos: 100% 26%; }
+.app[data-amb="rolo-dia"] { --amb: url('./assets/ambientes/rolo-dia.webp'); --amb-pos: 100% 34%; }
+.app[data-amb="carga"] { --amb: url('./assets/ambientes/carga.webp'); --amb-pos: 100% 33%; }
+.app[data-amb="rolo"] { --amb: url('./assets/ambientes/rolo.webp'); --amb-pos: 100% 25%; }
+.app[data-amb="pista"] { --amb: url('./assets/ambientes/pista.webp'); --amb-pos: 100% 22%; }
+.app[data-amb="operarios"] { --amb: url('./assets/ambientes/operarios.webp'); --amb-pos: 100% 15%; }
+.app[data-amb="ponto"] { --amb: url('./assets/ambientes/ponto.webp'); --amb-pos: 100% 58%; }
+.app[data-amb="andaime"] { --amb: url('./assets/ambientes/andaime.webp'); --amb-pos: 100% 50%; }
+.app[data-amb="grua"] { --amb: url('./assets/ambientes/grua.webp'); --amb-pos: 100% 57%; }
+.app[data-amb="guindaste"] { --amb: url('./assets/ambientes/guindaste.webp'); --amb-pos: 100% 58%; }
+.app[data-amb="engenheiros"] { --amb: url('./assets/ambientes/engenheiros.webp'); --amb-pos: 100% 39%; }
+.app[data-amb="asfalto"] { --amb: url('./assets/ambientes/asfalto.webp'); --amb-pos: 100% 26%; }
+.app[data-amb="cidade"] { --amb: url('./assets/ambientes/cidade.webp'); --amb-pos: 100% 47%; }
+/* no celular, versões menores das mesmas fotos */
+@media (max-width: 860px) {
+  .app[data-amb="obra"] { --amb: url('./assets/ambientes/m/obra.webp'); }
+  .app[data-amb="estrutura"] { --amb: url('./assets/ambientes/m/estrutura.webp'); }
+  .app[data-amb="horizonte"] { --amb: url('./assets/ambientes/m/horizonte.webp'); }
+  .app[data-amb="producao"] { --amb: url('./assets/ambientes/m/producao.webp'); }
+  .app[data-amb="dia"] { --amb: url('./assets/ambientes/m/dia.webp'); }
+  .app[data-amb="acabadora"] { --amb: url('./assets/ambientes/m/acabadora.webp'); }
+  .app[data-amb="equipe"] { --amb: url('./assets/ambientes/m/equipe.webp'); }
+  .app[data-amb="equipamentos"] { --amb: url('./assets/ambientes/m/equipamentos.webp'); }
+  .app[data-amb="rolo-dia"] { --amb: url('./assets/ambientes/m/rolo-dia.webp'); }
+  .app[data-amb="carga"] { --amb: url('./assets/ambientes/m/carga.webp'); }
+  .app[data-amb="rolo"] { --amb: url('./assets/ambientes/m/rolo.webp'); }
+  .app[data-amb="pista"] { --amb: url('./assets/ambientes/m/pista.webp'); }
+  .app[data-amb="operarios"] { --amb: url('./assets/ambientes/m/operarios.webp'); }
+  .app[data-amb="ponto"] { --amb: url('./assets/ambientes/m/ponto.webp'); }
+  .app[data-amb="andaime"] { --amb: url('./assets/ambientes/m/andaime.webp'); }
+  .app[data-amb="grua"] { --amb: url('./assets/ambientes/m/grua.webp'); }
+  .app[data-amb="guindaste"] { --amb: url('./assets/ambientes/m/guindaste.webp'); }
+  .app[data-amb="engenheiros"] { --amb: url('./assets/ambientes/m/engenheiros.webp'); }
+  .app[data-amb="asfalto"] { --amb: url('./assets/ambientes/m/asfalto.webp'); }
+  .app[data-amb="cidade"] { --amb: url('./assets/ambientes/m/cidade.webp'); }
+}
 
 /* alto da tela: faixa escura com a foto do ambiente à direita. A parte de cima (linha do ambiente) rola com a página;
    a linha do título e das ações fica presa no alto */
