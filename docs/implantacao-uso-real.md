@@ -22,16 +22,20 @@ Antes de apagar, os dados de demonstração foram copiados para o esquema `arqui
 esquema não é usado pela plataforma e nenhum usuário o enxerga. Quando não for mais preciso:
 `drop schema arquivo_demo cascade;`.
 
-### Feriados nacionais de 2027
+### Feriados de 2027
 
-Em 01/01/2027 entraram os feriados nacionais de 2027, por `supabase/implantacao/feriados_2027.sql` (também fora das
-migrações, e sem efeito se rodar de novo). São os oito de data fixa mais a Sexta-feira Santa (26/03); o 1º de
-janeiro já constava. No ponto, feriado conta como domingo: carga zero e toda hora trabalhada é extra a 100%. A
-auditoria mostra cada um como lançado pelo sistema, com o motivo "Feriados nacionais de 2027, cadastrados na
-implantação".
+Em 01/01/2027 entraram os feriados de 2027 que valem para todas as obras, por
+`supabase/implantacao/feriados_2027.sql` (também fora das migrações, e sem efeito se rodar de novo):
+
+- **Feriados nacionais:** os oito de data fixa mais a Sexta-feira Santa (26/03); o 1º de janeiro já constava.
+- **Carnaval (08 e 09/02) e Corpus Christi (27/05):** são ponto facultativo, não feriado nacional, e entraram a
+  pedido. Se a empresa trabalhar nesses dias como dia comum, o DP exclui a linha.
+
+No ponto, feriado conta como domingo: carga zero e toda hora trabalhada é extra a 100%. A auditoria mostra cada um
+como lançado pelo sistema, com o motivo do cadastro.
 
 Ficam para o DP, em **Colaboradores e admissão → Feriados**: os feriados estaduais e municipais da cidade de cada
-obra e, se a empresa parar nesses dias, Carnaval (8 e 9/02) e Corpus Christi (27/05), que são ponto facultativo. O
+obra. A Quarta-feira de Cinzas (10/02), de meio expediente, não entrou: o cadastro não tem feriado de meio dia. O
 calendário de 2028 também precisa ser cadastrado antes da virada do ano.
 
 ## Quem alimenta o quê
