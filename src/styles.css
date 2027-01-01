@@ -503,3 +503,97 @@ label[data-vazia-req]::after { color: #8a4b00; background: #fff6df; border: 1px 
    ficam desativados pelo App.
    É só apresentação: quem recusa a gravação é o banco. */
 .so-consulta [data-grava], .so-consulta input[type="file"] { display: none !important; }
+
+/* ---------- ambientes: a foto de obra de cada grupo de telas (alto da tela, menu e entrada) */
+.app[data-amb="obra"] { --amb: url('./assets/ambientes/obra.webp'); --amb-pos: 100% 62%; }
+.app[data-amb="campo"] { --amb: url('./assets/ambientes/campo.webp'); --amb-pos: 100% 46%; }
+.app[data-amb="equipamentos"] { --amb: url('./assets/ambientes/equipamentos.webp'); --amb-pos: 100% 42%; }
+.app[data-amb="pessoal"] { --amb: url('./assets/ambientes/pessoal.webp'); --amb-pos: 100% 58%; }
+.app[data-amb="gestao"] { --amb: url('./assets/ambientes/gestao.webp'); --amb-pos: 100% 66%; }
+.app[data-amb="sistema"] { --amb: url('./assets/ambientes/sistema.webp'); --amb-pos: 100% 26%; }
+
+/* alto da tela: faixa escura com a foto do ambiente à direita. A parte de cima (linha do ambiente) rola com a página;
+   a linha do título e das ações fica presa no alto */
+.app > main > header { --amb-topo: 74px; top: calc(-1 * var(--amb-topo)); padding: calc(var(--amb-topo) + 8px) 30px 16px; color: #fff; isolation: isolate;
+  background: #000 var(--brita); -webkit-backdrop-filter: none; backdrop-filter: none; border-bottom: 0; box-shadow: 0 16px 30px -24px rgba(0,0,0,.95); }
+.app > main > header::before { content: ""; position: absolute; z-index: -1; inset: 0 0 0 auto; width: min(72%, 1120px);
+  background: linear-gradient(180deg, rgba(0,0,0,.1) 0%, rgba(0,0,0,.3) 46%, rgba(0,0,0,.8) 100%), linear-gradient(90deg, rgba(0,0,0,.6) 0%, rgba(0,0,0,0) 58%), var(--amb, none) var(--amb-pos, 100% 50%) / cover no-repeat;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0,0,0,.5) 24%, #000 50%); mask-image: linear-gradient(90deg, transparent 0%, rgba(0,0,0,.5) 24%, #000 50%); }
+.app > main > header::after { bottom: 0; height: 3px; opacity: .95; }
+/* o título fica numa linha só; se não couber ao lado das ações, elas descem para a linha de baixo */
+.app > main > header { flex-wrap: wrap; row-gap: 10px; }
+.app > main > header .titulo { flex: 1 1 auto; } .app > main > header .titulo > div { flex: 1 1 auto; }
+.app > main > header .titulo h2 { color: #fff; font-size: 27px; letter-spacing: .015em; white-space: nowrap; text-shadow: 0 1px 16px rgba(0,0,0,.7); }
+.app > main > header .titulo small { width: 0; min-width: 100%; }
+.app > main > header .obra-sel select { max-width: clamp(190px, 22vw, 320px); }
+@media (max-width: 1180px) { .app > main > header .obra-sel span { display: none; } }
+.app > main > header .titulo small { color: rgba(255,255,255,.76); text-shadow: 0 1px 10px rgba(0,0,0,.7); }
+.app > main > header .titulo-icone { color: var(--ambar); background: rgba(255,255,255,.07); box-shadow: inset 0 0 0 1px rgba(242,169,0,.5), 0 10px 20px -12px #000; }
+.app > main > header button.sec, .app > main > header .obra-sel select { color: #fff; background: rgba(10,10,10,.55); border-color: rgba(255,255,255,.24); box-shadow: 0 1px 0 rgba(255,255,255,.08) inset;
+  -webkit-backdrop-filter: blur(10px) saturate(1.3); backdrop-filter: blur(10px) saturate(1.3); }
+.app > main > header button.sec:hover, .app > main > header .obra-sel select:hover { background: rgba(34,34,34,.78); border-color: rgba(242,169,0,.75); }
+.app > main > header .obra-sel { color: rgba(255,255,255,.74); } .app > main > header .obra-sel select { color-scheme: dark; }
+.app > main > header .sino-lista { color: var(--texto); }
+
+.amb-linha { margin: 0; display: flex; align-items: center; min-width: 0; }
+.amb-linha b { flex: none; display: inline-flex; align-items: center; gap: 11px; font: 700 12px var(--titulo); letter-spacing: .22em; text-transform: uppercase; color: var(--ambar); }
+.amb-linha b::before { content: ""; width: 28px; height: 3px; border-radius: 2px; background: var(--ambar); }
+.amb-linha span { min-width: 0; color: rgba(255,255,255,.86); font-size: 14px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 1px 12px rgba(0,0,0,.85); }
+.amb-linha span::before { content: ""; display: inline-block; vertical-align: middle; width: 4px; height: 4px; border-radius: 50%; margin: 0 13px 2px; background: rgba(255,255,255,.45); }
+.app > main > header .amb-linha { position: absolute; left: 30px; right: 30px; top: 24px; }
+
+/* menu: a foto em pé no pé da barra, nascendo do preto, só como clima (o texto continua legível) */
+aside::before { content: ""; position: absolute; z-index: -1; left: 0; right: 0; bottom: 0; aspect-ratio: 528 / 702; pointer-events: none; opacity: .5;
+  background: linear-gradient(180deg, transparent 55%, rgba(0,0,0,.55) 100%), url('./assets/ambientes/menu.webp') 50% 100% / cover no-repeat;
+  -webkit-mask-image: linear-gradient(180deg, transparent 8%, rgba(0,0,0,.28) 46%, #000 88%); mask-image: linear-gradient(180deg, transparent 8%, rgba(0,0,0,.28) 46%, #000 88%); }
+.quem { background: rgba(0,0,0,.42); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border-top-color: rgba(255,255,255,.14); }
+
+/* entrada: a foto da obra ao lado do formulário; as outras telas de espera e as páginas públicas usam a mesma foto, escurecida, ao fundo */
+/* só as telas com cartão levam a foto: a espera de carregamento fica no preto, sem baixar imagem */
+.login:has(> .cartao) { background-image: linear-gradient(180deg, rgba(0,0,0,.78), rgba(0,0,0,.9)), url('./assets/ambientes/entrada.webp'); background-size: cover; background-position: 70% 50%; }
+.login::before { display: none; }
+.login.entrada { grid-template-columns: minmax(0, 1.3fr) minmax(430px, .7fr); place-items: stretch; padding: 0; color: var(--texto);
+  background-color: var(--papel); background-image: var(--grao); background-size: 180px 180px; background-position: 0 0; }
+.entrada-foto { position: relative; isolation: isolate; overflow: hidden; display: flex; flex-direction: column; justify-content: space-between; padding: 12px 40px 60px 22px; color: #fff;
+  background: #000 url('./assets/ambientes/entrada.webp') 72% 50% / cover no-repeat; }
+.entrada-foto::before { content: ""; position: absolute; inset: 0; z-index: -1;
+  background: linear-gradient(180deg, rgba(0,0,0,.66) 0%, rgba(0,0,0,.08) 28%, rgba(0,0,0,.14) 50%, rgba(0,0,0,.88) 100%), linear-gradient(90deg, rgba(0,0,0,.45), transparent 60%); }
+.entrada-foto::after { content: ""; position: absolute; top: 0; bottom: 0; right: 0; width: 4px; background: #000 repeating-linear-gradient(180deg, var(--ambar) 0 34px, transparent 34px 58px); }
+.entrada-chamada { display: flex; flex-direction: column; gap: 18px; max-width: 660px; padding-left: 18px; }
+.entrada-chamada h2 { font-size: clamp(30px, 3.6vw, 54px); line-height: 1.04; font-weight: 700; letter-spacing: .005em; text-shadow: 0 2px 26px rgba(0,0,0,.6); }
+.entrada-chamada ul { list-style: none; display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 0; padding: 0; }
+.entrada-chamada li { padding: 6px 15px; border-radius: 999px; font: 600 12.5px var(--titulo); letter-spacing: .16em; text-transform: uppercase; color: #fff;
+  background: rgba(255,255,255,.1); box-shadow: inset 0 0 0 1px rgba(255,255,255,.26); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.login.entrada .cartao { align-self: center; justify-self: center; margin: 28px; padding-top: 30px; border-color: var(--borda); box-shadow: 0 1px 2px rgba(40,32,12,.06), 0 30px 60px -34px rgba(40,32,12,.55); }
+.login.entrada .cartao > .marca, .login.entrada .cartao > .faixa { display: none; }
+.login.entrada .cartao h1 { font-size: 32px; }
+
+@media (max-width: 860px) {
+  .app > main > header { --amb-topo: 36px; padding: calc(var(--amb-topo) + 6px) 14px 13px; }
+  .app > main > header::before { width: 100%; -webkit-mask-image: none; mask-image: none;
+    background: linear-gradient(180deg, rgba(0,0,0,.5) 0%, rgba(0,0,0,.62) 40%, rgba(0,0,0,.86) 100%), linear-gradient(90deg, rgba(0,0,0,.55), rgba(0,0,0,.1)), var(--amb, none) var(--amb-pos, 100% 50%) / cover no-repeat; }
+  /* no celular o título ocupa a primeira linha inteira; as ações e a obra ficam na segunda */
+  .app > main > header .titulo { flex: 1 1 calc(100% - 60px); } .app > main > header .titulo h2 { font-size: 21px; white-space: normal; overflow-wrap: break-word; } .app > main > header .titulo small { display: none; }
+  .app > main > header .obra-sel { flex: 1 1 120px; min-width: 0; } .app > main > header .obra-sel select { width: 100%; max-width: none; }
+  .app > main > header .amb-linha { left: 14px; right: 14px; top: 13px; } .amb-linha b { font-size: 11px; } .amb-linha b::before { width: 20px; } .amb-linha span { font-size: 12.5px; }
+  .login:not(.entrada):has(> .cartao) { background-image: none; }
+  .login.entrada { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; }
+  .entrada-foto { min-height: 38vh; padding: 4px 14px 50px 4px; background-image: url('./assets/ambientes/entrada-m.webp'); background-position: 62% 50%; }
+  .entrada-foto::before { background: linear-gradient(180deg, rgba(0,0,0,.6) 0%, rgba(0,0,0,.06) 26%, rgba(0,0,0,.5) 52%, rgba(0,0,0,.94) 100%); }
+  .entrada-foto::after { top: auto; left: 0; width: auto; height: 4px; background: #000 repeating-linear-gradient(90deg, var(--ambar) 0 26px, transparent 26px 42px); }
+  .entrada-chamada { gap: 12px; padding-left: 14px; } .entrada-chamada h2 { font-size: 27px; } .entrada-chamada ul { display: none; }
+  .login.entrada .cartao { align-self: start; justify-self: stretch; width: auto; margin: -28px 14px 26px; }
+}
+
+/* primeira obra: no computador, o formulário divide o cartão com a foto do campo */
+@media (min-width: 1180px) {
+  .primeira-obra { padding-right: calc(36% + 26px); overflow: hidden; }
+  .primeira-obra::after { content: ""; position: absolute; top: 0; right: 0; bottom: 0; width: 36%;
+    background: linear-gradient(90deg, var(--cartao) 0%, rgba(255,255,255,0) 22%), linear-gradient(180deg, rgba(0,0,0,0) 55%, rgba(0,0,0,.5) 100%), url('./assets/ambientes/primeira-obra.webp') 58% 50% / cover no-repeat; }
+}
+
+/* tabela direto no cartão: quando não cabe (tablet, janela estreita), o cartão rola de lado e o título e os filtros ficam parados */
+.bloco:has(> table) { overflow-x: auto; scrollbar-width: thin; --bloco-lado: 20px; }
+.bloco:has(> table) > :not(table) { position: sticky; left: var(--bloco-lado); }
+.fin-det .bloco:has(> table) { --bloco-lado: 14px; }
+@media print { .bloco:has(> table) { overflow: visible; } }

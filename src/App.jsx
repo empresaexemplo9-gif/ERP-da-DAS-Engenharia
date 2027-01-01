@@ -108,6 +108,23 @@ const TELAS = [
   { id: 'auditoria', grupo: 'Sistema', nome: 'Auditoria', C: Auditoria, perfis: ['diretor', 'engenheiro'] },
 ]
 
+// Ambiente visual: cada grupo do menu tem a sua foto de obra no alto da tela (as de máquina usam a própria), com uma frase do que a tela faz
+const AMBIENTE = { Obra: 'obra', Campo: 'campo', Pessoal: 'pessoal', 'Gestão': 'gestao', Sistema: 'sistema' }
+const AMBIENTE_DA_TELA = { equipamentos: 'equipamentos', integracoes: 'equipamentos' }
+const FRASES = {
+  painel: 'Resultado, pendências e situação da obra num só lugar', contrato: 'Itens do contrato, revisões e saldo a executar', planejamento: 'Metas e custos previstos do ano, serviço a serviço',
+  producao: 'O que foi executado na pista, dia a dia', resumo: 'O dia da obra: condição, horas, produção e ocorrências', fichas: 'As fichas de campo do apontador, conferidas antes de valer',
+  campo: 'Lançamentos pelo celular, mesmo sem sinal', equipamentos: 'Frota, horas apontadas, checklists e diesel', requisicoes: 'Pedidos da obra, da solicitação à aprovação',
+  integracoes: 'O que chega da bomba e da balança, pronto para conferir', compras: 'Ordens de compra e notas fiscais', estoque: 'Entradas por ticket, saldos e transferências',
+  terceiros: 'Contratos, medições e assinatura dos terceiros', outros: 'Custos de terceiros, caixa da obra e ajustes',
+  colaboradores: 'Quadro da obra, admissão e documentos', ponto: 'Presença, horas e ocorrências de cada dia', alimentacao: 'Refeições fornecidas, conferidas por fornecedor',
+  folha: 'Cálculo do mês, encargos e guias', eventos: 'Férias, 13º salário e rescisões', dgp: 'Ajustes de folha pedidos pela obra',
+  medicoes: 'O que a obra mede e fatura ao cliente', fechamento: 'O resultado do mês por centro de custo', relatorios: 'Produção, equipamentos, avanço físico e divergências',
+  projecao: 'Para onde o ano caminha: faturamento, custo e resultado', financeiro: 'Contas a pagar e a receber, bancos e conciliação', impostos: 'Apuração por regime e guias', contabil: 'Lançamentos, plano de contas e exportação',
+  inicio: 'O caminho para começar a usar, passo a passo', cadastros: 'Obras, fornecedores, insumos e tabelas de apoio', usuarios: 'Quem acessa, em qual setor e em quais obras',
+  regras: 'As regras da empresa, ajustáveis sem programação', auditoria: 'Quem fez o quê, e quando',
+}
+
 const ICONES = {
   painel: 'M3 3h7v9H3zM14 3h7v5h-7zM14 12h7v9h-7zM3 16h7v5H3z',
   contrato: 'M6 2h9l5 5v15H6zM14 2v6h6M9 13h8M9 17h8',
@@ -202,12 +219,20 @@ function Login() {
     } catch (x) { setErro(semRede(x) ? 'Sem internet. Para entrar neste aparelho pela primeira vez é preciso conexão; depois disso os lançamentos de campo funcionam sem internet.' : x.message) } finally { setOcupado(false) }
   }
   return (
-    <div className="login">
+    <div className="login entrada">
+      <section className="entrada-foto">
+        <Marca />
+        <div className="entrada-chamada">
+          <p className="amb-linha"><b>Gestão de obras rodoviárias</b></p>
+          <h2>Do planejamento ao fechamento, a obra inteira num sistema só.</h2>
+          <ul><li>Obra</li><li>Campo</li><li>Pessoal</li><li>Gestão</li></ul>
+        </div>
+      </section>
       <form onSubmit={enviar} className="cartao">
         <Marca />
         <div className="faixa" />
         <h1>{modo === 'entrar' ? 'Entrar' : modo === 'esqueci' ? 'Esqueci a senha' : 'Criar conta'}</h1>
-        <p className="sub">Planejamento, campo, medição e fechamento num sistema só.</p>
+        {modo !== 'esqueci' && <p className="sub">{modo === 'entrar' ? 'Acesse com o e-mail e a senha da sua conta.' : 'Crie a sua conta para acessar a plataforma.'}</p>}
         {modo === 'criar' && conv && (!convite ? <p className="nota">Conferindo o convite…</p>
           : convite.valido ? <div className="aviso">Convite para <b>{SETORES[convite.perfil]?.nome || PERFIS[convite.perfil]}</b>. Crie a sua senha para entrar: a conta precisa ser do e-mail <b>{convite.email}</b>.</div>
             : <div className="erro">Este link de convite não vale mais (já foi usado, foi cancelado ou venceu). Peça um novo a quem enviou; se criar a conta assim mesmo, ela fica aguardando liberação.</div>)}
@@ -384,7 +409,7 @@ export default function App() {
 
   return (
     <Ctx.Provider value={ctx}>
-      <div className="app">
+      <div className="app" data-amb={AMBIENTE_DA_TELA[atual.id] || AMBIENTE[atual.grupo] || 'obra'}>
         {menu && <div className="veu so-movel" onClick={() => setMenu(false)} />}
         <aside className={menu ? 'aberto' : ''}>
           <Marca />
@@ -400,6 +425,7 @@ export default function App() {
         </aside>
         <main>
           <header>
+            <p className="amb-linha"><b>{atual.grupo}</b>{FRASES[atual.id] && <span>{FRASES[atual.id]}</span>}</p>
             <button className="so-movel sec" onClick={() => setMenu(!menu)} aria-label="Menu">☰</button>
             <div className="titulo"><span className="titulo-icone"><Icone id={atual.id} /></span>
               <div><h2>{atual.nome}</h2>{obraReal && <small>{obra.codigo} · {obra.nome}{obra.cliente ? ' · ' + obra.cliente : ''}</small>}</div></div>
