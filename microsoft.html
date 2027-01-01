@@ -14,7 +14,10 @@
     <p>Concluindo a conexão com a Microsoft…</p>
     <script type="module">
       import { broadcastResponseToMainFrame } from '@azure/msal-browser/redirect-bridge'
-      broadcastResponseToMainFrame().catch(() => { document.querySelector('p').textContent = 'Não foi possível concluir a conexão. Feche esta janela e tente de novo pela EAR.' })
+      // o repasse do SDK troca o título da janela por um em inglês; o da EAR volta logo em seguida
+      const titulo = document.title
+      const repasse = broadcastResponseToMainFrame(); document.title = titulo
+      repasse.catch(() => { document.querySelector('p').textContent = 'Não foi possível concluir a conexão. Feche esta janela e tente de novo pela EAR.' })
     </script>
   </body>
 </html>
