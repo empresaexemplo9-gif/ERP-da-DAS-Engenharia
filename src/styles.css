@@ -95,7 +95,7 @@ header::after { content: ""; position: absolute; left: 0; right: 0; bottom: -4px
 .titulo-icone .icone { width: 21px; height: 21px; }
 .obra-sel { display: flex; align-items: center; gap: 8px; color: var(--suave); font-size: 12px; text-transform: uppercase; letter-spacing: .08em; font-weight: 600; }
 .obra-sel select { max-width: 320px; font-weight: 600; text-transform: none; letter-spacing: 0; font-size: 14px; }
-.conteudo { padding: 26px 26px 70px; display: flex; flex-direction: column; gap: 20px; max-width: 1500px; }
+.conteudo { padding: 26px 26px 70px; display: flex; flex-direction: column; gap: 20px; }
 .so-movel { display: none; }
 .offline { color: var(--asfalto); font-weight: 600; text-align: center; padding: 8px 14px; background: var(--ambar-suave); border-top: 5px solid; border-image: repeating-linear-gradient(-45deg, var(--ambar) 0 12px, var(--asfalto) 12px 24px) 5; }
 
@@ -285,7 +285,7 @@ nav a.ativo::before { content: ""; position: absolute; left: -12px; top: 8px; bo
 header { padding: 14px 30px; background: rgba(255,255,255,.86); backdrop-filter: blur(10px) saturate(1.2); box-shadow: none; }
 header::after { height: 2px; bottom: -2px; opacity: .5; }
 .titulo h2 { font-size: 24px; } .titulo-icone { width: 42px; height: 42px; border-radius: 11px; box-shadow: 0 6px 14px -8px rgba(0,0,0,.6), 0 -2px 0 var(--ambar) inset; }
-.conteudo { padding: 28px 30px 80px; gap: 22px; max-width: 1560px; animation: entra .22s ease-out; }
+.conteudo { padding: 28px 30px 80px; gap: 22px; max-width: none; width: 100%; animation: entra .22s ease-out; }
 @keyframes entra { from { opacity: 0; transform: translateY(6px); } }
 
 /* cartões */
