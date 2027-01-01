@@ -9,6 +9,7 @@ Geram os PDFs e o Word de `docs/` a partir dos arquivos `.md`, com a identidade 
 | `guia` | `docs/guia-primeiro-uso.md` | `.pdf` |
 | `roteiro-cliente` | `docs/roteiro-demonstracao-cliente.md` | `.pdf` |
 | `roteiro` | `docs/roteiro-demonstracao.md` (uso interno, do apresentador) | `.pdf` |
+| `microsoft` | `docs/microsoft-365-cadastro-cliente.md` | `.pdf` |
 
 ## Preparar (uma vez)
 

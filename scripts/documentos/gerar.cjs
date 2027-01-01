@@ -45,6 +45,10 @@ const DOCS = {
     h1: `Roteiro de demonstração.<br>Guia do apresentador,<br>${grad('parte por parte.')}`,
     sub: 'Como apresentar o EAR à DAS Engenharia em cerca de 65 minutos, usando só a obra fictícia DEMO-001: o que abrir, o que dizer e o que conferir antes.',
     cab: 'Roteiro do apresentador · EAR · uso interno', pe: 'Guia do apresentador · uso interno', rot2: 'USO', val2: 'Interno · apresentador' },
+  microsoft: { md: 'docs/microsoft-365-cadastro-cliente.md', pdf: 'docs/microsoft-365-cadastro-cliente.pdf', slug: 'vinculo-microsoft-365',
+    h1: `Vínculo com a Microsoft.<br>O cadastro que liga<br>${grad('Excel, Outlook e Teams.')}`,
+    sub: 'O que a DAS Engenharia precisa cadastrar, uma única vez, para a plataforma EAR salvar planilhas, enviar e-mails, agendar reuniões e publicar avisos pela conta Microsoft de cada pessoa.',
+    cab: 'Vínculo com a Microsoft 365 · EAR · DAS Engenharia', pe: 'Passo a passo para a DAS Engenharia · janeiro de 2027', rot2: 'TEMPO DO CADASTRO', val2: 'Cerca de 15 minutos' },
 }
 
 // ---- marca ----
@@ -92,7 +96,9 @@ th { font-family: Sora; font-weight: 600; font-size: 8.4pt; letter-spacing: .02e
 td { padding: 6px 9px; vertical-align: top; border-top: 1px solid #e6e2f5; }
 tbody tr:nth-child(even) td { background: #f8f6fd; }
 td:first-child { font-weight: 600; color: #1a1638; }
-code { font-family: JBM, monospace; font-size: 8.8pt; background: #f1eefb; color: #45286e; padding: 1px 4px; border-radius: 4px; }
+code { font-family: JBM, monospace; font-size: 8.8pt; background: #f1eefb; color: #45286e; padding: 1px 4px; border-radius: 4px; font-variant-ligatures: none; font-feature-settings: 'liga' 0, 'calt' 0; }   /* sem ligaduras: o que se copia do PDF sai como está escrito */
+pre { background: #f1eefb; border: 1px solid #dcd7f0; border-radius: 8px; padding: 9px 12px; margin: 8px 0; white-space: pre-wrap; break-inside: avoid; line-height: 1.5; }
+pre code { background: none; padding: 0; font-size: 8pt; }
 hr { display: none; }
 a { color: #4a34b8; text-decoration: none; }
 li, p { orphans: 3; widows: 3; }

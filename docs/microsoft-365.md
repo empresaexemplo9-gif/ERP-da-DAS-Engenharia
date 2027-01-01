@@ -49,6 +49,8 @@ Em **entra.microsoft.com**, com uma conta de administrador:
 
 A tela **Microsoft 365 › Configuração** mostra o endereço de retorno e a lista de permissões já prontos para copiar, conforme os serviços ligados.
 
+O mesmo passo a passo, escrito para a DAS Engenharia e com a identidade da Drap, está em `docs/microsoft-365-cadastro-cliente.pdf` (texto em `docs/microsoft-365-cadastro-cliente.md`; para gerar de novo, `node gerar.cjs microsoft` em `scripts/documentos`).
+
 Todas as permissões são **delegadas**: a EAR só faz, em nome de cada pessoa, o que a conta dela já pode fazer na Microsoft. Não há acesso de aplicativo (sem usuário) a caixas de correio nem a arquivos.
 
 ## Entrar na EAR com a conta Microsoft (opcional)
