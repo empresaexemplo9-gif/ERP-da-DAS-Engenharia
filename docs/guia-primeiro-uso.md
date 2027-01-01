@@ -27,7 +27,7 @@ O sistema está no ar e funcionando. O banco de dados e o armazenamento das cóp
 
 A obra fictícia `DEMO-001` e as contas de demonstração, usadas na apresentação, foram removidas em 24/12/2026. O sistema mostra só o que as pessoas da DAS lançarem.
 
-- Ficaram as bases de uso geral: serviços e centros de custo, plano de contas, rubricas e tabelas da folha, tributos, feriados de 2027, modelos de checklist e regras da empresa. As que vêm como exemplo estão indicadas na seção 4 e precisam ser conferidas.
+- Ficaram as bases de uso geral: serviços e centros de custo, plano de contas, rubricas e tabelas da folha, tributos, feriados de 2027 e 2028, modelos de checklist e regras da empresa. As que vêm como exemplo estão indicadas na seção 4 e precisam ser conferidas.
 - Sem nenhuma obra, quem tem acesso total cai na tela **Primeiros passos**, que acompanha a implantação e leva direto a cada cadastro.
 - Antes de existir obra, as telas já abrem (com as abas e as ferramentas, vazias) e uma faixa no alto traz o botão “Cadastrar a primeira obra”. Os lançamentos só gravam depois que a obra existe; cadastros da empresa, insumos, fornecedores, funções, bancos e usuários gravam desde o início.
 - Cada usuário só vê as obras marcadas no seu acesso; presidência, diretoria e financeiro veem todas.
@@ -45,7 +45,7 @@ A ordem é a da tela **Primeiros passos**, com os cadastros de apoio no meio. V�
 | 5 | Cadastros → Serviços, Insumos, Fornecedores | Listas básicas | Aceitam planilha |
 | 6 | Equipamentos e diesel → Cadastro de frota; Modelos de checklist. Materiais e estoque → Depósitos | Frota própria e alugada, com valor, garantia e modelo de checklist; depósitos de material | A frota aceita planilha |
 | 7 | Cadastros → Funções. Colaboradores e admissão | Funções com salário de referência, equipes e colaboradores | Carga inicial por planilha (DP ou diretor) |
-| 8 | Colaboradores e admissão → Feriados; Configuração do ponto | Feriados da cidade de cada obra; período, cargas, limites de hora extra e horário | Os feriados nacionais de 2027, o Carnaval e Corpus Christi já estão cadastrados. Faltam os estaduais e municipais de cada obra |
+| 8 | Colaboradores e admissão → Feriados; Configuração do ponto | Feriados da cidade de cada obra; período, cargas, limites de hora extra e horário | Os feriados nacionais, o Carnaval e Corpus Christi de 2027 e 2028 já estão cadastrados. Faltam os estaduais e municipais de cada obra |
 | 9 | Folha de pagamento → Rubricas; Tabelas e encargos | INSS, IRRF, encargos e rubricas do ano | Vêm como **exemplo**: a folha não fecha até o DP conferir e desmarcar "exemplo" |
 | 10 | Contrato e RPFO | Itens do contrato, preços e a revisão 0 | A revisão vigente é a base de todos os saldos |
 | 11 | Cadastros → Índices de reajuste | Índices de reajuste e data-base | Se o contrato tiver reajuste |
