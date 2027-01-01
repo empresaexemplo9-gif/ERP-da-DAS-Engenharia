@@ -73,8 +73,8 @@ function baixar(nome, bytes) {
 export const baixarExcel = (nome, cabecalho, linhas, aba) => baixar(nome, montarXlsx([{ nome: aba || 'Dados', cabecalho, linhas }]))
 
 // exporta as tabelas que estão na tela (um bloco ou uma janela), uma aba por tabela, exatamente como o usuário está vendo
-export function tabelasParaExcel(raiz, nome) {
-  const abas = [...raiz.querySelectorAll('table')].map((t, i) => {
+function abasDaTela(raiz) {
+  return [...raiz.querySelectorAll('table')].map((t, i) => {
     // campo numérico já vem com ponto decimal: vira número direto, sem passar pela leitura de "1.234,56"
     const txt = (c) => { const f = c.querySelector('input:not([type=checkbox]):not([type=file]), select, textarea'); if (f) { if (f.tagName === 'SELECT') return f.selectedOptions[0]?.textContent || ''; if (f.type === 'number') { const v = Number(f.value); return f.value !== '' && Number.isFinite(v) ? v : '' } return f.value } const k = c.querySelector('input[type=checkbox]'); if (k) return k.checked ? 'sim' : ''; return c.innerText }
     // célula que desce por várias linhas (rowSpan) ocupa a mesma coluna nas linhas de baixo, para nada sair deslocado
@@ -89,7 +89,13 @@ export function tabelasParaExcel(raiz, nome) {
     if (h3) { for (const no of h3.childNodes) { if (no.nodeType !== 3) break; titulo += no.textContent } } else titulo = t.previousElementSibling?.matches?.('h4, p') ? t.previousElementSibling.textContent : ''
     return { nome: (titulo.trim() || 'Tabela ' + (i + 1)), cabecalho: cab, linhas }
   }).filter((a) => a.linhas.length)
+}
+export function tabelasParaExcel(raiz, nome) {
+  const abas = abasDaTela(raiz)
   if (!abas.length) return false
   baixar(nome, montarXlsx(abas)); return true
 }
+// a mesma planilha, sem baixar: os bytes do arquivo (ou null quando a tela não tem tabela com dados)
+export const TIPO_XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+export function planilhaDaTela(raiz) { const abas = raiz ? abasDaTela(raiz) : []; return abas.length ? montarXlsx(abas) : null }
 export const zipTexto = zip

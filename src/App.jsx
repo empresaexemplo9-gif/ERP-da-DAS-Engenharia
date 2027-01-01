@@ -2,6 +2,8 @@ import { useEffect, useRef, useState, createContext, useContext } from 'react'
 import { sb, q, configurado, modoTeste, idTeste, OBRA_VAZIA, definirSemObra } from './lib/sb'
 import { PERFIS, Erro, Avisos, Dialogos, Limite, Carregando, avisar, confirmar, senhaFraca } from './lib/util'
 import { tabelasParaExcel } from './lib/xlsx'
+import MenuMicrosoft, { IconeMicrosoft } from './lib/MenuMicrosoft'
+import { lerConfig, servicoPronto, aoSair as sairDaMicrosoft, entradaMicrosoft } from './lib/ms'
 import Painel from './pages/Painel'
 import Requisicoes from './pages/Requisicoes'
 import { PortaDuasEtapas, DuasEtapas, NovaSenha } from './lib/DuasEtapas'
@@ -64,11 +66,21 @@ const AssinarMedicao = sobDemanda(() => import('./pages/AssinarMedicao'))
 const Usuarios = sobDemanda(() => import('./pages/Usuarios'))
 const Auditoria = sobDemanda(() => import('./pages/Auditoria'))
 const Integracoes = sobDemanda(() => import('./pages/Integracoes'))
+const Microsoft = sobDemanda(() => import('./pages/Microsoft'))
 
 // quem chega pelo link de redefinição de senha do e-mail (o endereço traz a marca antes de a sessão ser montada)
 // link de criação de conta enviado por quem tem acesso total: #convite=<código>
 const conviteDoLink = () => (typeof window !== 'undefined' && (window.location.hash.match(/^#convite=([0-9a-f]{64})$/) || [])[1]) || null
 const veioRedefinir = typeof window !== 'undefined' && /type=recovery/.test(window.location.hash + window.location.search)
+// quem volta da entrada com a conta Microsoft sem conseguir entrar: o endereço traz o motivo (lido antes de a sessão ser montada)
+const erroDaEntradaExterna = (() => { if (typeof window === 'undefined') return null
+  const p = new URLSearchParams(window.location.hash.slice(1)); const b = new URLSearchParams(window.location.search)
+  const cod = p.get('error_code') || b.get('error_code') || p.get('error') || b.get('error'); if (!cod) return null
+  const d = (p.get('error_description') || b.get('error_description') || '').replace(/\+/g, ' ')
+  return /getting user email|unverified email|email.*(not |un)(verified|confirmed)/i.test(d) ? 'A Microsoft não informou um e-mail verificado para esta conta. Use a conta da empresa, ou entre com e-mail e senha.'
+    : /signups? not allowed|signup.*disabled/i.test(d) ? 'Ainda não há conta para este e-mail, e a criação de contas novas está fechada. Peça o acesso a quem tem acesso total.'
+      : cod === 'access_denied' ? 'A entrada com a conta Microsoft foi cancelada ou não foi autorizada.'
+        : 'Não foi possível entrar com a conta Microsoft' + (d ? ': ' + d.slice(0, 200) : '.') })()
 
 export const Ctx = createContext(null)
 export const useApp = () => useContext(Ctx)
@@ -105,6 +117,7 @@ const TELAS = [
   { id: 'cadastros', grupo: 'Sistema', nome: 'Cadastros', C: Cadastros, perfis: null },
   { id: 'usuarios', grupo: 'Sistema', nome: 'Usuários e acessos', C: Usuarios, perfis: ['diretor'] },
   { id: 'regras', grupo: 'Sistema', nome: 'Regras da empresa', C: Regras, perfis: ['diretor', 'engenheiro', 'controller', 'dp', 'financeiro'] },
+  { id: 'microsoft', grupo: 'Sistema', nome: 'Microsoft 365', C: Microsoft, perfis: null },
   { id: 'auditoria', grupo: 'Sistema', nome: 'Auditoria', C: Auditoria, perfis: ['diretor', 'engenheiro'] },
 ]
 
@@ -116,7 +129,7 @@ const AMBIENTE_DA_TELA = {
   producao: 'producao', resumo: 'dia', fichas: 'acabadora', campo: 'equipe', equipamentos: 'equipamentos', requisicoes: 'rolo-dia', integracoes: 'carga', compras: 'rolo', estoque: 'pista', terceiros: 'andaime', outros: 'dia',
   colaboradores: 'operarios', ponto: 'ponto', alimentacao: 'andaime', folha: 'grua', eventos: 'guindaste', dgp: 'equipe',
   medicoes: 'engenheiros', fechamento: 'dia', relatorios: 'guindaste', projecao: 'horizonte', financeiro: 'cidade', impostos: 'estrutura', contabil: 'grua',
-  inicio: 'asfalto', cadastros: 'estrutura', usuarios: 'engenheiros', regras: 'cidade', auditoria: 'guindaste',
+  inicio: 'asfalto', cadastros: 'estrutura', usuarios: 'engenheiros', regras: 'cidade', microsoft: 'horizonte', auditoria: 'guindaste',
 }
 const FRASES = {
   painel: 'Resultado, pendências e situação da obra num só lugar', contrato: 'Itens do contrato, revisões e saldo a executar', planejamento: 'Metas e custos previstos do ano, serviço a serviço',
@@ -129,7 +142,7 @@ const FRASES = {
   medicoes: 'O que a obra mede e fatura ao cliente', fechamento: 'O resultado do mês por centro de custo', relatorios: 'Produção, equipamentos, avanço físico e divergências',
   projecao: 'Para onde o ano caminha: faturamento, custo e resultado', financeiro: 'Contas a pagar e a receber, bancos e conciliação', impostos: 'Apuração por regime e guias', contabil: 'Lançamentos, plano de contas e exportação',
   inicio: 'O caminho para começar a usar, passo a passo', cadastros: 'Obras, fornecedores, insumos e tabelas de apoio', usuarios: 'Quem acessa, em qual setor e em quais obras',
-  regras: 'As regras da empresa, ajustáveis sem programação', auditoria: 'Quem fez o quê, e quando',
+  regras: 'As regras da empresa, ajustáveis sem programação', microsoft: 'OneDrive, Excel, Outlook e Teams ligados à plataforma', auditoria: 'Quem fez o quê, e quando',
 }
 
 const ICONES = {
@@ -162,6 +175,7 @@ const ICONES = {
   dgp: 'M4 12a8 8 0 0114-5.3L20 9M20 4v5h-5M20 12a8 8 0 01-14 5.3L4 15M4 20v-5h5',
   auditoria: 'M12 22a10 10 0 100-20 10 10 0 000 20zM12 6v6l4 2',
   regras: 'M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 4v4M9 10v4M17 16v4',
+  microsoft: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
   inicio: 'M5 21V4M5 4h11l-2 4 2 4H5M9 21H3',
   campo: 'M8 2h8a1 1 0 011 1v18a1 1 0 01-1 1H8a1 1 0 01-1-1V3a1 1 0 011-1zM11 19h2M12 6v7M9.5 10.5L12 13l2.5-2.5',
   integracoes: 'M9 2v5M15 2v5M7 7h10v4a5 5 0 01-10 0zM12 16v6',
@@ -200,7 +214,15 @@ function Login() {
   const [conv] = useState(conviteDoLink); const [convite, setConvite] = useState(null)
   const [modo, setModo] = useState(conv ? 'criar' : 'entrar')
   const [email, setEmail] = useState(''); const [senha, setSenha] = useState(''); const [nome, setNome] = useState('')
-  const [erro, setErro] = useState(null); const [aviso, setAviso] = useState(null); const [ocupado, setOcupado] = useState(false)
+  const [erro, setErro] = useState(erroDaEntradaExterna); const [aviso, setAviso] = useState(null); const [ocupado, setOcupado] = useState(false)
+  const [comMicrosoft, setComMicrosoft] = useState(false)
+  useEffect(() => { entradaMicrosoft().then(setComMicrosoft)
+    if (erroDaEntradaExterna) window.history.replaceState(null, '', window.location.pathname) }, [])
+  const entrarComMicrosoft = async () => {
+    setErro(null); setAviso(null); setOcupado(true)
+    const { error } = await sb.auth.signInWithOAuth({ provider: 'azure', options: { scopes: 'email', redirectTo: window.location.origin } }).catch((e) => ({ error: e }))
+    if (error) { setErro(semRede(error) ? 'Sem internet. A entrada com a conta Microsoft precisa de conexão.' : 'Não foi possível abrir a entrada com a Microsoft: ' + error.message); setOcupado(false) }
+  }
   // o convite diz para qual e-mail e setor é o link; inválido (usado, cancelado ou vencido), a conta nasce como qualquer outra
   useEffect(() => { if (!conv) return
     sb.rpc('convite_ver', { p_token: conv }).then((r) => { const d = r.data?.valido ? r.data : { valido: false }; setConvite(d); if (d.valido) { setEmail(d.email); if (d.nome) setNome(d.nome) } }, () => setConvite({ valido: false })) }, [])
@@ -250,6 +272,8 @@ function Login() {
         {modo === 'esqueci' && <p className="nota">Informe o e-mail da sua conta. Você recebe um link para criar uma nova senha.</p>}
         <Erro msg={erro} />{aviso && <div className="aviso">{aviso}</div>}
         <button disabled={ocupado}>{ocupado ? 'Aguarde…' : modo === 'entrar' ? 'Entrar' : modo === 'esqueci' ? 'Enviar o link' : 'Criar conta'}</button>
+        {modo === 'entrar' && comMicrosoft && <><div className="entrada-ou"><span>ou</span></div>
+          <button type="button" className="sec entrada-ms" onClick={entrarComMicrosoft} disabled={ocupado}><IconeMicrosoft />Entrar com Microsoft</button></>}
         {modo === 'entrar' && <button type="button" className="link" onClick={() => { setModo('esqueci'); setErro(null); setAviso(null) }}>Esqueci a senha</button>}
         <button type="button" className="link" onClick={() => { setModo(modo === 'entrar' ? 'criar' : 'entrar'); setErro(null) }}>
           {modo === 'entrar' ? 'Primeiro acesso? Criar conta' : modo === 'esqueci' ? 'Voltar para a entrada' : 'Já tenho conta'}
@@ -368,6 +392,7 @@ export default function App() {
   const sair = async () => {
     if (naFila && !(await confirmar(`Há ${naFila} lançamento(s) guardado(s) neste aparelho que ainda não ${naFila > 1 ? 'foram enviados' : 'foi enviado'}. Eles continuam guardados e serão enviados quando você entrar de novo com internet.`, { titulo: 'Sair com lançamentos pendentes', ok: 'Sair mesmo assim' }))) return
     if (app?.eu?.user_id) apagarPacote(app.eu.user_id)
+    await sairDaMicrosoft(lerConfig((app?.regras || []).find((x) => x.chave === 'microsoft' && x.obra_id == null)?.valor))
     const r = await sb.auth.signOut().catch((e) => ({ error: e }))
     // sem internet o servidor não confirma a saída: apaga a sessão guardada no aparelho
     if (r?.error) { Object.keys(localStorage).filter((k) => /^sb-.*-auth-token/.test(k)).forEach((k) => localStorage.removeItem(k)); setSessao(null) } }
@@ -403,7 +428,7 @@ export default function App() {
   // sem obra (nenhuma cadastrada, ou nenhuma liberada para a pessoa) as telas abrem com uma obra em branco: mostram as abas e as
   // ferramentas, e a guarda em lib/sb recusa qualquer gravação nela com a frase abaixo. As telas da empresa seguem normais
   const obraReal = app.obras.find((o) => o.id === obraId) || app.obras[0] || null
-  const semObra = !obraReal && !app.offline; const telaDeObra = !['inicio', 'cadastros', 'usuarios', 'auditoria'].includes(atual.id)
+  const semObra = !obraReal && !app.offline; const telaDeObra = !['inicio', 'cadastros', 'usuarios', 'auditoria', 'microsoft'].includes(atual.id)
   const obra = obraReal || (semObra ? { id: OBRA_VAZIA, codigo: '(sem obra)', nome: 'nenhuma obra cadastrada', status: 'ativa', vazia: true } : null)
   definirSemObra(!semObra ? null : p === 'diretor' ? 'Ainda não há obra cadastrada. Cadastre a primeira obra (no aviso no alto da tela, ou em Cadastros → Obras) para usar esta função: os lançamentos são feitos dentro de uma obra.'
     : 'Você ainda não tem obra liberada. Peça a quem tem acesso total (presidência ou diretoria) para liberar a sua obra em “Usuários e acessos”; até lá esta função não grava.', telaDeObra)
@@ -411,6 +436,10 @@ export default function App() {
   const ctx = { ...app, perfil: p, obra, telas: TELAS, consulta, eh: (...ps) => ps.includes(p), recarregarApp: carregar, regra: (chave, padrao) => regraDe(chave, padrao, obra?.id),
     offline: !!app.offline, pacote, atualizarPacote: () => montarPacote(app).then((x) => { setPacote(x); return x }) }
   const C = atual.C
+  // vínculo com a Microsoft 365: o botão aparece quando a empresa configurou e ligou, para quem lança (não para o apontador,
+  // nem para quem só consulta) e com internet
+  const ms = lerConfig(regraDe('microsoft', null))
+  const menuMs = !!ms && ms.ativo && !app.offline && online && !consulta && p !== 'apontador' && ['onedrive', 'email', 'calendario', 'teams'].some((k) => servicoPronto(ms, k))
 
   const gruposNav = [...new Set(telas.map((t) => t.grupo))]
 
@@ -440,6 +469,7 @@ export default function App() {
               onClick={() => { const jan = [...document.querySelectorAll('.modal:not(.dialogo)')].pop(); const nome = `${atual.nome}${obraReal ? ' ' + obra.codigo : ''}`.replace(/[^\wÀ-ú]+/g, '_')
                 if (!tabelasParaExcel(jan || document.querySelector('.conteudo'), nome)) avisar('Não há tabela com dados nesta tela para exportar.', 'alerta') }}>Excel</button>
             <button className="sec excel" title="Abre a impressão do navegador com o relatório da tela: escolha “Salvar como PDF” para gerar o arquivo" onClick={() => window.print()}>PDF</button>
+            {menuMs && <MenuMicrosoft cfg={ms} eu={app.eu} tela={atual} obra={obraReal} />}
             {naFila > 0 && <a className="fila-selo" href="#campo" title="Lançamentos guardados neste aparelho, aguardando envio">{naFila} a enviar</a>}
             {!app.offline && <Sino eu={app.eu} />}
             <label className="obra-sel"><span>Obra</span>

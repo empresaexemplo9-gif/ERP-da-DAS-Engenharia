@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta http-equiv="Cache-Control" content="no-store" />
+    <title>Conectando à Microsoft · EAR</title>
+    <style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#000;color:#f4efe6;font:16px/1.5 system-ui,sans-serif}p{opacity:.85;padding:0 20px;text-align:center}</style>
+  </head>
+  <body>
+    <!-- Página de retorno da conexão com a Microsoft (endereço cadastrado no aplicativo, no portal da Microsoft).
+         Só roda o repasse oficial do SDK: entrega a resposta da Microsoft à janela da EAR que pediu a conexão e fecha. -->
+    <p>Concluindo a conexão com a Microsoft…</p>
+    <script type="module">
+      import { broadcastResponseToMainFrame } from '@azure/msal-browser/redirect-bridge'
+      broadcastResponseToMainFrame().catch(() => { document.querySelector('p').textContent = 'Não foi possível concluir a conexão. Feche esta janela e tente de novo pela EAR.' })
+    </script>
+  </body>
+</html>
