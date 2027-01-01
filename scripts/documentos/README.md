@@ -63,6 +63,9 @@ Ele compara o número de páginas de cada PDF com o da versão que está no repo
 - Títulos `## 1. Assunto` e `## Parte 1 · Assunto` ganham o número em destaque. Os demais ganham uma marca vermelha.
 - No relatório, o quadro "Situação frente à especificação" vira cinco cartões, e a seção 5 abre a última página. Se o quadro mudar de formato, o gerador para e avisa.
 - Tabela de até 6 linhas não se divide entre duas páginas; as maiores continuam na página seguinte, repetindo o cabeçalho.
+- Um documento pode levar regras de página só dele, na chave `css` de `DOCS`. O roteiro do cliente usa uma: a agenda, ao passar de página, leva juntas as três últimas linhas. A regra não é geral porque muda a paginação do relatório.
+- Citação (`> texto`) vira um quadro de aviso com a borda vermelha. Nos roteiros, a indicação do arquivo `implantacao-uso-real.md`, que só existe no repositório, não vai para o PDF.
+- Endereços e trechos de código saem sem ligaduras de fonte, para que o texto copiado do PDF seja igual ao escrito.
 - No Word das definições, cada item numerado vira uma linha de tabela com espaço para a resposta, e cada marcador da seção final ganha uma linha "Resposta da DAS".
 
 ## Testado

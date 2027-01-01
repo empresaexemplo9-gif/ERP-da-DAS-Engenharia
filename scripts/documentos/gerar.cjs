@@ -36,11 +36,13 @@ const DOCS = {
   guia: { md: 'docs/guia-primeiro-uso.md', pdf: 'docs/guia-primeiro-uso.pdf', slug: 'guia-primeiro-uso',
     h1: `Guia de primeiro uso.<br>Decisões, cadastros e<br>${grad('o primeiro mês.')}`,
     sub: 'Para o início do uso do EAR com dados reais: o que decidir antes, a ordem dos cadastros e a rotina do primeiro mês na DAS Engenharia.',
-    cab: 'Guia de primeiro uso · EAR · DAS Engenharia', pe: 'Para o início do uso com dados reais', rot2: 'POSIÇÃO EM', val2: '20/12/2026' },
+    cab: 'Guia de primeiro uso · EAR · DAS Engenharia', pe: 'Para o início do uso com dados reais', rot2: 'POSIÇÃO EM', val2: '01/01/2027' },
   'roteiro-cliente': { md: 'docs/roteiro-demonstracao-cliente.md', pdf: 'docs/roteiro-demonstracao-cliente.pdf', slug: 'roteiro-demonstracao',
     h1: `Demonstração do EAR.<br>O que será mostrado e<br>${grad('o que definimos juntos.')}`,
     sub: 'O que a reunião de apresentação vai comprovar, a agenda, cada parte da demonstração e o que precisamos da DAS Engenharia para seguir.',
-    cab: 'Roteiro de demonstração · EAR · DAS Engenharia', pe: 'Para a reunião de apresentação', rot2: 'DURAÇÃO', val2: 'Cerca de 65 minutos' },
+    cab: 'Roteiro de demonstração · EAR · DAS Engenharia', pe: 'Para a reunião de apresentação', rot2: 'DURAÇÃO', val2: 'Cerca de 65 minutos',
+    // a agenda passa de página: as três últimas linhas vão juntas, para não sobrar uma linha sozinha no alto da folha
+    css: 'tbody tr:nth-last-child(-n+2) { break-before: avoid; }' },
   roteiro: { md: 'docs/roteiro-demonstracao.md', pdf: 'docs/roteiro-demonstracao.pdf', slug: 'roteiro-apresentador',
     h1: `Roteiro de demonstração.<br>Guia do apresentador,<br>${grad('parte por parte.')}`,
     sub: 'Como apresentar o EAR à DAS Engenharia em cerca de 65 minutos, usando só a obra fictícia DEMO-001: o que abrir, o que dizer e o que conferir antes.',
@@ -99,6 +101,8 @@ td:first-child { font-weight: 600; color: #1a1638; }
 code { font-family: JBM, monospace; font-size: 8.8pt; background: #f1eefb; color: #45286e; padding: 1px 4px; border-radius: 4px; font-variant-ligatures: none; font-feature-settings: 'liga' 0, 'calt' 0; }   /* sem ligaduras: o que se copia do PDF sai como está escrito */
 pre { background: #f1eefb; border: 1px solid #dcd7f0; border-radius: 8px; padding: 9px 12px; margin: 8px 0; white-space: pre-wrap; break-inside: avoid; line-height: 1.5; }
 pre code { background: none; padding: 0; font-size: 8pt; }
+blockquote { margin: 10px 0 14px; padding: 9px 14px; border: 1px solid #f6cbd1; border-left: 4px solid #fd2f44; border-radius: 4px 8px 8px 4px; background: #fff5f6; break-inside: avoid; }
+blockquote p { margin: 0; } body > blockquote:first-child { margin-top: 0; }
 hr { display: none; }
 a { color: #4a34b8; text-decoration: none; }
 li, p { orphans: 3; widows: 3; }
@@ -131,6 +135,7 @@ function montar(D) {
   md = linhas.join('\n')
   // ligação para outro .md do repositório não serve no PDF: vira o nome do documento
   md = md.replace('está em [`comparativo-especificacao.md`](comparativo-especificacao.md).', 'está no documento “Comparativo: especificação funcional × sistema EAR”.')
+  md = md.replace(' Veja [implantacao-uso-real.md](implantacao-uso-real.md).', '')   // o aviso dos roteiros cita um arquivo do repositório, que o cliente não tem
   let resto = md.slice(md.indexOf('\n') + 1)                       // a primeira linha (título) vai para a capa
   let pe = D.pe, val2 = D.val2
   if (D.relatorio) {                                               // a linha de posição vai para a capa e o rodapé
@@ -160,7 +165,7 @@ ${marca(58)}
 <div class="sub">${D.sub}</div></div>
 <div class="pe"><div><small>CLIENTE</small><b>DAS Engenharia</b></div><div><small>${D.rot2}</small><b>${val2}</b></div><div><small>PLATAFORMA PUBLICADA</small><b>${SITE}</b></div></div>
 </div></body></html>`
-  const miolo = `${cabeca}${CSS_MIOLO}${D.relatorio ? CSS_RELATORIO : ''}</style></head><body>
+  const miolo = `${cabeca}${CSS_MIOLO}${D.relatorio ? CSS_RELATORIO : ''}${D.css || ''}</style></head><body>
 ${corpo}
 <div class="fim">${marca(34)}<div class="fr">Plataformas prontas. Engenharia ${grad('sob medida.')}</div></div>
 </body></html>`

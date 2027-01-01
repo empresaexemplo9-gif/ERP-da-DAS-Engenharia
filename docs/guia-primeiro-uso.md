@@ -14,22 +14,23 @@ O sistema está no ar e funcionando. O banco de dados e o armazenamento das cóp
 | **Envio de e-mails** | O e-mail de confirmação de conta sai pelo serviço padrão do banco, que tem limite baixo de envios por hora. Com várias pessoas criando conta no mesmo dia, parte dos e-mails pode não sair. O envio automático do checklist ao dono do equipamento também depende de um serviço de e-mail. | Contratar um serviço de envio e configurar o remetente da DAS (endereço e domínio). |
 | **Política de senha** | O sistema confere a força da senha na tela. A proteção contra senhas já vazadas na internet está desligada no serviço, e o tamanho mínimo é o padrão. | Ligar a proteção contra senha vazada e definir o tamanho mínimo no painel do serviço. Decidir para quais perfis a verificação em duas etapas será obrigatória (tela **Regras da empresa**). |
 
-## 2. Contas e perfis
+## 2. Contas, setores e níveis de acesso
 
-1. A primeira conta criada no sistema é o **diretor**. Essa conta já existe; confirme quem a usa.
-2. Cada pessoa cria a própria conta em "Primeiro acesso? Criar conta" e confirma o e-mail pelo link recebido. A conta nova não vê nada.
-3. O diretor abre **Usuários e acessos**, escolhe o perfil de cada pessoa, marca as obras e, se quiser, liga o usuário ao cadastro de funcionário.
-4. Perfis disponíveis: diretor, engenheiro, controller, ADM da obra, ADM de equipamentos, financeiro e DP. Cada um vê só as telas da sua função.
-5. Cada usuário pode ativar a verificação em duas etapas no botão **Segurança**. Para torná-la obrigatória por perfil, o diretor precisa ativá-la primeiro na própria conta.
+1. Quem tem **acesso total** (presidência e diretoria) cria as obras, libera as pessoas e define as regras da empresa. O sistema não deixa a empresa ficar sem ninguém com esse acesso.
+2. O caminho indicado para cada pessoa entrar é o **link de convite**: em **Usuários e acessos → Convites**, quem tem acesso total cria o link já com o setor, o cargo, as obras e o nível. O link vale para um e-mail, uma única vez, por 7 dias, e aparece só na hora em que é criado.
+3. Sem convite também funciona: a pessoa cria a conta em "Primeiro acesso? Criar conta", confirma o e-mail pelo link recebido e fica aguardando. Quem tem acesso total recebe o aviso e libera a conta em **Usuários e acessos**.
+4. Setores: presidência e diretoria, engenharia, controladoria da obra, administrativo da obra, equipamentos, financeiro, departamento pessoal e apontador de campo. O setor define as telas; o cargo é só um texto que aparece ao lado do nome.
+5. Para cada pessoa, quem tem acesso total marca as obras, pode ocultar telas do setor, define o nível (**consulta e edição** ou **somente consulta**, que vê as telas liberadas e não grava nada) e, se quiser, liga o usuário ao cadastro de funcionário.
+6. Cada usuário pode ativar a verificação em duas etapas no botão **Segurança**. Para torná-la obrigatória por perfil, o diretor precisa ativá-la primeiro na própria conta.
 
-## 3. A obra de demonstração
+## 3. Ponto de partida: sistema vazio
 
-O sistema traz a obra fictícia `DEMO-001`, usada na apresentação. Ela não se mistura com as obras reais: cada usuário só vê as obras marcadas no seu acesso.
+A obra fictícia `DEMO-001` e as contas de demonstração, usadas na apresentação, foram removidas em 24/12/2026. O sistema mostra só o que as pessoas da DAS lançarem.
 
-- **Recomendado:** manter a `DEMO-001` para treinamento, marcada só para quem vai treinar.
-- Ao cadastrar a primeira obra real, não marque a `DEMO-001` para os usuários que não precisam dela.
+- Ficaram as bases de uso geral: serviços e centros de custo, plano de contas, rubricas e tabelas da folha, tributos, feriados nacionais, modelos de checklist e regras da empresa. As que vêm como exemplo estão indicadas na seção 4 e precisam ser conferidas.
+- Sem nenhuma obra, quem tem acesso total cai na tela **Primeiros passos**, que acompanha a implantação e leva direto a cada cadastro.
 - Antes de existir obra, as telas já abrem (com as abas e as ferramentas, vazias) e uma faixa no alto traz o botão “Cadastrar a primeira obra”. Os lançamentos só gravam depois que a obra existe; cadastros da empresa, insumos, fornecedores, funções, bancos e usuários gravam desde o início.
-- Os relatórios consolidados ("todas as obras") somam a obra de demonstração para o diretor e o financeiro. Quando o uso real começar, mude a situação dela no cadastro de obras ou use os filtros por obra e por empresa.
+- Cada usuário só vê as obras marcadas no seu acesso; presidência, diretoria e financeiro veem todas.
 
 ## 4. Cadastros, na ordem
 
