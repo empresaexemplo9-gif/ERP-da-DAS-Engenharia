@@ -32,7 +32,7 @@ export default function Ponto() {
       todos(() => sb.from('colaboradores').select('*, funcoes(nome)').eq('obra_id', obra.id).in('situacao', ['ativo', 'desligado']).order('nome').order('id')),
       todos(() => sb.from('ponto_dias').select('*').eq('obra_id', obra.id).gte('data', p.ini).lte('data', p.fim).order('data').order('colaborador_id')),   // todas as linhas do período, página a página
       q(sb.from('ponto_periodos').select('*').eq('obra_id', obra.id).eq('competencia', comp).maybeSingle()),
-      q(sb.from('feriados').select('*').gte('data', p.ini).lte('data', p.fim)),
+      q(sb.from('feriados').select('*').or(`obra_id.is.null,obra_id.eq.${obra.id}`).gte('data', p.ini).lte('data', p.fim)),   // nacionais e os desta obra: o feriado municipal de outra obra não vale aqui
       q(sb.from('equipes').select('*').eq('obra_id', obra.id).order('nome')),
       q(sb.from('ponto_config').select('*').eq('obra_id', obra.id).maybeSingle()).then((c) => c || CFG_PADRAO),   // obra em branco (sem obra cadastrada) não tem configuração: valem os padrões
       todos(() => sb.from('ponto_extras').select('*').eq('obra_id', obra.id).eq('competencia', comp).order('id')),
