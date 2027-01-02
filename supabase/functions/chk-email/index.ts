@@ -1,7 +1,9 @@
 // Envia por e-mail o link de validação do checklist ao dono do equipamento (ou à sede, se o equipamento é próprio).
-// Só funciona depois de a empresa configurar o serviço de envio: segredos RESEND_API_KEY e EMAIL_REMETENTE na função.
+// Sai pela caixa da empresa na Microsoft 365, quando a parte do servidor do vínculo está configurada (ver ../_shared/microsoft.ts);
+// senão, pelo serviço de envio (segredos RESEND_API_KEY e EMAIL_REMETENTE na função).
 // Sem eles, responde "não configurado" e a tela continua com o e-mail manual.
 import { createClient } from 'npm:@supabase/supabase-js@2'
+import { transporteDeEmail, anotarEnvio } from '../_shared/microsoft.ts'
 
 const cors = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS' }
 const json = (corpo: unknown, status = 200) => new Response(JSON.stringify(corpo), { status, headers: { ...cors, 'Content-Type': 'application/json' } })
@@ -10,13 +12,13 @@ const esc = (s: unknown) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
   if (req.method !== 'POST') return json({ erro: 'Método não permitido.' }, 405)
-  const chave = Deno.env.get('RESEND_API_KEY'), remetente = Deno.env.get('EMAIL_REMETENTE')
-  if (!chave || !remetente) return json({ erro: 'nao_configurado' }, 200)
+  // tudo com as permissões de quem chamou: só quem enxerga o checklist consegue mandar
+  const sb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } }, auth: { persistSession: false } })
+  const envio = await transporteDeEmail(sb)
+  if (!envio) return json({ erro: 'nao_configurado' }, 200)
   let id = '', link = ''
   try { const b = await req.json(); id = String(b?.id ?? ''); link = String(b?.link ?? '') } catch { return json({ erro: 'Pedido inválido.' }, 400) }
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) return json({ erro: 'Pedido inválido.' }, 400)
-  // tudo com as permissões de quem chamou: só quem enxerga o checklist consegue mandar
-  const sb = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } }, auth: { persistSession: false } })
   const { data: c, error } = await sb.from('chk').select('id, tipo, status, token, obra_id, data_hora, medidor, tanque, feito_por, equipamentos(codigo, descricao, propriedade, email_dono, medidor), obras(codigo, nome, chk_prazo_dias)').eq('id', id).maybeSingle()
   if (error || !c || c.status !== 'finalizado' || !['entrada', 'saida'].includes(c.tipo)) return json({ erro: 'Checklist não encontrado ou ainda não finalizado.' }, 404)
   // o link enviado ao dono tem de ser o do próprio sistema: endereço do site (SITE_URL, se configurado; senão, a origem de quem chamou) + o token deste checklist
@@ -47,7 +49,7 @@ Deno.serve(async (req) => {
   const html = `<p>Olá,</p><p>O checklist de ${tipoTxt} do equipamento <b>${esc(eq.codigo)} · ${esc(eq.descricao)}</b> na obra ${esc(ob.codigo)} · ${esc(ob.nome)} foi finalizado.</p>`
     + `<p><b>Data:</b> ${esc(quando)}${c.feito_por ? ' · feito por ' + esc(c.feito_por) : ''}<br><b>${eq.medidor === 'odometro' ? 'Odômetro' : 'Horímetro'}:</b> ${esc(c.medidor)}<br><b>Tanque:</b> ${esc(c.tanque)}</p>${itens}${linksFotos}`
     + `<p>Para <b>validar ou contestar</b>, com campo para comentário, acesse: <a href="${esc(link)}">${esc(link)}</a></p><p>Sem resposta em ${prazo} dia(s), o checklist é considerado validado.</p>`
-  const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: `Bearer ${chave}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ from: remetente, to: destinos, subject: assunto, html }) })
-  if (!r.ok) return json({ erro: 'O serviço de e-mail recusou o envio.' }, 502)
+  if (!(await envio.enviar(destinos, assunto, html))) return json({ erro: 'O serviço de e-mail recusou o envio.' }, 502)
+  await anotarEnvio(sb, envio, { obra_id: c.obra_id as string, tela: 'Checklist de equipamentos', destino: destinos.join(', ') })
   return json({ enviado: destinos.join(', ') })
 })

@@ -1,9 +1,9 @@
 // Vínculo com a Microsoft 365 — parte pesada, baixada só quando alguém usa (ver ./ms.js).
 // Usa os SDKs oficiais: MSAL (conexão da conta no navegador, código de autorização com PKCE, sem senha de aplicativo)
-// e Microsoft Graph (OneDrive/SharePoint, Outlook, calendário e Teams). Uma única conexão autoriza todos os serviços
+// e Microsoft Graph (OneDrive/SharePoint, Excel, Outlook, calendário, Teams, To Do e Planner). Uma única conexão autoriza todos os serviços
 // ligados pela empresa, e cada chamada reaproveita a mesma credencial.
 import { PublicClientApplication, InteractionRequiredAuthError } from '@azure/msal-browser'
-import { Client } from '@microsoft/microsoft-graph-client'
+import { Client, ResponseType } from '@microsoft/microsoft-graph-client'
 import { escoposDe, enderecoDeRetorno, limparNome, limparPasta } from './ms'
 
 // ---------- conexão (MSAL)
@@ -108,13 +108,15 @@ async function criarPastas(cfg, base, pasta) {
     catch (e) { if (e?.statusCode !== 409 && e?.code !== 'nameAlreadyExists') throw e }   // já existe: segue
   }
 }
-// grava o arquivo em <pasta da empresa>/<pasta>; se já houver um com o mesmo nome, a Microsoft acrescenta um número
-export function salvarArquivo(cfg, { nome, bytes, tipo, pasta, noCanal = false }) {
+// grava o arquivo em <pasta da empresa>/<pasta>; se já houver um com o mesmo nome, a Microsoft acrescenta um número.
+// Com "fixa", o arquivo de mesmo nome é substituído: o endereço continua o mesmo e a Microsoft guarda as versões anteriores
+// (histórico de versões do OneDrive/SharePoint). É a planilha fixa do Excel: quem tem o link sempre abre a mais recente.
+export function salvarArquivo(cfg, { nome, bytes, tipo, pasta, noCanal = false, fixa = false }) {
   return chamar(async () => {
     const { base, onde } = await raizDosArquivos(cfg, noCanal)
     const dir = limparPasta(`${cfg.pasta}/${pasta || ''}`)
     const ext = (String(nome).match(/\.[A-Za-z0-9]{1,6}$/) || [''])[0]; const arq = (limparNome(String(nome).slice(0, String(nome).length - ext.length)).slice(0, 70) || 'arquivo') + ext
-    const enviar = () => graph(cfg).api(`${base}:/${caminho(dir + '/' + arq)}:/content`).query({ '@microsoft.graph.conflictBehavior': 'rename' })
+    const enviar = () => graph(cfg).api(`${base}:/${caminho(dir + '/' + arq)}:/content`).query({ '@microsoft.graph.conflictBehavior': fixa ? 'replace' : 'rename' })
       .header('Content-Type', tipo || 'application/octet-stream').put(new Blob([bytes], { type: tipo || 'application/octet-stream' }))
     let item
     try { item = await enviar() } catch (e) { if (e?.statusCode !== 404) throw e; await criarPastas(cfg, base, dir); item = await enviar() }
@@ -149,6 +151,61 @@ export function publicarNoTeams(cfg, { texto, link, nomeLink, origem }) {
   return chamar(async () => { const r = await graph(cfg).api(`/teams/${enc(cfg.equipe.id)}/channels/${enc(cfg.canal.id)}/messages`).post({ body: { contentType: 'html', content } }); return { link: r?.webUrl || '' } })
 }
 
+// ----- tarefas: To Do (lista padrão de quem cria) ou Planner (plano e grupo de tarefas escolhidos pela empresa)
+export const planos = (cfg) => chamar(async () => ((await graph(cfg).api('/me/planner/plans').select('id,title').get())?.value || []).map((x) => ({ id: x.id, nome: x.title || '(sem nome)' })).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')))
+export const baldes = (cfg, planoId) => chamar(async () => ((await graph(cfg).api(`/planner/plans/${enc(planoId)}/buckets`).select('id,name').get())?.value || []).map((x) => ({ id: x.id, nome: x.name || '(sem nome)' })))
+// prazo: "AAAA-MM-DD" ou vazio. O meio-dia em UTC cai no mesmo dia em qualquer fuso do Brasil.
+export function criarTarefa(cfg, { titulo, prazo, texto, origem, contaId }) {
+  const nota = [String(texto || '').trim(), origem ? `Criada pela EAR · ${origem}` : ''].filter(Boolean).join('\n\n')
+  return chamar(async () => {
+    if (cfg.tarefas === 'planner' && cfg.plano && cfg.balde) {
+      const t = await graph(cfg).api('/planner/tasks').post({ planId: cfg.plano.id, bucketId: cfg.balde.id, title: titulo, ...(prazo ? { dueDateTime: `${prazo}T12:00:00Z` } : {}),
+        ...(contaId ? { assignments: { [contaId]: { '@odata.type': '#microsoft.graph.plannerAssignment', orderHint: ' !' } } } : {}) })
+      // a descrição do Planner fica em outro recurso e exige a versão atual (If-Match); se falhar, a tarefa já existe e segue sem a descrição
+      let comDescricao = !nota
+      if (nota) try { const d = await graph(cfg).api(`/planner/tasks/${enc(t.id)}/details`).get()
+        await graph(cfg).api(`/planner/tasks/${enc(t.id)}/details`).header('If-Match', d['@odata.etag']).header('Prefer', 'return=representation').patch({ description: nota, previewType: 'description' }); comDescricao = true } catch { /* segue sem a descrição */ }
+      return { onde: `Planner › ${cfg.plano.nome} › ${cfg.balde.nome}`, link: '', comDescricao }
+    }
+    const listas = (await graph(cfg).api('/me/todo/lists').get())?.value || []
+    const lista = listas.find((l) => l.wellknownListName === 'defaultList') || listas[0]
+    if (!lista) throw new Error('A sua conta não tem lista de tarefas no Microsoft To Do. Abra o To Do uma vez e tente de novo.')
+    const t = await graph(cfg).api(`/me/todo/lists/${enc(lista.id)}/tasks`).post({ title: titulo, ...(nota ? { body: { content: nota, contentType: 'text' } } : {}),
+      ...(prazo ? { dueDateTime: { dateTime: `${prazo}T12:00:00`, timeZone: 'UTC' } } : {}) })
+    return { onde: `To Do › ${lista.displayName || 'Tarefas'}`, link: t?.id ? `https://to-do.office.com/tasks/id/${enc(t.id)}/details` : '', comDescricao: true }
+  })
+}
+
+// ----- receber: e-mails com anexo da caixa de entrada de quem está conectado, e arquivos do OneDrive ou do canal
+const nomeDe = (p) => (p?.emailAddress ? `${p.emailAddress.name || ''} <${p.emailAddress.address || ''}>`.replace(/^ </, '<').trim() : '')
+export const emailsComAnexo = (cfg, busca) => chamar(async () => {
+  const campos = 'id,subject,from,receivedDateTime,hasAttachments'
+  // a busca da Microsoft não combina com filtro nem ordenação: com texto, pede-se "com anexo" na própria busca
+  const t = String(busca || '').replace(/["\\]/g, ' ').trim().slice(0, 80)
+  const r = t ? await graph(cfg).api('/me/mailFolders/inbox/messages').select(campos).top(40).search(`"hasAttachments:true ${t}"`).get()
+    : await graph(cfg).api('/me/mailFolders/inbox/messages').select(campos).top(40).filter('receivedDateTime ge 1900-01-01T00:00:00Z and hasAttachments eq true').orderby('receivedDateTime desc').get()
+  return (r?.value || []).filter((m) => m.hasAttachments).map((m) => ({ id: m.id, assunto: m.subject || '(sem assunto)', de: nomeDe(m.from), em: m.receivedDateTime }))
+})
+// só anexo de arquivo (não imagem do corpo da mensagem, nem item do Outlook anexado)
+export const anexosDoEmail = (cfg, id) => chamar(async () => ((await graph(cfg).api(`/me/messages/${enc(id)}/attachments`).select('id,name,contentType,size,isInline').get())?.value || [])
+  .filter((a) => /fileAttachment$/.test(a['@odata.type'] || '') && !a.isInline).map((a) => ({ id: a.id, nome: a.name || 'anexo', tipo: a.contentType || '', bytes: a.size || 0 })))
+export const baixarAnexo = (cfg, emailId, anexoId) => chamar(async () => new Uint8Array(await graph(cfg).api(`/me/messages/${enc(emailId)}/attachments/${enc(anexoId)}/$value`).responseType(ResponseType.ARRAYBUFFER).get()))
+// pasta do OneDrive (ou dos arquivos do canal): sem "pasta", abre a raiz
+export const listarPasta = (cfg, pasta) => chamar(async () => {
+  const raiz = await raizDosArquivos(cfg, false)
+  const base = pasta ? `/drives/${enc(pasta.drive)}/items/${enc(pasta.id)}` : raiz.base
+  const r = await graph(cfg).api(`${base}/children`).select('id,name,size,folder,file,lastModifiedDateTime,parentReference').top(200).orderby('name').get()
+  return { onde: raiz.onde, itens: (r?.value || []).map((i) => ({ id: i.id, drive: i.parentReference?.driveId || '', nome: i.name, bytes: i.size || 0, pasta: !!i.folder, tipo: i.file?.mimeType || '', em: i.lastModifiedDateTime }))
+    .sort((a, b) => (a.pasta === b.pasta ? a.nome.localeCompare(b.nome, 'pt-BR', { numeric: true }) : a.pasta ? -1 : 1)) }
+})
+// O conteúdo do arquivo é baixado pelo endereço temporário que a Microsoft entrega (vale poucos minutos e não leva a credencial).
+export const baixarArquivo = (cfg, item) => chamar(async () => {
+  const i = await graph(cfg).api(`/drives/${enc(item.drive)}/items/${enc(item.id)}`).select('id,name,@microsoft.graph.downloadUrl').get()
+  const url = i?.['@microsoft.graph.downloadUrl']; if (!/^https:\/\//i.test(url || '')) throw new Error('A Microsoft não liberou o conteúdo deste arquivo.')
+  const r = await fetch(url); if (!r.ok) throw Object.assign(new Error('download'), { statusCode: r.status })
+  return new Uint8Array(await r.arrayBuffer())
+})
+
 // ----- conferência: uma chamada simples por serviço ligado, para a pessoa ver o que já funciona na conta dela
 export async function testar(cfg) {
   const out = []; const passo = async (k, f) => { try { out.push({ k, ok: true, texto: await f() }) } catch (e) { out.push({ k, ok: false, texto: traduzir(e) }) } }
@@ -161,6 +218,11 @@ export async function testar(cfg) {
   if (cfg.servicos.teams) await passo('teams', async () => {
     if (!cfg.canal) { const n = ((await graph(cfg).api('/me/joinedTeams').select('id').get())?.value || []).length; return `Você participa de ${n} equipe(s). Falta a empresa escolher o canal dos avisos, em Configuração.` }
     const c = await graph(cfg).api(`/teams/${enc(cfg.equipe.id)}/channels/${enc(cfg.canal.id)}`).select('displayName').get(); return `Canal “${c?.displayName || cfg.canal.nome}” acessível.` })
+  if (cfg.servicos.tarefas) await passo('tarefas', async () => {
+    if (cfg.tarefas === 'planner' && cfg.plano) { const p = await graph(cfg).api(`/planner/plans/${enc(cfg.plano.id)}`).select('title').get(); return `Plano “${p?.title || cfg.plano.nome}” do Planner acessível.` }
+    const n = ((await graph(cfg).api('/me/todo/lists').get())?.value || []).length; return `Microsoft To Do acessível (${n} lista(s)).` })
+  if (cfg.servicos.entrada) await passo('entrada', async () => { if (!tem('Mail.Read')) throw new Error('A permissão de leitura de e-mail ainda não foi concedida. Desconecte e conecte a conta de novo para autorizar.')
+    const c = await graph(cfg).api('/me/mailFolders/inbox').select('totalItemCount').get(); return `Caixa de entrada acessível (${c?.totalItemCount ?? 0} mensagens). Nada é trazido sem você escolher.` })
   return out
 }
 
@@ -190,7 +252,8 @@ export function traduzir(e) {
   if (/quotaLimitReached|insufficientStorage/i.test(cod) || st === 507) return 'Não há espaço livre no destino (OneDrive ou SharePoint).'
   if (st === 401 || /InvalidAuthenticationToken/i.test(cod)) return 'A Microsoft recusou a credencial. Desconecte e conecte a conta de novo, em Microsoft 365 → Minha conexão.'
   if (st === 403 || /accessDenied|Authorization_RequestDenied|Forbidden/i.test(cod)) return 'A sua conta Microsoft não tem permissão para isto. Se a permissão é nova, desconecte e conecte a conta de novo; se for bloqueio da empresa, ' + adm.charAt(0).toLowerCase() + adm.slice(1)
-  if (st === 404 || /itemNotFound|NotFound/i.test(cod)) return 'A Microsoft não encontrou o destino (pasta, equipe ou canal). Confira a configuração em Microsoft 365.'
+  if (st === 404 || /itemNotFound|NotFound/i.test(cod)) return 'A Microsoft não encontrou o destino (pasta, equipe, canal, plano ou mensagem). Confira a configuração em Microsoft 365.'
+  if (st === 412 || st === 409) return 'O item foi alterado por outra pessoa no mesmo instante. Tente de novo.'
   if (st === 423 || /locked/i.test(cod)) return 'O arquivo está aberto ou bloqueado por outra pessoa. Feche-o e tente de novo.'
   if (st === 413) return 'O arquivo é grande demais para este envio.'
   if (st === 429 || /TooManyRequests|activityLimitReached/i.test(cod)) return 'A Microsoft pediu para aguardar um pouco antes de novos envios. Tente de novo em instantes.'

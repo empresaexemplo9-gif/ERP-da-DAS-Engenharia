@@ -1,15 +1,20 @@
 // Microsoft 365 — vínculo da EAR com a conta Microsoft da empresa.
 // Quem tem acesso total informa o aplicativo cadastrado na Microsoft e liga os serviços; cada pessoa conecta a própria
 // conta uma vez por navegador. A partir daí o menu "Microsoft" do cabeçalho de todas as telas salva a planilha no
-// OneDrive/SharePoint, envia por e-mail, agenda no calendário e publica no Teams. Ver docs/microsoft-365.md.
+// OneDrive/SharePoint, envia por e-mail, agenda no calendário, publica no Teams e cria tarefas. O que entra na EAR (aba
+// Receber) e o que roda no servidor (aba Servidor e avisos) ficam em ./MicrosoftMais.jsx. Ver docs/microsoft-365.md.
 import { useEffect, useState } from 'react'
 import { useApp } from '../App'
 import { sb, q } from '../lib/sb'
 import { useDados, Erro, Selo, Carregando, avisar, confirmar, tentar, dataHora } from '../lib/util'
-import { SERVICOS, GUID, DIRETORIO, lerConfig, escoposDe, enderecoDeRetorno, retornoDaEntrada, entradaMicrosoft, limparPasta, sdk, usar, conectar, desconectar, contaConectada, contaConhecida, aoMudarConta } from '../lib/ms'
+import { SERVICOS, ligadoPorPadrao, emailValido, GUID, DIRETORIO, lerConfig, escoposDe, enderecoDeRetorno, retornoDaEntrada, entradaMicrosoft, limparPasta, sdk, usar, conectar, desconectar, contaConectada, contaConhecida, aoMudarConta } from '../lib/ms'
 import { IconeMicrosoft } from '../lib/MenuMicrosoft'
+import { ConfigTarefas, Receber, Servidor } from './MicrosoftMais'
 
-const NOME_SERVICO = { onedrive: 'OneDrive / SharePoint', email: 'E-mail (Outlook)', calendario: 'Calendário (Outlook)', teams: 'Teams', conta: 'Conta' }
+const NOME_SERVICO = { onedrive: 'OneDrive / SharePoint', email: 'E-mail (Outlook)', calendario: 'Calendário (Outlook)', teams: 'Teams', conta: 'Conta', tarefas: 'Tarefas (To Do e Planner)', entrada: 'Receber da Microsoft',
+  tarefa: 'Tarefa (To Do e Planner)', excel: 'Excel (planilha fixa)', automatico: 'Automático (servidor)' }
+// o que aparece no registro de envios
+const TIPOS_DE_ENVIO = ['onedrive', 'excel', 'email', 'calendario', 'teams', 'tarefa', 'automatico']
 const copiar = (t, msg) => navigator.clipboard.writeText(t).then(() => avisar(msg, 'ok'), () => avisar('Não foi possível copiar. Selecione o texto e copie.'))
 const Copiavel = ({ texto, rotulo }) => <span className="ms-copia"><code>{texto}</code><button type="button" className="link" onClick={() => copiar(texto, `${rotulo} copiado.`)}>Copiar</button></span>
 const erroDeRede = (e) => (/Failed to fetch|NetworkError|Load failed/i.test(e.message) ? 'Sem conexão. Verifique a internet e tente de novo.' : e.message)
@@ -51,14 +56,15 @@ function MinhaConexao({ cfg, eu, consulta, edita }) {
       <table><thead><tr><th style={{ width: '26%' }}>Serviço</th><th>O que a EAR faz</th><th style={{ width: '30%' }}>Onde usar</th></tr></thead>
         <tbody>{ligados.map((s) => <tr key={s.k}><td><b>{s.nome}</b></td><td>{s.faz}{s.k === 'onedrive' && <><br /><small className="nota">Destino: {cfg.destino === 'canal' ? `arquivos do canal ${cfg.equipe.nome} › ${cfg.canal.nome}` : 'o seu OneDrive'}, pasta {cfg.pasta}/obra/tela.</small></>}
           {s.k === 'teams' && <><br /><small className="nota">{cfg.canal ? `Canal: ${cfg.equipe.nome} › ${cfg.canal.nome}.` : 'Falta a empresa escolher o canal, em Configuração.'}</small></>}</td>
-          <td>Botão <b>Microsoft</b>, no alto de todas as telas</td></tr>)}
+          <td>{s.k === 'entrada' ? <>Aba <b>Receber</b>, nesta tela</> : <>Botão <b>Microsoft</b>, no alto de todas as telas</>}</td></tr>)}
         {!ligados.length && <tr><td colSpan={3} className="vazio">Nenhum serviço ligado pela empresa.</td></tr>}</tbody></table>
     </section>
   </>)
 }
 
 // ---------- Configuração da empresa (só quem tem acesso total grava)
-const EM_BRANCO = { ativo: true, clientId: '', tenant: '', servicos: Object.fromEntries(SERVICOS.map((s) => [s.k, true])), pasta: 'EAR', destino: 'pessoal', equipe: null, canal: null, escopos: [] }
+const EM_BRANCO = { ativo: true, clientId: '', tenant: '', servicos: Object.fromEntries(SERVICOS.map((s) => [s.k, ligadoPorPadrao(s)])), pasta: 'EAR', destino: 'pessoal', equipe: null, canal: null, escopos: [],
+  plano: null, balde: null, tarefas: 'todo', caixa: '' }
 function Configuracao({ linha, cfg, eu, recarregar, recarregarApp }) {
   const [f, setF] = useState(() => (cfg ? { ...cfg } : { ...EM_BRANCO, ...(linha?.valor && typeof linha.valor === 'object' ? { clientId: linha.valor.clientId || '', tenant: linha.valor.tenant || '' } : {}) }))
   const [extras, setExtras] = useState(() => (cfg?.escopos || []).join(' ')); const [gravando, setGravando] = useState(false)
@@ -66,7 +72,8 @@ function Configuracao({ linha, cfg, eu, recarregar, recarregarApp }) {
   const [entrada, setEntrada] = useState(null)
   useEffect(() => { entradaMicrosoft().then(setEntrada) }, [])
   const up = (k, v) => setF((x) => ({ ...x, [k]: v }))
-  const rascunho = () => ({ ...f, clientId: f.clientId.trim(), tenant: f.tenant.trim(), pasta: limparPasta(f.pasta) || 'EAR', escopos: [...new Set(extras.split(/[\s,;]+/).filter(Boolean))], destino: f.destino === 'canal' && f.canal ? 'canal' : 'pessoal' })
+  const rascunho = () => ({ ...f, clientId: f.clientId.trim(), tenant: f.tenant.trim(), pasta: limparPasta(f.pasta) || 'EAR', escopos: [...new Set(extras.split(/[\s,;]+/).filter(Boolean))], destino: f.destino === 'canal' && f.canal ? 'canal' : 'pessoal',
+    tarefas: f.tarefas === 'planner' && f.plano && f.balde ? 'planner' : 'todo', caixa: String(f.caixa || '').trim().toLowerCase() })
   const valido = GUID.test(f.clientId.trim()) && DIRETORIO.test(f.tenant.trim())
   const previa = lerConfig(rascunho())   // como a configuração fica depois de gravada (null enquanto os dois IDs não estão no formato)
   const mudou = JSON.stringify(previa) !== JSON.stringify(cfg)
@@ -75,6 +82,7 @@ function Configuracao({ linha, cfg, eu, recarregar, recarregarApp }) {
     if (!GUID.test(v.clientId)) return avisar('O ID do aplicativo (cliente) tem o formato 00000000-0000-0000-0000-000000000000. Copie do cadastro do aplicativo na Microsoft.')
     if (!DIRETORIO.test(v.tenant)) return avisar('O ID do diretório (locatário) tem o formato 00000000-0000-0000-0000-000000000000, ou é o domínio da empresa na Microsoft (exemplo: empresa.onmicrosoft.com).')
     const ruim = v.escopos.find((x) => !/^[A-Za-z0-9._:/-]{3,120}$/.test(x)); if (ruim) return avisar(`“${ruim}” não é um nome de permissão válido. Use o nome como aparece na Microsoft, por exemplo Sites.ReadWrite.All.`)
+    if (v.caixa && !emailValido(v.caixa)) return avisar('A caixa da empresa precisa ser um endereço de e-mail, por exemplo ear@empresa.com.br. Deixe em branco se não for usar a parte do servidor.')
     if (v.servicos.teams && !v.canal && !(await confirmar('O Teams está ligado, mas ainda não há equipe e canal escolhidos. O botão “Publicar no Teams” só aparece depois que o canal for escolhido.', { titulo: 'Gravar sem o canal do Teams', ok: 'Gravar assim mesmo' }))) return
     setGravando(true)
     await tentar(async () => { if (linha) await q(sb.from('regras').update({ valor: v }).eq('id', linha.id)); else await q(sb.from('regras').insert({ chave: 'microsoft', valor: v })) },
@@ -128,6 +136,11 @@ function Configuracao({ linha, cfg, eu, recarregar, recarregarApp }) {
             <option value="pessoal">No OneDrive de quem salvou</option><option value="canal">Nos arquivos do canal (SharePoint da equipe), à vista de todos do canal</option></select></label>
         </>}
       </div>
+      <ConfigTarefas f={f} setF={setF} cfg={cfg} eu={eu} />
+      <div className="form">
+        <label className="cheio"><span>Caixa da empresa para a parte do servidor (opcional)</span><input data-edita type="email" value={f.caixa || ''} onChange={(e) => up('caixa', e.target.value)} placeholder="ear@empresa.com.br" spellCheck={false} autoComplete="off" maxLength={254} />
+          <small>É por ela que saem os e-mails automáticos (resumo diário, link do checklist) e é nela que a EAR avisa quando chega e-mail novo. Só funciona depois dos passos da aba Servidor e avisos.</small></label>
+      </div>
       <div className="form-acoes">
         {linha && <button type="button" data-grava className="link perigo" onClick={remover}>Remover o vínculo</button>}
         <button data-grava disabled={gravando || !valido || !mudou}>{gravando ? 'Gravando…' : 'Gravar a configuração'}</button></div>
@@ -144,9 +157,9 @@ function Configuracao({ linha, cfg, eu, recarregar, recarregarApp }) {
         <li>Em <b>Permissões de API → Adicionar uma permissão → Microsoft Graph → Permissões delegadas</b>, marque as permissões dos serviços ligados acima:
           <span className="ms-escopos">{permissoes.map((x) => <code key={x}>{x}</code>)}<button type="button" className="link" onClick={() => copiar(permissoes.join(' '), 'Lista de permissões copiada.')}>Copiar a lista</button></span></li>
         <li>Ainda em Permissões de API, clique em <b>Conceder consentimento do administrador</b>. Assim ninguém precisa aprovar as permissões ao conectar; se a empresa bloqueia o consentimento de usuários, este passo é obrigatório.</li>
-        <li>Não crie segredo de cliente para este vínculo: a conexão de página única não usa segredo.</li>
+        <li>A conexão das pessoas não usa segredo de cliente. O segredo só é criado para a entrada com Microsoft (abaixo) ou para a parte do servidor (aba Servidor e avisos).</li>
       </ol>
-      <p className="nota">Todas as permissões são <b>delegadas</b>: a EAR só faz, em nome de cada pessoa, o que a conta dela já pode fazer na Microsoft. Ao mudar os serviços ligados, a lista do passo 5 muda junto.</p>
+      <p className="nota">Estas permissões são <b>delegadas</b>: a EAR só faz, em nome de cada pessoa, o que a conta dela já pode fazer na Microsoft. Ao mudar os serviços ligados, a lista do passo 5 muda junto. A parte do servidor, opcional, usa permissões de aplicativo e tem passo a passo próprio na aba Servidor e avisos.</p>
     </section>
 
     <section className="bloco"><div className="bloco-topo"><h3>Entrar na EAR com a conta Microsoft</h3>{entrada === null ? <Selo>conferindo…</Selo> : entrada ? <Selo tom="ok">ligado</Selo> : <Selo>desligado</Selo>}</div>
@@ -182,7 +195,7 @@ function Envios({ todos }) {
   const { dados, erro } = useDados(async () => { let c = sb.from('microsoft_envios').select('*, obras(codigo)').order('em', { ascending: false }).limit(300); if (servico) c = c.eq('servico', servico); return q(c) }, [servico])
   if (erro) return <Erro msg={erro} />
   return <section className="bloco"><div className="bloco-topo"><h3>{todos ? 'Envios pela Microsoft' : 'Meus envios pela Microsoft'}</h3>
-    <select value={servico} onChange={(e) => setServico(e.target.value)} aria-label="Serviço"><option value="">Todos os serviços</option>{SERVICOS.map((s) => <option key={s.k} value={s.k}>{NOME_SERVICO[s.k]}</option>)}</select></div>
+    <select value={servico} onChange={(e) => setServico(e.target.value)} aria-label="Serviço"><option value="">Todos os serviços</option>{TIPOS_DE_ENVIO.map((k) => <option key={k} value={k}>{NOME_SERVICO[k]}</option>)}</select></div>
     {!dados ? <Carregando /> : <table><thead><tr><th>Quando</th>{todos && <th>Quem</th>}<th>Serviço</th><th>Tela</th><th>Obra</th><th>Destino</th><th>Arquivo</th></tr></thead>
       <tbody>{dados.map((e) => <tr key={e.id}><td>{dataHora(e.em)}</td>{todos && <td>{e.quem}</td>}<td>{NOME_SERVICO[e.servico] || e.servico}</td><td>{e.tela || '—'}</td><td>{e.obras?.codigo || '—'}</td><td>{e.destino || '—'}</td>
         <td>{/^https:\/\//i.test(e.link || '') ? <a href={e.link} target="_blank" rel="noopener noreferrer">{e.arquivo || 'abrir'}</a> : e.arquivo || '—'}</td></tr>)}
@@ -198,13 +211,15 @@ export default function Microsoft() {
   if (erro) return <Erro msg={erro} />
   if (!dados) return <Carregando />
   const linha = dados[0] || null; const cfg = lerConfig(linha?.valor)
-  const abas = [['conexao', 'Minha conexão'], ...(eh('diretor') ? [['config', 'Configuração'], ['contas', 'Contas vinculadas']] : []), ['envios', 'Envios']]
+  const abas = [['conexao', 'Minha conexão'], ...(cfg?.ativo && cfg.servicos.entrada ? [['receber', 'Receber']] : []), ...(eh('diretor') ? [['config', 'Configuração'], ['contas', 'Contas vinculadas'], ['servidor', 'Servidor e avisos']] : []), ['envios', 'Envios']]
   return (<>
-    <p className="nota">Vínculo da EAR com a Microsoft 365 da empresa. Uma conexão por pessoa libera, ao mesmo tempo, OneDrive e SharePoint (com o Excel), Outlook (e-mail e calendário) e Teams, pelo botão <b>Microsoft</b> no alto de todas as telas.</p>
+    <p className="nota">Vínculo da EAR com a Microsoft 365 da empresa. Uma conexão por pessoa libera, ao mesmo tempo, OneDrive e SharePoint (com o Excel), Outlook (e-mail e calendário), Teams e tarefas (To Do e Planner), pelo botão <b>Microsoft</b> no alto de todas as telas. O que vem da Microsoft para a EAR entra pela aba Receber.</p>
     <div className="abas">{abas.map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{l}</button>)}</div>
     {aba === 'conexao' && <MinhaConexao cfg={cfg} eu={eu} consulta={consulta} edita={edita} />}
     {aba === 'config' && eh('diretor') && <Configuracao key={linha ? linha.id + linha.em : 'novo'} linha={linha} cfg={cfg} eu={eu} recarregar={recarregar} recarregarApp={recarregarApp} />}
     {aba === 'contas' && eh('diretor') && <Contas />}
+    {aba === 'receber' && cfg?.ativo && cfg.servicos.entrada && <Receber cfg={cfg} eu={eu} />}
+    {aba === 'servidor' && eh('diretor') && <Servidor cfg={cfg} edita={edita} />}
     {aba === 'envios' && <Envios todos={eh('diretor')} />}
   </>)
 }

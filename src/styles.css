@@ -652,6 +652,8 @@ aside::before { content: ""; position: absolute; z-index: -1; left: 0; right: 0;
 .ms-servicos label { align-items: flex-start; flex-wrap: nowrap; gap: 9px; padding: 10px 12px; border: 1px solid var(--borda); border-radius: 9px; background: #fff; cursor: pointer; }
 .ms-servicos label input { margin-top: 3px; flex: none; } .ms-servicos label span { display: flex; flex-direction: column; gap: 2px; } .ms-servicos small { color: var(--suave); font-size: 12.5px; }
 .ms-teams { display: flex; flex-direction: column; gap: 9px; padding: 12px 14px; border: 1px solid var(--borda); border-radius: 9px; background: #fbf9f4; }
+.ms-anexos { display: flex; flex-direction: column; gap: 6px; } .ms-anexos span { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; overflow-wrap: anywhere; } .ms-anexos small { color: var(--suave); }
+.ms-trilha { overflow-wrap: anywhere; line-height: 1.7; }
 .ms-teams select { max-width: 100%; } .ms-teams label.linha > span { font-size: 12px; font-weight: 600; color: #575757; }
 .entrada-ou { display: flex; align-items: center; gap: 10px; color: var(--suave); font-size: 12.5px; }
 .entrada-ou::before, .entrada-ou::after { content: ""; flex: 1; height: 1px; background: var(--borda2); }

@@ -3,7 +3,7 @@ import { sb, q, configurado, modoTeste, idTeste, OBRA_VAZIA, definirSemObra } fr
 import { PERFIS, Erro, Avisos, Dialogos, Limite, Carregando, avisar, confirmar, senhaFraca } from './lib/util'
 import { tabelasParaExcel } from './lib/xlsx'
 import MenuMicrosoft, { IconeMicrosoft } from './lib/MenuMicrosoft'
-import { lerConfig, servicoPronto, aoSair as sairDaMicrosoft, entradaMicrosoft } from './lib/ms'
+import { lerConfig, servicoPronto, SERVICOS_DO_MENU, aoSair as sairDaMicrosoft, entradaMicrosoft } from './lib/ms'
 import Painel from './pages/Painel'
 import Requisicoes from './pages/Requisicoes'
 import { PortaDuasEtapas, DuasEtapas, NovaSenha } from './lib/DuasEtapas'
@@ -142,7 +142,7 @@ const FRASES = {
   medicoes: 'O que a obra mede e fatura ao cliente', fechamento: 'O resultado do mês por centro de custo', relatorios: 'Produção, equipamentos, avanço físico e divergências',
   projecao: 'Para onde o ano caminha: faturamento, custo e resultado', financeiro: 'Contas a pagar e a receber, bancos e conciliação', impostos: 'Apuração por regime e guias', contabil: 'Lançamentos, plano de contas e exportação',
   inicio: 'O caminho para começar a usar, passo a passo', cadastros: 'Obras, fornecedores, insumos e tabelas de apoio', usuarios: 'Quem acessa, em qual setor e em quais obras',
-  regras: 'As regras da empresa, ajustáveis sem programação', microsoft: 'OneDrive, Excel, Outlook e Teams ligados à plataforma', auditoria: 'Quem fez o quê, e quando',
+  regras: 'As regras da empresa, ajustáveis sem programação', microsoft: 'OneDrive, Excel, Outlook, Teams e tarefas ligados à plataforma', auditoria: 'Quem fez o quê, e quando',
 }
 
 const ICONES = {
@@ -439,7 +439,7 @@ export default function App() {
   // vínculo com a Microsoft 365: o botão aparece quando a empresa configurou e ligou, para quem lança (não para o apontador,
   // nem para quem só consulta) e com internet
   const ms = lerConfig(regraDe('microsoft', null))
-  const menuMs = !!ms && ms.ativo && !app.offline && online && !consulta && p !== 'apontador' && ['onedrive', 'email', 'calendario', 'teams'].some((k) => servicoPronto(ms, k))
+  const menuMs = !!ms && ms.ativo && !app.offline && online && !consulta && p !== 'apontador' && SERVICOS_DO_MENU.some((k) => servicoPronto(ms, k))
 
   const gruposNav = [...new Set(telas.map((t) => t.grupo))]
 

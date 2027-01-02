@@ -21,7 +21,12 @@ export const SERVICOS = [
   { k: 'email', nome: 'Outlook · e-mail', faz: 'Envia a planilha da tela por e-mail, pela caixa de quem enviou.', escopos: ['Mail.Send'] },
   { k: 'calendario', nome: 'Outlook · calendário', faz: 'Agenda compromissos e reuniões do Teams a partir de qualquer tela.', escopos: ['Calendars.ReadWrite'] },
   { k: 'teams', nome: 'Teams', faz: 'Publica avisos no canal da empresa, com a planilha da tela anexada.', escopos: ['Team.ReadBasic.All', 'Channel.ReadBasic.All', 'ChannelMessage.Send', 'Files.ReadWrite.All'] },
+  // Serviços acrescentados depois: nascem desligados (padrao: false), porque pedem permissão nova na conta de cada pessoa.
+  { k: 'tarefas', nome: 'Tarefas · To Do e Planner', faz: 'Cria tarefa a partir de qualquer tela, na lista da pessoa (To Do) ou no plano da equipe (Planner).', escopos: ['Tasks.ReadWrite'], padrao: false },
+  { k: 'entrada', nome: 'Receber da Microsoft', faz: 'Traz para a EAR anexos de e-mail do Outlook e arquivos do OneDrive, guardados na obra e registrados.', escopos: ['Mail.Read', 'Files.ReadWrite.All'], padrao: false },
 ]
+// o serviço vem ligado quando a configuração não diz nada? Os quatro primeiros, sim; os acrescentados depois, não.
+export const ligadoPorPadrao = (s) => s.padrao !== false
 
 // endereço de retorno da conexão: é o que se cadastra no aplicativo, no portal da Microsoft
 export const enderecoDeRetorno = () => window.location.origin + '/microsoft.html'
@@ -38,16 +43,23 @@ export function lerConfig(valor) {
   if (!v || !GUID.test(v.clientId || '') || !DIRETORIO.test(v.tenant || '')) return null
   const ref = (x) => (x && typeof x.id === 'string' && REF.test(x.id) ? { id: x.id, nome: String(x.nome || '').slice(0, 120) } : null)
   const equipe = ref(v.equipe); const canal = equipe ? ref(v.canal) : null
+  const plano = ref(v.plano); const balde = plano ? ref(v.balde) : null
   return {
     ativo: v.ativo !== false, clientId: v.clientId.toLowerCase(), tenant: v.tenant.toLowerCase(),
-    servicos: Object.fromEntries(SERVICOS.map((s) => [s.k, v.servicos?.[s.k] !== false])),
+    servicos: Object.fromEntries(SERVICOS.map((s) => [s.k, ligadoPorPadrao(s) ? v.servicos?.[s.k] !== false : v.servicos?.[s.k] === true])),
     pasta: limparPasta(v.pasta) || 'EAR', destino: v.destino === 'canal' && canal ? 'canal' : 'pessoal', equipe, canal,
+    // tarefas: na lista de quem cria (To Do) ou no plano e no grupo de tarefas escolhidos pela empresa (Planner)
+    plano, balde, tarefas: v.tarefas === 'planner' && balde ? 'planner' : 'todo',
+    // caixa da empresa usada pela parte do servidor (envios automáticos e avisos de e-mail novo); em branco = sem servidor
+    caixa: emailValido(String(v.caixa || '').trim().toLowerCase()) ? String(v.caixa).trim().toLowerCase() : '',
     escopos: (Array.isArray(v.escopos) ? v.escopos : []).filter((e) => typeof e === 'string' && ESCOPO.test(e)).slice(0, 20),
   }
 }
 export const escoposDe = (cfg) => [...new Set(['User.Read', ...SERVICOS.filter((s) => cfg.servicos[s.k]).flatMap((s) => s.escopos), ...cfg.escopos])]
 // o serviço está ligado e tem o que precisa para funcionar (o Teams precisa do canal escolhido)
 export const servicoPronto = (cfg, k) => !!cfg?.servicos?.[k] && (k !== 'teams' || !!cfg.canal)
+// serviços que aparecem no botão Microsoft do cabeçalho ("entrada" fica na tela Microsoft 365 › Receber)
+export const SERVICOS_DO_MENU = ['onedrive', 'email', 'calendario', 'teams', 'tarefas']
 
 // ---------- "Entrar com Microsoft" na tela de entrada
 // Quem liga é o serviço de contas da plataforma (provedor Azure, no painel do Supabase). A EAR só pergunta se está ligado:
@@ -121,5 +133,16 @@ export async function preparar(cfg, eu) {
   return c
 }
 // registro do que saiu da plataforma (quem, quando, por qual serviço e para onde); falha aqui não desfaz o envio já feito
+// o que foi trazido da Microsoft para a EAR: o arquivo vai para os anexos da obra e a linha fica no registro (não se altera nem se apaga)
+export const LIMITE_RECEBER = 25 * 1024 * 1024
+export async function guardarRecebido({ obraId, origem, remetente, assunto, nome, tipo, bytes, descricao, recebidoEm }) {
+  const limpo = (limparNome(nome).replace(/\s+/g, '_').replace(/[^\w.\-]/g, '_') || 'arquivo').slice(-120)
+  const path = `${obraId}/microsoft/${Date.now()}-${limpo}`
+  const { error } = await sb.storage.from('anexos').upload(path, new Blob([bytes], { type: tipo || 'application/octet-stream' }), { contentType: tipo || 'application/octet-stream' })
+  if (error) throw new Error(/row-level security|not authorized|unauthorized/i.test(error.message) ? 'O seu setor não anexa arquivos nesta obra.' : 'Não foi possível guardar o arquivo: ' + error.message)
+  await q(sb.from('microsoft_recebidos').insert({ obra_id: obraId, origem, remetente: String(remetente || '').slice(0, 320) || null, assunto: String(assunto || '').slice(0, 500) || null,
+    arquivo: String(nome || 'arquivo').slice(0, 300), tipo: String(tipo || '').slice(0, 200) || null, bytes: bytes.byteLength ?? bytes.length ?? null, path, descricao: String(descricao || '').slice(0, 500) || null, recebido_em: recebidoEm || null }))
+  return path
+}
 export const registrarEnvio = (e) => sb.from('microsoft_envios').insert({ obra_id: e.obra_id || null, tela: e.tela || null, servico: e.servico, destino: String(e.destino || '').slice(0, 2000) || null,
   arquivo: String(e.arquivo || '').slice(0, 300) || null, link: String(e.link || '').slice(0, 2000) || null }).then((r) => !r.error, () => false)

@@ -1,6 +1,7 @@
 // Menu "Microsoft" do cabeçalho: leva o que está na tela para a Microsoft 365 de quem está usando.
 // Uma conexão só (a conta Microsoft da pessoa) serve a todos os serviços que a empresa ligou em Microsoft 365 → Configuração:
-// OneDrive/SharePoint (planilha pronta para o Excel), Outlook (e-mail e calendário) e Teams (aviso no canal).
+// OneDrive/SharePoint (planilha pronta para o Excel, nova ou a fixa da tela), Outlook (e-mail e calendário), Teams (aviso no canal)
+// e tarefas (To Do ou Planner).
 // O SDK da Microsoft é baixado quando o menu é aberto pela primeira vez; ver ./ms.js e ./microsoft.js.
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
@@ -62,6 +63,27 @@ export default function MenuMicrosoft({ cfg, eu, tela, obra }) {
       await anotar({ servico: 'onedrive', destino: r.onde, arquivo: r.nome, link: r.link })
       setFeito({ titulo: 'Planilha salva na Microsoft 365', texto: `${r.nome} foi salva em ${r.onde}.`, link: r.link, rotulo: 'Abrir no Excel' })
     },
+    // a planilha fixa da tela: mesmo nome e mesmo endereço a cada atualização; as versões anteriores ficam no histórico da Microsoft
+    async excel(m) {
+      const p = planilha(); if (!p) return avisar('Não há tabela com dados nesta tela para atualizar.', 'alerta')
+      const nome = `${limparNome(tela.nome)}${obra ? ' ' + limparNome(obra.codigo) : ''}.xlsx`
+      setOcupado('Atualizando a planilha fixa…')
+      const r = await m.salvarArquivo(cfg, { ...p, nome, pasta, fixa: true })
+      await anotar({ servico: 'excel', destino: r.onde, arquivo: r.nome, link: r.link })
+      setFeito({ titulo: 'Planilha fixa atualizada', texto: `${r.nome}, em ${r.onde}, agora tem os dados desta tela em ${quando(new Date())}. O endereço é sempre o mesmo; as versões anteriores ficam no histórico de versões da Microsoft.`, link: r.link, rotulo: 'Abrir no Excel' })
+    },
+    async tarefas(m, c) {
+      const noPlanner = cfg.tarefas === 'planner'; const destino = noPlanner ? `Planner › ${cfg.plano.nome} › ${cfg.balde.nome}` : 'a sua lista do Microsoft To Do'
+      const v = await pedir(noPlanner ? 'Criar tarefa no Planner' : 'Criar tarefa no To Do', [
+        { k: 'titulo', label: 'Tarefa', req: true, def: `${tela.nome} · ${onde}` }, { k: 'prazo', label: 'Prazo', type: 'date' }, { k: 'texto', label: 'Detalhes', type: 'textarea' },
+      ], { ok: 'Criar tarefa', msg: `A tarefa vai para ${destino}${noPlanner ? ', atribuída a você' : ''}.` },
+      (r) => (r.titulo.length > 250 ? 'A tarefa tem no máximo 250 caracteres.' : r.prazo && !/^\d{4}-\d{2}-\d{2}$/.test(r.prazo) ? 'Informe o prazo como data.' : r.texto.length > 4000 ? 'Os detalhes têm no máximo 4000 caracteres.' : null))
+      if (!v) return
+      setOcupado('Criando a tarefa…')
+      const r = await m.criarTarefa(cfg, { titulo: v.titulo, prazo: v.prazo, texto: v.texto, origem, contaId: c?.id })
+      await anotar({ servico: 'tarefa', destino: `${r.onde} · ${v.titulo}${v.prazo ? ' · prazo ' + v.prazo.split('-').reverse().join('/') : ''}`, link: r.link })
+      setFeito({ titulo: 'Tarefa criada', texto: `“${v.titulo}” foi criada em ${r.onde}${v.prazo ? `, com prazo em ${v.prazo.split('-').reverse().join('/')}` : ''}.${r.comDescricao ? '' : ' Os detalhes não foram gravados; complete na própria tarefa.'}`, link: r.link, rotulo: 'Abrir a tarefa' })
+    },
     async email(m) {
       const p = planilha(); const cabe = p && p.bytes.length <= m.LIMITE_ANEXO; const porLink = p && !cabe && servicoPronto(cfg, 'onedrive')
       if (p && !cabe && !porLink) return avisar(`A planilha desta tela tem ${tamanho(p.bytes.length)}, acima do limite de anexo (${tamanho(m.LIMITE_ANEXO)}). Filtre a tela para reduzir, ou peça para ligar o OneDrive em Microsoft 365 → Configuração, que o e-mail segue com o link.`, 'alerta')
@@ -116,21 +138,23 @@ export default function MenuMicrosoft({ cfg, eu, tela, obra }) {
   const agir = async (k) => {
     if (ocupado) return
     setAberto(false)
-    try { setOcupado(conta ? 'Aguarde…' : 'Conectando…'); const { m } = await usar(cfg, eu); setOcupado(null); await (k ? ACOES[k](m) : avisar('Conta Microsoft conectada.', 'ok')) }
+    try { setOcupado(conta ? 'Aguarde…' : 'Conectando…'); const { m, conta: c } = await usar(cfg, eu); setOcupado(null); await (k ? ACOES[k](m, c) : avisar('Conta Microsoft conectada.', 'ok')) }
     catch (e) { avisar(/Failed to fetch|NetworkError|Load failed/i.test(e.message) ? 'Sem conexão. Verifique a internet e tente de novo.' : e.message) }
     finally { setOcupado(null) }
   }
   const itens = [
     servicoPronto(cfg, 'onedrive') && { k: 'onedrive', nome: cfg.destino === 'canal' ? 'Salvar no SharePoint da equipe' : 'Salvar no OneDrive', faz: 'A planilha desta tela, pronta para abrir no Excel' },
+    servicoPronto(cfg, 'onedrive') && { k: 'excel', nome: 'Atualizar a planilha fixa', faz: 'Substitui a planilha desta tela no mesmo endereço, sem criar arquivo novo' },
     servicoPronto(cfg, 'email') && { k: 'email', nome: 'Enviar por e-mail', faz: 'Pelo seu Outlook, com a planilha desta tela' },
     servicoPronto(cfg, 'calendario') && { k: 'calendario', nome: 'Agendar no calendário', faz: 'Compromisso no Outlook ou reunião do Teams' },
     servicoPronto(cfg, 'teams') && { k: 'teams', nome: 'Publicar no Teams', faz: `Aviso em ${cfg.equipe?.nome} › ${cfg.canal?.nome}` },
+    servicoPronto(cfg, 'tarefas') && { k: 'tarefas', nome: 'Criar tarefa', faz: cfg.tarefas === 'planner' ? `No Planner, em ${cfg.plano?.nome} › ${cfg.balde?.nome}` : 'Na sua lista do Microsoft To Do' },
   ].filter(Boolean)
 
   return (
     <div className="sino ms-menu" ref={raiz} data-grava>
       <button className="sec excel" onClick={() => { setAberto(!aberto); sdk().catch(() => null) }} aria-haspopup="menu" aria-expanded={aberto} disabled={!!ocupado}
-        title="Leva o que está na tela para a Microsoft 365: OneDrive e Excel, Outlook, calendário e Teams"><IconeMicrosoft /><span>{ocupado || 'Microsoft'}</span></button>
+        title="Leva o que está na tela para a Microsoft 365: OneDrive e Excel, Outlook, calendário, Teams e tarefas"><IconeMicrosoft /><span>{ocupado || 'Microsoft'}</span></button>
       {aberto && <div className="sino-lista" role="menu" aria-label="Microsoft 365">
         <div className="sino-topo"><b>Microsoft 365</b><a className="link" href="#microsoft" onClick={() => setAberto(false)}>Configurar</a></div>
         {itens.map((i) => <button key={i.k} role="menuitem" className="sino-item" onClick={() => agir(i.k)}><b>{i.nome}</b><span>{i.faz}</span></button>)}
