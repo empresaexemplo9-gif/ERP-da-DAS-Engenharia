@@ -5,6 +5,7 @@ import { useDados, Erro, Modal, Carregando, Selo, brl, num, mesBR, dataBR, hojeI
 import { useApp } from '../App'
 import { todos, emLotes } from './Colaboradores'
 import { baixarExcel } from '../lib/xlsx'
+import { abasDe, abaValida } from '../lib/ferramentas'
 
 // descontos lançados no período, um por linha (vale, pensão, adiantamento, DGP); a diferença para o total aparece como outros
 function Descontos({ hol, comp, L }) {
@@ -33,7 +34,7 @@ function PainelDP({ comp }) {
 
 export default function Folha() {
   const { obra, eh } = useApp()
-  const [mes, setMes] = useState(null); const [aba, setAba] = useState('folha'); const [hol, setHol] = useState(null); const [ano, setAno] = useState(new Date().getFullYear())
+  const [mes, setMes] = useState(null); const abas = abasDe('folha'); const [abaEsc, setAba] = useState('folha'); const aba = abaValida(abas, abaEsc); const [hol, setHol] = useState(null); const [ano, setAno] = useState(new Date().getFullYear())
   useEffect(() => { q(sb.rpc('ponto_competencia', { p_obra: obra.id, p_data: hojeISO() })).then((c) => setMes(String(c).slice(0, 7))).catch(() => setMes(hojeISO().slice(0, 7))) }, [obra.id])
   const comp = mes ? mes + '-01' : null
   const { dados, erro, recarregar } = useDados(async () => {
@@ -83,7 +84,7 @@ export default function Folha() {
 
   return (
     <>
-      <div className="abas">{[['folha', 'Folha do mês'], ['rub', 'Rubricas'], ['tab', 'Tabelas e encargos']].map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{l}</button>)}</div>
+      <div className="abas">{abas.map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{l}</button>)}</div>
       {aba === 'folha' && <>
         <PainelDP comp={comp} />
         <section className="bloco">

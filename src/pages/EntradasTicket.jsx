@@ -5,6 +5,7 @@ import { Anexos } from '../lib/Anexos'
 import { useDados, Erro, Carregando, Selo, num, brl, dataBR, hojeISO, fimDoMes, tentar, avisar, perguntar, confirmar } from '../lib/util'
 import { useApp } from '../App'
 import { LeituraIA, aplicarLeitura } from '../lib/LeituraIA'
+import { ligada } from '../lib/ferramentas'
 
 // campos do ticket lidos pela foto: as chaves iguais às colunas do lançamento entram na comparação foto × lançado
 const TICKET_CAB = [{ k: 'ticket', l: 'Número do ticket' }, { k: 'data', l: 'Data', t: 'd' }, { k: 'quantidade', l: 'Quantidade (peso líquido ou volume)', t: 'n', d: 'o valor líquido, na unidade impressa no ticket' },
@@ -79,7 +80,7 @@ export function EntradasTicket({ obra, deps, ins, aoMudar }) {
       if (r.error) avisar('Ticket gravado, mas a foto não foi anexada. Anexe em “Arquivos do ticket”.', 'alerta') } }
   return (<>
     <div className="linha"><label className="linha">Mês <input type="month" value={mes} onChange={(e) => e.target.value && setMes(e.target.value)} aria-label="Mês das entradas" /></label>
-      {pode && <button data-grava className="sec" onClick={() => setIa(true)}>Ler ticket por foto</button>}</div>
+      {pode && ligada('recurso:leitura_foto') && <button data-grava className="sec" onClick={() => setIa(true)}>Ler ticket por foto</button>}</div>
     {ia && <LeituraIA tipo="ticket" titulo="Leitura do ticket por foto" campos={TICKET_CAB} onUsar={usarLeitura} onClose={() => setIa(false)} />}
     <Crud table="entradas_material" importavel={false} titulo={'Entradas por ticket de ' + obra.codigo} filter={{ obra_id: obra.id }} defaults={{ obra_id: obra.id }} consulta={(c) => c.gte('data', ini).lte('data', fim)} chave={mes + '·' + n}
       order="data" asc={false} podeEditar={pode} podeCriar={pode} podeExcluir={pode} aoMudar={mudou} vazio="Nenhuma entrada por ticket neste mês." novoCom={pre} aposInserir={aposInserir}

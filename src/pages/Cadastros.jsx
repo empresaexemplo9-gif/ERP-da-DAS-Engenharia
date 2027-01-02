@@ -5,6 +5,7 @@ import { useDados, Erro, Carregando, Selo, brl, num, dataBR, tentar, avisar, per
 import { useApp } from '../App'
 import Indices from './Indices'
 import { Anexos } from '../lib/Anexos'
+import { abasDe, abaValida, SemAbas } from '../lib/ferramentas'
 
 const REGIMES = ['Lucro presumido', 'Lucro real', 'Simples Nacional', 'Consórcio / SCP'].map((v) => ({ v, l: v }))
 
@@ -78,20 +79,17 @@ export default function Cadastros() {
   const { dados: hist } = useDados(async () => (insumoHist ? q(sb.from('v_insumo_precos').select('*').eq('insumo_id', insumoHist).order('data', { ascending: false }).limit(200)) : []), [insumoHist])
   const optGrupo = (ap?.grupos || ['pav', 'cap', 'emul', 'dren', 'sinh', 'sinv', 'incc', 'mob', 'adm']).map((v) => ({ v, l: v }))
   const optCC = ccs.map((c) => ({ v: c.codigo, l: `${c.codigo} · ${c.nome}` }))
-  const abas = [
-    eh('diretor', 'financeiro') && ['empresa', 'Empresa'],
-    eh('diretor') && ['obras', 'Obras'],
-    obra && eh('diretor', 'engenheiro', 'controller') && ['trechos', 'Trechos da obra'],
-    eh('diretor') && ['cnpj', 'Empresas e CNPJs'],
-    eh('diretor', 'engenheiro', 'controller', 'adm') && ['neg', 'Negociações de preço'],
-    ['servicos', 'Serviços'], ['ccs', 'Centros de custo'], eh('diretor') && ['gcc', 'Grupos (GCC)'], eh('diretor') && ['param', 'Parâmetros com vigência'], ['insumos', 'Insumos'], ['fornecedores', 'Fornecedores'],
-    eh('diretor', 'engenheiro', 'dp') && ['funcoes', 'Funções'],
-    eh('diretor', 'financeiro', 'engenheiro', 'controller') && ['indices', 'Índices de reajuste'],
-    obra && eh('diretor', 'engenheiro', 'controller', 'adm', 'adm_equip') && ['pend', 'Pendências'],
-  ].filter(Boolean)
+  // os nomes e a ordem das abas vêm do catálogo (lib/ferramentas); aqui fica só quem vê cada uma
+  const abas = abasDe('cadastros', {
+    empresa: eh('diretor', 'financeiro'), obras: eh('diretor'), trechos: obra && eh('diretor', 'engenheiro', 'controller'), cnpj: eh('diretor'),
+    neg: eh('diretor', 'engenheiro', 'controller', 'adm'), gcc: eh('diretor'), param: eh('diretor'), funcoes: eh('diretor', 'engenheiro', 'dp'),
+    indices: eh('diretor', 'financeiro', 'engenheiro', 'controller'), pend: obra && eh('diretor', 'engenheiro', 'controller', 'adm', 'adm_equip'),
+  })
   // os primeiros passos mandam abrir direto numa aba
-  const [aba, setAba] = useState(() => { const pedida = sessionStorage.getItem('ear-aba-cadastros'); sessionStorage.removeItem('ear-aba-cadastros'); return abas.some(([id]) => id === pedida) ? pedida : abas[0][0] })
+  const [abaEsc, setAba] = useState(() => { const pedida = sessionStorage.getItem('ear-aba-cadastros'); sessionStorage.removeItem('ear-aba-cadastros'); return abas.some(([id]) => id === pedida) ? pedida : abas[0]?.[0] || 'servicos' })
+  const aba = abaValida(abas, abaEsc)
   const dir = eh('diretor')
+  if (!abas.length) return <SemAbas />
 
   return (
     <>

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { sb, q } from '../lib/sb'
 import { useDados, Erro, Selo, PERFIS, avisar } from '../lib/util'
 import { useApp } from '../App'
+import { ligada, telaLigada, chaveAba } from '../lib/ferramentas'
 
 // Setores da empresa: cada perfil é um setor, e é ele que alimenta as telas liberadas para o perfil
 export const SETORES = {
@@ -55,7 +56,7 @@ export function PrimeiraObra({ tela, onFechar }) {
         {campo('codigo', 'Código da obra', true, 'Ex.: OB-001')}{campo('nome', 'Nome da obra', true, 'Ex.: Restauração da rodovia…')}
         {campo('cliente', 'Cliente', false, 'Órgão ou empresa contratante')}{campo('contrato', 'Nº do contrato', false, '')}
         <Erro msg={err} />
-        <div className="form-acoes">{onFechar && <button type="button" className="sec" onClick={onFechar}>Agora não</button>}{tela?.id !== 'painel' && <a className="botao sec" href="#inicio">Ver todos os primeiros passos</a>}<button data-grava type="submit" disabled={ocupado}>{ocupado ? 'Cadastrando…' : 'Cadastrar obra e abrir'}</button></div>
+        <div className="form-acoes">{onFechar && <button type="button" className="sec" onClick={onFechar}>Agora não</button>}{tela?.id !== 'painel' && telaLigada('inicio') && <a className="botao sec" href="#inicio">Ver todos os primeiros passos</a>}<button data-grava type="submit" disabled={ocupado}>{ocupado ? 'Cadastrando…' : 'Cadastrar obra e abrir'}</button></div>
       </form>
     </section>
   )
@@ -63,8 +64,10 @@ export function PrimeiraObra({ tela, onFechar }) {
 
 // Faixa no alto das telas de obra enquanto a pessoa não tem obra: a tela abre com as abas e as ferramentas, vazia,
 // e a faixa diz por que nada grava ainda. Quem tem acesso total cadastra a primeira obra ali mesmo.
-export function SemObra({ tela, total }) {
+export function SemObra({ tela, total, semCadastro }) {
   const [aberto, setAberto] = useState(false)
+  // acesso total, mas o cadastro de obras não está ativo (painel de controle): a primeira obra vem de quem implantou
+  if (semCadastro) return <div className="aviso sem-obra" role="status"><span><b>Nenhuma obra cadastrada ainda.</b> “{tela?.nome}” está aberta para você conhecer as abas e as ferramentas; os lançamentos passam a gravar quando a primeira obra for cadastrada por quem implantou a plataforma.</span></div>
   if (!total) return <div className="aviso sem-obra" role="status"><span><b>Nenhuma obra liberada para você ainda.</b> “{tela?.nome}” está aberta para você conhecer as abas e as ferramentas; os lançamentos ficam disponíveis quando quem tem acesso total (presidência ou diretoria) liberar a sua obra em “Usuários e acessos”.</span></div>
   if (aberto) return <PrimeiraObra tela={tela} onFechar={() => setAberto(false)} />
   return <div className="aviso sem-obra" role="status"><span><b>Nenhuma obra cadastrada ainda.</b> “{tela?.nome}” está aberta para você conhecer as abas e as ferramentas; os lançamentos passam a gravar quando a primeira obra existir.</span>
@@ -97,7 +100,7 @@ export default function Inicio() {
       d: 'As contas bancárias por onde a empresa paga e recebe.', st: `${s.bancos} conta(s)` },
     { t: 'Dia a dia', quem: 'Cada setor, nas suas telas', onde: 'Produção, fichas, equipamentos, compras, ponto…', tela: 'painel', ok: s.lancamentos > 0, precisaObra: true,
       d: 'A partir daqui os painéis, os relatórios e o fechamento do mês mostram o que os setores lançarem.', st: s.lancamentos ? `${s.lancamentos} lançamento(s) de campo e compras` : 'Nenhum lançamento ainda' },
-  ]
+  ].filter((x) => telaLigada(x.tela) && (!x.aba || ligada(chaveAba(x.tela, x.aba))))   // passo de tela ou aba desligada no painel de controle não aparece
   const feitos = passos.filter((x) => x.ok).length
   const abrir = (x) => { if (x.aba) sessionStorage.setItem('ear-aba-' + x.tela, x.aba); window.location.hash = x.tela }
   return (<>

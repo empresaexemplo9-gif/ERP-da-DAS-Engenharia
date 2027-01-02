@@ -4,6 +4,7 @@ import { useDados, Erro, Modal, brl, num, dataBR, dataHora, hojeISO, soma, Selo,
 import { useApp } from '../App'
 import { lerNFe } from '../lib/importar'
 import { LeituraIA, aplicarLeitura } from '../lib/LeituraIA'
+import { ligada } from '../lib/ferramentas'
 
 // campos da nota lidos pela foto
 const NOTA_CAB = [{ k: 'cnpj', l: 'CNPJ ou CPF do emitente', d: 'somente os dígitos' }, { k: 'razao', l: 'Razão social do emitente' }, { k: 'numero', l: 'Número do documento' }, { k: 'serie', l: 'Série' },
@@ -103,7 +104,7 @@ function Form({ compra, onClose, cad }) {
     <Modal titulo={c.id ? 'Editar compra' : 'Nova compra'} onClose={() => onClose(false)} largo>
       <form onSubmit={salvar} className="form">
         {!c.id && <div className="cheio linha"><label data-grava className="botao sec" style={{ cursor: 'pointer' }}>Ler XML da NF-e<input type="file" accept=".xml,text/xml,application/xml" hidden onChange={lerXml} aria-label="XML da NF-e" /></label>
-          <button data-grava type="button" className="sec" onClick={() => setIa(true)}>Ler foto ou PDF da nota</button>
+          {ligada('recurso:leitura_foto') && <button data-grava type="button" className="sec" onClick={() => setIa(true)}>Ler foto ou PDF da nota</button>}
           <small className="nota">{nfe ? `NF-e ${nfe.numero} de ${nfe.emitente.nome} · chave ${nfe.chave} · o XML fica anexado à compra.` : leitura ? 'Nota lida pela foto: confira os campos antes de salvar. O arquivo fica anexado à compra.' : 'Opcional: o XML preenche fornecedor, número, data, itens e vencimentos, e já fica como anexo. Sem XML, a foto ou o PDF da nota pode ser lido para você conferir.'}</small></div>}
         {ia && <LeituraIA tipo="nota" titulo="Leitura da nota por foto" campos={NOTA_CAB} linhas={NOTA_LIN} arquivo={arq && !nfe ? arq : null} onUsar={usarLeitura} onClose={() => setIa(false)} />}
         <label><span>Fornecedor * <button data-grava type="button" className="link" onClick={novoFornecedor}>+ cadastrar</button></span><select required value={c.fornecedor_id} onChange={(e) => setC({ ...c, fornecedor_id: e.target.value })}><option value="">—</option>{forns.map((f) => <option key={f.id} value={f.id}>{f.razao}</option>)}</select></label>

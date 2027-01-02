@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { sb, q } from './sb'
 import { useDados, avisarMudanca, Erro, Modal, Carregando, avisar, brl, num, dataBR, confirmar, perguntar, baixarCSV } from './util'
 import { lerPlanilha, numBR, dataISO } from './importar'
+import { ligada } from './ferramentas'
 
 const chaveTxt = (x) => String(x ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
 
@@ -133,7 +134,7 @@ export function Crud({ table, cols, filter = {}, defaults = {}, order = 'id', as
       <div className="bloco-topo">
         {titulo ? <h3>{titulo}</h3> : <span style={{ flex: 1 }} />}
         {dados && (dados.length > 8 || srv || busca) && <input type="search" className="busca" placeholder="Buscar…" value={busca} onChange={(e) => setBusca(e.target.value)} aria-label={'Buscar em ' + (titulo || table)} />}
-        {importavel && podeEditar && podeCriar && <><button data-grava className="link" onClick={modelo}>Baixar modelo</button><label data-grava className="botao sec" title="Aceita a planilha do Excel (.xlsx) ou CSV, com os títulos das colunas na primeira linha">Importar planilha<input type="file" accept=".xlsx,.csv,.txt" hidden disabled={ocupado} onChange={(e) => { importarArq(e.target.files[0]); e.target.value = '' }} aria-label={'Importar planilha em ' + (titulo || table)} /></label></>}
+        {importavel && podeEditar && podeCriar && ligada('recurso:importar_planilha') && <><button data-grava className="link" onClick={modelo}>Baixar modelo</button><label data-grava className="botao sec" title="Aceita a planilha do Excel (.xlsx) ou CSV, com os títulos das colunas na primeira linha">Importar planilha<input type="file" accept=".xlsx,.csv,.txt" hidden disabled={ocupado} onChange={(e) => { importarArq(e.target.files[0]); e.target.value = '' }} aria-label={'Importar planilha em ' + (titulo || table)} /></label></>}
         {podeEditar && podeCriar && <button data-grava onClick={novo}>+ Novo</button>}
       </div>
       <Erro msg={erro} />

@@ -10,6 +10,7 @@ import { useDados, Erro, Selo, Carregando, avisar, confirmar, tentar, dataHora }
 import { SERVICOS, ligadoPorPadrao, emailValido, GUID, DIRETORIO, lerConfig, escoposDe, enderecoDeRetorno, retornoDaEntrada, entradaMicrosoft, limparPasta, sdk, usar, conectar, desconectar, contaConectada, contaConhecida, aoMudarConta } from '../lib/ms'
 import { IconeMicrosoft } from '../lib/MenuMicrosoft'
 import { ConfigTarefas, Receber, Servidor } from './MicrosoftMais'
+import { abasDe, abaValida, SemAbas } from '../lib/ferramentas'
 
 const NOME_SERVICO = { onedrive: 'OneDrive / SharePoint', email: 'E-mail (Outlook)', calendario: 'Calendário (Outlook)', teams: 'Teams', conta: 'Conta', tarefas: 'Tarefas (To Do e Planner)', entrada: 'Receber da Microsoft',
   tarefa: 'Tarefa (To Do e Planner)', excel: 'Excel (planilha fixa)', automatico: 'Automático (servidor)' }
@@ -206,12 +207,13 @@ function Envios({ todos }) {
 
 export default function Microsoft() {
   const { eu, eh, consulta, recarregarApp } = useApp(); const edita = eh('diretor') && !consulta
-  const [aba, setAba] = useState('conexao')
+  const [abaEsc, setAba] = useState('conexao')
   const { dados, erro, recarregar } = useDados(() => q(sb.from('regras').select('*').eq('chave', 'microsoft').is('obra_id', null)), [])
   if (erro) return <Erro msg={erro} />
   if (!dados) return <Carregando />
   const linha = dados[0] || null; const cfg = lerConfig(linha?.valor)
-  const abas = [['conexao', 'Minha conexão'], ...(cfg?.ativo && cfg.servicos.entrada ? [['receber', 'Receber']] : []), ...(eh('diretor') ? [['config', 'Configuração'], ['contas', 'Contas vinculadas'], ['servidor', 'Servidor e avisos']] : []), ['envios', 'Envios']]
+  const abas = abasDe('microsoft', { receber: !!(cfg?.ativo && cfg.servicos.entrada), config: eh('diretor'), contas: eh('diretor'), servidor: eh('diretor') }); const aba = abaValida(abas, abaEsc)
+  if (!abas.length) return <SemAbas />
   return (<>
     <p className="nota">Vínculo da EAR com a Microsoft 365 da empresa. Uma conexão por pessoa libera, ao mesmo tempo, OneDrive e SharePoint (com o Excel), Outlook (e-mail e calendário), Teams e tarefas (To Do e Planner), pelo botão <b>Microsoft</b> no alto de todas as telas. O que vem da Microsoft para a EAR entra pela aba Receber.</p>
     <div className="abas">{abas.map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{l}</button>)}</div>

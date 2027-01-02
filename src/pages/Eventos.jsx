@@ -3,16 +3,17 @@ import { sb, q } from '../lib/sb'
 import { useDados, Erro, Modal, Carregando, Selo, brl, num, mesBR, dataBR, hojeISO, soma, tentar, avisar, confirmar, perguntar } from '../lib/util'
 import { useApp } from '../App'
 import { todos } from './Colaboradores'
+import { abasDe, abaValida, ABAS as TODAS_ABAS } from '../lib/ferramentas'
 
 const ST = { calculado: ['Calculado · aguardando aprovação', 'alerta'], aprovado: ['Aprovado · a pagar', 'azul'], pago: ['Pago', 'ok'], cancelado: ['Cancelado', 'ruim'] }
 const TIPO = { ferias: 'Férias', decimo1: '13º · 1ª parcela', decimo2: '13º · 2ª parcela', rescisao: 'Rescisão' }
 const RESC = { sem_justa_causa: 'Dispensa sem justa causa', pedido: 'Pedido de demissão', justa_causa: 'Dispensa por justa causa', acordo: 'Acordo entre as partes (art. 484-A)' }
-const ABAS = [['ferias', 'Férias'], ['decimo', '13º salário'], ['rescisao', 'Rescisão']]
+const ABAS = TODAS_ABAS.eventos
 
 export default function Eventos() {
   const { obra, eh } = useApp()
   const dp = eh('dp', 'diretor')
-  const [aba, setAba] = useState('ferias'); const [ver, setVer] = useState(null); const [form, setForm] = useState(null); const [err, setErr] = useState(null); const [ocupado, setOcupado] = useState(false)
+  const abas = abasDe('eventos'); const [abaEsc, setAba] = useState('ferias'); const aba = abaValida(abas, abaEsc); const [ver, setVer] = useState(null); const [form, setForm] = useState(null); const [err, setErr] = useState(null); const [ocupado, setOcupado] = useState(false)
   const { dados, erro, recarregar } = useDados(async () => {
     const [evs, cols, par] = await Promise.all([
       q(sb.from('folha_eventos').select('*, colaboradores(nome, chapa)').eq('obra_id', obra.id).order('criado_em', { ascending: false }).limit(1000)),
@@ -62,7 +63,7 @@ export default function Eventos() {
 
   return (
     <>
-      <div className="abas">{ABAS.map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{l}</button>)}</div>
+      <div className="abas">{abas.map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{l}</button>)}</div>
       {exemplo && dp && <p className="erro"><b>Tabelas de exemplo.</b> INSS, IRRF e encargos deste ano ainda não foram conferidos pelo DP. Os cálculos servem para conferência, mas não podem ser aprovados. Ajuste em Folha de pagamento → Tabelas e encargos.</p>}
       <section className="bloco">
         <div className="bloco-topo"><h3>{ABAS.find((a) => a[0] === aba)[1]} de {obra.codigo}</h3>

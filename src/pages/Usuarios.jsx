@@ -4,6 +4,7 @@ import { useDados, Erro, Modal, PERFIS, Selo, dataHora, dataBR } from '../lib/ut
 import { useApp } from '../App'
 import Backup from './Backup'
 import { SETORES, QuemAlimenta, telasDoSetor } from './Inicio'
+import { ligada } from '../lib/ferramentas'
 
 export default function Usuarios() {
   const { obras, eu, recarregarApp, telas } = useApp()
@@ -71,9 +72,9 @@ export default function Usuarios() {
         </form>
       </Modal>}
     </section>
-    <Convites obras={obras} telas={telas} aoMudar={recarregar} />
+    {ligada('recurso:convites') && <Convites obras={obras} telas={telas} aoMudar={recarregar} />}
     <QuemAlimenta contagem={contagem} />
-    <Backup />
+    {ligada('recurso:backup_computador') && <Backup />}
   </>)
 }
 

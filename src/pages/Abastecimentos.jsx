@@ -5,6 +5,7 @@ import { pedirMotivo, excluirMotivo } from '../lib/Crud'
 import { useDados, Erro, Carregando, Selo, Modal, brl, num, dataBR, mesBR, hojeISO, fimDoMes, soma, tentar, avisar } from '../lib/util'
 import { useApp } from '../App'
 import { LeituraIA, aplicarLeitura } from '../lib/LeituraIA'
+import { ligada } from '../lib/ferramentas'
 
 // campos do abastecimento lidos pela foto (bomba, cupom ou ficha): as chaves são as colunas do lançamento, para a comparação foto × lançado
 const ABAST_CAB = [{ k: 'data', l: 'Data', t: 'd' }, { k: 'abast_hora', l: 'Hora', t: 'h' }, { k: 'litros', l: 'Litros abastecidos', t: 'n' }, { k: 'medidor_abast', l: 'Horímetro ou odômetro do equipamento', t: 'n' },
@@ -210,7 +211,7 @@ export function Formulario({ a, mes, eqs, ops, deps, combs, servicos, obra, exig
         <label><span>Quem abasteceu (operador da melosa ou frentista)</span><input value={f.responsavel} onChange={(e) => set('responsavel', e.target.value)} aria-label="Quem abasteceu" /></label>
         <label><span>Operador ou motorista do equipamento</span><select value={f.operador_id} onChange={(e) => set('operador_id', e.target.value)} aria-label="Operador ou motorista"><option value="">—</option>{ops.map((c) => <option key={c.id} value={c.id}>{`${c.chapa || ''} ${c.nome}`.trim()}</option>)}</select></label>
         <label style={{ gridColumn: 'span 2' }}><span>Foto do abastecimento{exigeFoto && novo ? ' *' : ''}</span><input type="file" accept="image/*" capture="environment" multiple onChange={(e) => setArqs([...e.target.files])} aria-label="Foto do abastecimento" />
-          <small>Bomba, medidor do equipamento ou cupom do posto. No celular, abre a câmera.{arqs.length ? ` ${arqs.length} arquivo(s) escolhido(s).` : ''}{!novo && a.fotos ? ` Já há ${a.fotos} foto(s) anexada(s).` : ''}{gravar && a.fotosGuardadas ? ` ${a.fotosGuardadas} foto(s) já guardada(s) no aparelho.` : ''}{podeIA && <> <button data-grava type="button" className="link" onClick={() => setIa(true)}>Ler a foto e preencher</button></>}</small></label>
+          <small>Bomba, medidor do equipamento ou cupom do posto. No celular, abre a câmera.{arqs.length ? ` ${arqs.length} arquivo(s) escolhido(s).` : ''}{!novo && a.fotos ? ` Já há ${a.fotos} foto(s) anexada(s).` : ''}{gravar && a.fotosGuardadas ? ` ${a.fotosGuardadas} foto(s) já guardada(s) no aparelho.` : ''}{podeIA && ligada('recurso:leitura_foto') && <> <button data-grava type="button" className="link" onClick={() => setIa(true)}>Ler a foto e preencher</button></>}</small></label>
         {ia && <LeituraIA tipo="abastecimento" titulo="Leitura da foto do abastecimento" campos={ABAST_CAB} arquivo={arqs[0] || null} onUsar={usarLeitura} onClose={() => setIa(false)} />}
         <label style={{ gridColumn: '1 / -1' }}><span>Observação</span><input value={f.obs} onChange={(e) => set('obs', e.target.value)} aria-label="Observação" /></label>
       </div>

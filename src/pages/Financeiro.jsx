@@ -5,6 +5,7 @@ import { montarCnab240, lerRetorno240, formaDe } from '../lib/cnab'
 import { useDados, Erro, Carregando, Selo, Modal, brl, num, dataBR, mesBR, hojeISO, fimDoMes, soma, tentar, avisar, confirmar, perguntar } from '../lib/util'
 import { useApp } from '../App'
 import { DetalheTitulo, BoletoForm, ConciliarVarios, ChipsDocs, SIT_BOLETO, raiz, ehReal, recebeBoleto, docsDe } from './FinTitulo'
+import { abasDe, abaValida } from '../lib/ferramentas'
 
 const SIT = { aberto: ['Em aberto', ''], programado: ['Programado', 'azul'], pago: ['Pago', 'ok'], pendente_aprovacao: ['Pendente de aprovação', 'alerta'], previsto: ['Previsão (prévia)', 'alerta'], projetado: ['Projetado', ''] }
 const ORIGEM = { compra: 'Compra', folha: 'Folha', evento: 'Férias / 13º / rescisão', dgp: 'DGP', guia_folha: 'Guia da folha', avulso: 'Guia / avulso', medicao: 'Medição', terceiro: 'Medição de terceiro', terc_med: 'Medição de terceiro (contrato)', locacao: 'Locação de equipamento', projetado: 'Planejamento / projeção', custo_proj: 'Planejamento / projeção' }
@@ -22,7 +23,7 @@ export const lerOFX = (txt) => [...txt.matchAll(/<STMTTRN>([\s\S]*?)(?=<STMTTRN>
 
 export default function Financeiro() {
   const { obra, obras, regra } = useApp()
-  const [aba, setAba] = useState('pagar'); const [todas, setTodas] = useState(true); const [filtro, setFiltro] = useState('abertos'); const [sel, setSel] = useState({}); const [emp, setEmp] = useState('')   // empresa do grupo (CNPJ): '' = por obra ou todas
+  const abas = abasDe('financeiro'); const [abaEsc, setAba] = useState('pagar'); const aba = abaValida(abas, abaEsc); const [todas, setTodas] = useState(true); const [filtro, setFiltro] = useState('abertos'); const [sel, setSel] = useState({}); const [emp, setEmp] = useState('')   // empresa do grupo (CNPJ): '' = por obra ou todas
   const [gran, setGran] = useState('semana'); const [mesBanco, setMesBanco] = useState(hojeISO().slice(0, 7)); const [contaExt, setContaExt] = useState(''); const [comProj, setComProj] = useState(true); const [rem, setRem] = useState(null); const [ret, setRet] = useState(null); const [bx, setBx] = useState(null)   // bx: baixa em preenchimento
   const [fx, setFx] = useState(null)   // títulos que formam uma célula do fluxo de caixa
   const [det, setDet] = useState(null); const [bol, setBol] = useState(null); const [cv, setCv] = useState(null)   // detalhe do título, boleto em registro e conciliação com vários títulos
@@ -252,7 +253,7 @@ export default function Financeiro() {
 
   return (
     <>
-      <div className="linha"><div className="abas">{[['pagar', 'Contas a pagar'], ['receber', 'Contas a receber'], ['fluxo', 'Fluxo de caixa'], ['bancos', 'Bancos e conciliação'], ['caixa', 'Caixa da obra']].map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => { setAba(id); setFiltro('abertos') }}>{l}</button>)}</div>
+      <div className="linha"><div className="abas">{abas.map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => { setAba(id); setFiltro('abertos') }}>{l}</button>)}</div>
         {aba !== 'caixa' && aba !== 'bancos' && !emp && <label className="linha"><input type="checkbox" checked={todas} onChange={(e) => setTodas(e.target.checked)} /> Todas as obras</label>}
         {aba !== 'caixa' && dados.emps.length > 0 && <label className="linha">Empresa <select value={emp} onChange={(e) => { setEmp(e.target.value); setSel({}) }} aria-label="Empresa do grupo"><option value="">por obra ou todas</option><option value="principal">Empresa principal (obras sem CNPJ próprio)</option>{dados.emps.map((x) => <option key={x.id} value={x.id}>{x.razao} · {x.cnpj}</option>)}</select></label>}</div>
 

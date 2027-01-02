@@ -5,6 +5,7 @@ import { useDados, Erro, Carregando, Selo, num, brl, pct, dataBR, hojeISO, fimDo
 import { baixarExcel } from '../lib/xlsx'
 import { useApp } from '../App'
 import { EntradasTicket, PrevistoComprado, SemBaixa } from './EntradasTicket'
+import { abasDe, abaValida } from '../lib/ferramentas'
 
 const ORIG = { compra: 'Compra', ticket: 'Entrada por ticket', producao: 'Aplicado na produção', requisicao: 'Requisição avulsa', transferencia: 'Transferência', inventario: 'Ajuste de inventário', abastecimento: 'Abastecimento de equipamento', ficha: 'Ficha de campo' }
 
@@ -24,7 +25,7 @@ function PedidosCarga({ obra, n, deps, pode }) {
 export default function Estoque() {
   const { obra, eh } = useApp()
   const pode = eh('diretor', 'engenheiro', 'controller', 'adm', 'adm_equip')
-  const [aba, setAba] = useState('saldo'); const [ate, setAte] = useState(''); const [mes, setMes] = useState(hojeISO().slice(0, 7)); const [n, setN] = useState(0)
+  const abas = abasDe('estoque'); const [abaEsc, setAba] = useState('saldo'); const aba = abaValida(abas, abaEsc); const [ate, setAte] = useState(''); const [mes, setMes] = useState(hojeISO().slice(0, 7)); const [n, setN] = useState(0)
   const { dados, erro, recarregar } = useDados(async () => {
     const iniM = mes + '-01', fimM = fimDoMes(iniM)
     const [just, movs, deps, ins, saldos, saldosMes, movsMes] = await Promise.all([
@@ -71,7 +72,7 @@ export default function Estoque() {
 
   return (
     <>
-      <div className="abas">{[['saldo', 'Saldo por depósito'], ['ent', 'Entradas por ticket'], ['mov', 'Movimentos'], ['cxa', 'Comprado × aplicado'], ['dep', 'Depósitos']].map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{l}</button>)}</div>
+      <div className="abas">{abas.map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{l}</button>)}</div>
       <p className="nota">O material vira custo na compra; este controle é só de quantidades. A entrada vem da compra (item com depósito de destino) ou do ticket, quando a nota só chega no fechamento, e a saída do material aplicado na produção. Aqui se lançam requisições avulsas, transferências e inventário.</p>
       {(aba === 'saldo' || aba === 'mov') && pode && <div className="linha"><button data-grava onClick={() => mov('requisicao')}>Requisição avulsa</button><button data-grava className="sec" onClick={() => mov('transferencia')}>Transferência</button><button data-grava className="sec" onClick={() => mov('inventario')}>Inventário físico</button></div>}
       {!dados.deps.length && <p className="aviso">Cadastre ao menos um depósito (usina, pátio, jazida) na aba “Depósitos” e marque os insumos como “controla estoque físico” em Cadastros → Insumos.</p>}

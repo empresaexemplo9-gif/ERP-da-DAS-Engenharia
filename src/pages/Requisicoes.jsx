@@ -4,6 +4,7 @@ import { Anexos } from '../lib/Anexos'
 import { pedirMotivo } from '../lib/Crud'
 import { useDados, Erro, Carregando, Selo, Modal, brl, dataBR, dataHora, mesBR, hojeISO, fimDoMes, soma, tentar, avisar, confirmar, perguntar } from '../lib/util'
 import { useApp } from '../App'
+import { abasDe, abaValida } from '../lib/ferramentas'
 
 export const TIPOS = {
   adiantamento: ['Adiantamento', 'a obra paga o fornecedor e o valor é abatido na medição do terceiro'],
@@ -28,7 +29,7 @@ const imprimir = (titulo, corpo) => { const w = window.open('', '_blank'); if (!
 // Requisições de compra: solicitação, aprovação e autorização com valor exato; classificação com efeito automático na medição do terceiro; fechamento mensal por fornecedor.
 export default function Requisicoes() {
   const { obra, servicos, ccs, eh, regra } = useApp()
-  const [aba, setAba] = useState('req'); const [mes, setMes] = useState(hojeISO().slice(0, 7)); const [n, setN] = useState(0); const mudou = () => setN((x) => x + 1)
+  const abas = abasDe('requisicoes'); const [abaEsc, setAba] = useState('req'); const aba = abaValida(abas, abaEsc); const [mes, setMes] = useState(hojeISO().slice(0, 7)); const [n, setN] = useState(0); const mudou = () => setN((x) => x + 1)
   const [form, setForm] = useState(null); const [ver, setVer] = useState(null); const [fechar, setFechar] = useState(null)
   const [busca, setBusca] = useState(''); const [fTipo, setFTipo] = useState(''); const [fSt, setFSt] = useState('')
   const comp = mes + '-01'; const fim = fimDoMes(comp)
@@ -57,7 +58,7 @@ export default function Requisicoes() {
     if (m) tentar(() => q(sb.rpc('requisicao_transicao', { p_id: r.id, p_acao: acao, p_motivo: m })), mudou) }
   return (<>
     <div className="linha" style={{ justifyContent: 'space-between' }}>
-      <div className="abas" role="tablist">{[['req', 'Requisições'], ['fech', 'Fechamento por fornecedor']].map(([k, l]) => <button key={k} role="tab" aria-selected={aba === k} className={aba === k ? 'ativo' : ''} onClick={() => setAba(k)}>{l}</button>)}</div>
+      <div className="abas" role="tablist">{abas.map(([k, l]) => <button key={k} role="tab" aria-selected={aba === k} className={aba === k ? 'ativo' : ''} onClick={() => setAba(k)}>{l}</button>)}</div>
       <label className="linha">Mês <input type="month" value={mes} onChange={(e) => e.target.value && setMes(e.target.value)} aria-label="Mês" /></label></div>
     {aba === 'req' && <>
       <div className="cartoes">

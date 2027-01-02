@@ -5,6 +5,7 @@ import { useDados, Erro, Carregando, Selo, Modal, brl, num, pct, dataBR, mesBR, 
 import { baixarExcel } from '../lib/xlsx'
 import { useApp } from '../App'
 import { todos } from './Colaboradores'
+import { abasDe, abaValida } from '../lib/ferramentas'
 
 const REF = { cafe: 'Café', almoco: 'Almoço', lanche: 'Lanche', jantar: 'Jantar' }
 const ORD = ['cafe', 'almoco', 'lanche', 'jantar']
@@ -13,7 +14,7 @@ const ORD = ['cafe', 'almoco', 'lanche', 'jantar']
 export default function Alimentacao() {
   const { obra, eh } = useApp()
   const edita = eh('diretor', 'dp', 'adm')
-  const [aba, setAba] = useState('conf'); const [ini, setIni] = useState(''); const [fim, setFim] = useState(''); const [det, setDet] = useState(null)
+  const abas = abasDe('alimentacao'); const [abaEsc, setAba] = useState('conf'); const aba = abaValida(abas, abaEsc); const [ini, setIni] = useState(''); const [fim, setFim] = useState(''); const [det, setDet] = useState(null)
   useEffect(() => { (async () => {
     try { const c = await q(sb.rpc('ponto_competencia', { p_obra: obra.id, p_data: hojeISO() })); const p = await q(sb.rpc('ponto_periodo', { p_obra: obra.id, p_comp: c })); const r = Array.isArray(p) ? p[0] : p; setIni(r.ini); setFim(r.fim) }
     catch { setIni(hojeISO().slice(0, 8) + '01'); setFim(hojeISO()) } })() }, [obra.id])
@@ -62,7 +63,7 @@ export default function Alimentacao() {
 
   return (
     <>
-      <div className="abas">{[['conf', 'Conferência do período'], ['pedido', 'Pedido do dia'], ['regras', 'Fornecedores e preços']].map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{l}</button>)}</div>
+      <div className="abas">{abas.map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{l}</button>)}</div>
       {aba === 'conf' && <>
         <section className="bloco">
           <div className="bloco-topo"><h3>Refeições marcadas no ponto × nota do fornecedor · {obra.codigo}</h3>

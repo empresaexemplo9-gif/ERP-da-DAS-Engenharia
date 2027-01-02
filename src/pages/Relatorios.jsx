@@ -5,6 +5,7 @@ import { useDados, Erro, Carregando, Selo, Modal, num, brl, pct, dataBR, mesBR, 
 import { useApp } from '../App'
 import { tabelasParaExcel } from '../lib/xlsx'
 import Apresentacao from './RelApresentacao'
+import { abasDe, abaValida, telaLigada } from '../lib/ferramentas'
 
 export const SIT_PROD = { concluido: ['Concluído', 'ok'], no_prazo: ['No prazo', 'ok'], atrasado: ['Termina depois do previsto', 'ruim'], sem_producao: ['Sem produção no período', 'alerta'],
   sem_prazo: ['Sem término previsto no cadastro', ''], sem_projeto: ['Sem quantidade de projeto', ''] }
@@ -48,7 +49,7 @@ export default function Relatorios() {
   const { obra, servicos, eh, regra } = useApp()
   const hoje = hojeISO()
   const [ini, setIni] = useState(hoje.slice(0, 8) + '01'); const [fim, setFim] = useState(hoje)
-  const [serv, setServ] = useState(''); const [trecho, setTrecho] = useState(''); const [aba, setAba] = useState('producao')
+  const [serv, setServ] = useState(''); const [trecho, setTrecho] = useState(''); const abas = abasDe('relatorios'); const [abaEsc, setAba] = useState('producao'); const aba = abaValida(abas, abaEsc)
   const [apres, setApres] = useState(false); const [envio, setEnvio] = useState(false); const [n, setN] = useState(0)
   const [liga, dica] = useDica()
   const ok = ini && fim && ini <= fim
@@ -113,7 +114,7 @@ export default function Relatorios() {
         {painel.folga && <div className="kpi"><span>Próxima folga</span><b>{painel.folga.dias > 0 ? `${painel.folga.dias} dia(s)` : 'em curso'}</b><small>{dataBR(painel.folga.ini)} a {dataBR(painel.folga.fim)}</small></div>}
       </div>}
 
-      <div className="abas">{[['producao', 'Produção'], ['equip', 'Equipamentos e caminhões'], ['fechamento', 'Fechamento por serviço'], ['avanco', 'Avanço por estacas'], ['qualidade', 'Qualidade'], ['diverg', 'Divergências']].map(([k, l]) =>
+      <div className="abas">{abas.map(([k, l]) =>
         <button key={k} className={aba === k ? 'ativo' : ''} onClick={() => setAba(k)}>{l}</button>)}</div>
 
       <div className="rel-corpo">
@@ -173,7 +174,7 @@ function AbaProducao({ prod, painel, fim, periodoTxt, liga, trecho }) {
 
     {painel && <section className="bloco"><div className="bloco-topo"><h3>Pendências a revisar · {periodoTxt}</h3></div>
       <table><thead><tr><th>Ponto</th><th className="dir">Quantidade</th><th /></tr></thead>
-        <tbody>{PEND.map(([k, l, tela]) => { const v = painel.pendencias[k] || 0; return <tr key={k}><td>{l}</td><td className="dir">{v ? <Selo tom="alerta">{v}</Selo> : <Selo tom="ok">0</Selo>}</td><td>{tela && v > 0 && <a className="link" href={'#' + tela}>abrir</a>}</td></tr> })}</tbody></table>
+        <tbody>{PEND.map(([k, l, tela]) => { const v = painel.pendencias[k] || 0; return <tr key={k}><td>{l}</td><td className="dir">{v ? <Selo tom="alerta">{v}</Selo> : <Selo tom="ok">0</Selo>}</td><td>{tela && v > 0 && telaLigada(tela) && <a className="link" href={'#' + tela}>abrir</a>}</td></tr> })}</tbody></table>
       <p className="nota">Fora da espessura: espessura da carga (tonelagem ÷ área ÷ densidade) ou do trecho lançado fora da tolerância da ficha (sem tolerância informada, ± 5% do projeto). Consumo acima do padrão: litros por hora (ou por km) acima do padrão do equipamento mais o desvio aceito no cadastro da obra. Saldo negativo de material é o de hoje, não o do período.</p></section>}
   </>)
 }
@@ -314,7 +315,7 @@ function AbaDivergencias({ obra, ini, fim, periodoTxt, regra }) {
       <div className="rolagem"><table><thead><tr><th>Data</th><th>Comparação e referência</th><th>Campo</th><th className="dir">Lançado</th><th className="dir">Comparado com</th><th className="dir">Diferença</th><th>Onde corrigir</th><th /></tr></thead>
         <tbody>{vis.map((d) => <tr key={d.chave} className={d.revisada ? 'apagado' : ''}><td>{dataBR(d.data)}</td><td><b>{d.tipo}</b><br /><small>{d.referencia}</small></td><td>{d.campo}</td><td className="dir">{valor(d.lancado)}</td>
           <td className="dir">{valor(d.comparado)}<br /><small style={{ whiteSpace: 'nowrap' }}>{d.comparado_com}</small></td><td className="dir">{d.diferenca == null ? '—' : (d.diferenca > 0 ? '+' : '') + num(d.diferenca, 4).replace(/,?0+$/, '')}</td>
-          <td><a href={'#' + d.tela}>{TELAS_DIV[d.tela] || d.tela}</a></td>
+          <td>{telaLigada(d.tela) ? <a href={'#' + d.tela}>{TELAS_DIV[d.tela] || d.tela}</a> : TELAS_DIV[d.tela] || d.tela}</td>
           <td className="acoes" style={{ whiteSpace: 'normal', minWidth: 110, maxWidth: 240 }}>{d.revisada ? <><Selo tom="ok">revisada</Selo><br /><small>{d.revisao_por || '—'}: {d.revisao_nota}</small><br /><button data-grava className="link" onClick={() => reabrir(d)}>Reabrir</button></> : <button data-grava className="link" onClick={() => revisar(d)} aria-label={`Marcar como revisada: ${d.tipo}, ${d.campo}`}>Revisar</button>}</td></tr>)}
           {!vis.length && <tr><td colSpan="8" className="vazio">{dados.length ? 'Nenhuma divergência em aberto com estes filtros.' : 'Nenhuma divergência no período.'}</td></tr>}</tbody></table></div>
     </section></>)

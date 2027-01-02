@@ -12,6 +12,7 @@ import Campo from './pages/Campo'
 import Inicio, { PrimeiraObra, SemObra, SETORES } from './pages/Inicio'
 import { vigiarListasVazias } from './lib/listasVazias'
 import { usuarioGuardado, lerPacote, montarPacote, apagarPacote, sincronizar, pendentes, aoMudarFila, semRede, temCampo } from './lib/campo'
+import { definirControle, ligada, telaLigada, telaDesligadaNoPainel, chaveAba } from './lib/ferramentas'
 
 // Cada tela é baixada quando é aberta pela primeira vez, para a entrada do sistema ficar leve (pesa no celular e no sinal fraco).
 // Ficam no pacote inicial o painel, os primeiros passos e o que o modo sem internet usa (campo, fichas e requisições).
@@ -67,6 +68,7 @@ const Usuarios = sobDemanda(() => import('./pages/Usuarios'))
 const Auditoria = sobDemanda(() => import('./pages/Auditoria'))
 const Integracoes = sobDemanda(() => import('./pages/Integracoes'))
 const Microsoft = sobDemanda(() => import('./pages/Microsoft'))
+const PainelControle = sobDemanda(() => import('./pages/PainelControle'))
 
 // quem chega pelo link de redefinição de senha do e-mail (o endereço traz a marca antes de a sessão ser montada)
 // link de criação de conta enviado por quem tem acesso total: #convite=<código>
@@ -119,6 +121,8 @@ const TELAS = [
   { id: 'regras', grupo: 'Sistema', nome: 'Regras da empresa', C: Regras, perfis: ['diretor', 'engenheiro', 'controller', 'dp', 'financeiro'] },
   { id: 'microsoft', grupo: 'Sistema', nome: 'Microsoft 365', C: Microsoft, perfis: null },
   { id: 'auditoria', grupo: 'Sistema', nome: 'Auditoria', C: Auditoria, perfis: ['diretor', 'engenheiro'] },
+  // só o superadministrador vê: liga e desliga as ferramentas da plataforma para a empresa (lib/ferramentas)
+  { id: 'controle', grupo: 'Sistema', nome: 'Painel de controle', C: PainelControle, perfis: ['diretor'], soSuper: true },
 ]
 
 // Ambiente visual: cada tela tem a sua foto de obra no alto, com uma frase do que a tela faz. Telas vizinhas no menu não repetem a imagem;
@@ -129,9 +133,9 @@ const AMBIENTE_DA_TELA = {
   producao: 'producao', resumo: 'dia', fichas: 'acabadora', campo: 'equipe', equipamentos: 'equipamentos', requisicoes: 'rolo-dia', integracoes: 'carga', compras: 'rolo', estoque: 'pista', terceiros: 'andaime', outros: 'dia',
   colaboradores: 'operarios', ponto: 'ponto', alimentacao: 'andaime', folha: 'grua', eventos: 'guindaste', dgp: 'equipe',
   medicoes: 'engenheiros', fechamento: 'dia', relatorios: 'guindaste', projecao: 'horizonte', financeiro: 'cidade', impostos: 'estrutura', contabil: 'grua',
-  inicio: 'asfalto', cadastros: 'estrutura', usuarios: 'engenheiros', regras: 'cidade', microsoft: 'horizonte', auditoria: 'guindaste',
+  inicio: 'asfalto', cadastros: 'estrutura', usuarios: 'engenheiros', regras: 'cidade', microsoft: 'horizonte', auditoria: 'guindaste', controle: 'estrutura',
 }
-const FRASES = {
+export const FRASES = {
   painel: 'Resultado, pendências e situação da obra num só lugar', contrato: 'Itens do contrato, revisões e saldo a executar', planejamento: 'Metas e custos previstos do ano, serviço a serviço',
   producao: 'O que foi executado na pista, dia a dia', resumo: 'O dia da obra: condição, horas, produção e ocorrências', fichas: 'As fichas de campo do apontador, conferidas antes de valer',
   campo: 'Lançamentos pelo celular, mesmo sem sinal', equipamentos: 'Frota, horas apontadas, checklists e diesel', requisicoes: 'Pedidos da obra, da solicitação à aprovação',
@@ -143,6 +147,7 @@ const FRASES = {
   projecao: 'Para onde o ano caminha: faturamento, custo e resultado', financeiro: 'Contas a pagar e a receber, bancos e conciliação', impostos: 'Apuração por regime e guias', contabil: 'Lançamentos, plano de contas e exportação',
   inicio: 'O caminho para começar a usar, passo a passo', cadastros: 'Obras, fornecedores, insumos e tabelas de apoio', usuarios: 'Quem acessa, em qual setor e em quais obras',
   regras: 'As regras da empresa, ajustáveis sem programação', microsoft: 'OneDrive, Excel, Outlook, Teams e tarefas ligados à plataforma', auditoria: 'Quem fez o quê, e quando',
+  controle: 'O que fica ligado e desligado na plataforma para a empresa',
 }
 
 const ICONES = {
@@ -174,13 +179,14 @@ const ICONES = {
   contabil: 'M4 3h13l3 3v15H4zM8 8h8M8 12h8M8 16h5M12 3v0',
   dgp: 'M4 12a8 8 0 0114-5.3L20 9M20 4v5h-5M20 12a8 8 0 01-14 5.3L4 15M4 20v-5h5',
   auditoria: 'M12 22a10 10 0 100-20 10 10 0 000 20zM12 6v6l4 2',
+  controle: 'M8 7h8a5 5 0 010 10H8A5 5 0 018 7zM16 15a3 3 0 100-6 3 3 0 000 6z',
   regras: 'M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1M15 4v4M9 10v4M17 16v4',
   microsoft: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
   inicio: 'M5 21V4M5 4h11l-2 4 2 4H5M9 21H3',
   campo: 'M8 2h8a1 1 0 011 1v18a1 1 0 01-1 1H8a1 1 0 01-1-1V3a1 1 0 011-1zM11 19h2M12 6v7M9.5 10.5L12 13l2.5-2.5',
   integracoes: 'M9 2v5M15 2v5M7 7h10v4a5 5 0 01-10 0zM12 16v6',
 }
-const Icone = ({ id }) => <svg className="icone" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONES[id]} /></svg>
+export const Icone = ({ id }) => <svg className="icone" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={ICONES[id]} /></svg>
 // marca do sistema: uma pista em perspectiva, com a faixa central
 export const Marca = ({ sub = 'DAS Engenharia' }) => <div className="marca"><span className="marca-selo" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M11.5 4h9l7 24h-23z" fill="currentColor" opacity=".92" /><path d="M16 6.5v3.2M16 13v4M16 20.5v5" stroke="#f2a900" strokeWidth="2.2" strokeLinecap="round" /></svg></span><div><b>EAR</b><small>{sub}</small></div></div>
 
@@ -196,15 +202,17 @@ function Sino({ eu }) {
   const [lista, setLista] = useState([]); const [aberto, setAberto] = useState(false)
   const carregar = () => sb.from('notificacoes').select('*').order('criado_em', { ascending: false }).limit(30).then((r) => r.data && setLista(r.data))
   useEffect(() => { carregar(); const t = setInterval(carregar, 60000); return () => clearInterval(t) }, [])
-  const novas = lista.filter((n) => !(n.lida_por || []).includes(eu.user_id))
+  // aviso que leva a uma tela desligada no painel de controle não aparece para a empresa
+  const visiveis = lista.filter((n) => !n.tela || telaLigada(n.tela))
+  const novas = visiveis.filter((n) => !(n.lida_por || []).includes(eu.user_id))
   const ler = async (n) => { if (n) { setAberto(false); if (n.tela) window.location.hash = n.tela } await sb.rpc('notif_ler', { p_id: n ? n.id : null }); carregar() }
   return (
     <div className="sino">
       <button className="sec" onClick={() => setAberto(!aberto)} aria-label={`Avisos: ${novas.length} não lido(s)`} title="Avisos"><svg className="icone" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20a2 2 0 0 0 4 0" /></svg>{novas.length > 0 && <b>{novas.length}</b>}</button>
       {aberto && <div className="sino-lista" role="dialog" aria-label="Avisos">
         <div className="sino-topo"><b>Avisos</b>{novas.length > 0 && <button className="link" onClick={() => ler(null)}>Marcar todos como lidos</button>}</div>
-        {lista.map((n) => <button key={n.id} className={'sino-item' + (novas.includes(n) ? ' novo' : '')} onClick={() => ler(n)}><b>{n.titulo}</b>{n.corpo && <span>{n.corpo}</span>}<small>{new Date(n.criado_em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</small></button>)}
-        {!lista.length && <p className="nota" style={{ padding: 14 }}>Nenhum aviso.</p>}
+        {visiveis.map((n) => <button key={n.id} className={'sino-item' + (novas.includes(n) ? ' novo' : '')} onClick={() => ler(n)}><b>{n.titulo}</b>{n.corpo && <span>{n.corpo}</span>}<small>{new Date(n.criado_em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</small></button>)}
+        {!visiveis.length && <p className="nota" style={{ padding: 14 }}>Nenhum aviso.</p>}
       </div>}
     </div>
   )
@@ -297,6 +305,9 @@ export default function App() {
   const online = useOnline(); const [passou2, setPassou2] = useState(false); const [redefinir, setRedefinir] = useState(veioRedefinir)
   // uso sem internet: cadastros copiados para o aparelho e quantos lançamentos esperam envio
   const [pacote, setPacote] = useState(null); const [naFila, setNaFila] = useState(0); const foiOffline = useRef(false)
+  // painel de controle: o superadministrador pode pedir para ver a plataforma como a empresa vê (vale nesta aba do navegador)
+  const [comoEmpresa, setComoEmpresa] = useState(() => { try { return sessionStorage.getItem('ear-como-empresa') === '1' } catch { return false } })
+  const conferidoEm = useRef(0)
 
   useEffect(() => {
     if (!configurado) return
@@ -335,18 +346,20 @@ export default function App() {
       ])
       // regras configuráveis da empresa e nível de autenticação da sessão (segunda etapa)
       const regras = await sb.from('regras').select('chave, obra_id, valor').then((r) => r.data || [])
+      // painel de controle: o que o superadministrador desligou para a empresa (só as chaves; ver lib/ferramentas)
+      const desligadas = await q(sb.rpc('controle_desligadas')); conferidoEm.current = Date.now()
       const aal = modoTeste ? 'aal2' : await sb.auth.mfa.getAuthenticatorAssuranceLevel().then((r) => r.data?.currentLevel || 'aal1', () => 'aal1')
-      const novo = { eu, obras, servicos, ccs, regras, aal, campo, offline: false }
+      const novo = { eu, obras, servicos, ccs, regras, aal, campo, desligadas: desligadas || [], offline: false }
       setApp(novo); setErro(null)
       if (foiOffline.current) { foiOffline.current = false; setPassou2(false) }   // voltou a internet: a verificação em duas etapas é conferida de novo
       if (eu.user_id) { localStorage.setItem('ear-usuario', eu.user_id); if (temCampo(eu.perfil)) montarPacote(novo).then(setPacote, () => lerPacote(eu.user_id).then(setPacote)) }
       // diretor com pasta de backup vinculada neste computador: a cópia do dia roda sozinha, sem travar a tela
-      if (eu?.perfil === 'diretor' && !eu.somente_consulta && !modoTeste) setTimeout(() => import('./lib/backupLocal').then((m) => m.backupAutomatico(avisar)), 8000)
+      if (eu?.perfil === 'diretor' && !eu.somente_consulta && !modoTeste && (eu.super || !(desligadas || []).includes('recurso:backup_computador'))) setTimeout(() => import('./lib/backupLocal').then((m) => m.backupAutomatico(avisar)), 8000)
     } catch (e) {
       // sem conexão: abre com os cadastros guardados no aparelho, só com os lançamentos de campo
       const uid = modoTeste ? localStorage.getItem('ear-usuario') : sessao?.user?.id
       const pc = semRede(e) && uid ? await lerPacote(uid) : null
-      if (pc) { foiOffline.current = true; setPacote(pc); setApp({ eu: pc.eu, obras: pc.obras || [], servicos: pc.servicos || [], ccs: pc.ccs || [], regras: pc.regras || [], aal: 'aal1', campo: pc.campo, offline: true }); setErro(null) }
+      if (pc) { foiOffline.current = true; setPacote(pc); setApp({ eu: pc.eu, obras: pc.obras || [], servicos: pc.servicos || [], ccs: pc.ccs || [], regras: pc.regras || [], aal: 'aal1', campo: pc.campo, desligadas: pc.desligadas || [], offline: true }); setErro(null) }
       else setErro(e.message)
     }
   }
@@ -357,6 +370,16 @@ export default function App() {
     const voltar = () => { if (navigator.onLine && !document.querySelector('.modal')) carregar() }
     const t = setInterval(voltar, 15000); window.addEventListener('online', voltar)
     return () => { clearInterval(t); window.removeEventListener('online', voltar) } /* eslint-disable-next-line */ }, [app?.offline])
+  // painel de controle: o que foi ligado ou desligado chega às sessões já abertas quando a pessoa troca de tela ou volta
+  // para a janela (no máximo uma consulta por minuto)
+  const carregado = !!app && !app.offline
+  useEffect(() => { if (!carregado) return
+    const conferir = () => { if (!navigator.onLine || Date.now() - conferidoEm.current < 60000) return
+      conferidoEm.current = Date.now()
+      sb.rpc('controle_desligadas').then((r) => { if (r.error || !Array.isArray(r.data)) return
+        setApp((a) => (a && !a.offline && (a.desligadas || []).join() !== r.data.join() ? { ...a, desligadas: r.data } : a)) }, () => null) }
+    window.addEventListener('hashchange', conferir); window.addEventListener('focus', conferir)
+    return () => { window.removeEventListener('hashchange', conferir); window.removeEventListener('focus', conferir) } }, [carregado])
   // envia sozinho o que foi lançado sem internet: ao abrir, quando a conexão volta e a cada minuto enquanto houver pendência
   const uid = app?.eu?.user_id; const usaCampo = !!uid && temCampo(app.eu.perfil)
   useEffect(() => { if (!usaCampo) return
@@ -418,7 +441,22 @@ export default function App() {
     </div></div>
   )
   const veExtra = p === 'controller' && regraDe('controller_ve_pessoal', false, (app.obras.find((o) => o.id === obraId) || app.obras[0])?.id) === true ? ['colaboradores', 'ponto'] : []
-  const telasDoPerfil = app.offline ? TELAS.filter((t) => t.id === 'campo') : p === 'apontador' ? TELAS.filter((t) => ['fichas', 'campo'].includes(t.id)) : TELAS.filter((t) => !t.perfis || t.perfis.includes(p) || veExtra.includes(t.id))
+  // painel de controle: o que o superadministrador desligou some para as demais contas. Ele próprio continua vendo tudo
+  // (com a marca de desligada), a não ser quando pede para ver como a empresa vê
+  const souSuper = !!app.eu.super; const verComoEmpresa = souSuper && comoEmpresa
+  definirControle(app.desligadas, !souSuper || comoEmpresa)
+  const doSetor = app.offline ? TELAS.filter((t) => t.id === 'campo') : p === 'apontador' ? TELAS.filter((t) => ['fichas', 'campo'].includes(t.id))
+    : TELAS.filter((t) => (t.soSuper ? souSuper : !t.perfis || t.perfis.includes(p) || veExtra.includes(t.id)))
+  const telasDoPerfil = doSetor.filter((t) => t.soSuper || telaLigada(t.id))
+  if (!telasDoPerfil.length) return (
+    <div className="login"><div className="cartao">
+      <Marca /><div className="faixa" />
+      <h1>Nenhuma ferramenta ativa para o seu setor</h1>
+      <p>{app.offline ? 'Sem internet, só os lançamentos de campo ficam disponíveis, e eles não estão ativos nesta plataforma. Com a conexão de volta, as telas do seu setor reaparecem.'
+        : 'As ferramentas do seu setor não estão ativas nesta plataforma no momento. Fale com a presidência ou a diretoria da empresa.'}</p>
+      <button onClick={carregar}>Verificar de novo</button><button className="link" onClick={sair}>Sair</button>
+    </div></div>
+  )
   // telas que quem tem acesso total ocultou desta pessoa (nunca todas: sobra ao menos a primeira do setor)
   const ocultas = app.offline || app.eu.super ? [] : app.eu.telas_ocultas || []
   const telas = telasDoPerfil.some((t) => !ocultas.includes(t.id)) ? telasDoPerfil.filter((t) => !ocultas.includes(t.id)) : telasDoPerfil.slice(0, 1)
@@ -430,16 +468,23 @@ export default function App() {
   const obraReal = app.obras.find((o) => o.id === obraId) || app.obras[0] || null
   const semObra = !obraReal && !app.offline; const telaDeObra = !['inicio', 'cadastros', 'usuarios', 'auditoria', 'microsoft'].includes(atual.id)
   const obra = obraReal || (semObra ? { id: OBRA_VAZIA, codigo: '(sem obra)', nome: 'nenhuma obra cadastrada', status: 'ativa', vazia: true } : null)
-  definirSemObra(!semObra ? null : p === 'diretor' ? 'Ainda não há obra cadastrada. Cadastre a primeira obra (no aviso no alto da tela, ou em Cadastros → Obras) para usar esta função: os lançamentos são feitos dentro de uma obra.'
+  // cadastro de obras ativo para a empresa? (painel de controle: tela Cadastros e a aba Obras)
+  const cadObras = telaLigada('cadastros') && ligada(chaveAba('cadastros', 'obras'))
+  definirSemObra(!semObra ? null : p === 'diretor' && !cadObras ? 'Ainda não há obra cadastrada, e o cadastro de obras não está ativo nesta plataforma. Fale com quem implantou a plataforma: os lançamentos são feitos dentro de uma obra.'
+    : p === 'diretor' ? 'Ainda não há obra cadastrada. Cadastre a primeira obra (no aviso no alto da tela, ou em Cadastros → Obras) para usar esta função: os lançamentos são feitos dentro de uma obra.'
     : 'Você ainda não tem obra liberada. Peça a quem tem acesso total (presidência ou diretoria) para liberar a sua obra em “Usuários e acessos”; até lá esta função não grava.', telaDeObra)
   const escolherObra = (id) => { setObraId(id); localStorage.setItem('obra', id) }
-  const ctx = { ...app, perfil: p, obra, telas: TELAS, consulta, eh: (...ps) => ps.includes(p), recarregarApp: carregar, regra: (chave, padrao) => regraDe(chave, padrao, obra?.id),
+  // "telas" é o que existe para a empresa (sem o que está desligado); "todasTelas" é a lista completa, para o painel de controle
+  const todasTelas = TELAS.filter((t) => !t.soSuper); const temTela = (id) => telas.some((t) => t.id === id)
+  const definirComoEmpresa = (v) => { try { v ? sessionStorage.setItem('ear-como-empresa', '1') : sessionStorage.removeItem('ear-como-empresa') } catch { /* sem armazenamento */ } setComoEmpresa(!!v) }
+  const ctx = { ...app, perfil: p, obra, telas: todasTelas.filter((t) => telaLigada(t.id)), todasTelas, consulta, eh: (...ps) => ps.includes(p), recarregarApp: carregar, regra: (chave, padrao) => regraDe(chave, padrao, obra?.id),
+    comoEmpresa: verComoEmpresa, definirComoEmpresa,
     offline: !!app.offline, pacote, atualizarPacote: () => montarPacote(app).then((x) => { setPacote(x); return x }) }
   const C = atual.C
   // vínculo com a Microsoft 365: o botão aparece quando a empresa configurou e ligou, para quem lança (não para o apontador,
   // nem para quem só consulta) e com internet
   const ms = lerConfig(regraDe('microsoft', null))
-  const menuMs = !!ms && ms.ativo && !app.offline && online && !consulta && p !== 'apontador' && SERVICOS_DO_MENU.some((k) => servicoPronto(ms, k))
+  const menuMs = !!ms && ms.ativo && !app.offline && online && !consulta && p !== 'apontador' && telaLigada('microsoft') && SERVICOS_DO_MENU.some((k) => servicoPronto(ms, k))
 
   const gruposNav = [...new Set(telas.map((t) => t.grupo))]
 
@@ -452,7 +497,8 @@ export default function App() {
           <div className="faixa" />
           <nav aria-label="Módulos">
             {gruposNav.map((g) => <div key={g} className="nav-grupo"><h4>{g}</h4>
-              {telas.filter((t) => t.grupo === g).map((t) => <a key={t.id} href={'#' + t.id} className={t.id === atual.id ? 'ativo' : ''} aria-current={t.id === atual.id ? 'page' : undefined} onClick={() => setMenu(false)}><Icone id={t.id} />{t.nome}</a>)}</div>)}
+              {telas.filter((t) => t.grupo === g).map((t) => <a key={t.id} href={'#' + t.id} className={(t.id === atual.id ? 'ativo' : '') + (!t.soSuper && telaDesligadaNoPainel(t.id) ? ' desl' : '')} aria-current={t.id === atual.id ? 'page' : undefined} onClick={() => setMenu(false)}><Icone id={t.id} />{t.nome}
+                {!t.soSuper && telaDesligadaNoPainel(t.id) && <i className="nav-desl" title="Desligada para a empresa no painel de controle">desligada</i>}</a>)}</div>)}
           </nav>
           <div className="quem"><span className="avatar">{(app.eu.nome || app.eu.email || '?').slice(0, 1).toUpperCase()}</span>
             <div><b>{app.eu.nome || app.eu.email}</b><span>{app.eu.super ? 'Superadministrador' : app.eu.cargo || PERFIS[p]}{consulta ? ' · somente consulta' : ''}</span></div>
@@ -464,14 +510,14 @@ export default function App() {
             <p className="amb-linha"><b>{atual.grupo}</b>{FRASES[atual.id] && <span>{FRASES[atual.id]}</span>}</p>
             <button className="so-movel sec" onClick={() => setMenu(!menu)} aria-label="Menu">☰</button>
             <div className="titulo"><span className="titulo-icone"><Icone id={atual.id} /></span>
-              <div><h2>{atual.nome}</h2>{obraReal && <small>{obra.codigo} · {obra.nome}{obra.cliente ? ' · ' + obra.cliente : ''}</small>}</div></div>
-            <button className="sec excel" title="Baixa em Excel as tabelas que estão na tela (ou na janela aberta), uma aba por tabela"
+              <div><h2>{atual.nome}{!atual.soSuper && telaDesligadaNoPainel(atual.id) && <span className="selo alerta titulo-desl" title="A empresa não vê esta tela: está desligada no painel de controle">desligada para a empresa</span>}</h2>{obraReal && <small>{obra.codigo} · {obra.nome}{obra.cliente ? ' · ' + obra.cliente : ''}</small>}</div></div>
+            {ligada('recurso:excel') && <button className="sec excel" title="Baixa em Excel as tabelas que estão na tela (ou na janela aberta), uma aba por tabela"
               onClick={() => { const jan = [...document.querySelectorAll('.modal:not(.dialogo)')].pop(); const nome = `${atual.nome}${obraReal ? ' ' + obra.codigo : ''}`.replace(/[^\wÀ-ú]+/g, '_')
-                if (!tabelasParaExcel(jan || document.querySelector('.conteudo'), nome)) avisar('Não há tabela com dados nesta tela para exportar.', 'alerta') }}>Excel</button>
-            <button className="sec excel" title="Abre a impressão do navegador com o relatório da tela: escolha “Salvar como PDF” para gerar o arquivo" onClick={() => window.print()}>PDF</button>
+                if (!tabelasParaExcel(jan || document.querySelector('.conteudo'), nome)) avisar('Não há tabela com dados nesta tela para exportar.', 'alerta') }}>Excel</button>}
+            {ligada('recurso:pdf') && <button className="sec excel" title="Abre a impressão do navegador com o relatório da tela: escolha “Salvar como PDF” para gerar o arquivo" onClick={() => window.print()}>PDF</button>}
             {menuMs && <MenuMicrosoft cfg={ms} eu={app.eu} tela={atual} obra={obraReal} />}
-            {naFila > 0 && <a className="fila-selo" href="#campo" title="Lançamentos guardados neste aparelho, aguardando envio">{naFila} a enviar</a>}
-            {!app.offline && <Sino eu={app.eu} />}
+            {naFila > 0 && temTela('campo') && <a className="fila-selo" href="#campo" title="Lançamentos guardados neste aparelho, aguardando envio">{naFila} a enviar</a>}
+            {!app.offline && ligada('recurso:avisos') && <Sino eu={app.eu} />}
             <label className="obra-sel"><span>Obra</span>
               <select value={obraReal?.id || ''} onChange={(e) => escolherObra(e.target.value)}>
                 {!app.obras.length && <option value="">{p === 'diretor' ? 'Nenhuma obra cadastrada' : 'Nenhuma obra liberada'}</option>}
@@ -480,12 +526,13 @@ export default function App() {
             </label>
           </header>
           {(!online || app.offline) && <div className="offline" role="status">{online ? 'A conexão voltou. O sistema completo é recarregado assim que o formulário aberto for fechado.'
-            : usaCampo ? <>Sem internet. Use <a href="#campo">Campo sem internet</a>: o que for lançado ali fica guardado neste aparelho e é enviado sozinho quando a conexão voltar. As outras telas precisam de internet.</>
+            : usaCampo && temTela('campo') ? <>Sem internet. Use <a href="#campo">Campo sem internet</a>: o que for lançado ali fica guardado neste aparelho e é enviado sozinho quando a conexão voltar. As outras telas precisam de internet.</>
               : 'Sem internet. As telas do seu perfil precisam de conexão: o que for digitado agora não será gravado.'}</div>}
           <div className="conteudo">
             <div className="so-impressao"><b>EAR · DAS Engenharia</b> · {atual.nome}{obraReal ? ` · ${obra.codigo} · ${obra.nome}` : ''} · emitido em {new Date().toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' })}</div>
+            {verComoEmpresa && <div className="aviso nao-imprime" role="status"><b>Você está vendo a plataforma como a empresa vê.</b> O que está desligado no painel de controle não aparece no menu, nas abas nem nos botões. <button className="link" onClick={() => definirComoEmpresa(false)}>Voltar à visão completa</button></div>}
             {consulta && <div className="aviso nao-imprime" role="status"><b>Acesso somente de consulta.</b> Você vê as informações das telas liberadas, mas não lança nem altera; por isso os botões de lançar, editar e excluir não aparecem e os campos de lançamento ficam travados. Quem define o nível é a presidência ou a diretoria, em “Usuários e acessos”.</div>}
-            {semObra && telaDeObra && (p === 'diretor' && atual.id === 'painel' ? <><PrimeiraObra tela={atual} /><Inicio /></> : <SemObra tela={atual} total={p === 'diretor'} key={atual.id} />)}
+            {semObra && telaDeObra && (p === 'diretor' && cadObras && atual.id === 'painel' ? <><PrimeiraObra tela={atual} />{temTela('inicio') && <Inicio />}</> : <SemObra tela={atual} total={p === 'diretor'} semCadastro={p === 'diretor' && !cadObras} key={atual.id} />)}
             <Limite chave={(obra?.id || '') + atual.id}><C key={(obra?.id || '') + atual.id} /></Limite>
           </div>
         </main>

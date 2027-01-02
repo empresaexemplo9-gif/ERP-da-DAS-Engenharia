@@ -4,6 +4,7 @@ import { Crud } from '../lib/Crud'
 import { useDados, Erro, Carregando, Selo, brl, dataBR, dataHora, mesBR, fimDoMes, mesAnteriorISO, soma, tentar, confirmar, baixarCSV } from '../lib/util'
 import { useApp } from '../App'
 import { OrigemContabil } from '../lib/Origem'
+import { abasDe, abaValida } from '../lib/ferramentas'
 
 const TIPO = { ativo: 'Ativo', passivo: 'Passivo', receita: 'Receita', deducao: 'Dedução da receita', custo: 'Custo', despesa: 'Despesa' }
 const dc = (v) => (Math.abs(v) < 0.005 ? '—' : brl(Math.abs(v)) + (v > 0 ? ' D' : ' C'))
@@ -11,7 +12,7 @@ const dc = (v) => (Math.abs(v) < 0.005 ? '—' : brl(Math.abs(v)) + (v > 0 ? ' D
 export default function Contabil() {
   const { obra, obras, ccs, regra } = useApp()
   const [origem, setOrigem] = useState(null)
-  const [aba, setAba] = useState('bal'); const [todas, setTodas] = useState(true); const [conta, setConta] = useState(''); const [emp, setEmp] = useState('')   // empresa do grupo (CNPJ): '' = por obra ou consolidado
+  const abas = abasDe('contabil'); const [abaEsc, setAba] = useState('bal'); const aba = abaValida(abas, abaEsc); const [todas, setTodas] = useState(true); const [conta, setConta] = useState(''); const [emp, setEmp] = useState('')   // empresa do grupo (CNPJ): '' = por obra ou consolidado
   const [mes, setMes] = useState(mesAnteriorISO)
   const ini = mes + '-01'; const fim = fimDoMes(ini); const pObra = todas ? null : obra.id
   const { dados, erro, recarregar } = useDados(async () => {
@@ -56,7 +57,7 @@ export default function Contabil() {
 
   return (
     <>
-      <div className="linha"><div className="abas">{[['bal', 'Balancete'], ['raz', 'Razão'], ['lan', 'Lançamentos'], ['conc', 'Gerencial × contábil'], ['apoio', 'Apoio ao fechamento'], ['dep', 'Depreciação'], ['plano', 'Plano de contas e de-para']].map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{l}</button>)}</div>
+      <div className="linha"><div className="abas">{abas.map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{l}</button>)}</div>
         {aba !== 'plano' && <label className="linha">Mês <input type="month" value={mes} onChange={(e) => e.target.value && setMes(e.target.value)} /></label>}
         {['bal', 'raz', 'lan'].includes(aba) && !emp && <label className="linha"><input type="checkbox" checked={todas} onChange={(e) => setTodas(e.target.checked)} /> Todas as obras (consolidado)</label>}
         {['bal', 'raz', 'lan'].includes(aba) && dados.emps.length > 0 && <label className="linha">Empresa <select value={emp} onChange={(e) => setEmp(e.target.value)} aria-label="Empresa do grupo"><option value="">por obra ou consolidado</option><option value="principal">Empresa principal (obras sem CNPJ próprio)</option>{dados.emps.map((x) => <option key={x.id} value={x.id}>{x.razao} · {x.cnpj}</option>)}</select></label>}</div>

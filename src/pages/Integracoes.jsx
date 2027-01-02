@@ -6,6 +6,7 @@ import { sb, q } from '../lib/sb'
 import { lerPlanilha } from '../lib/importar'
 import { useApp } from '../App'
 import { useDados, Erro, Carregando, Selo, Modal, num, dataBR, dataHora, hojeISO, tentar, avisar, confirmar, perguntar, baixarCSV } from '../lib/util'
+import { abasDe, abaValida, SemAbas } from '../lib/ferramentas'
 
 const TIPO = { abastecimento: 'Abastecimento', pesagem: 'Pesagem' }
 const ORIGEM = { tanque: 'Tanque da obra', comboio: 'Comboio', posto: 'Posto', cartao: 'Cartão combustível' }
@@ -45,7 +46,7 @@ const copiar = (t, msg) => navigator.clipboard.writeText(t).then(() => avisar(ms
 export default function Integracoes() {
   const { obra, eh, servicos, regra, consulta } = useApp()
   const gere = eh('diretor', 'engenheiro')
-  const [aba, setAba] = useState('caixa'); const [sit, setSit] = useState('pendente'); const [conf, setConf] = useState(null); const [ocupado, setOcupado] = useState(false)
+  const abas = abasDe('integracoes', { importar: !consulta, chaves: gere }); const [abaEsc, setAba] = useState('caixa'); const aba = abaValida(abas, abaEsc); const [sit, setSit] = useState('pendente'); const [conf, setConf] = useState(null); const [ocupado, setOcupado] = useState(false)
   const { dados, erro, recarregar } = useDados(async () => {
     const [caixa, eqs, deps, forn, ins, chaves] = await Promise.all([q(sb.rpc('integracao_caixa', { p_obra: obra.id, p_situacao: sit })),
       sb.from('equipamentos').select('id, codigo, placa, descricao, servico, ativo').or(`obra_id.eq.${obra.id},obra_id.is.null`).order('codigo').then((r) => r.data || []),
@@ -76,8 +77,9 @@ export default function Integracoes() {
     else { if (!s.fornecedor_id) falta.push('fornecedor'); if (!s.insumo_id) falta.push('material'); if (!s.deposito_id) falta.push('depósito'); if (!s.servico) falta.push('serviço') }
     return <>{s.alerta && <><Selo tom="ruim">{s.alerta}</Selo> </>}{falta.length ? <Selo tom="alerta">Falta escolher: {falta.join(', ')}</Selo> : <Selo tom="ok">Casa com os cadastros</Selo>}{r.mensagem && <><br /><small className="neg">{r.mensagem}</small></>}</> }
 
+  if (!abas.length) return <SemAbas />
   return (<>
-    <div className="abas">{[['caixa', 'Caixa de entrada'], ...(consulta ? [] : [['importar', 'Importar arquivo']]), ...(gere ? [['chaves', 'Chaves de integração']] : [])].map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{l}</button>)}</div>
+    <div className="abas">{abas.map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{l}</button>)}</div>
 
     {aba === 'caixa' && <section className="bloco">
       <div className="bloco-topo"><h3>Recebidos dos sistemas de bomba e de balança</h3>

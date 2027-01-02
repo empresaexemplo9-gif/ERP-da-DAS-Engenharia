@@ -4,6 +4,7 @@ import { useDados, Erro, Modal, Carregando, Selo, num, brl, dataBR, hojeISO, som
 import { useApp } from '../App'
 import { pedirMotivo, excluirMotivo } from '../lib/Crud'
 import { LeituraIA, aplicarLeitura } from '../lib/LeituraIA'
+import { abasDe, abaValida, ligada } from '../lib/ferramentas'
 
 const n = (v) => { const x = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(x) ? x : 0 }
 // comprimento da estaca da obra (padrão 20 m); definido pela tela ao abrir, a partir do cadastro da obra
@@ -392,7 +393,7 @@ export function Editor({ id, itens, insumos, depositos, veiculos, equipamentos, 
       <div className="form"><label className="cheio"><span>Observações do apontador (chuva, parada, retrabalho, motivo de baixa produção)</span><textarea data-edita disabled={!edita} value={f.obs || ''} onChange={(e) => { setF({ ...f, obs: e.target.value }); setSujo(true) }} /></label>
         <label><span>Foto ou PDF da ficha em papel {f.anexo_path ? '· já anexada' : ''}{local && foto ? `· ${foto.nome || foto.name} guardada no aparelho` : ''}</span><input type="file" accept=".pdf,image/*" onChange={(e) => anexar(e.target.files[0])} aria-label="Foto da ficha" /></label>
         {f.anexo_path && <div className="linha" style={{ alignSelf: 'end' }}><button type="button" className="sec" onClick={verAnexo}>Abrir a ficha anexada</button>
-          {edita && <button data-grava type="button" className="sec" onClick={() => setIa(true)} title="Lê a foto anexada e preenche a ficha para você conferir">Ler a foto e preencher</button>}</div>}</div>
+          {edita && ligada('recurso:leitura_foto') && <button data-grava type="button" className="sec" onClick={() => setIa(true)} title="Lê a foto anexada e preenche a ficha para você conferir">Ler a foto e preencher</button>}</div>}</div>
       {ia && <LeituraIA tipo="ficha" subtipo={T.nome} titulo={`Leitura da foto · ${T.nome}`} campos={T.cab.map(({ k, l, t, op }) => ({ k, l: rotulo(l), t, op }))} linhas={T.lin.map(({ k, l, t, op }) => ({ k, l: rotulo(l), t, op }))} caminho={f.anexo_path} onUsar={usarLeitura} onClose={() => setIa(false)} />}
       {edita && <div><button data-grava className="sec" onClick={() => setLs([...ls, {}])}>+ Linha</button> <small className="nota">Enter no último campo abre a próxima linha.</small></div>}
       <div className="cartoes">{r.res.map(([l, v, u]) => <div className="kpi" key={l}><span>{l}</span><b>{num(v, 3)}</b><small>{u}</small></div>)}</div>
@@ -431,7 +432,7 @@ export default function Fichas() {
   defTolLig(regra ? regra('ligante_tolerancia_pct', 10) : 10)
   const apont = eh('apontador')
   defEstaca(obra.estaca_m, obra.localiza_por)
-  const [ed, setEd] = useState(null); const [filtro, setFiltro] = useState(''); const [aba, setAba] = useState('fichas'); const [mes, setMes] = useState(hojeISO().slice(0, 7))
+  const [ed, setEd] = useState(null); const [filtro, setFiltro] = useState(''); const abas = abasDe('fichas'); const [abaEsc, setAba] = useState('fichas'); const aba = abaValida(abas, abaEsc); const [mes, setMes] = useState(hojeISO().slice(0, 7))
   const { dados: car } = useDados(async () => (aba === 'car' ? q(sb.rpc('carreteiros_resumo', { p_obra: obra.id, p_ini: mes + '-01', p_fim: fimDoMes(mes + '-01') })) : null), [obra.id, aba, mes])
   const { dados: rel } = useDados(async () => (aba === 'car' ? q(sb.rpc('viagens_relatorio', { p_obra: obra.id, p_ini: mes + '-01', p_fim: fimDoMes(mes + '-01') })) : null), [obra.id, aba, mes])
   const { dados, erro, recarregar } = useDados(async () => {
@@ -460,7 +461,7 @@ export default function Fichas() {
     tentar(async () => setEd((await q(sb.from('fichas').insert({ obra_id: obra.id, tipo: r.tipo, data: r.data, servico: r.servico, frente: r.frente || null, cabecalho: cab }).select().single())).id), recarregar) }
   const lista = dados.fichas.filter((f) => !filtro || f.tipo === filtro)
   return (<>
-    {!apont && <div className="abas">{[['fichas', 'Fichas'], ['car', 'Resumo de carreteiros']].map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{l}</button>)}</div>}
+    {!apont && <div className="abas">{abas.map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{l}</button>)}</div>}
     {aba === 'car' && <section className="bloco"><div className="bloco-topo"><h3>Carreteiros de {mes}: viagens para pagamento</h3><input type="month" value={mes} onChange={(e) => e.target.value && setMes(e.target.value)} aria-label="Mês dos carreteiros" /></div>
       <p className="nota">Soma das fichas de viagens conferidas no mês, por contratada e placa. Veículo cadastrado é pago pela sua modalidade (viagem, diária, hora ou momento de transporte); sem cadastro, vale o preço por m³·km (ou t·km) do fornecedor com o mesmo nome da contratada. Na medição do contrato do transportador (tela Terceiros), “Sugerir pelas viagens e produção” traz estas quantidades.</p>
       <div className="rolagem"><table><thead><tr><th>Contratada</th><th>Placa</th><th className="dir">Viagens</th><th className="dir">Volume (m³)</th><th className="dir">Momento de transporte</th><th className="dir">Dias</th><th className="dir">Horas</th><th className="dir">Preço</th><th className="dir">Valor</th></tr></thead>

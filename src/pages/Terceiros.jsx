@@ -5,6 +5,7 @@ import { useDados, Erro, brl, num, mesBR, dataBR, hojeISO, soma, Selo, tentar, a
 import { useApp } from '../App'
 import { Anexos } from '../lib/Anexos'
 import { MedicoesPeriodo, Reuniao, Assinatura, novaMedicao, imprimirMedicao, periodoBR, SIT_ASSIN } from './MedTerceiro'
+import { abasDe, abaValida } from '../lib/ferramentas'
 
 export const FORMAS = { mensal: 'Mensal', diaria: 'Diária', transporte: 'Transporte', producao: 'Produção' }
 const optForma = Object.entries(FORMAS).map(([v, l]) => ({ v, l }))
@@ -20,7 +21,7 @@ export default function Terceiros() {
   const { obra, servicos, ccs, eh } = useApp()
   const [sel, setSel] = useState(null)
   const [v, setV] = useState(0)
-  const [aba, setAba] = useState('contratos'); const [abrirMed, setAbrirMed] = useState(null)
+  const abas = abasDe('terceiros'); const [abaEsc, setAba] = useState('contratos'); const aba = abaValida(abas, abaEsc); const [abrirMed, setAbrirMed] = useState(null)
   const abrir = (contratoId, medicaoId) => { setSel(contratoId); setAbrirMed(medicaoId || null); setAba('contratos') }
   const escreve = eh('diretor', 'engenheiro', 'controller')
   const { dados: forn } = useDados(() => q(sb.from('fornecedores').select('id, razao').order('razao')), [])
@@ -68,8 +69,7 @@ export default function Terceiros() {
   if (!contratos) return <Carregando />
   return (
     <>
-      <div className="abas" role="tablist"><button role="tab" aria-selected={aba === 'contratos'} className={aba === 'contratos' ? 'ativo' : ''} onClick={() => setAba('contratos')}>Contratos</button>
-        <button role="tab" aria-selected={aba === 'periodo'} className={aba === 'periodo' ? 'ativo' : ''} onClick={() => setAba('periodo')}>Medições do período</button></div>
+      <div className="abas" role="tablist">{abas.map(([id, l]) => <button key={id} role="tab" aria-selected={aba === id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{l}</button>)}</div>
       {aba === 'periodo' && <MedicoesPeriodo contratos={contratos} eqs={eqs} nomeF={nomeF} escreve={escreve} v={v} abrir={abrir} />}
       {aba === 'contratos' && <>
       <p className="nota">Contrato de subempreiteiro ou carreteiro com itens, preços e retenções. A medição é gerada por contrato ou por equipamento, no período de fechamento que a obra escolher, já com as quantidades reunidas dos apontamentos; o terceiro confere e assina pelo link, o engenheiro e o diretor aprovam e a conta a pagar nasce pelo valor líquido, sem novo lançamento. O saldo do contrato trava medições acima do contratado.</p>

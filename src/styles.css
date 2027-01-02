@@ -659,3 +659,44 @@ aside::before { content: ""; position: absolute; z-index: -1; left: 0; right: 0;
 .entrada-ou::before, .entrada-ou::after { content: ""; flex: 1; height: 1px; background: var(--borda2); }
 .cartao > button.entrada-ms { display: inline-flex; align-items: center; justify-content: center; gap: 9px; }
 .cartao > button.entrada-ms .icone { width: 16px; height: 16px; }
+
+/* Painel de controle (só o superadministrador vê): chaves de ligar e desligar, lista de ferramentas e barra de aplicar.
+   As marcas "desligada" do menu, das abas e do título aparecem só para ele, que continua vendo o que está desligado. */
+.chave { position: relative; display: inline-flex; flex: none; width: 44px; height: 24px; cursor: pointer; }
+.chave input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; opacity: 0; cursor: pointer; z-index: 1; }
+.chave span { width: 100%; height: 100%; border-radius: 99px; background: #bdb5a5; box-shadow: inset 0 1px 2px rgba(0,0,0,.28); transition: background .15s; }
+.chave span::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.4); transition: transform .15s; }
+.chave.on span { background: var(--ok); }
+.chave.on span::after { transform: translateX(20px); }
+.chave input:focus-visible + span { outline: 2px solid var(--ambar); outline-offset: 2px; }
+.ctl-filtros input.busca { width: 260px; max-width: 100%; }
+.ctl-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.ctl-item { display: grid; grid-template-columns: 44px 38px minmax(0, 1fr) auto; gap: 6px 14px; align-items: center; padding: 12px 2px; border-bottom: 1px solid #eee9de; }
+.ctl-item.sem-icone { grid-template-columns: 44px minmax(0, 1fr); }
+.ctl-item:last-child { border-bottom: 0; padding-bottom: 2px; }
+.ctl-icone { width: 38px; height: 38px; border-radius: 9px; display: grid; place-items: center; color: var(--ambar); background-color: var(--asfalto); background-image: var(--brita); }
+.ctl-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.ctl-txt b { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 15px; }
+.ctl-txt small { color: var(--suave); font-size: 12.5px; overflow-wrap: anywhere; }
+.ctl-item.off .ctl-icone { background: #cfc8b9; color: #fff; }
+.ctl-item.off .ctl-txt b { color: var(--suave); }
+.ctl-abrir { white-space: nowrap; }
+.ctl-abas { grid-column: 3 / -1; list-style: none; margin: 2px 0 4px; padding: 10px 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 9px 18px; background: #faf8f3; border: 1px solid var(--borda); border-radius: 9px; }
+.ctl-abas li { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.ctl-abas li.off > span { color: var(--suave); }
+.ctl-abas.inativa .chave { opacity: .55; }
+.ctl-abas-acoes { grid-column: 1 / -1; justify-content: flex-end; flex-wrap: wrap; gap: 6px !important; border-top: 1px dashed var(--borda2); padding-top: 8px; }
+.ctl-abas-acoes small { color: var(--suave); margin-right: auto; }
+.ctl-barra { position: sticky; bottom: 14px; z-index: 5; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 16px; border-radius: 11px; color: #fff; background-color: var(--asfalto); background-image: var(--brita); border-left: 5px solid var(--ambar); box-shadow: 0 10px 26px -10px rgba(0,0,0,.55); }
+.ctl-barra span { flex: 1; min-width: 180px; }
+nav a.desl { color: #8f8f8f; }
+nav a .nav-desl { margin-left: auto; font: 600 10px/1.5 system-ui, sans-serif; font-style: normal; letter-spacing: .04em; text-transform: uppercase; color: var(--ambar); border: 1px solid rgba(242,169,0,.45); border-radius: 99px; padding: 0 6px; }
+.aba-desl { display: inline-flex; align-items: center; gap: 6px; }
+.aba-desl i { font: 600 10px/1.5 system-ui, sans-serif; font-style: normal; letter-spacing: .04em; text-transform: uppercase; color: #8a5a00; background: var(--ambar-suave); border-radius: 99px; padding: 0 6px; }
+.abas button.ativo .aba-desl i { color: #000; background: var(--ambar); }
+.titulo h2 .titulo-desl { margin-left: 10px; vertical-align: middle; }
+@media (max-width: 720px) {
+  .ctl-item { grid-template-columns: 44px minmax(0, 1fr); } .ctl-icone { display: none; }
+  .ctl-abrir { grid-column: 2; justify-self: start; padding-left: 0; } .ctl-abas { grid-column: 1 / -1; grid-template-columns: 1fr; }
+  .ctl-barra { bottom: 8px; }
+}

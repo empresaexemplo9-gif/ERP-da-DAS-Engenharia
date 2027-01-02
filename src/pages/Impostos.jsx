@@ -4,13 +4,14 @@ import { Crud } from '../lib/Crud'
 import { useDados, Erro, Carregando, Selo, brl, num, dataBR, mesBR, hojeISO, mesAnteriorISO, soma, tentar, confirmar } from '../lib/util'
 import { TIPOS_CLIENTE } from './Cadastros'
 import { useApp } from '../App'
+import { abasDe, abaValida } from '../lib/ferramentas'
 
 const vig = [{ k: 'vigencia_ini', label: 'Vigência a partir de', type: 'date', req: true, def: () => '2000-01-01' }, { k: 'vigencia_fim', label: 'Vigência até', type: 'date', dica: 'Em branco = sem data de fim.' }]
 const pc = (v) => num(v, 4) + '%'
 
 export default function Impostos() {
   const { obra, regra } = useApp()
-  const [aba, setAba] = useState('apur'); const [n, setN] = useState(0)
+  const abas = abasDe('impostos'); const [abaEsc, setAba] = useState('apur'); const aba = abaValida(abas, abaEsc); const [n, setN] = useState(0)
   const [mes, setMes] = useState(mesAnteriorISO)
   const comp = mes + '-01'
   const { dados, erro, recarregar } = useDados(async () => {
@@ -33,7 +34,7 @@ export default function Impostos() {
 
   return (
     <>
-      <div className="abas">{[['apur', 'Apuração do mês'], ['mun', 'ISS por município'], ['fed', 'Tributos federais'], ['ret', 'Retenções na NF'], ['adm', 'Administração central']].map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{l}</button>)}</div>
+      <div className="abas">{abas.map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{l}</button>)}</div>
       <p className="aviso">As alíquotas e as regras de base de cálculo devem ser validadas com a contabilidade. Os tributos federais vêm com a referência gerencial informada pelo diretor (6,73% em obras e 14,53% em projetos); a reforma tributária (CBS e IBS) entra por vigência, sem alterar os meses anteriores.</p>
       {pctFixo != null && <p className="aviso"><b>{obra.codigo} usa a alíquota total própria de {pc(pctFixo)}</b>, definida em “Regras da empresa”. O RD, o planejamento, a projeção e o contábil usam esse percentual, e não a soma de ISS e federais calculada aqui. A apuração por tributo abaixo continua servindo para gerar as guias.</p>}
       {!ativo && pctFixo == null && !obra.vazia && <p className="erro"><b>{obra.codigo} ainda usa o percentual do planejamento.</b> A obra passa a usar este módulo quando tiver ao menos um município configurado em “ISS por município”. A partir daí o RD, a projeção e o contábil usam a alíquota calculada aqui.</p>}

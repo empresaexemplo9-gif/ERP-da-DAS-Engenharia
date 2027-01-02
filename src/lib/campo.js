@@ -71,7 +71,7 @@ export async function montarPacote(app) {
       x.abastecimento = { eqs, deps, ops, combs: comuns.combs } }
     porObra[o.id] = x
   }
-  const pacote = { user_id: app.eu.user_id, em: new Date().toISOString(), eu: app.eu, obras: app.obras, servicos: app.servicos, ccs: app.ccs, regras: app.regras, campo: app.campo, porObra }
+  const pacote = { user_id: app.eu.user_id, em: new Date().toISOString(), eu: app.eu, obras: app.obras, servicos: app.servicos, ccs: app.ccs, regras: app.regras, campo: app.campo, desligadas: app.desligadas || [], porObra }
   await tx('pacote', 'readwrite', (s) => s.put(pacote))
   window.dispatchEvent(new Event('ear-pacote'))
   return pacote

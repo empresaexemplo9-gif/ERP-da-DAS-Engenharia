@@ -9,6 +9,7 @@ import { Checklists, Ocorrencias, Modelos } from './Checklist'
 import Cartao from './Cartao'
 import Abastecimentos from './Abastecimentos'
 import MedLocacao from './MedLocacao'
+import { abasDe, abaValida } from '../lib/ferramentas'
 
 // tipos mais comuns e o centro de custo da locação pelo tipo: veículos e comboio no indireto (CC0026), máquinas e caminhões de produção no direto (CC0033)
 const TIPOS_EQ = ['Máquina', 'Caminhão basculante', 'Caminhão pipa', 'Caminhão espargidor', 'Caminhão prancha', 'Comboio', 'Veículo leve', 'Caminhonete', 'Ônibus / van', 'Usina', 'Rolo compactador', 'Vibroacabadora', 'Recicladora', 'Fresadora']
@@ -19,7 +20,7 @@ export default function Equipamentos() {
   const { obra, obras, eh, servicos, ccs, regra } = useApp()
   const pagaDisp = regra ? regra('equip_hora_paga_disposicao', true) !== false : true; const jornada = Number(regra ? regra('equip_jornada_h', 0) : 0) || 0
   const edita = eh('diretor', 'engenheiro', 'adm_equip')
-  const [aba, setAba] = useState('chk'); const [mes, setMes] = useState(hojeISO().slice(0, 7)); const [n, setN] = useState(0)
+  const abas = abasDe('equipamentos'); const [abaEsc, setAba] = useState('chk'); const aba = abaValida(abas, abaEsc); const [mes, setMes] = useState(hojeISO().slice(0, 7)); const [n, setN] = useState(0)
   const comp = mes + '-01'
   const { dados, erro, recarregar } = useDados(async () => {
     // período de medição da obra (dia de corte configurável), o mesmo usado para gerar o custo
@@ -69,7 +70,7 @@ export default function Equipamentos() {
 
   return (
     <>
-      <div className="abas">{[['chk', 'Checklists'], ['apont', 'Apontamento diário'], ['abast', 'Abastecimentos'], ['oc', 'Ocorrências'], ['med', 'Medição e consumo do mês'], ['cartao', 'Cartão combustível'], ['frota', 'Cadastro de frota'], ['mod', 'Modelos de checklist']].map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{l}</button>)}</div>
+      <div className="abas">{abas.map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{l}</button>)}</div>
       {['apont', 'abast', 'med', 'cartao'].includes(aba) && <label className="linha">Mês <input type="month" value={mes} onChange={(e) => e.target.value && setMes(e.target.value)} /></label>}
       {aba === 'chk' && <Checklists />}
       {aba === 'oc' && <Ocorrencias />}

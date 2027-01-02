@@ -4,6 +4,7 @@ import { Crud } from '../lib/Crud'
 import { useDados, Erro, Carregando, Selo, Modal, brl, num, dataBR, mesBR, hojeISO, soma, tentar, avisar, confirmar, perguntar } from '../lib/util'
 import { useApp } from '../App'
 import { todos } from './Colaboradores'
+import { abasDe, abaValida } from '../lib/ferramentas'
 
 export const TIPOS = { T: 'Trabalhado', DT: 'Folga trabalhada', F: 'Falta', A: 'Atestado médico', AB: 'Abonado', B: 'Banco de folga', D: 'Descanso', FE: 'Férias', P: 'Previdência (INSS)', VF: 'Visita familiar', C: 'Transferido para outra obra' }
 const ST = { aberto: ['Aberto para lançamento', ''], enviado: ['Aguardando aprovação do engenheiro', 'alerta'], aprovado: ['Aprovado · aguardando a folha', 'azul'], folha_fechada: ['Folha fechada', 'ok'] }
@@ -20,7 +21,7 @@ export default function Ponto() {
   const { obra, eh, regra } = useApp()
   const antecipado = regra('ponto_antecipado', false) === true   // regra da empresa: enviar antes do fim do período e lançar data futura
   const lanca = eh('adm', 'dp', 'diretor')
-  const [mes, setMes] = useState(null); const [aba, setAba] = useState('dia'); const [dia, setDia] = useState(hojeISO()); const [equipe, setEquipe] = useState('')
+  const [mes, setMes] = useState(null); const abas = abasDe('ponto'); const [abaEsc, setAba] = useState('dia'); const aba = abaValida(abas, abaEsc); const [dia, setDia] = useState(hojeISO()); const [equipe, setEquipe] = useState('')
   const [ed, setEd] = useState({}); const [ocupado, setOcupado] = useState(false); const [branco, setBranco] = useState(false)
   useEffect(() => { q(sb.rpc('ponto_competencia', { p_obra: obra.id, p_data: hojeISO() })).then((c) => setMes(String(c).slice(0, 7))).catch(() => setMes(hojeISO().slice(0, 7))) }, [obra.id])
   const comp = mes ? mes + '-01' : null
@@ -120,7 +121,7 @@ export default function Ponto() {
         {dados.periodo?.motivo && aberto && <p className="aviso">Devolvido para correção: {dados.periodo.motivo}</p>}
       </section>
 
-      <div className="abas">{[['dia', 'Lançar o dia'], ['mapa', 'Mapa do mês'], ['resumo', 'Resumo por colaborador'], ['acima', 'Horas acima do limite'], ['extras', 'Lançamentos complementares']].map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{l}</button>)}</div>
+      <div className="abas">{abas.map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{l}</button>)}</div>
 
       {aba === 'dia' && <section className="bloco">
         <div className="bloco-topo"><h3>Folha de ponto de {dataBR(dia)} ({DIAS[dow(dia)]}{folga(dia) && dow(dia) !== 0 ? ', feriado' : ''})</h3>

@@ -104,6 +104,50 @@ confirmação de e-mail desligada) não recebe a reserva; nesse caso, marque a c
 Oriente a pessoa a confirmar somente a conta que ela mesma criou: se chegar um e-mail de confirmação sem que ela
 tenha se cadastrado, ela não deve clicar no link, porque a senha dessa conta foi definida por outra pessoa.
 
+### Painel de controle (ligar e desligar ferramentas)
+
+Uso interno de quem implanta: serve para a negociação do que a empresa contratou. Não entra no guia, nos roteiros
+nem em outro documento entregue à empresa.
+
+A tela **Painel de controle** (grupo Sistema) aparece só para superadministradores; para as demais contas, inclusive
+a presidência, ela não está no menu nem abre pelo endereço. Nela se liga e desliga, em qualquer quantidade:
+
+- **Telas**: cada item do menu (33 hoje).
+- **Abas**: cada aba de uma tela que tem abas (84 hoje), abrindo a lista pela seta "n abas".
+- **Recursos gerais**: exportar para Excel, gerar PDF, avisos (sino), leitura por foto, carga por planilha,
+  convites e backup no computador. O botão "Microsoft" do alto das telas acompanha a tela "Microsoft 365".
+
+Tudo nasce ligado. Como funciona:
+
+- As mudanças ficam num rascunho ("por aplicar") e só valem depois de **Aplicar alterações**, que mostra o resumo do
+  que será ligado e desligado e aceita uma observação (por exemplo, o aditivo que liberou o módulo).
+- O que está desligado some para **todas as contas da empresa**: do menu, do endereço direto, das abas, dos botões e
+  dos atalhos que levavam até lá (primeiros passos, relatórios, avisos do sino). **Nada é apagado**: ao ligar de
+  novo, o que já tinha sido lançado reaparece.
+- Quem está com a plataforma aberta recebe a mudança ao trocar de tela ou voltar para a janela (a consulta é feita
+  no máximo uma vez por minuto).
+- O superadministrador continua vendo tudo, com a marca "desligada" no menu, na aba e no título. O botão
+  **Ver como a empresa vê** aplica os desligamentos à sessão dele, para conferir o resultado; "Voltar à visão
+  completa" desfaz.
+- Tela com todas as abas desligadas conta como desligada. Se um setor ficar sem nenhuma tela ligada, a pessoa vê
+  o aviso "Nenhuma ferramenta ativa para o seu setor", com "Verificar de novo" e "Sair".
+- "Cadastros" e "Usuários e acessos" levam a marca **tela de base**: podem ser desligadas, mas a confirmação avisa
+  o que deixa de poder ser feito pela empresa. O próprio painel não se desliga.
+- O **histórico** (quem, quando, o que ligou ou desligou e a observação) fica no fim da tela e só superadministrador
+  lê. Ele não aparece na Auditoria da empresa nem vai para o backup que a empresa baixa no computador; a lista do
+  que está ligado ou desligado vai, para que a restauração devolva a plataforma como estava.
+
+**Limite a conhecer.** O desligamento vale para as telas (menu, endereço, abas e botões), como já acontece com as
+telas ocultas por colaborador. O banco não passa a recusar, por módulo, a leitura ou a gravação de quem tem o setor
+liberado; por isso o painel é controle comercial, e não trava de segurança. O que o banco garante é **quem** liga e
+desliga: só superadministrador, e com a verificação em duas etapas quando ela é exigida para o acesso total. Para
+tirar de alguém o acesso aos dados, continue usando o setor e o nível de acesso do colaborador.
+
+No banco (migração `0159_painel_de_controle`): `controle_ferramentas` guarda só o que foi alterado;
+`controle_historico` guarda cada aplicação; `controle_desligadas()` entrega a lista às telas; `controle_definir()`
+grava. Teste de aceite: `tests/aceite_painel_controle.sql`. Ao criar tela, aba ou recurso novo, inclua no catálogo
+`src/lib/ferramentas.jsx` para que apareça no painel.
+
 ### Link de criação de conta (convite)
 
 Em **Usuários e acessos → Convites**, quem tem acesso total cria um link para cada pessoa, já com o setor, o

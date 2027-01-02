@@ -5,6 +5,7 @@ import { useDados, Erro, Modal, Carregando, Selo, brl, dataBR, hojeISO, mesAnter
 import { useApp } from '../App'
 import { lerPlanilha, numBR, dataISO } from '../lib/importar'
 import { pedirMotivo, excluirMotivo } from '../lib/Crud'
+import { abasDe, abaValida, SemAbas, ligada } from '../lib/ferramentas'
 
 export const DOCS = ['CPF', 'Título de eleitor', 'Certidão de alistamento militar ou reservista', 'Cartão cidadão, PIS/PASEP ou inscrição no INSS', 'RG',
   'Certidão de nascimento ou de casamento', 'Comprovante de residência', 'Comprovante de escolaridade', 'Dependentes: RG ou certidão e CPF de cada um',
@@ -179,7 +180,7 @@ async function importarColab(arq, obra, recarregar) {
 export default function Colaboradores() {
   const { obra, eh, servicos } = useApp()
   const vePriv = eh('diretor', 'dp', 'adm')
-  const [aba, setAba] = useState('col'); const [ficha, setFicha] = useState(null); const [filtro, setFiltro] = useState('')
+  const abas = abasDe('colaboradores', { rel: eh('diretor', 'dp', 'engenheiro') }); const [abaEsc, setAba] = useState('col'); const aba = abaValida(abas, abaEsc); const [ficha, setFicha] = useState(null); const [filtro, setFiltro] = useState('')
   const { dados, erro, recarregar } = useDados(async () => {
     const [cols, equipes, funcoes, cfg] = await Promise.all([
       todos(() => sb.from('colaboradores').select('*').eq('obra_id', obra.id).order('nome').order('id')), q(sb.from('equipes').select('*').eq('obra_id', obra.id).order('nome')),
@@ -196,14 +197,15 @@ export default function Colaboradores() {
   const cfgCampo = (k, l, t = 'number', dica) => <label key={k}><span>{l}</span><input data-edita type={t} step="any" disabled={!eh('diretor', 'dp')} defaultValue={dados.cfg?.[k] ?? ''} key={k + dados.cfg?.[k]}
     onBlur={(e) => String(e.target.value) !== String(dados.cfg?.[k] ?? '') && tentar(() => q(sb.from('ponto_config').update({ [k]: e.target.value === '' ? null : t === 'number' ? Number(e.target.value) : e.target.value }).eq('obra_id', obra.id)), recarregar, 'Configuração salva.')} />{dica && <small>{dica}</small>}</label>
 
+  if (!abas.length) return <SemAbas />
   return (
     <>
-      <div className="abas">{[['col', 'Colaboradores e admissão'], ['eq', 'Equipes'], ['fer', 'Feriados'], ['cfg', 'Configuração do ponto'], ...(eh('diretor', 'dp', 'engenheiro') ? [['rel', 'Previsto × pago']] : [])].map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{l}</button>)}</div>
+      <div className="abas">{abas.map(([id, l]) => <button key={id} className={aba === id ? 'ativo' : ''} onClick={() => setAba(id)}>{l}</button>)}</div>
       {aba === 'col' && <section className="bloco">
         <div className="bloco-topo"><h3>Colaboradores de {obra.codigo}</h3>
           <select value={filtro} onChange={(e) => setFiltro(e.target.value)} aria-label="Situação"><option value="">Todas as situações</option>{Object.entries(SIT).map(([v, [l]]) => <option key={v} value={v}>{l}</option>)}</select>
           {vePriv && <button data-grava onClick={() => setFicha({})}>+ Nova admissão</button>}
-          {eh('dp', 'diretor') && <><button data-grava className="link" onClick={() => baixarCSV('modelo_colaboradores.csv', IMP.map((c) => c[1]), [])}>Baixar modelo</button><label data-grava className="botao sec">Carga inicial por planilha<input type="file" accept=".xlsx,.csv,.txt" hidden onChange={(e) => { importarColab(e.target.files[0], obra, recarregar); e.target.value = '' }} aria-label="Importar colaboradores" /></label></>}</div>
+          {eh('dp', 'diretor') && ligada('recurso:importar_planilha') && <><button data-grava className="link" onClick={() => baixarCSV('modelo_colaboradores.csv', IMP.map((c) => c[1]), [])}>Baixar modelo</button><label data-grava className="botao sec">Carga inicial por planilha<input type="file" accept=".xlsx,.csv,.txt" hidden onChange={(e) => { importarColab(e.target.files[0], obra, recarregar); e.target.value = '' }} aria-label="Importar colaboradores" /></label></>}</div>
         <p className="nota">A obra levanta os documentos e envia ao DP; o DP registra no eSocial, informa a matrícula e devolve o colaborador ativo. Só colaborador ativo recebe ponto.</p>
         <div className="rolagem"><table>
           <thead><tr><th>Chapa</th><th>Nome</th><th>Função</th><th>Equipe</th><th>Serviço</th><th>Admissão</th>{vePriv && <th className="dir">Salário</th>}<th>Documentos</th><th>Situação</th><th /></tr></thead>
